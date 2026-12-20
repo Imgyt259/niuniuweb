@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="560" viewBox="0 0 840 560" preserveAspectRatio="none">
+ <defs>
+  <filter id="flow" x="-30%" y="-50%" width="160%" height="200%">
+   <feTurbulence type="fractalNoise" baseFrequency=".006 .012" numOctaves="5" seed="12" result="n"/>
+   <feDisplacementMap in="SourceGraphic" in2="n" scale="310" xChannelSelector="G" yChannelSelector="R"/>
+  </filter>
+  <radialGradient id="water">
+   <stop/><stop offset=".35" stop-opacity=".72"/><stop offset=".65" stop-opacity=".24"/><stop offset="1" stop-opacity="0"/>
+  </radialGradient>
+ </defs>
+ <g fill="url(#water)" filter="url(#flow)">
+  <ellipse cx="420" cy="285" rx="340" ry="125"/>
+  <ellipse cx="436" cy="209" rx="300" ry="42"/>
+  <ellipse cx="440" cy="366" rx="270" ry="32"/>
+ </g>
+</svg>

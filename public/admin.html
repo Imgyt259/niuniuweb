@@ -11,7 +11,6 @@
 </head>
 <body>
 
-<a href="/coin-admin.html" style="position:fixed;right:18px;bottom:18px;z-index:50;padding:11px 15px;border-radius:999px;background:#29384c;color:#fff;text-decoration:none;font:600 12px Microsoft YaHei, sans-serif;box-shadow:0 8px 24px #0002">牛币运营中心 ↗</a>
 <div id="adminRoot">
   <div class="a-loading">正在检查登录状态…</div>
 </div>
@@ -22,8 +21,8 @@
     <button type="button" class="ad-close" id="pwClose" aria-label="关闭">✕</button>
   </div>
   <form class="ad-body" id="pwForm">
-    <div class="a-field"><label>原密码</label><input class="a-inp" type="password" name="old_password" required autocomplete="current-password"></div>
-    <div class="a-field"><label>新密码（至少 6 位）</label><input class="a-inp" type="password" name="new_password" required minlength="6" autocomplete="new-password"></div>
+    <div class="a-field"><label for="pwCurrent">原密码</label><input id="pwCurrent" class="a-inp" type="password" name="old_password" required autocomplete="current-password"></div>
+    <div class="a-field"><label for="pwNext">新密码（至少 6 位）</label><input id="pwNext" class="a-inp" type="password" name="new_password" required minlength="6" autocomplete="new-password"></div>
     <div class="ad-foot"><button type="submit" class="a-btn a-btn-primary">确认修改</button></div>
   </form>
 </dialog>

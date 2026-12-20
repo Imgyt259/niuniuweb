@@ -3,6 +3,7 @@
   var canvas = document.getElementById('lyPondCanvas');
   if (!canvas) return;
   var ctx = canvas.getContext('2d', { alpha: true });
+  if (!ctx) return;
   var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var W = 0, H = 0, dpr = 1, raf = 0, mode = 'home', last = 0;
   var pointer = { x: -9999, y: -9999, active: false };
@@ -94,15 +95,176 @@
   function drawWater(g, now) { g.clearRect(0, 0, W, H); var base = g.createRadialGradient(W * .5, H * .4, 10, W * .5, H * .45, Math.max(W, H) * .8); base.addColorStop(0, 'rgba(48, 143, 163, .22)'); base.addColorStop(.45, 'rgba(14, 81, 108, .1)'); base.addColorStop(1, 'rgba(1, 13, 27, .18)'); g.fillStyle = base; g.fillRect(0, 0, W, H); g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = mode === 'ambient' ? .12 : .23; g.strokeStyle = 'rgba(168, 239, 245, .48)'; g.lineWidth = 1; for (var i = 0; i < 11; i++) { var y = H * (.08 + i * .095) + Math.sin(now * .00022 + i * 1.7) * 12, amp = 2 + (i % 3) * 1.5; g.beginPath(); g.moveTo(-30, y); for (var x = -20; x <= W + 30; x += 46) { var yy = y + Math.sin(x * .009 + now * .00062 + i) * amp + Math.sin(x * .022 - now * .00031) * 1.2; g.quadraticCurveTo(x + 22, yy - amp, x + 46, yy); } g.stroke(); } g.restore(); }
   function drawFood(g, dt) { food = food.filter(function (m) { m.life -= dt * 60; var p = clamp(m.life / 110, 0, 1); g.save(); g.globalAlpha = Math.min(1, p * 1.5); g.fillStyle = '#f6d48b'; g.shadowColor = '#f6d48b'; g.shadowBlur = 10; g.beginPath(); g.arc(m.x, m.y + (1 - p) * 6, 2.2 + (1 - p) * 1.4, 0, TAU); g.fill(); g.restore(); return m.life > 0; }); }
   function drawWaves(g, dt) { waves = waves.filter(function (wave) { wave.age += dt * 1000; var p = clamp(wave.age / 1800, 0, 1), fade = Math.pow(1 - p, 1.35), max = 26 + p * 260; g.save(); g.translate(wave.x, wave.y); g.globalCompositeOperation = 'screen'; var glow = g.createRadialGradient(0, 0, 0, 0, 0, max * .7); glow.addColorStop(0, 'rgba(200, 248, 246,' + (fade * .11) + ')'); glow.addColorStop(.4, 'rgba(134, 227, 235,' + (fade * .04) + ')'); glow.addColorStop(1, 'rgba(134, 227, 235,0)'); g.fillStyle = glow; g.beginPath(); g.ellipse(0, 0, max * 1.05, max * .42, -.12, 0, TAU); g.fill(); for (var ring = 0; ring < 4; ring++) { var radius = 24 + p * (ring + 1) * 38, alpha = fade * (.32 - ring * .045); g.strokeStyle = 'rgba(186, 246, 240,' + alpha + ')'; g.lineWidth = 1.1 + (1 - p) * .8; g.beginPath(); for (var a = -.18; a <= TAU + .18; a += TAU / 26) { var wobble = 1 + Math.sin(a * 3.1 + wave.age * .004 + ring) * .065 + Math.sin(a * 7.4 - wave.age * .002) * .025, rx = radius * wobble, ry = radius * .42 * (1 + Math.sin(a * 2.2 + ring) * .08), xx = Math.cos(a) * rx, yy = Math.sin(a) * ry; if (a < -.12) g.moveTo(xx, yy); else g.lineTo(xx, yy); } g.stroke(); } g.strokeStyle = 'rgba(244, 255, 239,' + (fade * .16) + ')'; g.lineWidth = 2.2; for (var streak = 0; streak < 5; streak++) { var offset = -max * .46 + streak * max * .22; g.beginPath(); g.moveTo(-max * .5, offset + Math.sin(wave.age * .003 + streak) * 4); g.bezierCurveTo(-max * .1, offset - 7, max * .2, offset + 8, max * .58, offset - 2); g.stroke(); } g.restore(); return p < 1; }); }
-  function tick(now) { var dt = Math.min(.035, (now - (last || now)) / 1000 || .016); last = now; drawWater(ctx, now); if (!reduced) fish.forEach(function (f) { f.update(dt, now); }); fish.slice().sort(function (a, b) { return a.depth - b.depth; }).forEach(function (f) { f.draw(ctx, now); }); drawFood(ctx, dt); drawWaves(ctx, dt); if (!reduced) raf = requestAnimationFrame(tick); }
+  // Each polyline is a pen stroke on a 100 × 100 grid. Its direction also
+  // gives the final heading of the koi, independent of the installed fonts.
+  var nameStrokes = [
+    [ // 鲤
+      [22,5,14,20,3,33], [15,16,36,14,24,34], [9,33,9,73],
+      [9,35,38,32,37,70], [23,34,23,69], [10,53,37,51], [9,71,38,69], [3,92,40,82],
+      [47,14,48,59], [47,15,90,11,89,56], [48,36,89,33], [48,57,89,54],
+      [68,14,68,89], [46,74,91,70], [40,92,96,88]
+    ],
+    [ // 鱼
+      [35,5,27,17,11,32], [29,16,67,13,51,33], [20,31,21,74],
+      [20,33,79,30,78,73], [50,33,50,69], [22,52,78,50], [21,71,79,69], [6,91,94,87]
+    ],
+    [ // 炫
+      [6,32,10,52], [24,6,23,47,19,66,12,81,3,93], [41,26,26,46], [21,59,38,80],
+      [62,5,71,18], [42,26,96,22], [67,26,56,44,45,56,73,52],
+      [86,38,70,61,44,87,85,81], [76,65,94,93]
+    ]
+  ];
+  var opening = null;
+  var frames = 16, varieties = [0, 4, 3, 0, 1, 4];
+
+  // Cache one tail-beat cycle of the pond's koi for the larger opening shoal.
+  function makeSheet() {
+    var sheet = document.createElement('canvas');
+    sheet.width = 128 * frames;
+    sheet.height = 64 * varieties.length;
+    var g = sheet.getContext('2d');
+    varieties.forEach(function (style, row) {
+      var koi = new Koi(style);
+      koi.size = 25;
+      koi.depth = 1;
+      koi.bodyWidth = 1.16;
+      koi.tailLength = 1;
+      koi.heading = koi.phase = koi.vy = 0;
+      koi.visualSpeed = koi.vx = .95;
+      koi.spineAngles.fill(0);
+      koi.y = row * 64 + 31;
+      for (var frame = 0; frame < frames; frame++) {
+        koi.x = frame * 128 + 76;
+        koi.draw(g, frame / frames * TAU / .0023);
+      }
+    });
+    return sheet;
+  }
+
+  var gatherTime = 4200, holdTime = 2500, scatterTime = 1050, scatterDelay = 310;
+  var openingDuration = gatherTime + holdTime + scatterDelay + scatterTime;
+
+  function makeShoal() {
+    var shoal = [];
+    nameStrokes.forEach(function (glyph, index) {
+      glyph.forEach(function (line, stroke) {
+        var direction = Math.random() < .5 ? -1 : 1;
+        var delay = index * 120 + rand(0, 240);
+        for (var i = 2; i < line.length; i += 2) {
+          var x = line[i - 2], y = line[i - 1], dx = line[i] - x, dy = line[i + 1] - y;
+          var length = Math.hypot(dx, dy), count = Math.max(1, Math.round(length / 10));
+          var heading = Math.atan2(dy, dx) + (stroke % 2 ? Math.PI : 0);
+          for (var n = 0; n < count; n++) {
+            var t = (n + .5) / count;
+            shoal.push({
+              glyph: index - 1, x: x + dx * t - 50, y: y + dy * t - 50,
+              angle: heading, size: clamp(length / count * 1.48, 12, 17),
+              row: Math.floor(rand(0, varieties.length)), phase: rand(0, TAU),
+              reach: rand(105, 165), bend: direction * rand(.55, 1.4),
+              turn: direction * (Math.random() < .22 ? -1 : 1) * rand(1.12, 2.05),
+              delay: delay, arrive: gatherTime - rand(0, 640),
+              leave: gatherTime + holdTime + rand(0, scatterDelay)
+            });
+          }
+        }
+      });
+    });
+    return shoal;
+  }
+
+  function finishOpening() {
+    document.body.classList.remove('ly-opening');
+    if (!opening) return;
+    clearTimeout(opening.timeout);
+    opening = null;
+    document.removeEventListener('keydown', skipKey);
+    window.removeEventListener('wheel', finishOpening);
+    window.removeEventListener('hashchange', finishOpening);
+    document.body.classList.add('ly-arrived');
+    document.dispatchEvent(new Event('ly-pond-ready'));
+    setTimeout(function () { document.body.classList.remove('ly-arrived'); }, 1000);
+  }
+  function skipKey(e) {
+    if (['Escape', 'Enter', ' ', 'Tab'].includes(e.key)) finishOpening();
+  }
+  function startOpening() {
+    if (reduced || !/^(?:#\/?(?:home)?(?:\?.*)?)?$/i.test(location.hash)) return finishOpening();
+    opening = { shoal: makeShoal(), sheet: makeSheet(), start: performance.now() };
+    opening.timeout = setTimeout(finishOpening, openingDuration + 1000);
+    document.addEventListener('keydown', skipKey);
+    window.addEventListener('wheel', finishOpening, { passive: true });
+    window.addEventListener('hashchange', finishOpening);
+  }
+
+  function drawOpening(now) {
+    var elapsed = Math.max(0, now - opening.start);
+    if (elapsed >= openingDuration) return finishOpening();
+    var vertical = H > W;
+    var unit = vertical ? Math.min(H / 408, W / 164) : Math.min(W / 408, H / 164);
+    ctx.save();
+    ctx.fillStyle = 'rgba(1, 28, 49, .58)';
+    ctx.globalAlpha = clamp(elapsed / 1300, 0, 1) * clamp((openingDuration - elapsed) / scatterTime, 0, 1);
+    ctx.fillRect(0, 0, W, H);
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(unit, unit);
+    opening.shoal.forEach(function (f) {
+      var incoming = clamp((f.arrive - elapsed) / (f.arrive - f.delay), 0, 1);
+      var outgoing = Math.max(0, (elapsed - f.leave) / scatterTime);
+      var alpha = clamp((elapsed - f.delay) / 850, 0, 1) * clamp((1 - outgoing) * 1.8, 0, 1);
+      if (!alpha) return;
+      var radius = incoming * incoming * (3 - 2 * incoming);
+      var q = outgoing * outgoing - radius;
+      var beat = elapsed * .004 + f.phase;
+      var x = f.x + (vertical ? 0 : f.glyph * 114);
+      var y = f.y + (vertical ? f.glyph * 114 : 0);
+      var length = f.size * (1 + Math.abs(q) * .56);
+      var frame = Math.floor(beat / TAU * frames) % frames;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x, y);
+      ctx.rotate(f.angle);
+      if (incoming > 0) {
+        // Spiral in around the target. Follow the path tangent so each nose
+        // turns with the curve and aligns with the stroke as the radius shrinks.
+        var turn = f.turn * radius * (2 - radius);
+        ctx.rotate(turn);
+        ctx.translate(-f.reach * radius, 0);
+        ctx.rotate(Math.atan(2 * f.turn * radius * (1 - radius)));
+      } else {
+        ctx.translate(f.reach * q, f.reach * f.bend * q * q);
+        ctx.rotate(Math.atan(2 * f.bend * q));
+      }
+      ctx.translate(0, Math.sin(beat) * .32);
+      ctx.rotate(Math.cos(beat) * .06);
+      ctx.drawImage(opening.sheet, frame * 128, f.row * 64, 128, 64,
+        -.64 * length, -.31 * length, 1.28 * length, .64 * length);
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  function tick(now) {
+    var dt = Math.min(.035, (now - (last || now)) / 1000 || .016);
+    last = now;
+    drawWater(ctx, now);
+    if (!reduced) fish.forEach(function (f) { f.update(dt, now); });
+    fish.slice().sort(function (a, b) { return a.depth - b.depth; }).forEach(function (f) { f.draw(ctx, now); });
+    drawFood(ctx, dt);
+    drawWaves(ctx, dt);
+    if (opening) drawOpening(now);
+    if (!reduced) raf = requestAnimationFrame(tick);
+  }
   function pointFromEvent(e) { var rect = canvas.getBoundingClientRect(); return { x: e.clientX - rect.left, y: e.clientY - rect.top }; }
   function isInteractiveTarget(target) { return !!(target && target.closest && target.closest('a,button,input,textarea,select,option,audio,dialog,[role="button"],[contenteditable="true"],label')); }
   function onMove(e) { var p = pointFromEvent(e); pointer.x = p.x; pointer.y = p.y; pointer.active = true; }
   function onLeave() { pointer.active = false; pointer.x = -9999; pointer.y = -9999; }
-  function onDown(e) { if (isInteractiveTarget(e.target)) return; var p = pointFromEvent(e); food.push({ x: p.x, y: p.y, life: 110 }); waves.push({ x: p.x, y: p.y, age: 0, strength: 1 }); }
+  function onDown(e) { if (opening) return finishOpening(); if (isInteractiveTarget(e.target)) return; var p = pointFromEvent(e); food.push({ x: p.x, y: p.y, life: 110 }); waves.push({ x: p.x, y: p.y, age: 0, strength: 1 }); }
   function setMode(next) { mode = next || 'home'; }
-  window.addEventListener('resize', resize); document.addEventListener('pointermove', onMove, { passive: true }); document.addEventListener('pointerleave', onLeave, { passive: true }); document.addEventListener('pointerdown', onDown, { passive: true }); resize(); tick(performance.now());
-  window.LyPondScene = { setMode: setMode, destroy: function () { cancelAnimationFrame(raf); document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerleave', onLeave); document.removeEventListener('pointerdown', onDown); } };
+  window.addEventListener('resize', resize); document.addEventListener('pointermove', onMove, { passive: true }); document.addEventListener('pointerleave', onLeave, { passive: true }); document.addEventListener('pointerdown', onDown, { passive: true });
+  resize();
+  startOpening();
+  tick(performance.now());
+  window.LyPondScene = { setMode: setMode, destroy: function () { finishOpening(); cancelAnimationFrame(raf); window.removeEventListener('resize', resize); document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerleave', onLeave); document.removeEventListener('pointerdown', onDown); } };
 })();
 
 

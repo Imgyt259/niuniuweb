@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="theme-color" content="#F5F5F7">
@@ -24,7 +24,7 @@
 </script>
 <link rel="stylesheet" href="assets/app.css?v=__V_CSS__">
 </head>
-<body>
+<body class="data-center">
 
 <header class="topbar">
   <div class="wrap topbar-in">
@@ -68,7 +68,7 @@
         <span class="kbtn-mob">搜人/弹幕</span>
         <kbd class="kbd kbd-btn" id="kbdTop">Ctrl K</kbd>
       </button>
-      <button type="button" class="live-tag live-btn" id="liveToggle" data-action="toggle-pause" aria-pressed="false" title="点击暂停或继续每 15 秒自动刷新"><i class="live-dot" aria-hidden="true"></i><span class="live-txt" id="liveTxt">实时采集</span></button>
+      <button type="button" class="live-tag live-btn" id="liveToggle" data-action="toggle-pause" aria-pressed="false" title="暂停或继续按统计周期自动刷新"><i class="live-dot" aria-hidden="true"></i><span class="live-txt" id="liveTxt">实时采集</span></button>
       <span class="clock mono" id="clock" title="最近刷新时间">--:--:--</span>
       <button type="button" class="icon-btn top-ref" data-action="refresh" title="立即刷新数据" aria-label="立即刷新数据">
         <svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>
@@ -82,7 +82,7 @@
 
 <main class="wrap main">
   <div class="dc-notice-bar" role="note" aria-label="合规与隐私说明">
-    <span class="dc-notice-txt">本站已启用默认隐私保护：未主动开启公开的水友不可被他人检索；绑定虎牙后可在 <a class="dc-notice-link" href="#/me">我的账本</a> 查看本人近 30 天记录并自主控制公开开关</span>
+    <span class="dc-notice-txt"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>本站已启用默认隐私保护：未主动开启公开的水友不可被他人检索；绑定虎牙后可在 <a class="dc-notice-link" href="#/me">我的账本</a> 查看本人近 30 天记录并自主控制公开开关</span>
     <a class="dc-notice-link" href="#/me">管理我的隐私<svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></a>
   </div>
   <div id="view"></div>

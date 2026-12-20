@@ -38,6 +38,27 @@ test('题目 ID 与规范化题干不重复', () => {
   }
 });
 
+test('题库只保留双人内容且规范化题干无重复', () => {
+  assert.deepEqual(bank.sections.map((s) => s.person).sort(), ['DANK1NG', 'Karsamzing苏弟'].sort());
+  const stems = new Set();
+  for (const section of bank.sections) for (const q of section.questions) {
+    const stem = q.question.normalize('NFKC').toLowerCase()
+      .replaceAll('看过相关名场面的人应该知道——', '')
+      .replaceAll('考考你：', '')
+      .replaceAll('粉丝向小测：', '')
+      .replaceAll('以下关于这位主播的梗/事件，问题是：', '')
+      .replace(/[\s，。！？、；：,.!?;:（）()【】\[\]“”"'‘’《》]/g, '');
+    assert.ok(!stems.has(stem), '重复题干: ' + q.id);
+    stems.add(stem);
+    assert.doesNotMatch(JSON.stringify(q), /鲤鱼炫/);
+  }
+});
+
+test('题库满足四档随机抽题数量', () => {
+  assert.ok(bank.total_questions >= 50);
+  assert.deepEqual([10, 20, 40, 50].map((n) => n <= bank.total_questions), [true, true, true, true]);
+});
+
 test('考试前端脚本语法有效', () => {
   const result = spawnSync(process.execPath, ['--check', fileURLToPath(new URL('../public/assets/exam.js', import.meta.url))], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || result.stdout);

@@ -11,10 +11,10 @@
 | 主播 | 专属目录 | 线上访问路径 | 当前视觉基调 |
 | :--- | :--- | :--- | :--- |
 | **了了** | [`stars/liaoliao/`](stars/liaoliao/) | `/star/liaoliao` | 法式胶片画报站 |
-| **鲤鱼炫** | [`stars/liyuxuan/`](stars/liyuxuan/) | `/star/liyuxuan` | 暖调日杂生活志（已由 [@LiLiangF](https://github.com/LiLiangF) 共建首页） |
-| **乔乔乔大王** | [`stars/qiaoqiao/`](stars/qiaoqiao/) | `/star/qiaoqiao` | 奶油猫咖漫画站 |
-| **花生米** | [`stars/huashengmi/`](stars/huashengmi/) | `/star/huashengmi` | 日系毛绒手账站 |
-| **小唯** | [`stars/xiaowei/`](stars/xiaowei/) | `/star/xiaowei` | 樱粉豆奶云朵馆 |
+| **鲤鱼炫** | [`stars/liyuxuan/`](stars/liyuxuan/) | `/star/liyuxuan` | 蓝色鱼塘主题与漂流瓶（已由 [su颜 (@LiLiangF)](https://github.com/LiLiangF)、[@Imgyt259](https://github.com/Imgyt259) 共建） |
+| **乔乔乔大王** | [`stars/qiaoqiao/`](stars/qiaoqiao/) | `/star/qiaoqiao` | 惜乔放映室 & 乔乔猫咖双主题（已由 [@anglan666](https://github.com/anglan666) 共建） |
+| **花生米** | [`stars/huashengmi/`](stars/huashengmi/) | `/star/huashengmi` | 花生米的练舞室（已由 [Lvvvv (@LvvvvHxH)](https://github.com/LvvvvHxH) 共建） |
+| **小唯** | [`stars/xiaowei/`](stars/xiaowei/) | `/star/xiaowei` | 双子舞台 & 唯唯豆奶小卡册（已由 [@Gaoyi2](https://github.com/Gaoyi2)、[@guoyuchen99-ship-it](https://github.com/guoyuchen99-ship-it) 共建） |
 | **邦邦** | [`stars/bangbang/`](stars/bangbang/) | `/star/bangbang` | 一日四景（已由 [@cloudy-ll](https://github.com/cloudy-ll)、[我生活费都在这了 (@cost-of-living21)](https://github.com/cost-of-living21) 共建） |
 | **凯文KING** | [`stars/kevin/`](stars/kevin/) | `/star/kevin` | 白蓝热血日漫站 |
 | **小爽** | [`stars/xiaoshuang/`](stars/xiaoshuang/) | `/star/xiaoshuang` | 晴空樱花日记 |
@@ -106,7 +106,8 @@ node dev-preview.mjs
 2. **安全与隐私**：
    - 不要引入来源不明的第三方外链 `<script>`；
    - 所有动态渲染的文本（昵称、留言、标题、弹幕）必须做 HTML 转义，防止 XSS；
-   - 不要提交任何个人密钥、服务器地址或侵权大体积视频文件（图片单张建议压缩在 `500KB` 以内）。
+   - 不要提交任何个人密钥、服务器地址或侵权大体积视频文件（图片优先使用 WebP/JPG，单张建议 `≤250KB`、上限 `500KB`）。
+   - **性能与带宽约定**：禁止在首屏启动时全量预载整个图库/卡册或通过 `fetch` 预拉取视频文件；非首屏图片请使用 `loading="lazy" decoding="async"`，视频使用原生 `<video>` 按需流式播放（HTTP Range）。
 3. **兼容性与体验**：
    - 保持桌面端（`1440px`）与手机端（`390px`）均无横向溢出；
    - 保留顶部返回牛牛宇宙首页（`/`）与实时数据档案（`/data#/room/<room_id>`）的清晰入口。

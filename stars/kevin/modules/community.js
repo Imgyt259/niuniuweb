@@ -1,0 +1,239 @@
+import { esc, get, save, toast, page, title, safeUrl, external, icon } from './ui.js'
+import { stickers, fanart, classifyPhoto } from './contributions.js'
+import { sourceField } from './sources.js'
+import { count, countLabel } from './interactions.js'
+import { rating, voteButtons } from './votes.js'
+
+const channels = { wishes:'直播许愿', jokes:'水友整活', wall:'暖一下帮主', submit:'素材投稿' }
+// Public wishes share the site's existing wall, moderation and likes.
+// Private wishes saved by the previous prototype are never sent automatically.
+const marker = '【直播许愿】'
+const isWish = n => typeof n.content === 'string' && n.content.startsWith(marker)
+const liked = new Set()
+export function reloadLikes() {
+  // Merge other tabs' votes without losing this tab's if storage is unavailable.
+  const ids = get('liked-notes')
+  if (Array.isArray(ids)) ids.filter(Number.isSafeInteger).forEach(id => liked.add(id))
+}
+reloadLikes()
+const pending = new Set()
+let order = 'new'
+
+function heart(n) {
+  const done = liked.has(n.id)
+  const total = count(n.likes)
+  const label = done ? '已点赞' : '点赞'
+  return `<button type="button" data-note="${n.id}" ${done || pending.has(n.id) ? 'disabled' : ''}
+    aria-label="${label}，${countLabel(total,' 人次')}" aria-pressed="${done}">${done ? '♥' : '♡'} ${countLabel(total)}</button>`
+}
+
+function author(n) {
+  const date = new Date(Number(n.created_at))
+  const time = Number.isFinite(+date) ? date.toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'}) : ''
+  return `<small>@${esc(n.nick)} ${n.member_verified ? '✓ 虎牙认证' : ''}　${esc(time)}</small>`
+}
+
+export function wishes(d) {
+  const feed = d.notes.filter(isWish).map(n => ({...n, votes:rating(d,'wish:'+n.id,n,{
+    id:n.id, liked:liked.has(n.id) || n.liked === true, busy:pending.has(n.id)
+  })}))
+  feed.sort((a,b) => (order === 'hot' && (b.votes.likes ?? -1) - (a.votes.likes ?? -1)) || b.created_at - a.created_at || b.id - a.id)
+  const sort = (key,name) => `<button data-order="${key}" aria-pressed="${order === key}">${name}</button>`
+  return `<div class="row chart-head"><h3>水友想看</h3><div>
+    ${sort('new','最新')}${sort('hot','赞最多')}
+    <button data-action="retry" aria-label="刷新许愿" title="刷新许愿">${icon('refresh')}</button>
+  </div></div>
+  ${d.notesStatus === 'error' ? '<p role="status">暂时没取到新留言，<button data-action="retry">再试一下</button></p>' : ''}
+  ${feed.length ? `<ol class="ranking">${feed.map((n,i) => `<li>
+    <b>${String(i+1).padStart(2,'0')}</b>
+    <div><p>${esc(n.content.slice(marker.length).trim())}</p>${author(n)}</div>${voteButtons(n.votes)}
+  </li>`).join('')}</ol>` : d.notesStatus === 'error' ? '' : `<p class="blank-wishes">${d.notesStatus === 'ready' ? '这页还没人许愿，你先来？' : '正在翻留言墙…'}</p>`}`
+}
+
+function letter(name, intro, form) {
+  return `<section class="wish-layout">
+    <div class="letter-intro"><h2>${name}</h2><p class="invitation">${intro}</p></div>
+    ${form}
+  </section>`
+}
+
+function pool(d) {
+  const intro = '支配⭕️集中！想看的点个赞，顶上去。'
+  return letter('直播许愿池', intro, `<form id="wishForm" class="panel">
+      <input name="nick" aria-label="昵称" required maxlength="24" placeholder="怎么称呼你？">
+      <textarea id="wish" name="content" aria-label="直播愿望" required minlength="2" maxlength="${240-marker.length}" placeholder="比如，让帮主再做一次排骨，这回谁先尝？"></textarea>
+      <div class="row"><small>水友都能看到你的愿望</small><button class="btn yellow">许个愿</button></div>
+    </form>`) + `<section id="wishes" aria-label="公开许愿榜">${wishes(d)}</section>`
+}
+
+export function sortWishes(key,d) {
+  order = key
+  document.querySelector('#wishes').innerHTML = wishes(d)
+  document.querySelector('[data-order="'+key+'"]')?.focus({preventScroll:true})
+}
+
+function readPicture(file) {
+  return new Promise((resolve,reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = reader.onabort = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  })
+}
+
+// Keep the public forms and their JSON field names. Snapshot the fields before
+// awaiting the upload, and only clear the submitted draft, never a newer one.
+export async function submitPost(form,sync) {
+  const button = form.querySelector('button[type=submit],button:not([type])')
+  if (button.disabled || form.hasAttribute('aria-busy')) return
+  const wish = form.id === 'wishForm'
+  const kind = form.dataset.smKind || 'wall'
+  const endpoint = kind === 'sticker' ? 'gallery' : kind
+  const fields = new FormData(form)
+  const file = fields.get('file')
+  fields.delete('file')
+  const body = {...Object.fromEntries(fields),star_slug:'kevin'}
+  if (endpoint === 'wall') {
+    body.nick = body.nick.trim()
+    body.content = body.content.trim()
+    if (!body.nick || body.content.length < 2) return toast('写上昵称和至少两个字的' + (wish ? '愿望吧' : '留言吧'))
+    if (wish) body.content = marker + body.content
+  }
+  if (file?.size > 8*1024*1024) return toast('图片超过 8MB 上限')
+  let edited = false
+  const markEdited = () => { edited = true }
+  form.addEventListener('input',markEdited)
+  form.setAttribute('aria-busy','true')
+  button.disabled = true
+  const label = button.textContent
+  button.textContent = '发布中…'
+  try {
+    if (file?.size) {
+      try { body[endpoint === 'clip' ? 'cover_data' : 'image_data'] = await readPicture(file) }
+      catch { return toast('图片读不出来，请换一张。') }
+    }
+    const r = await fetch('/api/cosmos/submit/'+endpoint, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(body), signal:AbortSignal.timeout?.(30000)
+    })
+    const result = await r.json()
+    if (!r.ok || !result.ok) return toast(result.error || '没有发出去，请稍后再试')
+    if (!edited) {
+      if (wish) form.elements.content.value = ''
+      else form.reset()
+    }
+    if (wish) order = 'new'
+    toast(wish && result.status === 'approved' ? '许愿已公开，去喊水友来点赞吧！' : result.message || '已提交')
+    sync()
+  } catch { toast('没收到发布结果，请先刷新确认') }
+  finally {
+    form.removeEventListener('input',markEdited)
+    form.removeAttribute('aria-busy')
+    button.disabled = form.hasAttribute('data-decoding')
+    button.textContent = label
+  }
+}
+
+export function notes(d) {
+  const feed = d.notes.filter(n=>!isWish(n))
+  if (!feed.length) {
+    if (d.notesStatus === 'error') return '<p>留言没加载出来，<button data-action="retry">再试一次</button></p>'
+    return '<p class="blank-wishes">' + (d.notesStatus === 'ready' ? '还没人贴纸条，第一张留给你。' : '正在翻留言墙…') + '</p>'
+  }
+  return feed.map(n => `<article class="panel note">
+    ${n.pinned ? '<b>置顶</b>' : ''}<p>${esc(n.content)}</p>
+    <div class="row">${author(n)}${heart(n)}</div></article>`).join('')
+}
+
+export async function like(button,d) {
+  const id = Number(button.dataset.note)
+  if (pending.has(id) || liked.has(id) || !d.notes.some(n=>n.id === id)) return
+  pending.add(id)
+  button.disabled = true
+  const down = button.closest('.votes')?.querySelector('[data-vote="down"]')
+  if (down) down.disabled = true
+  try {
+    const r = await fetch('/api/cosmos/wall/' + id + '/like', {method:'POST'})
+    const result = await r.json()
+    if (!r.ok || !result.ok || count(result.likes) == null) return toast(result.error || '没有点赞成功')
+    d.writeVersion++
+    const n = d.notes.find(n=>n.id === id)
+    if (n) n.likes = result.likes
+    reloadLikes()
+    liked.add(id)
+    save('liked-notes',[...liked].slice(-200))
+  } catch { toast('没有点赞成功，请稍后再试') }
+  finally {
+    pending.delete(id)
+    const list = document.querySelector('#wishes, #notes')
+    if (list) list.innerHTML = list.id === 'wishes' ? wishes(d) : notes(d)
+  }
+}
+
+function wall(d) {
+  const intro = `期待凯文给我们带来更多有料节目，大家可以去<a data-huya href="${esc(safeUrl(d.star.huya_url) || 'https://www.huya.com/30279668')}" ${external}>直播间</a>守护一下我们的扎啤，也可以在这里<a href="#/wall" data-write>留下对凯文想说的话</a>暖一暖凯文。`
+  return letter('暖一下帮主',intro,`<form class="panel" id="smWallForm">
+      <input name="nick" aria-label="昵称" required maxlength="24" placeholder="怎么称呼你？">
+      <textarea name="content" aria-label="留言" required maxlength="240" placeholder="留句话给凯文……"></textarea>
+      <button class="btn yellow">贴上留言墙</button>
+    </form>`) + title('水友留言','<button data-action="retry" aria-label="刷新留言">'+icon('refresh')+'</button>') +
+    `<div class="wish-list" id="notes">${notes(d)}</div>`
+}
+
+// Keep the shared form's field name and submission format, but offer Kevin's
+// own set of choices, including categories already in the curated collection.
+function memeCategory(form, terms, quote) {
+  const input = form.elements.category
+  const select = document.createElement('select')
+  select.className = 'sm-sel'
+  select.name = input.name
+  select.id = 'memeCategory'
+  input.previousElementSibling.htmlFor = select.id
+  const categories = new Set(['弹幕黑话','帮主语录','经典名场面','游戏梗','牛牛联动','水友整活',
+    ...terms.map(m => m.category).filter(Boolean),'其他'])
+  const initial = quote ? '帮主语录' : '弹幕黑话'
+  for (const name of categories) {
+    select.add(new Option(name, name, name === initial, name === initial))
+  }
+  input.replaceWith(select)
+  const { term, meaning } = form.elements
+  const termHint = term.placeholder
+  const meaningHint = meaning.placeholder
+  function updateHints() {
+    const isQuote = select.value === '帮主语录'
+    term.placeholder = isQuote ? '帮主原话' : termHint
+    meaning.placeholder = isQuote ? '切片时间点和上下文' : meaningHint
+  }
+  select.addEventListener('change',updateHints)
+  form.addEventListener('reset',() => queueMicrotask(updateHints))
+  updateHints()
+}
+
+export function prepareSubmission(params,d) {
+  document.querySelector('[data-write]')?.addEventListener('click',e => {
+    e.preventDefault()
+    document.querySelector('#smWallForm textarea').focus()
+  })
+  const upload = document.querySelector('#smSubmitForm:is([data-sm-kind="gallery"],[data-sm-kind="sticker"])')
+  if (upload) classifyPhoto(upload)
+  const form = document.querySelector('#smSubmitForm[data-sm-kind="meme"]')
+  if (!form) return
+  memeCategory(form,d.terms,params.get('topic') === 'quote')
+  return sourceField(form,params.get('clip'),d)
+}
+
+export function community(d, ui, channel) {
+  const tabs = Object.entries(channels).map(([key,name]) =>
+    `<a href="#/community?tab=${key}" ${channel === key ? 'aria-current="page"' : ''}>${name}</a>`).join('')
+  let body
+  if (channel === 'wall') body = wall(d)
+  else if (channel === 'submit') body = `<div class="channel-copy">
+    <p class="invitation">造梗靠大家，好活共分享。</p>
+    <div class="links"><a href="#/submit?kind=meme&topic=quote">+ 补语录</a><a href="#/memes">逛梗墙 →</a></div></div>` +
+    window.NiuniuStarModules.renderSubmitPage(d,ui)
+  else if (channel === 'jokes') body = `<p class="invitation">帮主负责出镜，俺们负责搬运。</p>
+    <div class="portals"><a href="#/fun">做张梗图 →</a><a href="#/memes">逛梗墙 →</a><a href="#/gallery">水友二创 →</a></div>
+    <div id="stickers">${stickers(d)}</div><div id="fanart">${fanart(d)}</div>`
+  else body = pool(d)
+  return page('扎啤帮集中！！！', `<div class="tabs">${tabs}</div>${body}`)
+}

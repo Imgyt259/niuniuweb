@@ -1,14 +1,111 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>牛币运营后台 · 牛牛宇宙</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="/assets/logo.png"><title>牛币运营后台 · 牛牛宇宙</title>
 <style>
-:root{color-scheme:light;--ink:#253246;--muted:#858b91;--line:#e9e5dd;--gold:#b58a4b}*{box-sizing:border-box}body{margin:0;background:#f5f3ee;color:var(--ink);font-family:Inter,"Microsoft YaHei",sans-serif}.top{padding:18px max(20px,calc((100% - 1100px)/2));background:#fff;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.top a{color:#9a743c;text-decoration:none}.wrap{max-width:1100px;margin:28px auto;padding:0 20px}.eyebrow{font-size:10px;letter-spacing:.18em;color:var(--gold)}h1{font-size:30px;margin:8px 0}p{color:var(--muted);font-size:13px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0}.card{background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px}.card small{color:var(--muted)}.card strong{display:block;font-size:25px;margin-top:9px}.columns{display:grid;grid-template-columns:1fr 1.3fr;gap:16px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px}.panel h2{font-size:17px;margin:0 0 16px}.field{display:grid;gap:6px;margin:12px 0}.field label{font-size:12px;color:#6f7479}.field input{width:100%;border:1px solid var(--line);border-radius:9px;padding:11px;font:inherit}.btn{border:0;border-radius:9px;background:#29384c;color:white;padding:12px 16px;font-weight:700;cursor:pointer}.btn:disabled{opacity:.5}.notice{font-size:12px;min-height:18px;margin-top:10px}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #f0eee9}th{color:#8a8d8d;font-weight:600}.positive{color:#31845a}.negative{color:#b96b52}.empty{padding:25px;text-align:center;color:#999;font-size:12px}.warning{background:#faf5e9;border-radius:10px;padding:11px;color:#8c713f;font-size:11px;line-height:1.7}
-@media(max-width:760px){.grid{grid-template-columns:repeat(2,1fr)}.columns{grid-template-columns:1fr}.top{padding:16px 18px}.wrap{margin:20px auto;padding:0 14px}h1{font-size:25px}}
-.coin-admin-credit{text-align:center;margin:4px auto 26px;padding:0 16px;color:#a3a39e;font-size:11px;letter-spacing:.06em}.coin-admin-credit strong{color:#98713c;font-weight:700}
+:root {
+  color-scheme:light; --ink:#1d1d1f; --muted:#64646c; --line:#e5e5ea;
+  --bg:#f5f5f7; --accent:#b94708; --focus:#ed6816; --tint:#fff1e6;
+  --pad:clamp(16px, 3vw, 24px);
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; background:var(--bg); color:var(--ink); overflow-wrap:anywhere;
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+:focus-visible { outline:3px solid var(--focus); outline-offset:3px; }
+.top {
+  display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;
+  padding:14px max(var(--pad), (100% - 1152px) / 2); background:white; border-bottom:1px solid var(--line);
+}
+.top b { display:flex; align-items:center; gap:10px; font-size:16px; font-weight:600; }
+.top img { width:32px; height:32px; border-radius:9px; }
+.top a { color:var(--accent); text-decoration:none; font-size:14px; padding-block:6px; }
+.top a:hover { text-decoration:underline; }
+.wrap { width:min(1152px, 100% - 2 * var(--pad)); margin:32px auto; }
+h1 { font-size:clamp(28px, 4vw, 34px); margin:0; font-weight:650; }
+p { color:var(--muted); font-size:14px; margin:4px 0 0; }
+.grid {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px;
+  margin:24px 0 16px; border-radius:20px; background:white; padding:var(--pad);
+}
+.card small { color:var(--muted); font-size:14px; }
+.card strong { display:block; font-size:clamp(21px, 2vw, 30px); margin-top:6px; font-weight:600; }
+#totalBalance { color:var(--accent); }
+.columns { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:0 16px; align-items:start; }
+.panel { min-width:0; background:white; border-radius:20px; padding:var(--pad); margin-bottom:16px; }
+.panel h2 { font-size:20px; margin:0 0 16px; font-weight:600; }
+.field { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; margin-bottom:16px; font-size:14px; }
+.field input {
+  min-width:0; width:100%; border:1px solid #d3d3d9; border-radius:10px;
+  padding:10px 12px; color:inherit; font:inherit; font-size:16px;
+}
+button { border:0; border-radius:10px; font:inherit; cursor:pointer; }
+.btn { flex:none; background:var(--accent); color:white; padding:10px 16px; min-height:44px; font-size:14px; font-weight:600; }
+.btn:hover { background:#9e3c06; }
+#searchMemberBtn { color:var(--accent); background:var(--tint); }
+#searchMemberBtn:hover { background:#ffe1cc; }
+.btn:disabled { opacity:.6; cursor:default; }
+[data-member-choice] { display:block; width:100%; padding:12px; text-align:left; margin-top:6px; color:var(--ink); background:var(--bg); }
+[data-member-choice]:hover { background:var(--tint); }
+.notice { font-size:14px; color:var(--muted); }
+.notice:empty { display:none; }
+#notice, .warning { margin-top:12px; }
+.warning, #overviewNotice:not(:empty) { padding:12px; border-radius:12px; background:var(--tint); color:#873706; font-size:14px; line-height:1.7; }
+#overviewNotice { margin-top:16px; }
+.table-wrap { overflow-x:auto; padding-bottom:8px; }
+table { border-collapse:collapse; width:100%; font-size:14px; white-space:nowrap; }
+th, td { text-align:left; padding:14px 10px; border-bottom:1px solid var(--line); }
+th { color:var(--muted); font-size:13px; font-weight:500; }
+@media(min-width:641px) {
+  .top-list :is(th,td):nth-child(n+3), .recent :is(th,td):nth-child(n+5) { text-align:right; }
+}
+.positive { color:#08734a; }
+.negative { color:#b52232; }
+.empty { padding:32px 0; text-align:center; color:var(--muted); white-space:normal; }
+.coin-admin-credit { text-align:center; margin:0 auto max(24px, env(safe-area-inset-bottom)); padding-inline:16px; color:var(--muted); font-size:13px; }
+.coin-admin-credit strong { color:var(--ink); font-weight:600; }
+@media(max-width:900px) {
+  .columns { grid-template-columns:minmax(0,1fr); }
+  .grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+/* 手机按每笔交易阅读，保留表头供读屏工具关联。 */
+@media(max-width:640px) {
+  .table-wrap table, .table-wrap tbody { display:block; white-space:normal; }
+  .table-wrap thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .table-wrap tr { display:grid; gap:8px 12px; padding-block:14px; border-top:1px solid var(--line); }
+  .top-list tr { grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .recent tr { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .table-wrap table tr td { text-align:left; padding:0; border:0; }
+  .table-wrap table tr td.empty { text-align:center; }
+  .table-wrap tr .empty { grid-column:1/-1; }
+  .table-wrap tr td::before { display:block; font-size:12px; color:var(--muted); }
+  .top-list td:nth-child(n+3) { grid-column:span 2; }
+  .top-list td:nth-child(2) { grid-column:2/-1; font-weight:600; }
+  .top-list td:nth-child(3)::before { content:"当前余额"; }
+  .top-list td:nth-child(4)::before { content:"累计获得"; }
+  .top-list td:nth-child(5)::before { content:"累计使用"; }
+  .recent td:first-child { grid-column:1/-1; color:var(--muted); font-size:13px; }
+  .recent td:nth-child(2) { grid-column:1/-1; font-weight:600; }
+  .recent td:nth-child(3)::before { content:"类型"; }
+  .recent td:nth-child(4)::before { content:"说明"; }
+  .recent td:nth-child(5)::before { content:"变动"; }
+  .recent td:nth-child(6)::before { content:"变动后余额"; }
+}
+@media(max-width:480px) {
+  .top b { font-size:15px; }
+  .top a { font-size:13px; }
+  .wrap { margin:20px auto; }
+  .panel h2 { font-size:18px; }
+  .grid { margin-top:16px; }
+  .card small { font-size:13px; }
+  #adjustBtn { width:100%; }
+}
 </style></head><body>
-<header class="top"><b>🐂 牛牛宇宙 · 牛币运营</b><a href="/admin">返回总管理后台 ↗</a></header>
+<header class="top"><b><img src="/assets/logo.png" alt="">牛牛宇宙 · 牛币运营</b><a href="/admin">返回总管理后台 ↗</a></header>
 <main class="wrap"><span class="eyebrow">NIUNIU COSMOS · COIN CONTROL</span><h1>牛币运营中心</h1><p>查看全站积分概况、会员余额与近期流水；仅总站长账号可访问。</p>
+<div id="overviewNotice" role="status"></div>
 <section class="grid"><article class="card"><small>有钱包会员</small><strong id="walletCount">—</strong></article><article class="card"><small>全站流通余额</small><strong id="totalBalance">—</strong></article><article class="card"><small>累计发放牛币</small><strong id="totalEarned">—</strong></article><article class="card"><small>累计消耗牛币</small><strong id="totalSpent">—</strong></article></section>
 <div class="columns"><section class="panel"><h2>人工调整牛币</h2><div class="field"><label for="memberSearch">先搜索会员（用户名 / 昵称 / 虎牙 UID）</label><div style="display:flex;gap:7px"><input id="memberSearch" placeholder="输入关键词"><button type="button" class="btn" id="searchMemberBtn">搜索</button></div><div id="memberSearchResults" class="notice" aria-live="polite"></div></div><div class="field"><label for="memberId">会员 ID</label><input id="memberId" type="number" min="1" step="1" placeholder="填写会员数字 ID"></div><div class="field"><label for="delta">调整数量（正数发放，负数扣除）</label><input id="delta" type="number" min="-100000" max="100000" step="1" placeholder="例如 100 或 -20"></div><div class="field"><label for="reason">调整原因（必填）</label><input id="reason" maxlength="80" placeholder="例如：官方活动奖励"></div><button class="btn" id="adjustBtn">确认记账</button><div class="notice" id="notice" role="status"></div><div class="warning">每次调整最多 100,000 牛币；扣除不得超过余额。每次提交带唯一请求号，重复请求不会重复记账。请谨慎操作，所有调整均写入流水和管理员审计记录。</div></section>
-<section class="panel"><h2>牛币余额排行榜 · 管理视图</h2><div class="table-wrap"><table><thead><tr><th>排名</th><th>会员</th><th>当前余额</th><th>累计获得</th><th>累计使用</th></tr></thead><tbody id="topRows"><tr><td colspan="5" class="empty">加载中…</td></tr></tbody></table></div></section></div>
-<section class="panel"><h2>最近 20 笔全站牛币流水</h2><div class="table-wrap"><table><thead><tr><th>时间</th><th>会员</th><th>类型</th><th>说明</th><th>变动</th><th>变动后余额</th></tr></thead><tbody id="recentRows"><tr><td colspan="6" class="empty">加载中…</td></tr></tbody></table></div></section>
+<section class="panel"><h2>牛币余额排行榜 · 管理视图</h2><div class="table-wrap top-list" role="region" aria-label="牛币余额排行榜" tabindex="0"><table><thead><tr><th>排名</th><th>会员</th><th>当前余额</th><th>累计获得</th><th>累计使用</th></tr></thead><tbody id="topRows"><tr><td colspan="5" class="empty">加载中…</td></tr></tbody></table></div></section></div>
+<section class="panel"><h2>最近 20 笔全站牛币流水</h2><div class="table-wrap recent" role="region" aria-label="最近 20 笔全站牛币流水" tabindex="0"><table><thead><tr><th>时间</th><th>会员</th><th>类型</th><th>说明</th><th>变动</th><th>变动后余额</th></tr></thead><tbody id="recentRows"><tr><td colspan="6" class="empty">加载中…</td></tr></tbody></table></div></section>
 </main><footer class="coin-admin-credit">本板块设计与开发：<strong>整个长沙我是老大</strong></footer><script src="/assets/admin-coins.js?v=__V_ADMIN_COINS_JS__"></script></body></html>

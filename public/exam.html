@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f5f2eb"><title>牛牛宇宙居民认证考试 · 牛牛宇宙</title>
+<meta name="theme-color" content="#f5f5f7"><title>牛牛宇宙居民认证考试 · 牛牛宇宙</title>
 <meta name="description" content="参加牛牛宇宙居民认证考试，挑战四档居民认证，赢取牛币。">
 <link rel="icon" href="/assets/logo.png?v=__V_LOGO__">
 <link rel="stylesheet" href="/assets/cosmos.css?v=__V_COSMOS_CSS__">
@@ -11,19 +11,18 @@
 <body class="exam-page">
 <header class="exam-topbar">
  <a class="exam-brand" href="/"><img src="/assets/logo.png?v=__V_LOGO__" alt=""><span>牛牛宇宙</span><i>/</i><b>居民认证考试中心</b></a>
- <nav><a href="/">星图首页</a><a href="/wallet">牛币中心</a><a class="active" href="/exam">居民认证考试</a></nav>
+ <nav aria-label="站点导航"><a href="/">星图首页</a><a href="/wallet">牛币中心</a><a class="active" aria-current="page" href="/exam">居民认证考试</a></nav>
  <div id="memberNavSlot" class="tb-member-slot"></div>
 </header>
 <main class="exam-shell">
  <section class="exam-hero">
-  <div class="exam-hero-orbit"></div><div class="exam-hero-copy">
-   <span class="exam-kicker">NIUNIU COSMOS · FAN CERTIFICATION</span>
-   <h1>牛牛宇宙居民认证考试</h1><p>看过不算懂，答对才算数。来证明你是真正的牛牛宇宙居民。</p>
-   <div class="exam-hero-meta"><span>✦ 375 道去重题目</span><span>✦ 四档认证等级</span><span>✦ 通过考试赢取牛币</span></div>
-  </div><div class="exam-seal" aria-hidden="true"><span>牛</span><small>FAN<br>LEVEL</small></div>
+  <div class="exam-hero-copy">
+   <h1>牛牛宇宙<wbr>居民认证考试</h1><p>看过不算懂，答对才算数。来证明你是真正的牛牛宇宙居民。</p>
+   <div class="exam-hero-meta"><span>94 道精选梗文化题目</span><span>四档认证等级</span><span>答题看梗，不考比分</span></div>
+  </div>
  </section>
 
- <section class="exam-auth-gate" id="examAuthGate" hidden><div class="gate-emblem">牛</div><h2>登录后开启认证之旅</h2><p>考试记录、认证证书和牛币奖励都会绑定你的水友账号。</p><button class="exam-primary" id="examLoginBtn">登录 / 注册水友账号</button></section>
+ <section class="exam-auth-gate" id="examAuthGate" hidden><div class="gate-emblem" aria-hidden="true">牛</div><h2>登录后开启认证之旅</h2><p>考试记录、认证证书和牛币奖励都会绑定你的水友账号。</p><button class="exam-primary" id="examLoginBtn">登录 / 注册水友账号</button></section>
 
  <div id="examMain" hidden>
   <section class="exam-account-strip">
@@ -33,40 +32,55 @@
   </section>
 
   <section id="examLobby">
-   <div class="section-heading"><div><span class="exam-kicker dark">CHOOSE YOUR CERTIFICATION</span><h2>选择你的认证等级</h2><p>每场考试随机抽题，同一场不会重复。正确率达到 80% 即可通过。</p></div><span class="question-pool">题库共 375 题</span></div>
+   <div class="section-heading"><div><span class="exam-kicker">CHOOSE YOUR CERTIFICATION</span><h2>选择你的认证等级</h2><p>围绕 DANK1NG 与 Karsamzing苏弟的出圈切片、名场面和互动梗。每场随机抽题，正确率达到 80% 即可通过；四级考试必须逐级解锁。</p></div><span class="question-pool">题库共 94 题</span></div>
    <div class="exam-level-grid">
-    <article class="level-card level-calf"><div class="level-top"><span class="level-number">01 / BEGINNER</span><span class="level-stamp">入门</span></div><div class="level-icon">犊</div><h3>初级牛犊认证</h3><p>成为牛牛宇宙的正式居民</p><div class="level-spec"><span>10 道题</span><span>通过奖励 <b>10 牛币</b></span></div><div class="level-cert">认证证件 · 牛牛宇宙居住证</div><button class="level-start" data-level="calf">开始考试 <span>→</span></button></article>
-    <article class="level-card level-satellite"><div class="level-top"><span class="level-number">02 / SATELLITE</span><span class="level-stamp">进阶</span></div><div class="level-icon">卫</div><h3>卫星通行证</h3><p>你已经开始熟悉这里的轨道</p><div class="level-spec"><span>20 道题</span><span>通过奖励 <b>20 牛币</b></span></div><div class="level-cert">认证证件 · 卫星通行证</div><button class="level-start" data-level="satellite">开始考试 <span>→</span></button></article>
-    <article class="level-card level-planet"><div class="level-top"><span class="level-number">03 / PLANET</span><span class="level-stamp">高阶</span></div><div class="level-icon">行</div><h3>行星通行证</h3><p>名场面记忆已经形成自己的引力</p><div class="level-spec"><span>40 道题</span><span>通过奖励 <b>40 牛币</b></span></div><div class="level-cert">认证证件 · 行星通行证</div><button class="level-start" data-level="planet">开始考试 <span>→</span></button></article>
-    <article class="level-card level-star"><div class="level-top"><span class="level-number">04 / STELLAR</span><span class="level-stamp">大师</span></div><div class="level-icon">星</div><h3>恒星通行证</h3><p>牛牛宇宙的终极考古挑战</p><div class="level-spec"><span>50 道题</span><span>通过奖励 <b>50 牛币</b></span></div><div class="level-cert">认证证件 · 恒星通行证</div><button class="level-start" data-level="star">开始考试 <span>→</span></button></article>
+    <article class="level-card level-calf"><div class="level-top"><span class="level-number">01 / BEGINNER</span><span class="level-stamp">入门</span></div><div class="level-icon" aria-hidden="true">犊</div><h3>初级牛犊认证</h3><p>成为牛牛宇宙的正式居民</p><div class="level-spec"><span>10 道题</span><span>通过奖励 <b>10 牛币</b></span></div><div class="level-cert">认证证件 · 牛牛宇宙居住证</div><button class="level-start" data-level="calf">开始考试 <span>→</span></button></article>
+    <article class="level-card level-satellite"><div class="level-top"><span class="level-number">02 / SATELLITE</span><span class="level-stamp">进阶</span></div><div class="level-icon" aria-hidden="true">卫</div><h3>卫星通行证</h3><p>你已经开始熟悉这里的轨道</p><div class="level-spec"><span>20 道题</span><span>通过奖励 <b>20 牛币</b></span></div><div class="level-cert">认证证件 · 卫星通行证</div><button class="level-start" data-level="satellite">开始考试 <span>→</span></button></article>
+    <article class="level-card level-planet"><div class="level-top"><span class="level-number">03 / PLANET</span><span class="level-stamp">高阶</span></div><div class="level-icon" aria-hidden="true">行</div><h3>行星通行证</h3><p>名场面记忆已经形成自己的引力</p><div class="level-spec"><span>40 道题</span><span>通过奖励 <b>40 牛币</b></span></div><div class="level-cert">认证证件 · 行星通行证</div><button class="level-start" data-level="planet">开始考试 <span>→</span></button></article>
+    <article class="level-card level-star"><div class="level-top"><span class="level-number">04 / STELLAR</span><span class="level-stamp">大师</span></div><div class="level-icon" aria-hidden="true">星</div><h3>恒星通行证</h3><p>牛牛宇宙的终极考古挑战</p><div class="level-spec"><span>50 道题</span><span>通过奖励 <b>50 牛币</b></span></div><div class="level-cert">认证证件 · 恒星通行证</div><button class="level-start" data-level="star">开始考试 <span>→</span></button></article>
    </div>
    <div class="exam-rules"><div class="rules-title">认证规则</div><div class="rules-grid"><span><b>80%–99%</b> 首次通关发基础牛币（重考不重复发）</span><span><b>100%</b> 首次满分可拿 1.5 倍（已领首通补差额）</span><span><b>低于 80%</b> 不发放牛币与证件</span><span><b>答题记录</b> 自动保存，刷新页面可继续</span></div></div>
-   <section class="exam-history-panel"><div class="history-head"><div><span class="exam-kicker dark">YOUR JOURNEY</span><h2>我的认证档案</h2></div><span id="historyCount">0 场考试</span></div><div id="examHistory" class="history-list"><div class="history-empty">完成第一场考试后，你的认证档案会显示在这里。</div></div></section>
+   <section class="exam-history-panel"><div class="history-head"><div><span class="exam-kicker">YOUR JOURNEY</span><h2>我的认证档案</h2></div><span id="historyCount">0 场考试</span></div><div id="examHistory" class="history-list"><div class="history-empty">完成第一场考试后，你的认证档案会显示在这里。</div></div></section>
   </section>
 
   <section id="examPlay" hidden>
    <div class="play-toolbar"><button class="text-back" id="backLobby">← 返回考试大厅</button><span id="playLevelLabel">认证考试</span><span class="play-time-note">本场答题有效期 4 小时</span></div>
-   <div class="play-progress"><div><span id="progressText">第 1 / 10 题</span><b id="progressPercent">0%</b></div><div class="progress-track"><i id="progressBar"></i></div></div>
+   <div class="play-progress"><div><span id="progressText" aria-live="polite">第 1 / 10 题</span><b id="progressPercent">0%</b></div><div class="progress-track"><i id="progressBar"></i></div></div>
    <article class="question-card">
     <div class="question-meta"><span id="questionPerson">DANK1NG</span><span id="questionIndex">QUESTION 01</span></div>
     <h2 id="questionText">题目加载中…</h2>
-    <div id="questionOptions" class="question-options"></div>
-    <div class="question-footer"><button class="exam-secondary" id="prevQuestion">上一题</button><span id="answeredCount">已答 0 题</span><button class="exam-primary" id="nextQuestion">下一题 →</button><button class="exam-submit" id="submitExam" hidden>提交试卷</button></div>
+    <div id="questionOptions" role="group" aria-labelledby="questionText" class="question-options"></div>
+    <div class="question-footer"><button class="exam-secondary" id="prevQuestion">上一题</button><span id="answeredCount" aria-live="polite">已答 0 题</span><button class="exam-primary" id="nextQuestion">下一题 →</button><button class="exam-submit" id="submitExam" hidden>提交试卷</button></div>
    </article>
+   <div id="questionNavigator" class="question-navigator" aria-label="答题卡"></div>
    <p class="play-tip">提示：选项会即时保存；你可以返回修改答案。交卷后将显示正确答案与逐题复盘。</p>
   </section>
 
   <section id="examResult" hidden>
-   <article class="result-hero" id="resultHero"><span class="result-kicker">CERTIFICATION RESULT</span><div class="result-medal" id="resultMedal">牛</div><div class="result-score" id="resultScore">80<span>%</span></div><h2 id="resultFeedback">你真会啊</h2><p id="resultSub">本次认证考试成绩</p><div class="result-tags"><span id="resultPersonality">切片考古员</span><span id="resultCertificate">牛牛宇宙居住证</span></div></article>
-   <div class="result-stats"><article><span>答对</span><strong id="resultCorrect">0</strong></article><article><span>答错</span><strong id="resultWrong">0</strong></article><article><span>本场获得牛币</span><strong id="resultReward">0</strong></article></div>
-   <section class="exam-panel"><div class="panel-title"><div><span class="exam-kicker dark">FAN PROFILE</span><h2>本场粉丝人格分析</h2></div></div><p id="personalityCopy" class="personality-copy"></p><div id="personStats" class="person-stats"></div></section>
-   <section class="exam-panel review-panel"><div class="panel-title"><div><span class="exam-kicker dark">ANSWER REVIEW</span><h2>逐题复盘</h2></div><span id="reviewCount">0 题</span></div><div id="reviewList" class="review-list"></div></section>
+   <article class="result-hero" id="resultHero"><div class="result-score" id="resultScore">80<span>%</span></div><div class="result-summary"><span class="result-kicker">CERTIFICATION RESULT</span><div class="result-medal" id="resultMedal">牛</div><h2 id="resultFeedback">你真会啊</h2><p id="resultSub">本次认证考试成绩</p><div class="result-tags"><span id="resultPersonality">等待生成画像</span><span id="resultCertificate">牛牛宇宙居住证</span></div></div></article>
+   <div class="result-stats"><article><span>答对 / 总题数</span><strong id="resultCorrect">0</strong></article><article><span>答错</span><strong id="resultWrong">0</strong></article><article><span>本场获得牛币</span><strong id="resultReward">0</strong></article></div>
+   <section class="exam-panel"><div class="panel-title"><div><span class="exam-kicker">FAN PROFILE</span><h2>本场粉丝人格分析</h2></div></div><p id="personalityCopy" class="personality-copy"></p><p id="personalityBasis" class="persona-basis"></p><div id="personStats" class="person-stats"></div><div id="topicStats" class="topic-stats"></div><div class="persona-card-actions"><button type="button" class="exam-secondary" id="copyPersona">复制我的粉丝画像</button></div></section>
+   <section class="exam-panel review-panel"><div class="panel-title"><div><span class="exam-kicker">ANSWER REVIEW</span><h2>逐题复盘</h2></div><span id="reviewCount">0 题</span></div><div id="reviewList" class="review-list"></div></section>
    <div class="result-actions"><button class="exam-primary" id="resultBack">返回考试大厅</button><a class="exam-secondary" href="/wallet">查看牛币账本</a></div>
+  </section>
+ </div>
+ <div id="personalityModal" class="personality-modal" hidden role="dialog" aria-modal="true" aria-labelledby="personalityModalTitle">
+  <div class="personality-modal-backdrop" data-close-personality></div>
+  <section class="personality-modal-card">
+   <button class="personality-modal-close" type="button" aria-label="关闭画像" data-close-personality>×</button>
+   <span class="exam-kicker dark">NIUNIU COSMOS · FAN PERSONA</span>
+   <div class="persona-orbit" aria-hidden="true">牛</div>
+   <p class="persona-eyebrow">本场专属粉丝画像</p>
+   <h2 id="personalityModalTitle">蛋苏双核考古学家</h2>
+   <p id="personalityModalCopy"></p>
+   <p id="personalityModalBasis" class="persona-basis"></p>
+   <div class="persona-score" id="personalityModalScore"></div>
+   <button type="button" class="exam-primary" data-close-personality>收下这张画像</button>
   </section>
  </div>
  <div id="examToast" class="exam-toast" role="status" aria-live="polite"></div>
 </main>
-<footer class="exam-footer"><span>牛牛宇宙 · NIUNIU COSMOS</span><span>题库 500 题整理稿去重后 375 题 · 资料待逐题核验</span><a href="/">返回星图首页 ↗</a></footer>
+<footer class="exam-footer"><span>牛牛宇宙 · NIUNIU COSMOS</span><span>DANK1NG × Karsamzing苏弟 梗文化娱乐题库 · 本站仅供粉丝娱乐</span><a href="/">返回星图首页 ↗</a></footer>
 <script defer src="/assets/member-ui.js?v=__V_MEMBER_UI_JS__"></script>
 <script defer src="/assets/exam.js?v=__V_EXAM_JS__"></script>
 </body></html>

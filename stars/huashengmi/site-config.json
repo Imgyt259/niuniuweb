@@ -38,6 +38,25 @@
   "bgm": {
     "defaultVolume": 0.05,
     "autoPlay": false,
+    "welcomeAudio": "/stars/huashengmi/assets/voice/huashengmi-call.mp3",
+    "welcomeTitle": "\\花生米/ 入站欢迎原声",
+    "welcomeVolume": 0.15,
+    "welcomeAutoPlay": true,
+    "welcomeRepeat": 1,
+    "biliTracks": [
+      {
+        "id": "bili-200-percent",
+        "title": "200%",
+        "artist": "花生米 亲唱 · B站直达 P1",
+        "url": "https://www.bilibili.com/video/BV1iUUHzfEu4/?p=1"
+      },
+      {
+        "id": "bili-best-part",
+        "title": "Best Part",
+        "artist": "花生米 亲唱 · B站直达 P2",
+        "url": "https://www.bilibili.com/video/BV1iUUHzfEu4/?p=2"
+      }
+    ],
     "tracks": []
   },
   "petDances": [

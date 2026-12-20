@@ -59,6 +59,7 @@
     stage.classList.toggle('is-paused', motionPaused);
     motionIcon.textContent = motionPaused ? '▶' : '⏸';
     motionLabel.textContent = motionPaused ? '恢复动效' : '暂停动效';
+    if (motionToggle) motionToggle.setAttribute('aria-label', motionLabel.textContent);
   }
   if (motionToggle) {
     motionToggle.addEventListener('click', function () { motionPaused = !motionPaused; syncMotionUi(); });
@@ -230,8 +231,7 @@
     var popW = starPopover.offsetWidth || 296, popH = starPopover.offsetHeight || 200;
     var left, top;
     if (isMobView()) {
-      left = Math.max(6, (ow - popW) * 0.5);
-      top = Math.max(10, Math.min(oh - popH - 10, (oh - popH) * 0.5));
+      starPopover.style.transform = '';
       var cBtn = document.getElementById('scMobClose');
       if (cBtn) cBtn.onclick = function (e) { e.preventDefault(); e.stopPropagation(); hidePopoverNow(); };
     } else {
@@ -239,8 +239,8 @@
       top = item.py - popH * 0.45;
       left = Math.max(8, Math.min(ow - popW - 8, left));
       top = Math.max(8, Math.min(oh - popH - 8, top));
+      starPopover.style.transform = 'translate3d(' + Math.round(left) + 'px,' + Math.round(top) + 'px,0)';
     }
-    starPopover.style.transform = 'translate3d(' + Math.round(left) + 'px,' + Math.round(top) + 'px,0)';
   }
 
   function hidePopoverNow() {
@@ -352,14 +352,14 @@
       var bTitle = bl.map(function (b) { return '@' + b.name + (b.note ? ('：' + b.note) : ''); }).join(' / ') + ' · 点击查看贡献榜';
       cpills.push('<a class="tw-cpill is-builder" href="#builders" title="' + esc(bTitle) + '">' + esc(bText) + '</a>');
     }
-    if (cnt.clips) cpills.push('<span class="tw-cpill">切片 ' + cnt.clips + '</span>');
-    if (cnt.gallery) cpills.push('<span class="tw-cpill">写真 ' + cnt.gallery + '</span>');
-    if (cnt.notes) cpills.push('<span class="tw-cpill">留言 ' + cnt.notes + '</span>');
-    if (cnt.memes) cpills.push('<span class="tw-cpill">黑话 ' + cnt.memes + '</span>');
+    if (cnt.clips) cpills.push('<span class="tw-cpill">切片 ' + esc(cnt.clips) + '</span>');
+    if (cnt.gallery) cpills.push('<span class="tw-cpill">写真 ' + esc(cnt.gallery) + '</span>');
+    if (cnt.notes) cpills.push('<span class="tw-cpill">留言 ' + esc(cnt.notes) + '</span>');
+    if (cnt.memes) cpills.push('<span class="tw-cpill">黑话 ' + esc(cnt.memes) + '</span>');
     if (!cpills.length) cpills.push('<span class="tw-cpill">独立主页 · 持续更新</span>');
 
-    return '<article class="twin-shell ' + szCls + '" style="--tw-col:' + col + '">' +
-      '<div class="twin-core" style="--tw-col:' + col + '">' +
+    return '<article class="twin-shell ' + szCls + '" style="--tw-col:' + esc(col) + '">' +
+      '<div class="twin-core" style="--tw-col:' + esc(col) + '">' +
         '<div class="tw-info">' +
           '<div>' +
             '<div class="tw-top-meta">' +
@@ -640,13 +640,15 @@
         }
       });
       filterEl.innerHTML = pills.map(function (p) {
-        return '<button type="button" class="bf-pill' + (p.slug === biliFilterSlug ? ' is-on' : '') + '" data-bili-slug="' + esc(p.slug) + '">' + esc(p.label) + '</button>';
+        return '<button type="button" class="bf-pill' + (p.slug === biliFilterSlug ? ' is-on' : '') + '" aria-pressed="' + (p.slug === biliFilterSlug) + '" data-bili-slug="' + esc(p.slug) + '">' + esc(p.label) + '</button>';
       }).join('');
       filterEl.onclick = function (e) {
         var btn = e.target.closest('[data-bili-slug]');
         if (!btn) return;
         biliFilterSlug = btn.getAttribute('data-bili-slug') || 'all';
         renderBiliShareCards();
+        var selected = filterEl.querySelector('[aria-pressed="true"]');
+        if (selected) selected.focus({ preventScroll: true });
       };
     }
 
@@ -665,6 +667,22 @@
 
     // 微信风格 B站分享卡：标题 + 左简介/右缩略图（带时长）+ 底部 B站标识/UP/播放量
     stageEl.innerHTML = list.slice(0, 6).map(biliCardHtml).join('');
+  }
+
+  /* 内容会随战报刷新，提示只在固定容器上绑定一次。 */
+  var segBar = document.getElementById('revSegBar');
+  var segHint = document.getElementById('segHoverHint');
+  if (segBar && segHint) {
+    var defaultHint = segHint.textContent;
+    function showShare(e) {
+      var cell = e.target.closest('[data-seg-info]');
+      if (cell) segHint.textContent = cell.getAttribute('data-seg-info');
+    }
+    function clearShare() { segHint.textContent = defaultHint; }
+    segBar.addEventListener('mouseover', showShare);
+    segBar.addEventListener('focusin', showShare);
+    segBar.addEventListener('mouseleave', clearShare);
+    segBar.addEventListener('focusout', clearShare);
   }
 
   function renderHubAndFeed(stars, hl, tel, duel) {
@@ -686,39 +704,33 @@
         var pStaff = hasData ? (Number(duel.staff.pct) || 0) : 33.4;
         duelBox.innerHTML =
           '<div class="duel-bar">' +
-            '<div class="duel-seg is-behind" style="width:' + Math.max(hasData && pBehind > 0 ? 3 : 0, pBehind).toFixed(1) + '%"></div>' +
-            '<div class="duel-seg is-boss" style="width:' + Math.max(hasData && pBoss > 0 ? 3 : 0, pBoss).toFixed(1) + '%"></div>' +
-            '<div class="duel-seg is-staff" style="width:' + Math.max(hasData && pStaff > 0 ? 3 : 0, pStaff).toFixed(1) + '%"></div>' +
+            '<div class="duel-seg is-behind" style="width:' + pBehind.toFixed(1) + '%"></div>' +
+            '<div class="duel-seg is-boss" style="width:' + pBoss.toFixed(1) + '%"></div>' +
+            '<div class="duel-seg is-staff" style="width:' + pStaff.toFixed(1) + '%"></div>' +
           '</div>' +
           '<div class="duel-legend">' +
-            '<div class="duel-leg-item"><span class="duel-leg-k"><i class="duel-leg-dot" style="background:#09090B"></i>黑心大老板 · DANK1NG</span><span class="duel-leg-v">' + pBehind.toFixed(1) + '%</span></div>' +
-            '<div class="duel-leg-item"><span class="duel-leg-k"><i class="duel-leg-dot" style="background:#FF6A1A"></i>牛牛老板 · 苏弟</span><span class="duel-leg-v">' + pBoss.toFixed(1) + '%</span></div>' +
-            '<div class="duel-leg-item"><span class="duel-leg-k"><i class="duel-leg-dot" style="background:#10B981"></i>牛牛 8 位主力员工</span><span class="duel-leg-v">' + pStaff.toFixed(1) + '%</span></div>' +
+            '<div class="duel-leg-item"><span class="duel-leg-k"><i class="duel-leg-dot is-behind"></i>黑心大老板 · DANK1NG</span><span class="duel-leg-v">' + pBehind.toFixed(1) + '%</span></div>' +
+            '<div class="duel-leg-item"><span class="duel-leg-k"><i class="duel-leg-dot is-boss"></i>牛牛老板 · 苏弟</span><span class="duel-leg-v">' + pBoss.toFixed(1) + '%</span></div>' +
+            '<div class="duel-leg-item"><span class="duel-leg-k"><i class="duel-leg-dot is-staff"></i>牛牛 8 位主力员工</span><span class="duel-leg-v">' + pStaff.toFixed(1) + '%</span></div>' +
           '</div>';
       }
     }
 
-    /* 1. Unkey 风格 10 格主播今日占比分段条（仅展示占比，不展示具体金额） */
-    var segBar = document.getElementById('revSegBar');
-    var segHint = document.getElementById('segHoverHint');
+    /* 1. 按今日热度占比排序（仅展示占比，不展示具体金额） */
     if (segBar) {
       var sortedByShare = stars.slice().sort(function (a, b) {
         return (Number(b.live && b.live.share_pct) || 0) - (Number(a.live && a.live.share_pct) || 0);
       });
       segBar.innerHTML = sortedByShare.map(function (s, idx) {
         var pct = Number(s.live && s.live.share_pct) || 0;
-        var cls = idx === 0 && pct > 0 ? ' is-on' : (idx < 3 && pct > 0 ? ' is-mid' : (pct > 0 ? ' is-soft' : ''));
+        var cls = idx === 0 && pct > 0 ? ' is-on' : '';
         var cn = s.name.replace(/【牛牛】/g, '');
         var infoTxt = cn + ' · 今日弹幕热度占比 ' + pct.toFixed(1) + '%';
-        return '<a class="seg-cell' + cls + '" href="' + esc(starHref(s)) + '"' + (s.is_core ? ' target="_blank" rel="noopener noreferrer"' : '') + ' data-seg-info="' + esc(infoTxt) + '" title="' + esc(infoTxt) + '"></a>';
+        return '<a class="seg-cell' + cls + '" href="' + esc(starHref(s)) + '"' + (s.is_core ? ' target="_blank" rel="noopener noreferrer"' : '') +
+          ' data-seg-info="' + esc(infoTxt) + '" aria-label="' + esc(infoTxt) + '">' +
+          '<span>' + esc(cn) + '</span><span class="seg-track"><span class="seg-fill" style="width:' +
+          Math.max(0, Math.min(100, pct)) + '%"></span></span><b>' + pct.toFixed(1) + '%</b></a>';
       }).join('');
-      segBar.onmouseover = function (e) {
-        var cell = e.target.closest('[data-seg-info]');
-        if (cell && segHint) segHint.textContent = cell.getAttribute('data-seg-info');
-      };
-      segBar.onmouseleave = function () {
-        if (segHint) segHint.textContent = '悬停色块查看每位主播占比，点击直达';
-      };
     }
 
     /* 2. 全员头像直达条 */
@@ -745,7 +757,7 @@
             '<img src="' + esc(s.avatar_proxy) + '" alt="' + esc(s.name) + '" loading="lazy">' +
             '<div>' +
               '<div class="boss-name">' + esc(s.name) + ' <span class="badge ' + (live ? 'badge-ok' : '') + '"><span class="dot"></span>' + (live ? '直播中' : '休息中') + '</span></div>' +
-              '<div class="boss-meta">' + esc(s.role) + ' · ' + esc(s.category) + ' · 房间 ' + esc(s.room_id) + '</div>' +
+              '<div class="boss-meta">' + esc(s.role) + ' · ' + esc(s.category) + ' · ROOM ' + esc(s.room_id) + '</div>' +
             '</div>' +
           '</div>' +
           '<div class="boss-stats">' +
@@ -955,7 +967,7 @@
       pills.push({ slug: s.slug, label: cn + (cnt > 0 ? (' ' + cnt) : '') });
     });
     clipsModalStars.innerHTML = pills.map(function (p) {
-      return '<button type="button" class="bf-pill' + (p.slug === clipsState.star ? ' is-on' : '') + '" data-cstar="' + esc(p.slug) + '">' + esc(p.label) + '</button>';
+      return '<button type="button" class="bf-pill' + (p.slug === clipsState.star ? ' is-on' : '') + '" aria-pressed="' + (p.slug === clipsState.star) + '" data-cstar="' + esc(p.slug) + '">' + esc(p.label) + '</button>';
     }).join('');
   }
 
@@ -1033,6 +1045,7 @@
     if (clipsModalSort) {
       clipsModalSort.querySelectorAll('[data-csort]').forEach(function (b) {
         b.classList.toggle('active', b.getAttribute('data-csort') === 'latest');
+        b.setAttribute('aria-pressed', String(b.getAttribute('data-csort') === 'latest'));
       });
     }
     renderClipsModalStars();
@@ -1059,6 +1072,8 @@
       if (next === clipsState.star) return;
       clipsState.star = next;
       renderClipsModalStars();
+      var selected = clipsModalStars.querySelector('[aria-pressed="true"]');
+      if (selected) selected.focus({ preventScroll: true });
       fetchAllClips(true);
     });
   }
@@ -1071,6 +1086,7 @@
       clipsState.sort = next;
       clipsModalSort.querySelectorAll('[data-csort]').forEach(function (b) {
         b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-pressed', String(b === btn));
       });
       fetchAllClips(true);
     });
@@ -1101,7 +1117,10 @@
       var btn = e.target.closest('[data-wfilter]');
       if (!btn) return;
       worldFilter = btn.getAttribute('data-wfilter');
-      tabBox.querySelectorAll('.seg-tab').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      tabBox.querySelectorAll('.seg-tab').forEach(function (b) {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
       renderWorlds();
     });
   }
@@ -1146,7 +1165,7 @@
       if (kw && hay.indexOf(kw) < 0) return;
       var ext = s.is_core ? ' target="_blank" rel="noopener noreferrer"' : '';
       html += '<a class="cmd-item" href="' + esc(starHref(s)) + '"' + ext + '>' +
-        '<div class="cmd-item-l"><img src="' + esc(s.avatar_proxy) + '" alt=""><div><div class="cmd-item-t">' + esc(cn) + '</div><div class="cmd-item-s">' + esc(s.category) + ' · 房间 ' + esc(s.room_id) + (s.badge_name ? (' · ' + esc(s.badge_name)) : '') + '</div></div></div>' +
+        '<div class="cmd-item-l"><img src="' + esc(s.avatar_proxy) + '" alt=""><div><div class="cmd-item-t">' + esc(cn) + '</div><div class="cmd-item-s">' + esc(s.category) + ' · ROOM ' + esc(s.room_id) + (s.badge_name ? (' · ' + esc(s.badge_name)) : '') + '</div></div></div>' +
         '<span class="badge">' + (s.is_core ? '直达虎牙<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg>' : '专属主页<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg>') + '</span>' +
       '</a>';
     });
@@ -1168,13 +1187,61 @@
   if (cmdBtn) cmdBtn.onclick = openCmd;
   var mobCmdBtn = document.getElementById('mobCmdBtn');
   if (mobCmdBtn) mobCmdBtn.onclick = openCmd;
-  document.querySelectorAll('.mob-subnav .ms-link').forEach(function (lk) {
-    lk.addEventListener('click', function () {
-      document.querySelectorAll('.mob-subnav .ms-link').forEach(function (x) { x.classList.toggle('is-on', x === lk); });
+  var shortcut = cmdBtn && cmdBtn.querySelector('.kbd');
+  if (shortcut && !/Mac|iPhone|iPad/.test(navigator.platform)) shortcut.textContent = 'Ctrl K';
+
+  /* 桌面和移动导航共用当前阅读位置。 */
+  var navLinks = document.querySelectorAll('.tb-link, .ms-link');
+  var sections = document.querySelectorAll('.main-canvas .sec');
+  var activeSection = '';
+  var navPending = false;
+  function syncSection() {
+    navPending = false;
+    var current = '/';
+    sections.forEach(function (sec) {
+      if (sec.getBoundingClientRect().top <= 150) current = '#' + sec.id;
     });
-  });
+    if (current === activeSection) return;
+    activeSection = current;
+    navLinks.forEach(function (link) {
+      var selected = link.getAttribute('href') === current;
+      link.classList.toggle('is-on', selected);
+      if (selected) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }
+  function queueSection() {
+    if (navPending) return;
+    navPending = true;
+    requestAnimationFrame(syncSection);
+  }
+  window.addEventListener('scroll', queueSection, { passive: true });
+  window.addEventListener('resize', queueSection);
+  syncSection();
   if (cmdInp) cmdInp.addEventListener('input', function () { renderCmdItems(cmdInp.value); });
-  if (cmdDlg) cmdDlg.addEventListener('click', function (e) { if (e.target === cmdDlg) cmdDlg.close(); });
+  if (cmdDlg) {
+    cmdDlg.addEventListener('click', function (e) {
+      if (e.target === cmdDlg || e.target.id === 'cmdCloseBtn') cmdDlg.close();
+    });
+    cmdDlg.addEventListener('keydown', function (e) {
+      if (e.isComposing) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        cmdDlg.close();
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        var links = cmdList.querySelectorAll('a');
+        if (!links.length) return;
+        e.preventDefault();
+        var idx = Array.prototype.indexOf.call(links, e.target);
+        var next = idx + (e.key === 'ArrowDown' ? 1 : -1);
+        if (next < 0 || next >= links.length) cmdInp.focus();
+        else links[next].focus();
+      } else if (e.key === 'Enter' && e.target === cmdInp && cmdList.querySelector('a')) {
+        e.preventDefault();
+        cmdList.querySelector('a').click();
+      }
+    });
+  }
   document.addEventListener('keydown', function (e) {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();

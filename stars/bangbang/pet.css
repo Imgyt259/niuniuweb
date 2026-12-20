@@ -45,6 +45,9 @@
 .mini .pet-menu span{display:none}
 .mini.is-live .pet-menu{animation:breathe 2.4s ease-in-out infinite}
 
+/* 手机首屏空地小，气泡收紧一点 */
+.pet-line.is-snug,.pet-line.is-snug[href]{padding:6px 8px;font-size:13px;border-radius:15px;word-break:keep-all;overflow-wrap:anywhere}
+
 @media(max-width:860px){
  #companion{--size:clamp(80px,22.5vw,92px);right:2px;bottom:env(safe-area-inset-bottom,0px);width:80px;height:var(--size);display:grid;grid-template-columns:50px 30px;align-items:end}
  .pet-actor{width:50px}

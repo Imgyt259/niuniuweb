@@ -131,17 +131,41 @@
     const title = String(c.title || '');
     return tags.includes('bgm-track') || /^\[曲目(?:投稿)?\]/.test(title);
   }
+  function isBgmLinkClip(c) {
+    if (!c) return false;
+    const tags = String(c.tags || '').toLowerCase();
+    const title = String(c.title || '');
+    return tags.includes('bgm-link') || /^\[亲唱(?:投稿)?\]/.test(title);
+  }
   function isVoiceClip(c) {
     if (!c) return false;
     const tags = String(c.tags || '').toLowerCase();
     const title = String(c.title || '');
-    return tags.includes('voice-clip') || /^\[语音(?:投稿)?\]/.test(title);
+    return tags.includes('voice-clip') || tags.includes('voice-link') || /^\[语音(?:投稿)?\]/.test(title);
   }
   function isSpecialClip(c) {
-    return isBgmTrackClip(c) || isVoiceClip(c);
+    return isBgmTrackClip(c) || isBgmLinkClip(c) || isVoiceClip(c);
   }
   function isArchiveNote(n) {
     return Boolean(n && /^\[档案手账(?:投稿)?\]/.test(String(n.content || '').trim()));
+  }
+  function isFeedbackNote(n) {
+    return Boolean(n && /^\[意见反馈\]/.test(String(n.content || '').trim()));
+  }
+  function isInternalNote(n) {
+    return isArchiveNote(n) || isFeedbackNote(n);
+  }
+  function parseFeedbackNote(n) {
+    const body = String(n.content || '').trim().replace(/^\[意见反馈\]\s*/, '');
+    const m = body.match(/^【([^】]{1,16})】\s*([\s\S]*)$/);
+    return {
+      id: String(n.id),
+      cat: m ? m[1].trim() : '功能点子',
+      text: (m ? m[2] : body).trim(),
+      author: n.nick || '热心米崽',
+      likes: Number(n.likes) || 0,
+      created_at: n.created_at || ''
+    };
   }
   function parseArchiveNote(n) {
     const body = String(n.content || '').trim().replace(/^\[档案手账(?:投稿)?\]\s*/, '');
@@ -161,8 +185,11 @@
     const clips = d.clips.filter(c => safeUrl(c.url, true));
     const approvedSongs = clips.filter(c => isBgmTrackClip(c) && Number(c.featured) === 1);
     play?.syncApprovedTracks?.(approvedSongs);
+    const approvedBiliSongs = clips.filter(c => isBgmLinkClip(c) && Number(c.featured) === 1);
+    play?.syncApprovedBiliTracks?.(approvedBiliSongs);
     const approvedVoices = clips.filter(c => isVoiceClip(c) && Number(c.featured) === 1);
     studio?.syncApprovedVoiceClips?.(approvedVoices);
+    renderFeedbackList();
   }
 
   let cfg = FALLBACK_CONFIG;
@@ -259,6 +286,63 @@
     const scenes = (cfg.scenes && cfg.scenes.length) ? cfg.scenes : FALLBACK_CONFIG.scenes;
     host.textContent = '';
 
+    const discoBtn = document.getElementById('discoBtn');
+    const heroStage = document.getElementById('heroStage');
+    const DISCO_ANCHORS = {
+      dance: { x: 0.779, y: 0.123, size: 0.188 },
+      music: { x: 0.784, y: 0.123, size: 0.188 }
+    };
+    const parseObjPos = raw => {
+      const parts = String(raw || '50% 50%').trim().split(/\s+/);
+      const toRatio = (tok, fallback) => {
+        if (!tok) return fallback;
+        if (tok === 'left' || tok === 'top') return 0;
+        if (tok === 'right' || tok === 'bottom') return 1;
+        if (tok === 'center') return 0.5;
+        if (tok.endsWith('%')) {
+          const n = parseFloat(tok);
+          return Number.isFinite(n) ? n / 100 : fallback;
+        }
+        return fallback;
+      };
+      return [toRatio(parts[0], 0.5), toRatio(parts[1], 0.5)];
+    };
+    let discoRaf = 0;
+    const syncDiscoHotspot = () => {
+      discoRaf = 0;
+      if (!discoBtn || !heroStage || heroStage.offsetParent === null) return;
+      const sc = scenes[current];
+      const img = imgs[current];
+      if (!sc || sc.hasDisco === false || !img) return;
+      const boxW = host.offsetWidth;
+      const boxH = host.offsetHeight;
+      if (!boxW || !boxH) return;
+      const anchor = sc.discoAnchor || DISCO_ANCHORS[sc.id] || DISCO_ANCHORS.dance;
+      const natW = img.naturalWidth || 1942;
+      const natH = img.naturalHeight || 809;
+      const [posX, posY] = parseObjPos(getComputedStyle(img).objectPosition);
+      const scale = Math.max(boxW / natW, boxH / natH);
+      const drawW = natW * scale;
+      const drawH = natH * scale;
+      const offX = (boxW - drawW) * posX;
+      const offY = (boxH - drawH) * posY;
+      const cx = host.offsetLeft + offX + anchor.x * drawW;
+      const cy = host.offsetTop + offY + anchor.y * drawH;
+      const diam = Math.max(52, Math.round(anchor.size * drawH * 1.04));
+      const heroRect = heroStage.getBoundingClientRect();
+      const heroTopAtZero = heroRect.top + window.scrollY;
+      const heroLeftAtZero = heroRect.left + window.scrollX;
+      const safeCy = Math.max(heroTopAtZero + 14, cy);
+      discoBtn.style.left = Math.round(cx - heroLeftAtZero - diam / 2) + 'px';
+      discoBtn.style.top = Math.round(safeCy - heroTopAtZero - diam / 2) + 'px';
+      discoBtn.style.right = 'auto';
+      discoBtn.style.width = diam + 'px';
+      discoBtn.style.height = diam + 'px';
+    };
+    const scheduleDiscoSync = () => {
+      if (!discoRaf) discoRaf = requestAnimationFrame(syncDiscoHotspot);
+    };
+
     const imgs = scenes.map((sc, i) => {
       const img = document.createElement('img');
       img.className = 'pano-slide' + (i === 0 ? ' is-current' : '');
@@ -266,6 +350,7 @@
       img.draggable = false;
       img.style.setProperty('--pos', sc.position || '62% center');
       img.style.setProperty('--mpos', sc.mobilePosition || '80% center');
+      img.addEventListener('load', scheduleDiscoSync);
       if (i === 0) {
         img.src = sc.image;
         if (sc.smallImage) {
@@ -307,12 +392,20 @@
       document.getElementById('panoLabel').textContent = sc.label || '';
       document.getElementById('greeting').textContent = sc.greeting || '米崽们，准备好了吗？';
       play?.onSceneChange?.(sc.hasDisco !== false);
+      scheduleDiscoSync();
     }
 
     document.getElementById('scenePrev')?.addEventListener('click', () => select(requested - 1));
     document.getElementById('sceneNext')?.addEventListener('click', () => select(requested + 1));
-    bindSwipe(document.getElementById('heroStage'), step => select(requested + step));
+    bindSwipe(heroStage, step => select(requested + step));
     play?.onSceneChange?.(scenes[0]?.hasDisco !== false);
+    if ('ResizeObserver' in window) {
+      const ro = new ResizeObserver(scheduleDiscoSync);
+      ro.observe(host);
+      if (heroStage) ro.observe(heroStage);
+    }
+    window.addEventListener('resize', scheduleDiscoSync, { passive: true });
+    scheduleDiscoSync();
 
     // 平滑滚动压暗
     let ticking = false;
@@ -351,7 +444,7 @@
   function startRealNotesDrift() {
     clearInterval(driftTimer);
     driftTimer = setInterval(() => {
-      const publicNotes = (data && Array.isArray(data.notes)) ? data.notes.filter(n => !isArchiveNote(n)) : [];
+      const publicNotes = (data && Array.isArray(data.notes)) ? data.notes.filter(n => !isInternalNote(n)) : [];
       if (document.hidden || !ui.driftEnabled || !publicNotes.length) return;
       const note = publicNotes[driftCursor % publicNotes.length];
       driftCursor += 1;
@@ -405,7 +498,7 @@
   function renderHomeLower(d) {
     const notices = Array.isArray(d.star.notices) ? d.star.notices : [];
     const pubClips = (Array.isArray(d.clips) ? d.clips : []).filter(c => !isSpecialClip(c));
-    const pubNotes = (Array.isArray(d.notes) ? d.notes : []).filter(n => !isArchiveNote(n));
+    const pubNotes = (Array.isArray(d.notes) ? d.notes : []).filter(n => !isInternalNote(n));
     const topClip = pubClips[0];
     const topPhoto = (d.wallpapers && d.wallpapers[0]) || (d.fanart && d.fanart[0]);
     const topSticker = d.stickers && d.stickers[0];
@@ -507,7 +600,7 @@
       '<form class="sub-panel" id="hmArchSubForm" method="post" hidden style="max-width:none;margin:0">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
           '<strong style="font-size:15px">📒 补充档案手账（内容会作为公开留言发布）</strong>' +
-          '<span class="pg-meta">提交后可能立即显示在宇宙首页。管理员置顶后才会收录进分站档案，请勿填写隐私信息。</span>' +
+          '<span class="pg-meta">提交后经管理员审核精选即收录进分站档案，请勿填写隐私信息。</span>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">' +
           '<input class="post-inp" name="title" required maxlength="24" placeholder="手账标题（如：K-Pop 舞台瞬间）">' +
@@ -583,7 +676,7 @@
       '<section class="pg-wrap" style="gap:14px">' +
         '<div class="pg-head pg-head-light">' +
           '<div><span class="pg-kicker">MILESTONES</span><h2 class="pg-title">高光成长时间轴</h2></div>' +
-          '<span class="pg-meta">与管理员后台实时同步</span>' +
+          '<span class="pg-meta">持续更新 · 实时同步</span>' +
         '</div>' +
         '<div class="mile-grid">' +
           milestones.map(ms =>
@@ -652,7 +745,7 @@
           '<div class="crt-ch-list">' +
             channels.map((ch, idx) => '<button type="button" class="crt-ch-btn' + (idx === chIdx ? ' is-on' : '') + '" data-tv-ch="' + idx + '">' + esc(ch.label) + '</button>').join('') +
           '</div>' +
-          '<div style="font-size:11.5px;text-align:center;opacity:.85">管理员在后台点「设精选」自动上电视 📺</div>' +
+          '<div style="font-size:11.5px;text-align:center;opacity:.85">精选优质切片自动上电视 📺</div>' +
         '</div>' +
       '</section>' +
 
@@ -749,7 +842,7 @@
   }
 
   function renderWallPage(d) {
-    const notes = (Array.isArray(d.notes) ? d.notes : []).filter(n => !isArchiveNote(n));
+    const notes = (Array.isArray(d.notes) ? d.notes : []).filter(n => !isInternalNote(n));
     return '<div class="pg-wrap">' +
       '<div class="pg-head pg-head-light">' +
         '<div><span class="pg-kicker">MIZAI POST OFFICE · 米崽来信邮局</span><h2 class="pg-title">给花生米寄一封真实应援信（' + notes.length + ' 封）</h2></div>' +
@@ -816,7 +909,7 @@
     return '<div class="pg-wrap">' +
       '<div class="pg-head pg-head-light">' +
         '<div><span class="pg-kicker">FEEDING STATION · 练舞室投喂站</span><h2 class="pg-title">免注册投稿给花生米</h2></div>' +
-        '<span class="pg-meta">发布即刻上架 · 管理员后台可巡检管理</span>' +
+        '<span class="pg-meta">发布即刻上架 · 共同维护友善氛围</span>' +
       '</div>' +
       '<div class="sub-tab-grid">' +
         tabs.map(t => '<button type="button" class="sub-tab-card' + (kind === t[0] ? ' is-on' : '') + '" data-sm-skind="' + t[0] + '">' + t[1] + '<span>' + t[2] + '</span></button>').join('') +
@@ -995,7 +1088,8 @@
 
   async function like(button) {
     const gallery = button.hasAttribute('data-hm-glike');
-    const id = gallery ? button.dataset.hmGlike : button.dataset.hmWlike;
+    const isFb = button.hasAttribute('data-hm-fblike');
+    const id = gallery ? button.dataset.hmGlike : (isFb ? button.dataset.hmFblike : button.dataset.hmWlike);
     const liked = gallery ? visitLikedPhotos : visitLikedNotes;
     const source = gallery ? 'gallery' : 'wall';
     const key = source + '/' + id;
@@ -1017,6 +1111,8 @@
         syncDerivedModules(data);
         if (route === 'gallery') render();
         play?.addXp?.(3);
+      } else if (isFb) {
+        renderFeedbackList();
       } else {
         const current = view.querySelector('[data-hm-wlike="' + id + '"]');
         if (current) {
@@ -1092,12 +1188,12 @@
       if (preview) { preview.hidden = true; preview.removeAttribute('src'); }
       if (archive) form.hidden = true;
       if (form.querySelector('#aspectField')) updateAspect(form);
-      toast(archive ? '手账已作为公开留言发布，管理员置顶后收录到档案。' : result.message || '已发布！');
+      toast(archive ? '手账已提交，经管理员审核精选后收录到档案。' : result.message || '已发布！');
       if (quick || wall) play?.addXp?.(8);
       await load({ afterWrite: true });
       if (quick || wall) {
         const note = data?.notes.find(n => String(n.id) === String(result.id));
-        if (note && !isArchiveNote(note)) spawnRealNoteBubble(note, true);
+        if (note && !isInternalNote(note)) spawnRealNoteBubble(note, true);
       }
     } catch (error) {
       toast(error.message);
@@ -1179,7 +1275,7 @@
       const editing = view.querySelector('form:not([hidden])');
       if (initial || !editing || (afterWrite && route === 'wall' && editing.dataset.pending)) render();
       if (initial) {
-        const first = data.notes.find(n => !isArchiveNote(n));
+        const first = data.notes.find(n => !isInternalNote(n));
         if (first) setTimeout(() => spawnRealNoteBubble(first), 900);
         scrollToSection();
       }
@@ -1209,6 +1305,98 @@
     if (route === 'home' || !data) load();
   }
 
+  function renderFeedbackList() {
+    const listEl = document.getElementById('feedbackList');
+    const countEl = document.getElementById('fbCount');
+    if (!listEl) return;
+    const raw = (data && Array.isArray(data.notes))
+      ? data.notes.filter(n => isFeedbackNote(n) && Number(n.pinned) === 1)
+      : [];
+    const items = raw
+      .map(parseFeedbackNote)
+      .sort((a, b) => (b.likes - a.likes) || (Number(b.id) - Number(a.id)));
+    if (countEl) countEl.textContent = String(items.length);
+    listEl.textContent = '';
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'fb-empty';
+      empty.textContent = '暂无已审核通过的建议，欢迎提交你的好点子（管理员审核通过后会展示在这里）～';
+      listEl.append(empty);
+      return;
+    }
+    items.forEach(item => {
+      const card = document.createElement('article');
+      card.className = 'fb-item';
+      const top = document.createElement('div');
+      top.className = 'fb-item-top';
+      const cat = document.createElement('span');
+      cat.className = 'fb-cat';
+      cat.textContent = item.cat;
+      const author = document.createElement('span');
+      author.className = 'fb-author';
+      author.textContent = '@' + item.author;
+      top.append(cat, author);
+
+      const text = document.createElement('p');
+      text.className = 'fb-text';
+      text.textContent = item.text;
+
+      const foot = document.createElement('div');
+      foot.className = 'fb-item-foot';
+      const time = document.createElement('span');
+      time.textContent = item.created_at ? String(item.created_at).slice(0, 10) : '刚刚';
+      const likeBtn = document.createElement('button');
+      likeBtn.type = 'button';
+      likeBtn.className = 'fb-like-btn';
+      likeBtn.dataset.hmFblike = item.id;
+      likeBtn.textContent = '🐾 ' + item.likes.toLocaleString('zh-CN');
+      if (visitLikedNotes.has(item.id)) likeBtn.disabled = true;
+      likeBtn.addEventListener('click', () => like(likeBtn));
+      foot.append(time, likeBtn);
+
+      card.append(top, text, foot);
+      listEl.append(card);
+    });
+  }
+
+  function setupFeedbackBox() {
+    const btn = document.getElementById('openFeedbackBtn');
+    const dlg = document.getElementById('feedbackDialog');
+    const form = document.getElementById('feedbackForm');
+    const submitBtn = document.getElementById('feedbackSubmitBtn');
+    if (!btn || !dlg) return;
+
+    btn.addEventListener('click', () => {
+      renderFeedbackList();
+      if (!dlg.open) dlg.showModal();
+    });
+
+    form?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const cat = String(fd.get('cat') || '功能点子').trim();
+      const nick = String(fd.get('nick') || '').trim();
+      const content = String(fd.get('content') || '').trim();
+      if (!content) { toast('请先写下你的想法或建议～'); return; }
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '发送中…'; }
+      try {
+        await requestJson('/api/cosmos/submit/wall', {
+          star_slug: slug,
+          nick: nick || '热心米崽',
+          content: `[意见反馈] 【${cat}】${content}`
+        }, 15000);
+        form.reset();
+        toast('💌 已提交给管理员审核！管理员精选通过后会展示在愿望箱供大家点赞～');
+        await load({ afterWrite: true });
+        renderFeedbackList();
+      } catch (err) {
+        toast(err.message || '发送失败，请稍后重试');
+      } finally {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = '提交审核 💌'; }
+      }
+    });
+  }
+
   async function boot() {
     try {
       const local = await requestJson('/stars/huashengmi/site-config.json', undefined, 4500);
@@ -1219,6 +1407,7 @@
     setupPanoramicBackdrop();
     setupPlaylistSongs();
     setupQuickNoteBar();
+    setupFeedbackBox();
     play?.init?.({ toast, config: cfg });
     studio?.init?.({ toast, play, config: cfg });
     modules.bindInteractions({ root: view, slug, getData: () => data, ui, rerender: render, toast, openLightbox });

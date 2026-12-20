@@ -102,7 +102,7 @@
     const keys = JSON.parse(localStorage.getItem(favKey));
     if (Array.isArray(keys)) saved = new Set(keys);
   } catch {}
-  let data = { star: {}, clips: [], notes: [], wallpapers: [], stickers: [], fanart: [], memes: [] };
+  let data = { star: { slug: 'qiaoqiao', name: '乔乔乔大王' }, clips: [], notes: [], wallpapers: [], stickers: [], fanart: [], memes: [] };
   // 相框只引用公开展品编号。收藏只影响本机选图顺序，不放进房间存档。
   window.QiaoPet.portraits = () =>
     works
