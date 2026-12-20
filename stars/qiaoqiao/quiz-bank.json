@@ -1,0 +1,112 @@
+{
+  "title": "猛虎王题库",
+  "version": "1.0",
+  "owner": "qiaoqiao",
+  "description": "仅服务 qiaoqiao 主播站的每日一考题库，与全站 exam-bank.json（60题）相互独立。",
+  "total": 10,
+  "types": {
+    "single": "单选题",
+    "multiple": "多选题",
+    "number": "数字题",
+    "word": "问字题",
+    "english": "英文题"
+  },
+  "questions": [
+    {
+      "id": "qiao-001",
+      "type": "number",
+      "question": "乔乔首次亮相牛棚是什么时候？",
+      "answer_text": "2026-8-13",
+      "choices": ["2026-8-13", "2026-8-12", "2026-8-14", "2025-8-13", "2026-7-13"],
+      "topic": "乔乔资料"
+    },
+    {
+      "id": "qiao-002",
+      "type": "single",
+      "question": "猛虎王id的由来",
+      "options": {
+        "A": "小名叫旺旺，搞反差",
+        "B": "无畏契约id"
+      },
+      "answer": "B",
+      "answer_text": "无畏契约id",
+      "topic": "猛虎王资料"
+    },
+    {
+      "id": "qiao-003",
+      "type": "single",
+      "question": "乔乔乔大王小名叫什么？",
+      "options": {
+        "A": "乔乔乔小王",
+        "B": "猛虎王",
+        "C": "乔乔",
+        "D": "旺旺"
+      },
+      "answer": "D",
+      "answer_text": "旺旺",
+      "topic": "乔乔资料"
+    },
+    {
+      "id": "qiao-004",
+      "type": "number",
+      "question": "乔乔生日日期？",
+      "answer_text": "2006-2-8",
+      "choices": ["2006-2-8", "2006-2-18", "2006-3-8", "2007-2-8", "2006-12-8"],
+      "topic": "乔乔资料"
+    },
+    {
+      "id": "qiao-005",
+      "type": "word",
+      "question": "乔乔的三围？",
+      "hint": "三国人物",
+      "answer_text": "曹操",
+      "topic": "趣味梗"
+    },
+    {
+      "id": "qiao-006",
+      "type": "word",
+      "question": "猛虎王毕业院校-专业？",
+      "hint": "三个字",
+      "answer_text": "很专业",
+      "topic": "趣味梗"
+    },
+    {
+      "id": "qiao-007",
+      "type": "word",
+      "question": "乔乔形象特点？",
+      "hint": "一个字",
+      "answer_text": "人",
+      "topic": "趣味梗"
+    },
+    {
+      "id": "qiao-008",
+      "type": "word",
+      "question": "乔乔才艺特长，兴趣爱好？",
+      "hint": "三个字",
+      "answer_text": "玩电脑",
+      "topic": "趣味梗"
+    },
+    {
+      "id": "qiao-009",
+      "type": "english",
+      "question": "猛虎王的MBTI？",
+      "answer_text": "I M S B",
+      "choices": ["I M S B", "INTJ", "ENFP", "INFP", "ESTJ"],
+      "topic": "趣味梗"
+    },
+    {
+      "id": "qiao-010",
+      "type": "multiple",
+      "question": "猛虎王的优势是什么？",
+      "options": {
+        "A": "守夜人",
+        "B": "比蛋神高一点",
+        "C": "鹅鹅鹅",
+        "D": "早上11点钓鱼钓到过一艘船"
+      },
+      "answer": "ABCD",
+      "answer_text": "守夜人 / 比蛋神高一点 / 鹅鹅鹅 / 早上11点钓鱼钓到过一艘船",
+      "topic": "趣味梗"
+    }
+  ]
+}

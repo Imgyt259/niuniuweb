@@ -108,6 +108,7 @@
   const labels = {
     home: '首页',
     works: 'Cos 作品',
+    rider: '骑手生涯',
     clips: '直播切片',
     stickers: '表情包',
     gallery: '写真相册',
@@ -1130,6 +1131,14 @@
         : '')
     );
   }
+  // 骑手生涯：展示乔乔的骑手相关经历与战绩（内容待补充）
+  function rider() {
+    return (
+      title('骑手生涯', '风与路的故事，一路骑行的足迹。') +
+      heading('成长足迹') +
+      empty('骑手生涯的内容正在整理中，敬请期待～')
+    );
+  }
   function notes(list) {
     return list.length
       ? `<div class="grid notes">${list
@@ -1237,6 +1246,8 @@
     return (
       bulletin() +
       hero() +
+      heading('每日一考') +
+      `<div class="dq-board" id="dailyQuizBoard"><div class="dq-empty">排行榜加载中…</div></div>` +
       `<div class="row tabs"><div><h2>今日放映 <small class="program-date">${photoDay().slice(5).replace('-', ' / ')}</small></h2><a href="#/stickers">表情包</a></div><a href="#/clips">全部切片 →</a></div>
       <div class="grid">${selectedClips() || empty('暂时没有可用切片。')}</div>` +
       heading('今日角色', '<a href="#/works">全部 Cos 作品 →</a>') +
@@ -1263,6 +1274,7 @@
     const pages = {
       home,
       works: worksPage,
+      rider,
       archive,
       wall,
       submit: submission,
@@ -1273,7 +1285,10 @@
     slideRequest++;
     view.dataset.page = route;
     view.innerHTML = pages[route]();
-    if (route === 'home') syncSideNotes();
+    if (route === 'home') {
+      syncSideNotes();
+      if (window.DailyQuiz) window.DailyQuiz.mount();
+    }
     autoRoll();
     if (route === 'clips') results();
     if (route === 'works') searchWorks();

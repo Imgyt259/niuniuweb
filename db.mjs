@@ -627,6 +627,40 @@ export async function initPgSchema(db, opts = {}) {
     CREATE INDEX IF NOT EXISTS idx_member_exam_history ON member_exam_attempts(member_id, started_at DESC);
     CREATE INDEX IF NOT EXISTS idx_member_exam_pending ON member_exam_attempts(member_id, status, started_at DESC);
 
+    -- 每日一考：每日题目按北京时间日期定题（同一天所有用户同一题，零点自动换新）
+    CREATE TABLE IF NOT EXISTS member_daily_quiz_questions (
+      day_key TEXT PRIMARY KEY,
+      question_id TEXT NOT NULL,
+      question_json TEXT NOT NULL,
+      created_at BIGINT NOT NULL
+    );
+
+    -- 每日一考：答题记录（每人每天一条，correct=1 表示答对，用于累计答对天数）
+    -- actor_key: 登录用户 'm:<member_id>'，游客 'g:<guest_id>'；不登录也能答题
+    CREATE TABLE IF NOT EXISTS member_daily_quiz_answers (
+      actor_key TEXT NOT NULL,
+      member_id BIGINT REFERENCES member_users(id) ON DELETE SET NULL,
+      day_key TEXT NOT NULL,
+      correct INTEGER NOT NULL DEFAULT 0,
+      selected TEXT NOT NULL DEFAULT '',
+      answered_at BIGINT NOT NULL,
+      PRIMARY KEY (actor_key, day_key)
+    );
+    CREATE INDEX IF NOT EXISTS idx_daily_quiz_answers_correct ON member_daily_quiz_answers(correct, member_id);
+
+    -- 每日一考·积分榜：刷新换题模式下每次答题累计积分（答对 +1、答错 -1）
+    -- 与 member_daily_quiz_answers（一天一题）分开：这里按 actor_key 累计净积分，可重答、可负分
+    -- actor_key: 登录用户 'm:<member_id>'，游客 'g:<guest_id>'
+    CREATE TABLE IF NOT EXISTS member_quiz_scores (
+      actor_key TEXT PRIMARY KEY,
+      member_id BIGINT REFERENCES member_users(id) ON DELETE SET NULL,
+      score INTEGER NOT NULL DEFAULT 0,
+      right_count INTEGER NOT NULL DEFAULT 0,
+      wrong_count INTEGER NOT NULL DEFAULT 0,
+      updated_at BIGINT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_quiz_scores_rank ON member_quiz_scores(score DESC, updated_at ASC);
+
     ALTER TABLE memes ADD COLUMN IF NOT EXISTS ip_hash TEXT NOT NULL DEFAULT '';
     ALTER TABLE clips ADD COLUMN IF NOT EXISTS ip_hash TEXT NOT NULL DEFAULT '';
     ALTER TABLE gallery_items ADD COLUMN IF NOT EXISTS ip_hash TEXT NOT NULL DEFAULT '';
