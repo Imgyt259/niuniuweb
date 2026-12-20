@@ -118,6 +118,51 @@ test('乔乔猫 · 跨设备养成', { skip: !connectionString }, async (t) => {
     assert.equal((await request(pc)).status, 401);
     assert.equal(await db.qGet('SELECT 1 FROM qiaoqiao_pets WHERE member_id=?', id), undefined);
   });
+  await t.test('私有房间跨端同步，操作幂等、账号隔离、报价校验与重复摆放', async () => {
+    const id = await account('room');
+    const first = await session(id),
+      second = await session(id);
+    const room = {
+      theme: 'dusk',
+      photo: '7710214352695970149',
+      items: { bed: [277, 400], frame: [210, 198] },
+    };
+    const post = { action: 'furnish', memberId: id, version: 0, room, cost: 2 };
+    assert.equal((await request(other, post)).status, 409);
+    for (const patch of [
+      { items: { bed: [-1, 400] } },
+      { items: { unknown: [5, 6] } },
+      { photo: 'https://example.org' },
+      { theme: 'bad' },
+    ]) {
+      assert.equal((await request(first, { ...post, room: { ...room, ...patch } })).status, 400);
+    }
+    assert.equal((await request(first, { ...post, cost: 0, owned: ['bed'] })).status, 409);
+    const pair = await Promise.all([first, second].map((token) => request(token, post)));
+    assert.deepEqual(pair.map((p) => p.status).sort(), [200, 409]);
+    const seen = await request(second);
+    assert.equal(seen.roomVersion, 1);
+    assert.deepEqual(seen.state.room, { ...room, version: 1, owned: ['bed'] });
+    assert.equal(seen.state.food, 1);
+    assert.equal((await request(other)).state.room, undefined);
+    assert.equal(
+      (
+        await request(first, {
+          ...post,
+          version: 1,
+          cost: 5,
+          room: { ...room, items: { player: [400, 401] } },
+        })
+      ).status,
+      409,
+    );
+    const removed = await request(second, { ...post, version: 1, cost: 0, room: { ...room, items: {} } });
+    assert.deepEqual(removed.state.room.owned, ['bed']);
+    await request(first, { memberId: id, action: 'pat' });
+    const placed = await request(first, { ...post, version: 2, cost: 0 });
+    assert.equal(placed.state.food, 1);
+    assert.deepEqual((await request(second)).state.room.items, room.items);
+  });
   await t.test('两端并发创建，只继承一次，不覆盖非空存档', async () => {
     const legacy = { food: 3, xp: 0, days: 0, began: 0, outfit: { hat: 1 } };
     assert.equal((await action(phone, 'import', { legacy: { ...legacy, xp: 270, days: 90 } })).status, 400);

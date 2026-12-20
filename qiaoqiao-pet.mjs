@@ -61,10 +61,68 @@ function result(id, s, revision, earned = 0) {
   return {
     memberId: id,
     revision,
+    roomVersion: 1,
     state,
     level: level(s),
     earned,
   };
+}
+// 房间只存家具编号、坐标和站内作品编号。房间版本独立于喂养动作，不接受客户端报价或已购清单。
+// 坐标为 900 × 500 场景内家具底边中点。依次为半宽、最低/最高 Y、首次摆放费用。
+const furniture = {
+  frame: [57, 164, 289, 0],
+  clock: [39, 96, 277, 0],
+  rug: [210, 413, 493, 0],
+  sofa: [135, 350, 490, 0],
+  lamp: [47, 346, 490, 0],
+  plant: [49, 345, 490, 0],
+  tower: [88, 351, 490, 0],
+  books: [48, 350, 490, 0],
+  yarn: [35, 350, 490, 1],
+  bed: [83, 350, 490, 2],
+  stars: [43, 350, 490, 4],
+  player: [69, 350, 490, 5],
+};
+function layout(room) {
+  const { theme, photo, items } = room || {};
+  requirePet(
+    ['dusk', 'mint', 'rose'].includes(theme) &&
+      (photo === null || (typeof photo === 'string' && /^\d{19}$/.test(photo))) &&
+      items &&
+      typeof items === 'object' &&
+      !Array.isArray(items),
+    '无效的房间布置。',
+  );
+  for (const [id, point] of Object.entries(items)) {
+    requirePet(Object.hasOwn(furniture, id), '家具不存在。');
+    const [half, top, bottom] = furniture[id];
+    requirePet(
+      Array.isArray(point) &&
+        point.length === 2 &&
+        integer(point[0], half, 900 - half) &&
+        integer(point[1], top, bottom),
+      '家具摆放位置无效。',
+    );
+  }
+  return { theme, photo, items };
+}
+function furnish(s, body) {
+  const version = s.room?.version || 0;
+  requirePet(body.version === version, '其他设备已更新房间，请取消编辑后重新布置。', 409);
+  const room = layout(body.room);
+  const owned = new Set(s.room?.owned || []);
+  let cost = 0;
+  for (const id of Object.keys(room.items)) {
+    const price = furniture[id][3];
+    if (price && !owned.has(id)) {
+      cost += price;
+      owned.add(id);
+    }
+  }
+  requirePet(body.cost === cost, '兑换金额已变化，请刷新小窝。', 409);
+  requirePet(s.food >= cost, '虎粮不足，请先赚虎粮。', 409);
+  s.food -= cost;
+  s.room = { ...room, version: version + 1, owned: [...owned] };
 }
 function wearable(s, slot, index) {
   return (
@@ -105,6 +163,17 @@ function importLegacy(old, now) {
       '本地存档日期或收支异常，未覆盖云端进度。',
     );
     Object.assign(s, { days, xp, food, began });
+    if (old.room) {
+      const room = layout(old.room);
+      const owned = Object.keys(furniture).filter(
+        (id) =>
+          furniture[id][3] &&
+          (Object.hasOwn(room.items, id) || (Array.isArray(old.room.owned) && old.room.owned.includes(id))),
+      );
+      const spent = owned.reduce((total, id) => total + furniture[id][3], 0);
+      requirePet(food + spent <= 3 + maxIncome - xp, '本机家具收支异常。');
+      s.room = { ...room, version: 1, owned };
+    }
   } else s.counts.feed = 0;
   for (const k of ['hunger', 'joy']) if (integer(old[k], 10, 100)) s[k] = old[k];
   for (const slot of Object.keys(unlock)) {
@@ -164,6 +233,9 @@ async function mutate(tx, id, body, submission) {
       case 'wear':
         requirePet(typeof slot === 'string' && wearable(s, slot, index), '装扮不存在或还未解锁。');
         s.outfit[slot] = index;
+        break;
+      case 'furnish':
+        furnish(s, body);
         break;
       case 'begin':
       case 'finish':
