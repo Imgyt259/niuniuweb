@@ -470,25 +470,34 @@ window.BangbangPet = (() => {
     };
     const want = tight.matches ? Math.min(CAP, SIZES[store.size]) : SIZES[store.size];
     set(1);
-    if (store.mini || want === 1) return;
+    if (store.mini) return;
     const notes = noteBoxes().map(r => ({left: r.left, right: r.right, top: -1e5, bottom: 1e5}));
     const keep = [...notes, ...(first.hidden ? [] : boxes(KEEP)), tabs.getBoundingClientRect()];
     const blocked = () => { const box = petBox(); return keep.find(r => overlap(box, r, 2)); };
-    for (let size = want; size > 1.04; size -= .05) {
+    const slot = docked.matches && !pet.style.left;
+    // 往上找落脚点：站到底栏或首页按钮的上沿
+    const climb = size => {
+      const roof = Math.max(64, first.hidden ? 0 : innerWidth * .64 - scrollY);
+      let hit, stand = 0;
       set(size);
-      if (docked.matches && !pet.style.left) {
-        // 手机上底栏那一格放不下大号，站到底栏或首页按钮的上沿
-        const roof = Math.max(64, first.hidden ? 0 : innerWidth * .64 - scrollY);
-        let hit, stand = 0;
-        while ((hit = blocked()) && hit.top > roof) set(size, stand = innerHeight - hit.top + 4);
-        if (!hit && pet.offsetTop > roof) return;
-      } else if (!blocked()) return;
+      while ((hit = blocked()) && hit.top > roof) {
+        const next = innerHeight - hit.top + 4;
+        if (next <= stand) return false; // 没能再往上，别原地打转
+        set(size, stand = next);
+      }
+      return !hit && pet.offsetTop > roof;
+    };
+    for (let size = want; size > 1.04; size -= .05) {
+      if (slot) { if (climb(size)) return; }
+      else { set(size); if (!blocked()) return; }
     }
     set(1);
+    // 标准大小平时待在底栏那一格；首页的时间轴在它背后时，也往上让一让
+    if (slot && !first.hidden && boxes('.timeline button').some(r => overlap(petBox(), r, 2)) && !climb(1)) set(1);
   }
   let fitting;
   function refit() {
-    if (store.size === 's' || store.mini) return;
+    if (store.mini || (store.size === 's' && !docked.matches)) return;
     clearTimeout(fitting);
     fitting = setTimeout(() => {
       if (drag || running || store.mini) return refit();
@@ -646,6 +655,7 @@ window.BangbangPet = (() => {
     if (store.mini) {
       store.mini = false;
       save();
+      pet.classList.remove('mini', 'peek'); // 先换回展开的样子再量位置
       fit();
       show(1);
       warmNext();
