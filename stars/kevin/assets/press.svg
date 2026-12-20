@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 656 164" role="img" aria-label="凯文 KING">
+  <defs>
+    <g id="title" fill-rule="evenodd">
+      <!-- 凯 -->
+      <path d="M5 11h18v25h7V2h19v34h7V11h18v44H5Z
+               M4 62h70v49H27v15l42-10-3 21-55 15-5-12V93h48V81H4Z
+               M82 8h57v121l5-1 2-36 12 5-2 44-8 10h-22l-8-8V29h-15v54c0 29-6 53-23 74l-18-13c17-20 20-44 20-64Z"/>
+      <!-- 文 -->
+      <path d="M222 6l28-5 9 24h57v23H165V25h64Z
+               M182 49h27q11 28 31 47 21-20 30-47h28q-13 39-38 63 23 15 58 21l-11 24q-41-10-67-28-30 20-69 28l-10-23q36-7 59-22-27-28-38-63Z"/>
+      <!-- KING -->
+      <path d="M340 8h28v57l23-57h29l-31 68 30 76h-30l-21-61v61h-28Z
+               M427 8h28v144h-28Z
+               M468 8h30l24 81-2-81h25v144h-29l-25-85 2 85h-25Z
+               M590 6h14q31 0 31 32v20h-28V37q0-8-9-8h-3q-9 0-9 8v86q0 8 9 8h4q9 0 9-8v-24h-12V77h39v47q0 30-31 30h-14q-32 0-32-32V38q0-32 32-32Z"/>
+    </g>
+    <filter id="rough" x="-3%" y="-4%" width="106%" height="108%">
+      <feTurbulence baseFrequency=".43" numOctaves="3" result="fuzz"/>
+      <feDisplacementMap in="SourceGraphic" in2="fuzz" scale="2.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <g transform="translate(12 1) skewX(-4)" filter="url(#rough)">
+    <use href="#title" fill="#121e29" stroke="#121e29" stroke-linejoin="round" stroke-width="5" transform="translate(4 5)"/>
+    <use href="#title" fill="#f7ecce" stroke="#151e28" stroke-width="2" stroke-linejoin="round" paint-order="stroke"/>
+  </g>
+</svg>
