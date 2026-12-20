@@ -52,12 +52,12 @@ window.BangbangPet = (() => {
 
   // ---- 存档：只在这台设备上 ----
   const KEY = dayCycle.petKey;
-  const store = {mode: 'auto', mini: false, unlocked: false, seen: [], full: false, said: {}};
+  const store = {mode: 'auto', mini: true, unlocked: false, seen: [], full: false, said: {}};
   try {
     const old = dayCycle.petState;
     store.unlocked = old.unlocked === true;
     if (Object.hasOwn(names, old.mode) && (old.mode !== 'E' || store.unlocked)) store.mode = old.mode;
-    store.mini = old.mini === true;
+    // 每次打开封面先显示缩略头像，保留桌宠选择和解锁记录。
     store.full = old.full === true;
     if (Array.isArray(old.seen)) store.seen = [...new Set(old.seen)].filter(x => /^[A-D][0-5]$/.test(x));
     if (old.said && typeof old.said === 'object') store.said = old.said;
@@ -174,7 +174,7 @@ window.BangbangPet = (() => {
 
   // 手机首屏：气泡往上找一块空地，不压缩略图、按钮和底栏；放不下一行就折成两三行
   const first = $('#home'), tabs = $('nav');
-  const KEEP = '.reel button,.actions a';
+  const KEEP = '.timeline button,.credits a,.credits button';
   const EASE = '.intro h1,.greeting,.bio,.eyebrow,#fullPhoto,.site-links';
   const overlap = (a, b, gap = 0) => a.left < b.right + gap && a.right > b.left - gap && a.top < b.bottom + gap && a.bottom > b.top - gap;
   const boxes = query => [...first.querySelectorAll(query)].map(el => el.getBoundingClientRect())
@@ -219,7 +219,7 @@ window.BangbangPet = (() => {
     });
   };
   addEventListener('scroll', recheck, {passive: true});
-  first.querySelector('.reel').addEventListener('scroll', recheck, {passive: true});
+  first.querySelector('.timeline').addEventListener('scroll', recheck, {passive: true});
 
   // ================= 自动台词：有冷却，排着说 =================
   let spoke = -Infinity, isLive = false;
@@ -320,7 +320,16 @@ window.BangbangPet = (() => {
     if (b) { panel.close(); show(Number(b.dataset.act)); }
   };
   menu.onclick = () => {
-    if (store.mini) { store.mini = false; save(); show(1); clamp(); return; }
+    if (store.mini) {
+      store.mini = false;
+      save();
+      show(1);
+      clamp();
+      if (!reduced.matches) pet.animate([
+        {opacity:0, transform:'translateY(26px)'}, {opacity:1, transform:'none'}
+      ], {duration:800, easing:'cubic-bezier(.22,1,.36,1)'});
+      return;
+    }
     resetTaps();
     show();
     warmChoices();

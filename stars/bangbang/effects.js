@@ -30,7 +30,7 @@
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   document.addEventListener('click', event => {
-    if (!event.detail || reduce.matches || !event.isTrusted) return;
+    if (!event.detail || reduce.matches || !event.isTrusted || event.target.closest('#overture, #flight-live, .brand')) return;
     const burst = document.createElement('div');
     burst.className = 'burst';
     burst.setAttribute('aria-hidden','true');
@@ -72,8 +72,10 @@
   layer.append(glow);
   const weather = stage.querySelector('.weather');
   const light = stage.querySelector('.film-light');
-  const greeting = stage.querySelector('.greeting');
+  const greeting = stage.querySelector('.colophon');
   const figure = stage.querySelector('figure');
+  const mist = stage.querySelector('.ink-air');
+  const title = stage.querySelector('.masthead');
   let frame = 0, pointer = null, visible = true;
   // 只在入场和切景期间短时采样。迟滞区间避免临界帧率下频繁开关。
   let sampling = false;
@@ -107,8 +109,11 @@
     const y = active ? pointer.clientY - box.top : 0;
     glow.style.transform = active ? 'translate3d(' + x + 'px,' + y + 'px,0)' : '';
     weather.style.transform = active ? 'translateX(' + (x/box.width-.5)*18 + 'px)' : '';
-    const img = stage.querySelector('.portrait.' + document.documentElement.dataset.theme);
-    if (img) img.style.translate = active && box.width > 860 ? '0 ' + (.5-y/box.height)*10 + 'px' : '';
+    const dx = active ? x / box.width * 2 - 1 : 0;
+    const dy = active ? y / box.height * 2 - 1 : 0;
+    figure.style.transform = 'translate3d(' + (-7 * dx) + 'px,' + (-7 * dy) + 'px,0)';
+    mist.style.transform = 'translate3d(' + (-14 * dx) + 'px,' + (-12 * dy) + 'px,0)';
+    title.style.transform = 'translate3d(' + (3 * dx) + 'px,' + (3 * dy) + 'px,0)';
   }
   function reset() {
     pointer = null;
@@ -130,19 +135,64 @@
   });
   observer.observe(figure);
 
+  // 等开场退去再展开封面，避免动画在全屏圣诞树后面播完。
+  const opening = document.getElementById('noel');
+  const ease = 'cubic-bezier(.22,1,.36,1)';
+  function enterCover() {
+    if (reduced.matches || stage.hidden || opening.open) return;
+    const enter = (element, transform, delay) => {
+      element.animate([{opacity:0,transform},{opacity:1,transform:'none'}],
+        {duration:1050,delay,easing:ease,fill:'backwards'});
+    };
+    enter(title, 'translateY(18px)', 0);
+    enter(stage.querySelector('.cover-copy p'), 'translateY(12px)', 90);
+    enter(stage.querySelector('.cover-actions'), 'translateY(14px)', 140);
+    enter(stage.querySelector('.cinema-bar'), 'translateY(14px)', 180);
+    stage.querySelectorAll('.timeline button').forEach((button, i) => {
+      button.animate([{transform:'translateY(20px)',opacity:0},{transform:'none'}],
+        {duration:740,delay:100+i*65,easing:ease,fill:'backwards'});
+    });
+  }
+  opening.addEventListener('close', enterCover);
+  if(document.querySelector('#overture').open) document.addEventListener('ink-ready',enterCover,{once:true});
+  else enterCover();
+
   new MutationObserver(() => {
     if (reduced.matches || !visible || stage.hidden) return;
     sampleMotion();
     draw();
+    mist.animate([
+      {opacity:1,transform:'scale(1)'},
+      {opacity:.45,transform:'scale(1.08)',offset:.42},
+      {opacity:1,transform:'scale(1)'}
+    ],{duration:1050,easing:ease});
     greeting.getAnimations().forEach(a => a.cancel());
-    greeting.animate([{opacity:.15,transform:'translateY(6px)'},{opacity:1,transform:'none'}], {duration:380});
+    greeting.animate([{opacity:.15,transform:'translateY(6px)'},{opacity:1,transform:'none'}], {duration:850,easing:'cubic-bezier(.22,1,.36,1)'});
     light.getAnimations().forEach(animation => animation.cancel());
     light.animate([
       {opacity:0, transform:'translateX(-55%)'},
       {opacity:.29, offset:.38},
       {opacity:0, transform:'translateX(75%)'}
-    ], {duration:730,easing:'ease-in-out'});
+    ], {duration:1100,easing:'cubic-bezier(.22,1,.36,1)'});
   }).observe(document.documentElement, {attributes:true,attributeFilter:['data-theme']});
+
+  // 只平滑鼠标滚轮的离散步进。触控板、触屏、弹窗和横向滚动交给浏览器。
+  let targetY = 0, lastWheel = -Infinity;
+  window.addEventListener('wheel', event => {
+    if (reduced.matches || event.defaultPrevented || event.ctrlKey || event.shiftKey ||
+        event.deltaX || !event.cancelable || document.querySelector('dialog[open]') ||
+        event.target.closest('textarea,select,[contenteditable],.tree-options')) return;
+    const distance = event.deltaY * (event.deltaMode === 1 ? 32 : 1);
+    if (event.deltaMode === 2 || Math.abs(distance) < 80 || !Number.isInteger(distance)) return;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    if (max <= 0) return;
+    event.preventDefault();
+    const now = performance.now();
+    if (now - lastWheel > 220 || (targetY - scrollY) * distance < 0) targetY = scrollY;
+    targetY = Math.max(0, Math.min(max, targetY + distance));
+    lastWheel = now;
+    window.scrollTo({top:targetY, behavior:'smooth'});
+  }, {passive:false});
 
   const letters = {
     summer: ['清晨', '风刚好，天也很蓝。今天的第一句早安，留给你。'],
@@ -159,7 +209,7 @@
     const now = performance.now();
     taps = now-last < 1200 ? taps+1 : 1;
     last = now;
-    if (!reduced.matches) e.currentTarget.querySelector('svg').animate([
+    if (!reduced.matches) e.currentTarget.animate([
       {transform:'rotate(0)'},{transform:'rotate(-15deg) scale(1.16)'},{transform:'rotate(0)'}
     ], {duration:340});
     if (taps < 3) {
@@ -167,11 +217,14 @@
       return;
     }
     taps = 0;
+    window.openBangbangLetter();
+  });
+  window.openBangbangLetter = () => {
     const [period, message] = letters[document.documentElement.dataset.theme];
     card.querySelector('small span').textContent = period;
     card.querySelector('p').textContent = message;
     card.showModal();
-  });
+  };
   card.addEventListener('click', e => {
     if (e.target === card && !card.matches(':hover')) card.close();
   });

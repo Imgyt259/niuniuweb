@@ -1,0 +1,101 @@
+/* 宣纸底色、墨痕与五景 */
+#home {
+  --sheet:#f3f1ea; --brush:#18252e; --pigment:#56737c;
+  --seal:#a14435; --rim:rgba(40,54,61,.38);
+  color:var(--brush); background:var(--sheet)
+}
+[data-scene=noon] #home{--sheet:#edf1ef;--pigment:#40728b}
+[data-scene=dusk] #home{--sheet:#f6eee2;--pigment:#9d6551;--brush:#332b29}
+[data-scene=night] #home{
+  --sheet:#15202c;--pigment:#7990a4;--brush:#f0ede7;--seal:#b25646;--rim:#ffffff65
+}
+[data-scene=christmas] #home{--sheet:#f1e8df;--pigment:#783744;--brush:#311c24}
+[data-scene=christmas]{--nav-ink:#311c24;--nav-shadow:#fff9}
+#home figure{background:var(--sheet)}
+#home figure::after{display:none}
+#home .atmosphere{color:var(--pigment)}
+#home .atmosphere i{opacity:.25}
+#home .tide{top:68%;opacity:.12}
+#home .weather .dusk i{left:34%;width:min(4vw,6svh);opacity:.66}
+#home .weather .flock{top:15%;width:24%}
+#home .weather{mask-image:linear-gradient(#000 60%,transparent 85%)}
+#home .winter{mask-image:linear-gradient(#000 70%,transparent 85%)}
+#home .film-light{z-index:1}
+#home .credits{text-shadow:none}
+#home .credits :is(.room,.live-text>span+span){border-color:var(--rim)}
+#home .credits .cover-actions a{border-color:var(--rim)}
+#home .cover-actions a::before{background:var(--brush)}
+#home .cover-actions a span{color:var(--sheet)}
+#home .waveform::before{background:var(--seal)}
+#home .timeline button:is(.current,[aria-pressed=true]){color:var(--seal)}
+[data-scene=night] #home .timeline button:is(.current,[aria-pressed=true]){color:#f2c5ac}
+#home .timeline button::before{opacity:.75}
+#home .timeline b{font:italic 15px Georgia,serif}
+#home .credits .timeline small{opacity:.9}
+#home .credits .timeline img{bottom:calc(100% + 48px)}
+#home .masthead{display:flex;align-items:center}
+
+body:not(.inside):not(.past) header{border-color:#78757230}
+body:not(.inside):not(.past) header nav .is-on::after{background:var(--nav-ink)}
+body:not(.inside):not(.past) header .chapter [aria-pressed=true] i{outline:1px solid #8886}
+body:not(.inside)::after{background-size:115px}
+#companion.mini .pet-menu{outline:1px solid #7775;outline-offset:3px}
+
+/* 墨色随纸面扩散，雾只从相片边缘掠过 */
+.ink-landscape,.ink-air{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.ink-landscape{background:radial-gradient(ellipse at 50% 46%,color-mix(in srgb,var(--pigment) 28%,var(--sheet)),transparent 63%)}
+.ink-landscape i,.ink-air i{
+  position:absolute;mask:url(assets/mist.webp) center/100% 100% no-repeat;
+  background:var(--pigment);width:61%;height:72%;opacity:.32
+}
+.ink-landscape i:first-child{left:-18%;top:25%;rotate:-24deg}
+.ink-landscape i:nth-child(2){right:-22%;top:20%;rotate:149deg;opacity:.23}
+.ink-landscape i:nth-child(3){left:-7%;top:11%;rotate:-30deg;background:var(--brush);opacity:.17}
+.ink-landscape i:nth-child(4){right:-7%;top:32%;rotate:-33deg;background:var(--brush);opacity:.13}
+.ink-air{mask-image:radial-gradient(ellipse 23% 28% at 50% 39%,transparent 48%,#000)}
+.ink-air i{background:var(--sheet);opacity:.46}
+.ink-air i:first-child{left:-10%;top:25%;rotate:-18deg}
+.ink-air i:nth-child(2){right:-9%;top:19%;rotate:154deg;animation-delay:-8s;animation-duration:17s}
+.ink-air i:nth-child(3){left:20%;top:50%;height:44%;width:65%;animation-delay:-3s}
+@keyframes drift-mist{
+  from{opacity:.24;transform:translate3d(-6%,7%,0) scale(.92)}
+  to{opacity:.78;transform:translate3d(7%,-6%,0) scale(1.08)}
+}
+
+.colophon{
+  position:absolute;right:17%;top:22%;writing-mode:vertical-rl;display:flex;
+  align-items:center;gap:16px;color:var(--brush);font:500 clamp(17px,1.4vw,28px) var(--serif);
+  letter-spacing:.36em;pointer-events:none
+}
+.colophon::before{content:"";height:5svh;border-left:1px solid var(--rim)}
+.colophon b{
+  color:#fff5e6;background:var(--seal);font:500 12px var(--serif);letter-spacing:.16em;
+  padding:6px 3px;outline:1px solid var(--seal);outline-offset:2px;rotate:2deg
+}
+@media(max-width:1000px){
+  .colophon{right:12%}
+}
+@media(max-width:767px){
+  .ink-air i:first-child,.ink-air i:nth-child(2){height:38%;top:44%}
+  .ink-air i:nth-child(3){height:33%;top:54%}
+  .colophon{display:none}
+  #home .credits .greeting{font-size:12px;letter-spacing:.05em}
+  #home .cover-copy p{text-shadow:none}
+  #home .timeline b{font-size:12px}
+  #home .credits .timeline img{bottom:calc(100% + 12px)}
+}
+@media(max-height:740px){
+  .colophon{top:22%;font-size:16px;letter-spacing:.22em}
+}
+
+
+#home .credits .greeting{display:none}
+.genre{font:500 14px var(--serif);letter-spacing:.08em}
+@media(max-width:767px){
+  #home .credits .greeting{display:inline}
+  .genre{display:none}
+}
+@media(max-width:370px){#home .credits .greeting{font-size:10px}}
+@media(min-width:768px) and (max-aspect-ratio:1/1){
+  .colophon{right:7%}
+}
