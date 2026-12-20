@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "_说明": "桌宠语音清单。audio 文件放在 stars/bangbang/assets/voice/ 下，建议 .m4a 或 .mp3，单条 1-3 秒。recorded 为 false 时只显示气泡文字、不播声音。source：clip=从切片剪原声（需先征得同意），record=请本人或粉丝录。 对话选项只使用台词本里已有的 30 句，不新增台词。",
   "basePath": "assets/voice/",
   "defaultMuted": true,
@@ -171,13 +171,6 @@
           "audio": "lifted-02.m4a",
           "source": "record",
           "recorded": true
-        },
-        {
-          "id": "lifted-03",
-          "text": "我真的会断的！",
-          "audio": "lifted-03.m4a",
-          "source": "record",
-          "recorded": false
         }
       ]
     },
@@ -245,26 +238,6 @@
           "audio": "panda-01.m4a",
           "source": "clip",
           "clip": "BV1VPU7z5E6w",
-          "recorded": false
-        },
-        {
-          "id": "panda-02",
-          "text": "阿嚏，竹子味的",
-          "audio": "panda-02.m4a",
-          "source": "record",
-          "recorded": false
-        }
-      ]
-    },
-    "D": {
-      "name": "邦邦两拳",
-      "lines": [
-        {
-          "id": "fist-01",
-          "text": "手短短腿短短，也能打！",
-          "audio": "fist-01.m4a",
-          "source": "clip",
-          "clip": "BV1LJUjz5EVP",
           "recorded": false
         }
       ]
@@ -470,12 +443,12 @@
         "label": "😢 邦邦你断了",
         "replies": [
           {
-            "line": "lifted-03",
-            "pose": "cry"
+            "line": "unlock-02",
+            "pose": "angry"
           },
           {
             "line": "unlock-02",
-            "pose": "angry"
+            "pose": "cry"
           }
         ]
       },
@@ -485,6 +458,10 @@
         "replies": [
           {
             "line": "angry-01",
+            "pose": "angry"
+          },
+          {
+            "line": "angry-02",
             "pose": "angry"
           },
           {
@@ -512,28 +489,9 @@
             ]
           }
         ]
-      },
-      "C": {
-        "addReplies": {
-          "eat": [
-            {
-              "line": "panda-02",
-              "pose": "slurp"
-            }
-          ]
-        }
-      },
-      "D": {
-        "addReplies": {
-          "game": [
-            {
-              "line": "fist-01",
-              "pose": "game"
-            }
-          ]
-        }
       }
     }
   },
-  "_未录": "lifted-03、panda-01、panda-02、fist-01 还没有录音，只显示气泡文字；panda-01（嗦——）正在补录"
+  "_未录": "panda-01（嗦——）预留，录好后加入",
+  "_规则": "recorded 为 false 的台词一律不显示、不抽取；某个选项如果一句能播的都没有（如「吃了吗」），整个选项先隐藏。以后放入同名音频并把 recorded 改成 true，就自动出现"
 }

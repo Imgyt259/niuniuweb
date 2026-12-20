@@ -32,11 +32,11 @@ body:not(.inside):not(.past) header .chapter [aria-pressed=true] i{background:va
 /* 熊猫 Logo 全站同一个位置：左边和内页的 --pad 对齐 */
 @media(max-width:1023px){body:not(.inside):not(.past) header .brand{margin-left:calc(var(--pad) - 4vw)}}
 @media(min-width:1024px) and (max-width:1050px){body:not(.inside):not(.past) header .brand{margin-left:-2vw}}
-body:not(.inside):not(.past) header :is(.site-links,#ambience,.tree-player){
+body:not(.inside):not(.past) header :is(.site-links,#ambience,#music,.tree-player){
   background:none;border:0;box-shadow:none;color:inherit;border-radius:0
 }
 body:not(.inside):not(.past) header .site-links{left:4vw;top:calc(100% + 10px);padding:0}
-body:not(.inside):not(.past) header #ambience[aria-pressed=true]{color:var(--nav-ink)}
+body:not(.inside):not(.past) header :is(#ambience,#music)[aria-pressed=true]{color:var(--nav-ink)}
 body:not(.inside):not(.past) header time{font:12px var(--sans);letter-spacing:.12em}
 body:not(.inside) header .tree-options{border-radius:2px;background:#20232bf5;box-shadow:none}
 body:not(.inside) header details[open] .tree-options{animation:unfold .8s var(--ease-cover)}

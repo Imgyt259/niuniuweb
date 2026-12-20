@@ -170,17 +170,25 @@ h1 em{position:relative}
 @media(max-width:680px){h1{margin-bottom:18px}.flourish{top:63%}}
 
 /* Local sound switch */
-#ambience {width:36px;height:36px;justify-content:center;border:1px solid color-mix(in srgb,var(--on-photo) 35%,transparent);border-radius:50%;background:color-mix(in srgb,var(--shade) 20%,transparent)}
+#ambience,#music {width:36px;height:36px;justify-content:center;border:1px solid color-mix(in srgb,var(--on-photo) 35%,transparent);border-radius:50%;background:color-mix(in srgb,var(--shade) 20%,transparent)}
 #ambience span {display:flex;align-items:center;gap:2px;height:20px}
 #ambience b {width:2px;height:6px;background:currentColor;border-radius:2px}
 #ambience b:nth-child(even) {height:12px;animation-delay:-.25s}
 #ambience b:nth-child(3) {height:17px;animation-delay:-.45s}
 #ambience b:last-child {animation-delay:-.15s}
-#ambience[aria-pressed=true] {background:var(--light);color:var(--shade)}
+#ambience[aria-pressed=true],#music[aria-pressed=true] {background:var(--light);color:var(--shade)}
 #ambience[aria-pressed=true] b {animation-name:meter;animation-duration:.65s;animation-iteration-count:infinite;animation-direction:alternate}
 @keyframes meter {from{transform:scaleY(.35)}to{transform:scaleY(1.15)}}
-@media(max-width:500px){#ambience{width:32px;height:32px}}
+#music svg {width:20px;height:20px;opacity:.6}
+#music[aria-pressed=true] svg {opacity:1}
+@media(prefers-reduced-motion:no-preference){#music[aria-pressed=true] svg{animation:sway-note 1.3s ease-in-out infinite alternate}}
+@keyframes sway-note{from{rotate:-9deg}to{rotate:9deg}}
+@media(max-width:500px){#ambience,#music{width:32px;height:32px}}
 @media(max-width:385px){.chapter time{display:none}}
+/* 顶栏多了音乐按钮，窄屏把「自动换景」收短 */
+.chapter [data-choice=auto]{white-space:nowrap}
+@media(max-width:430px){.chapter [data-choice=auto] span span{display:none}}
+@media(max-width:375px){.chapter [data-choice=auto]>span{display:none}}
 
 .film-light{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;background:linear-gradient(105deg,transparent 30%,var(--light) 50%,transparent 65%)}
 @media(prefers-reduced-motion:no-preference){

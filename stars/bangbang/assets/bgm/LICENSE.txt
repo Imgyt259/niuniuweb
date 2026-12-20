@@ -1,0 +1,22 @@
+邦邦应援站背景音乐 · 来源与授权（均为 CC0 公有领域，可商用、可改编、无需署名）
+
+bgm-night.m4a（蝶境大厅、深夜）
+  曲名：Reaching mid-dream
+  作者：rosko vair
+  来源：https://roskovair.itch.io/cinematic-piano-bgm
+  授权：Creative Commons Zero v1.0 Universal (CC0)
+
+bgm-day.m4a（清晨、正午、黄昏）
+  曲名：First Light Particles
+  作者：Yoiyami
+  来源：https://opengameart.org/node/182244
+  授权：CC0 1.0 Universal（作者在页面评论中说明为本人原创，未使用商用音源、采样或第三方素材）
+
+bgm-christmas.m4a（圣诞）
+  曲名：Wintery loop
+  作者：Emma_MA
+  来源：https://opengameart.org/content/wintery-loop
+  授权：CC0（页面注明 2017 年 1 月起进入公有领域）
+
+处理：压缩为 AAC m4a，统一响度；前两首首尾加了淡入淡出，方便循环。
+建议：保存以上页面的截图作为授权证明。

@@ -25,6 +25,7 @@ window.BangbangPet = (() => {
   const $ = s => document.querySelector(s);
   const pet = $('#companion'), actor = pet.querySelector('.pet-actor'), art = actor.firstElementChild;
   const talk = pet.querySelector('.pet-chat');
+  const quick = pet.querySelector('.pet-quick'), [quickVoice, quickSize] = quick.children;
   const menu = pet.querySelector('.pet-menu'), fold = pet.querySelector('.pet-fold'), bubble = pet.querySelector('.pet-line');
   const panel = $('#petPanel');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -92,7 +93,10 @@ window.BangbangPet = (() => {
     const find = x => x.ref ? byId.get(x.ref) : x;
     // 不连着说同一句
     const key = x => x?.line || x?.ref || x?.id;
-    function pick(pool = []) {
+    // 还没录音的台词不显示也不抽；补上音频、改成 true 就会自己回来
+    const ready = (pool = []) => pool.filter(x => byId.has(key(x)));
+    function pick(all) {
+      const pool = ready(all);
       const fresh = pool.filter(x => key(x) !== last), from = fresh.length ? fresh : pool;
       const one = from[Math.floor(Math.random() * from.length)];
       last = key(one) || last;
@@ -104,7 +108,7 @@ window.BangbangPet = (() => {
         if (!answer.ok) return;
         const json = await answer.json();
         for (const group of [json.scenes, json.forms, json.events]) for (const part of Object.values(group))
-          for (const line of part.lines || []) if (line.id) byId.set(line.id, line);
+          for (const line of part.lines || []) if (line.id && line.recorded) byId.set(line.id, line);
         data = json;
         voice.setup(base + json.basePath, json.cooldownMs);
       } catch {}
@@ -114,11 +118,12 @@ window.BangbangPet = (() => {
       if (!data) return [];
       const {extraOptions = [], addReplies = {}} = data.chat.formOverrides[who] || {};
       return [...extraOptions, ...data.chat.options].map(o => ({
-        ...o, replies: [...(o.replies || (isLive ? o.whenLive : o.whenOff)), ...(addReplies[o.id] || [])]
-      }));
+        ...o, replies: ready([...(o.replies || (isLive ? o.whenLive : o.whenOff) || []), ...(addReplies[o.id] || [])])
+      })).filter(o => o.replies.length);
     }
     return {
       load, scene, options,
+      line: id => byId.get(id),
       get ready() { return !!data; },
       event(key) {
         const item = data?.events[key], line = item && find(pick(item.lines));
@@ -127,7 +132,7 @@ window.BangbangPet = (() => {
       // 形态专属的优先，偶尔说通用的
       tap(who) {
         const own = data?.forms[who]?.lines;
-        return own && Math.random() < .67 ? pick(own) : scene('tap');
+        return (Math.random() < .67 && pick(own)) || scene('tap');
       },
       reply(option) {
         const one = pick(option.replies);
@@ -144,7 +149,7 @@ window.BangbangPet = (() => {
   })();
 
   // ================= 语音：默认静音 =================
-  // 用 AudioContext 解码，不依赖服务器给的文件类型；没解锁、没录音或下载失败都只留气泡
+  // 用 AudioContext 解码，不依赖服务器给的文件类型；没解锁或下载失败就只留气泡
   const voice = (() => {
     const files = new Map();
     let base = '', gap = 1500, context, source, turn = 0, began = -Infinity;
@@ -173,7 +178,7 @@ window.BangbangPet = (() => {
     }
     async function say(line) {
       stop();
-      if (!store.sound || !line.recorded || document.hidden) return;
+      if (!store.sound || document.hidden) return;
       wake();
       if (!context) return;
       const mine = turn;
@@ -296,7 +301,7 @@ window.BangbangPet = (() => {
     // 头像平时只露脸，打招呼时拉远一点，看得到手
     menu.style.backgroundSize = peek ? '360% 240%' : '';
     menu.style.backgroundPosition = peek ? `${((pose % 3) * 1.2 + .1) / .026}% ${(Math.floor(pose % 6 / 3) * 1.2 + .02) / .014}%` : '';
-    pet.style.setProperty('--lift', (store.mini ? 0 : actor.offsetHeight * (grow(who, pose) - 1)) + 'px');
+    pet.style.setProperty('--lift', (store.mini ? 0 : Math.max(actor.offsetHeight * (grow(who, pose) - 1), -quick.offsetTop)) + 'px');
     actor.setAttribute('aria-label', `${names[who]} · ${poses[pose]}，点击互动或拖动`);
     bubble.textContent = say || '';
     if (href) { bubble.href = href; bubble.target = '_blank'; bubble.rel = 'noopener noreferrer'; }
@@ -431,7 +436,7 @@ window.BangbangPet = (() => {
         let cost = Math.hypot(dx, dy) + Math.abs((box.top + box.bottom - self.top - self.bottom) / 2) * .2 + (tall ? 12 : 0);
         if (best && cost >= best.cost) continue;
         if (words && overlap(box, words, 4)) cost += 4000;
-        if (y < roof) cost += 300;
+        if (y < roof) cost += 5000; // 宁可收起气泡，也不挡脸
         for (const r of hard) if (overlap(box, r, 4)) cost += 9000;
         for (const r of soft) if (overlap(box, r, 2)) cost += 160;
         if (!best || cost < best.cost) best = {cost, x, y, tall};
@@ -457,7 +462,13 @@ window.BangbangPet = (() => {
 
   // ================= 大小 =================
   const tight = matchMedia('(max-width:359px),(max-width:1023px) and (hover:hover) and (pointer:fine)');
-  const petBox = () => ({left: pet.offsetLeft, right: pet.offsetLeft + pet.offsetWidth, top: pet.offsetTop, bottom: pet.offsetTop + pet.offsetHeight});
+  // 连同快捷按钮一起算：电脑上在脚下，手机上叠在右边
+  const petBox = () => {
+    const left = pet.offsetLeft, top = pet.offsetTop, height = quick.offsetHeight;
+    return {left, right: left + pet.offsetWidth, top: top + (height ? Math.min(0, quick.offsetTop) : 0),
+      bottom: top + Math.max(pet.offsetHeight, quick.offsetTop + height)};
+  };
+  const below = () => Math.max(0, quick.offsetTop + quick.offsetHeight - pet.offsetHeight);
   // 便签会随着滚动经过，所以整列都算占用
   const noteBoxes = () => [...document.querySelectorAll('#bbView .w-col')].map(el => el.getBoundingClientRect()).filter(r => r.width);
   // 放大后会压住按钮、状态条、底栏或便签的话，换个站的地方；实在没地方就先缩一点
@@ -485,7 +496,7 @@ window.BangbangPet = (() => {
         if (next <= stand) return false; // 没能再往上，别原地打转
         set(size, stand = next);
       }
-      return !hit && pet.offsetTop > roof;
+      return !hit && petBox().top > roof;
     };
     for (let size = want; size > 1.04; size -= .05) {
       if (slot) { if (climb(size)) return; }
@@ -536,7 +547,7 @@ window.BangbangPet = (() => {
     return {stickers: 'clips', '': 'home'}[h] || h;
   };
   function chat() {
-    if (isLive && script.ready && auto('live', AGAIN.live, 1, {line: script.scene('live-on'), hold: 12000, href: 'https://www.huya.com/31460373'})) return;
+    if (isLive && script.ready && auto('live', AGAIN.live, 1, {line: script.line('live-on-01'), hold: 12000, href: 'https://www.huya.com/31460373'})) return;
     const hour = new Date().getHours();
     if (hour >= 1 && hour < 5 && auto('late', AGAIN.late, 3, {who: 'C', say: '这么晚还不睡？看完这张就去睡觉', hold: 7000})) return;
     if (festival && auto('fest', AGAIN.fest, 1, {say: festival.lines[Math.floor(Math.random() * festival.lines.length)], hold: 6000})) return;
@@ -619,24 +630,39 @@ window.BangbangPet = (() => {
     panel.querySelectorAll('[data-size]').forEach(b => b.setAttribute('aria-pressed', b.dataset.size === store.size));
     soundKey.setAttribute('aria-checked', store.sound);
     soundKey.lastElementChild.textContent = store.sound ? '开' : '关';
+    quickVoice.textContent = store.sound ? '🔊' : '🔇';
+    quickVoice.setAttribute('aria-pressed', store.sound);
+    quickVoice.title = store.sound ? '关掉桌宠声音' : '打开桌宠声音';
+    quickVoice.setAttribute('aria-label', quickVoice.title);
+    const named = {s: '标准', l: '大', xl: '特大'}[store.size];
+    quickSize.textContent = named[0];
+    quickSize.title = `大小：${named}，点一下换一档`;
+    quickSize.setAttribute('aria-label', quickSize.title);
   }
-  soundKey.onclick = () => {
+  function toggleSound() {
     store.sound = !store.sound;
     save();
     choices();
     if (store.sound) voice.wake(); else voice.stop();
+  }
+  function resize(size) {
+    store.size = size;
+    save();
+    choices();
+    fit();
+    display(now.who, now.pose);
+    fitBubble();
+  }
+  soundKey.onclick = quickVoice.onclick = toggleSound;
+  quickSize.onclick = () => {
+    const all = Object.keys(SIZES);
+    resize(all[(all.indexOf(store.size) + 1) % all.length]);
   };
+  choices();
   panel.addEventListener('click', event => {
     if (event.target === panel) return panel.close();
     const size = event.target.closest('[data-size]')?.dataset.size;
-    if (size) {
-      store.size = size;
-      save();
-      choices();
-      fit();
-      display(now.who, now.pose);
-      return;
-    }
+    if (size) return resize(size);
     const b = event.target.closest('[data-mode]');
     if (!b) return;
     store.mode = b.dataset.mode;
@@ -681,7 +707,7 @@ window.BangbangPet = (() => {
   function place(x, y) {
     pet.style.bottom = 'auto';
     pet.style.left = Math.max(0, Math.min(innerWidth - pet.offsetWidth, x)) + 'px';
-    pet.style.top = Math.max(40, Math.min(innerHeight - pet.offsetHeight - 6, y)) + 'px';
+    pet.style.top = Math.max(40, Math.min(innerHeight - pet.offsetHeight - 6 - below(), y)) + 'px';
     fitBubble();
   }
   function clamp() { closeTalk(); fit(); if (pet.style.left) place(pet.offsetLeft, pet.offsetTop); else fitBubble(); }
@@ -738,11 +764,12 @@ window.BangbangPet = (() => {
     if (!drag.width) {
       drag.width = pet.offsetWidth;
       drag.height = pet.offsetHeight;
+      drag.below = below();
       drag.half = bubble.offsetWidth / 2 + 6;
       bubble.style.left = '50%';
     }
     drag.xNext = Math.max(0, Math.min(innerWidth - drag.width, drag.left + dx));
-    drag.yNext = Math.max(40, Math.min(innerHeight - drag.height - 6, drag.top + dy));
+    drag.yNext = Math.max(40, Math.min(innerHeight - drag.height - 6 - drag.below, drag.top + dy));
     dragFrame ||= requestAnimationFrame(movePet);
   };
   actor.onpointerup = e => {

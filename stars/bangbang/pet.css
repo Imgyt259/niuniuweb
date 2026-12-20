@@ -49,6 +49,12 @@
 .pet-live::after{content:"";position:absolute;inset:-8px -14px -3px}
 .mini.is-live .pet-live{display:block}
 
+/* 快捷按钮：声音和大小，跟菜单里的设置是同一份 */
+.pet-quick{position:absolute;z-index:1;top:calc(100% + 5px);left:0;right:0;display:flex;justify-content:center;gap:8px}
+.pet-quick button{width:30px;height:30px;border-radius:50%;background:var(--card-paper);color:var(--card-ink);box-shadow:0 2px 8px color-mix(in srgb,var(--veil) 26%,transparent);font:600 13px/30px var(--sans);text-align:center}
+.pet-quick button:hover{background:var(--card-edge)}
+.mini .pet-quick{display:none}
+
 /* 手机首屏空地小，气泡收紧一点 */
 .pet-line.is-snug,.pet-line.is-snug[href]{padding:6px 8px;font-size:13px;border-radius:15px;word-break:keep-all;overflow-wrap:anywhere}
 
@@ -61,6 +67,8 @@
  .pet-menu span{font-size:0}
  .pet-menu span::after{content:"⋯";margin:0;font-size:19px;line-height:1}
  :is(.pet-menu,.pet-fold):hover{background:var(--accent-soft)}
+ .pet-quick{top:auto;bottom:67px;left:auto;right:0;flex-direction:column;gap:4px}
+ .pet-quick button{width:30px;height:30px;touch-action:manipulation}
  .stands:not(.mini) .pet-keys{gap:4px}
  .stands:not(.mini) :is(.pet-menu,.pet-fold){min-height:30px;border-radius:15px;background:color-mix(in srgb,var(--shade) 78%,transparent);color:var(--on-photo)}
  .stands .pet-fold::before{top:14px}

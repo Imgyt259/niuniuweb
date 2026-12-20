@@ -43,16 +43,16 @@
   <!-- preload:styles -->
   <link rel="preload" as="style" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
   <link rel="preload" as="style" href="/stars/bangbang/scenes.css?v=v3a">
-  <link rel="preload" as="style" href="/stars/bangbang/style.css?v=perf04">
-  <link rel="preload" as="style" href="/stars/bangbang/pet.css?v=v4a">
+  <link rel="preload" as="style" href="/stars/bangbang/style.css?v=v5a">
+  <link rel="preload" as="style" href="/stars/bangbang/pet.css?v=v5a">
   <link rel="preload" as="style" href="/stars/bangbang/pages.css?v=20261219r33">
-  <link rel="preload" as="style" href="/stars/bangbang/journal.css?v=dream1">
+  <link rel="preload" as="style" href="/stars/bangbang/journal.css?v=v5a">
   <link rel="preload" as="style" href="/stars/bangbang/archive.css?v=20261219r33">
   <link rel="preload" as="style" href="/stars/bangbang/wall.css?v=v3a">
   <link rel="preload" as="style" href="/stars/bangbang/works.css?v=20261219r33">
-  <link rel="preload" as="style" href="/stars/bangbang/cover.css?v=v3a">
+  <link rel="preload" as="style" href="/stars/bangbang/cover.css?v=v5a">
   <link rel="preload" as="style" href="/stars/bangbang/ink.css?v=drift6">
-  <link rel="preload" as="style" href="/stars/bangbang/flight.css?v=v3b">
+  <link rel="preload" as="style" href="/stars/bangbang/flight.css?v=v5a">
   <!-- /preload:styles -->
 
   <script defer src="/stars/bangbang/day.js?v=v4a"></script>
@@ -60,7 +60,7 @@
 
   <script defer src="/stars/bangbang/overture.js?v=v3b"></script>
   <script defer src="/stars/bangbang/christmas.js?v=v3b"></script>
-  <script defer src="/stars/bangbang/pet.js?v=v4b"></script>
+  <script defer src="/stars/bangbang/pet.js?v=v5a"></script>
   <script defer src="/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
   <script defer src="/stars/bangbang/pages.js?v=v3a"></script>
   <script defer src="/stars/bangbang/photos.js?v=v3a"></script>
@@ -72,6 +72,7 @@
   <script defer src="/stars/bangbang/app.js?v=v3b"></script>
   <script defer src="/stars/bangbang/effects.js?v=drift9"></script>
   <script defer src="/stars/bangbang/ambience.js?v=v4a"></script>
+  <script defer src="/stars/bangbang/music.js?v=v5a"></script>
   <script defer src="/stars/bangbang/flight.js?v=v3a"></script>
   <style id="first-textures">
 #overture{
@@ -119,6 +120,10 @@ body:has(#overture[open]) :is(header,main) *{animation-play-state:paused!importa
 @media(max-width:680px){#overture .wordmark{left:5vw;font-size:19px;gap:5px}#overture .wordmark svg{width:28px}}
 @media(max-width:360px){#overture .wordmark{left:3vw;font-size:14px}#overture .wordmark svg{width:22px}}
 .hall-status time{font:13px system-ui;letter-spacing:.11em;font-variant-numeric:tabular-nums}
+#hall-music{width:44px;height:44px;margin-left:-6px;display:grid;place-items:center}
+#hall-music svg{width:21px;opacity:.6}
+#hall-music[aria-pressed=true] svg{opacity:1;animation:note-sway 1.3s ease-in-out infinite alternate}
+@keyframes note-sway{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
 #hall-audio{width:44px;height:44px;display:flex;align-items:center;justify-content:center;gap:3px}
 #hall-audio i{background:currentColor;width:1.5px;height:15px}
 #hall-audio i:nth-child(odd){height:8px;animation-delay:-.38s}
@@ -167,7 +172,7 @@ body:has(#overture[open]) :is(header,main) *{animation-play-state:paused!importa
   .hall-status{height:40px}.darkroom p::after,.darkroom p::before{display:none!important}
 }
 @media(prefers-reduced-motion:reduce){
-  #hall-audio i,.slot img{animation:none!important;transition:none!important}
+  #hall-audio i,#hall-music svg,.slot img{animation:none!important;transition:none!important}
 }
 #overture .tossed.dissolve{mask-image:radial-gradient(ellipse closest-side,#000 80%,transparent 155%)}
 .contact-ring{top:0;left:0}
@@ -255,6 +260,7 @@ body:has(#overture:is([data-prepare="1"],[data-prepare="2"])) #home .atmosphere{
     <div class="hall-status">
       <button class="wordmark" aria-label="直接进入邦邦首页" title="直接进入首页"><svg viewBox="0 0 44 40" aria-hidden="true" fill="currentColor"><circle cx="8" cy="9" r="8"/><circle cx="36" cy="9" r="8"/><ellipse cx="22" cy="22" rx="20" ry="17"/><g fill="#15222e"><ellipse cx="13" cy="21" rx="5" ry="7" transform="rotate(35 13 21)"/><ellipse cx="31" cy="21" rx="5" ry="7" transform="rotate(-35 31 21)"/><path d="M18 27Q22 25 26 27Q22 34 18 27"/></g><circle cx="15" cy="20" r="1.6"/><circle cx="29" cy="20" r="1.6"/></svg> Bangbang</button>
       <button id="hall-audio" aria-label="开启环境音" aria-pressed="false"><i></i><i></i><i></i><i></i><i></i></button>
+      <button id="hall-music" aria-label="开启背景音乐" aria-pressed="false"><svg viewBox="3 2 20 20" fill="currentColor" aria-hidden="true"><path d="M10 4.2v10.6a3.6 3 0 1 0 1.7 2.6V8.3c3.4.3 5.2 1.7 5 4.9 2.5-4.4-.9-6.3-3-7.4-1.1-.6-1.8-1.1-2-1.6z"/></svg></button>
       <time></time>
     </div>
     <!-- 首屏内嵌小尺寸原照，高清图解码后原位替换。 -->
@@ -535,16 +541,16 @@ Luna.corner=({x,y,width,height,scale=1,tilt=-.18})=>{
 </script>
   <link rel="stylesheet" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
   <link rel="stylesheet" href="/stars/bangbang/scenes.css?v=v3a">
-  <link rel="stylesheet" href="/stars/bangbang/style.css?v=perf04">
-  <link rel="stylesheet" href="/stars/bangbang/pet.css?v=v4a">
+  <link rel="stylesheet" href="/stars/bangbang/style.css?v=v5a">
+  <link rel="stylesheet" href="/stars/bangbang/pet.css?v=v5a">
   <link rel="stylesheet" href="/stars/bangbang/pages.css?v=20261219r33">
-  <link rel="stylesheet" href="/stars/bangbang/journal.css?v=dream1">
+  <link rel="stylesheet" href="/stars/bangbang/journal.css?v=v5a">
   <link rel="stylesheet" href="/stars/bangbang/archive.css?v=20261219r33">
   <link rel="stylesheet" href="/stars/bangbang/wall.css?v=v3a">
   <link rel="stylesheet" href="/stars/bangbang/works.css?v=20261219r33">
-  <link rel="stylesheet" href="/stars/bangbang/cover.css?v=v3a">
+  <link rel="stylesheet" href="/stars/bangbang/cover.css?v=v5a">
   <link rel="stylesheet" href="/stars/bangbang/ink.css?v=drift6">
-  <link rel="stylesheet" href="/stars/bangbang/flight.css?v=v3b">
+  <link rel="stylesheet" href="/stars/bangbang/flight.css?v=v5a">
 
   <dialog id="flight-live" aria-labelledby="flight-room">
     <form method="dialog"><button aria-label="返回蝶境"><svg><use href="#butterfly-mark"/></svg></button></form>
@@ -587,7 +593,7 @@ Luna.corner=({x,y,width,height,scale=1,tilt=-.18})=>{
         </div>
         </details>
       </div>
-      <button id="ambience" aria-pressed="false" aria-label="开启环境音"><span aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span></button><time></time><button data-choice="auto" title="按设备时间自动换景">自动换景<i></i></button></div>
+      <button id="ambience" aria-pressed="false" aria-label="开启环境音"><span aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span></button><button id="music" aria-pressed="false" aria-label="开启背景音乐"><svg viewBox="3 2 20 20" fill="currentColor" aria-hidden="true"><path d="M10 4.2v10.6a3.6 3 0 1 0 1.7 2.6V8.3c3.4.3 5.2 1.7 5 4.9 2.5-4.4-.9-6.3-3-7.4-1.1-.6-1.8-1.1-2-1.6z"/></svg></button><time></time><button data-choice="auto" title="按设备时间自动换景" aria-label="自动换景"><span>自动<span>换景</span></span><i></i></button></div>
   </header>
   <main>
     <div id="home">
@@ -654,6 +660,7 @@ Luna.corner=({x,y,width,height,scale=1,tilt=-.18})=>{
   <footer>
     <p>本站为 i邦自发制作的非官方应援站</p>
     <p>设计与开发：cloudy-ll · 我生活费都在这了</p>
+    <p class="foot-music">背景音乐：rosko vair · Yoiyami · Emma_MA（CC0）</p>
     <p class="foot-links"><a href="/">返回牛牛宇宙</a> · <a href="/data">数据看板</a> · <a class="foot-admin" href="/admin">管理员后台</a></p>
   </footer>
   <dialog id="pandaCard" aria-labelledby="cardTitle">
@@ -673,6 +680,7 @@ Luna.corner=({x,y,width,height,scale=1,tilt=-.18})=>{
   <aside id="companion" class="mini" aria-label="邦邦桌宠">
     <button class="pet-actor" aria-label="和邦邦互动，可拖动" title="摸摸头，或拖动我"><span class="pet-art"></span></button>
     <div class="pet-chat" role="group" aria-label="和邦邦说点什么" hidden></div>
+    <div class="pet-quick"><button type="button" class="pet-voice" aria-pressed="false"></button><button type="button" class="pet-size"></button></div>
     <div class="pet-keys"><button class="pet-menu" type="button" aria-haspopup="dialog" aria-label="切换桌宠与动作"><span></span></button><button class="pet-fold" type="button" aria-label="收起桌宠"></button></div>
     <a class="pet-live" href="https://www.huya.com/31460373" target="_blank" rel="noopener noreferrer" aria-label="邦邦正在直播，去直播间">LIVE</a>
     <span role="status"><a class="pet-line"></a></span>
