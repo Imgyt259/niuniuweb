@@ -92,4 +92,13 @@ proxy=$(compose ps -q caddy)
 [[ -n $proxy && $(docker inspect -f '{{.State.Status}}' "$proxy") == running ]] || fail 'proxy not running'
 mv -f -- "$settings" .env
 trap - EXIT
+keep_releases=${KEEP_RELEASES:-5}
+active_base=$(basename "$snapshot")
+if [[ $keep_releases =~ ^[0-9]+$ ]] && (( keep_releases >= 1 )) && [[ -d ../../releases ]]; then
+  ls -1dt ../../releases/* 2>/dev/null | tail -n +$((keep_releases + 1)) | while IFS= read -r old_rel; do
+    if [[ -n $old_rel && -d $old_rel && $(basename "$old_rel") != "$active_base" ]]; then
+      rm -rf -- "$old_rel" || true
+    fi
+  done
+fi
 echo "[deploy] verified $mode $image"
