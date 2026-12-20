@@ -709,3 +709,252 @@
     gap: 10px;
   }
 }
+
+/* 相册和词条共用检索布局 */
+.album-tools,
+.term {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--diary-paper);
+  padding: 18px 22px;
+}
+.album-tools {
+  margin-bottom: 22px;
+  padding-bottom: 12px;
+}
+.album-tools .filters {
+  margin: 16px 0 8px;
+}
+#view :is(.album-tools, .clip-browser) .filters button[aria-pressed='false']:hover {
+  background: var(--diary-paper);
+  color: var(--punch);
+  border-color: currentColor;
+}
+.album-pick,
+.lex-tools,
+.term summary,
+.term-foot,
+.quick-terms,
+.light-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.album-pick input,
+.lex-tools input {
+  flex: 1;
+}
+#drawPhoto {
+  border-radius: 12px;
+  color: var(--diary-text);
+  background: var(--diary-fill);
+  font-weight: 700;
+  padding: 0 18px;
+  min-height: 46px;
+}
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+#albumRows .photo {
+  margin-bottom: 0;
+}
+.album-grid img {
+  aspect-ratio: 4/5;
+  object-fit: cover;
+  object-position: 50% 28%;
+  background: var(--diary-bg);
+}
+#albumRows[data-shape='wide'] img {
+  aspect-ratio: 16/10;
+}
+#albumRows[data-shape='square'] img {
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+#view:is([data-page='memes'], [data-page='gallery']) .page-title > a {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#albumRows .photo > div {
+  flex-wrap: wrap;
+  gap: 0 14px;
+  padding: 10px 5px 0;
+}
+#albumRows .photo > div > span {
+  width: 100%;
+  min-width: 0;
+}
+#albumRows .photo b,
+#albumRows .photo small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#albumRows .photo b {
+  font-size: 15px;
+}
+#albumRows .photo div :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  color: var(--punch);
+}
+.light-meta {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  font-size: 13px;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+#photoSize {
+  font-variant-numeric: tabular-nums;
+}
+.lex-tools {
+  margin: 0 0 20px;
+}
+.lex-tools span,
+.term-foot small,
+.term blockquote {
+  color: var(--diary-muted);
+}
+.term {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.term summary {
+  font-size: 19px;
+  list-style: none;
+}
+.term summary::-webkit-details-marker {
+  display: none;
+}
+.term summary small,
+.quick-terms a {
+  color: var(--punch);
+  border-radius: 30px;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.term summary:after {
+  content: '＋';
+  margin-left: auto;
+  color: var(--punch);
+}
+.term[open] summary:after {
+  content: '－';
+}
+.term[open] {
+  background: var(--diary-bg);
+}
+.term p {
+  margin-top: 16px;
+}
+.term blockquote {
+  margin: 12px 0;
+  padding: 3px 0 3px 15px;
+  border-left: 2px solid var(--punch);
+  line-height: 1.65;
+}
+.term-foot,
+.quick-terms {
+  flex-wrap: wrap;
+}
+.term-foot {
+  font-size: 14px;
+  border-top: 1px dashed var(--line);
+  padding-top: 12px;
+  margin-top: 18px;
+}
+.term-foot small {
+  margin-right: auto;
+  font-size: 13px;
+}
+.term-foot :is(a, button),
+.back-bio {
+  color: var(--punch);
+  line-height: 2.4;
+}
+.quick-terms a {
+  padding: 10px 18px;
+  background: var(--diary-paper);
+  font-size: 15px;
+}
+.quick-terms a:hover {
+  background: var(--diary-fill);
+  color: var(--diary-text);
+}
+.back-bio {
+  display: inline-block;
+  margin-top: 14px;
+}
+@media (max-width: 1020px) {
+  .album-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .album-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  #albumRows .photo {
+    padding: 6px;
+    border-radius: 14px;
+  }
+  #albumRows .photo > div {
+    gap: 0 9px;
+    padding: 8px 2px 0;
+  }
+  #albumRows .photo b {
+    font-size: 14px;
+  }
+  .album-tools,
+  .term {
+    padding: 14px;
+  }
+  .album-tools {
+    padding-bottom: 8px;
+  }
+  .album-pick,
+  .quick-terms {
+    gap: 8px;
+  }
+  .album-pick input {
+    padding-inline: 10px;
+  }
+  #drawPhoto {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+  #light .photo-frame {
+    height: min(50dvh, 125vw);
+  }
+  .light-meta {
+    font-size: 12px;
+  }
+  .term-foot {
+    gap: 2px 14px;
+  }
+  .term-foot small {
+    width: 100%;
+  }
+  .term summary {
+    font-size: 17px;
+  }
+  .quick-terms a {
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 339px) {
+  .album-grid {
+    grid-template-columns: 1fr;
+  }
+  #view[data-page='memes'] .page-title h1 {
+    font-size: 23px;
+  }
+}

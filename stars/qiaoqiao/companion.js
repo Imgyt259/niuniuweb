@@ -874,7 +874,7 @@
     overlapFrame = requestAnimationFrame(() => {
       overlapFrame = 0;
       const areas = document.querySelectorAll(
-        '#view form, #view .letter-tools, .issue-jump, .issue-actions, .issue-counts, .issue-print, .peak-list, .clip-browser, .issue-mail, #results .clip-summary',
+        '#view form, #view .letter-tools, .issue-jump, .issue-actions, .issue-counts, .issue-print, .peak-list, .clip-browser, .issue-mail, #results .clip-summary, .album-tools, .term-foot, .lex-tools, footer a, footer button',
       );
       const gutter = document.querySelector('header .shell').getBoundingClientRect().left;
       const dock = !drag && state.x === 1 && gutter >= 72;
@@ -886,28 +886,42 @@
         right: buddy.offsetLeft + buddy.offsetWidth,
         bottom: buddy.offsetTop + buddy.offsetHeight,
       };
-      // 在移动端给“全部切片”等入口留出位置，拖动时仍以手指为准。
+      // 临时让开“全部切片”等入口，保留用户拖动后保存的位置。
       let shift = 0;
-      if (!drag && innerWidth <= 600) {
+      if (!drag) {
         for (const link of document.querySelectorAll('#view > .row > a')) {
           const r = link.getBoundingClientRect();
           if (r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top) {
             shift = r.bottom + 6 - box.top;
-            if (box.bottom + shift > innerHeight - 4) shift = r.top - 6 - box.bottom;
+            if (box.bottom + shift > innerHeight - 4) shift = Math.max(4 - box.top, r.top - 6 - box.bottom);
             break;
           }
         }
       }
-      buddy.style.translate = shift ? '0 ' + shift + 'px' : '';
-      if (!greeting.hidden) positionGreeting();
+      box.top += shift;
+      box.bottom += shift;
+      const intersects = (el) => {
+        const r = el.getBoundingClientRect();
+        return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
+      };
+      const album = $('albumRows');
       const overlaps =
         !drag &&
-        [...areas].some((el) => {
-          const r = el.getBoundingClientRect();
-          return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
-        });
-      buddy.classList.toggle('yielding', overlaps);
-      if (overlaps) greeting.hidden = true;
+        ([...areas].some(intersects) ||
+          (album && intersects(album) && [...album.querySelectorAll('.photo>div')].some(intersects)));
+      // 操作区相邻时优先停到页边，不写回账号中保存的坐标。
+      const side = overlaps && gutter >= 72;
+      if (side) {
+        const right = document.documentElement.clientWidth - 10;
+        const dx = state.x >= 0.5 ? right - box.right : gutter - 8 - box.right;
+        buddy.style.scale = String(Math.min(1, (gutter - 19) / buddy.offsetWidth));
+        buddy.style.translate = dx + 'px 0';
+      } else {
+        buddy.style.translate = shift ? '0 ' + shift + 'px' : '';
+      }
+      buddy.classList.toggle('yielding', !!overlaps && !side);
+      if (overlaps && !side) greeting.hidden = true;
+      else if (!greeting.hidden) positionGreeting();
     });
   }
   window.addEventListener('scroll', checkOverlap, { passive: true });
@@ -1205,7 +1219,7 @@
       id: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      x: state.x,
+      x: (actual.right - buddy.offsetWidth - 10) / bounds().x,
       y: (actual.bottom - buddy.offsetHeight - 9) / bounds().y,
     };
   });

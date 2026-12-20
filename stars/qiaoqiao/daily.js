@@ -127,7 +127,7 @@ window.createQiaoDaily = ({ data, esc, img, clip, heading, num, duration, photoD
           <div class="issue-no">XI QIAO　/　${day.replaceAll('-', '.')}</div>
           <h2 id="issueTime">${liveText(day)}</h2>
           <p id="briefSchedule">${esc(timing)}</p>
-          <div class="issue-counts">${counts.map(([n, name, id]) => (n ? `<button data-jump="${id}" aria-label="查看${n}条${name}"><b>${n}</b> ${name}</button>` : `<span><b>0</b> ${name}</span>`)).join('')}</div>
+          <div class="issue-counts">${counts.map(([n, name, id]) => (n ? `<button data-jump="${id}" aria-label="查看${n}${name === '新图' ? '张' : name === '来信' ? '封' : '条'}${name}"><b>${n}</b> ${name}</button>` : `<span><b>0</b> ${name}</span>`)).join('')}</div>
           <div class="issue-actions">${today ? `<a href="${room}" ${external}>去虎牙直播间 ↗</a>` : `<a href="#/daily">回到今天</a>`}
            ${clips.length ? `<a href="#/clips?day=${day}">看当日切片 →</a>` : today ? `<a href="${tab(prev)}">补看昨天 →</a>` : '<a href="#/clips">全部切片 →</a>'}</div>
         </div>
@@ -151,7 +151,7 @@ window.createQiaoDaily = ({ data, esc, img, clip, heading, num, duration, photoD
       <p class="issue-hint">按切片发布日期归档，缺少发布日期时用收录日期。直播时间可能不同。</p>
       </section>
       ${photos.length ? '<section id="issuePhotos" tabindex="-1">' + heading('相册新图', '<a href="#/gallery">打开相册 →</a>') + `<div class="issue-photos">${photos.map((g) => `<button data-sm-lb="${Number(g.id)}" aria-label="查看 ${esc(g.title)}">${img(g.image_url, g.title)}</button>`).join('')}</div></section>` : ''}
-      ${notes.length || memes.length ? '<section id="issueLetters" tabindex="-1">' + heading('来自 ihu', '<a href="#/wall">去应援墙 →</a>') + `<div class="issue-mail">${memes.map((m) => `<a href="#/memes"><b>新梗 · ${esc(m.term)}</b><span>${esc(m.meaning)}</span></a>`).join('')}${letters.slice(0, 3).join('')}</div>${letters.length > 3 ? `<details class="more-mail"><summary>再读 ${letters.length - 3} 封来信</summary><div class="issue-mail">${letters.slice(3).join('')}</div></details>` : ''}</section>` : ''}
+      ${notes.length || memes.length ? '<section id="issueLetters" tabindex="-1">' + heading('来自 ihu', '<a href="#/wall">去应援墙 →</a>') + `<div class="issue-mail">${memes.map((m) => `<a href="#/memes?entry=${Number(m.id)}"><b>新梗 · ${esc(m.term)}</b><span>${esc(m.meaning)}</span></a>`).join('')}${letters.slice(0, 3).join('')}</div>${letters.length > 3 ? `<details class="more-mail"><summary>再读 ${letters.length - 3} 封来信</summary><div class="issue-mail">${letters.slice(3).join('')}</div></details>` : ''}</section>` : ''}
       </section>`;
   }
   async function request(path, signal) {
