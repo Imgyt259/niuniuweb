@@ -163,6 +163,39 @@ test('乔乔猫 · 跨设备养成', { skip: !connectionString }, async (t) => {
     assert.equal(placed.state.food, 1);
     assert.deepEqual((await request(second)).state.room.items, room.items);
   });
+  await t.test('旧版不带房间也能布置，游客迁移保留收起的家具并校验支出', async () => {
+    const id = await account('movein');
+    const original = Date.now;
+    Date.now = () => Date.parse('2026-12-19T12:00:00+08:00');
+    try {
+      const legacy = {
+        food: 3,
+        xp: 0,
+        days: 0,
+        began: 0,
+        room: { theme: 'mint', photo: null, items: { yarn: [310, 445] }, owned: ['bed', 'bed', 'fake'] },
+      };
+      const migrate = () => actOnPet(db, id, { memberId: id, action: 'import', legacy });
+      await assert.rejects(migrate, /家具收支异常/);
+      legacy.food = 0;
+      const moved = await migrate();
+      assert.deepEqual(moved.state.room.owned, ['yarn', 'bed']);
+      assert.equal(moved.state.room.theme, 'mint');
+      assert.equal(moved.state.food, 0);
+      const old = await account('old');
+      await actOnPet(db, old, { memberId: old, action: 'feed' });
+      const saved = await actOnPet(db, old, {
+        memberId: old,
+        action: 'furnish',
+        version: 0,
+        cost: 0,
+        room: { theme: 'rose', photo: null, items: { sofa: [150, 375] } },
+      });
+      assert.deepEqual([saved.state.xp, saved.state.food, saved.state.room.version], [1, 2, 1]);
+    } finally {
+      Date.now = original;
+    }
+  });
   await t.test('两端并发创建，只继承一次，不覆盖非空存档', async () => {
     const legacy = { food: 3, xp: 0, days: 0, began: 0, outfit: { hat: 1 } };
     assert.equal((await action(phone, 'import', { legacy: { ...legacy, xp: 270, days: 90 } })).status, 400);
