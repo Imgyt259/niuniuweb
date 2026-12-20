@@ -502,6 +502,7 @@
     }
     if (old.date === day()) for (const t in tasks) if (old.done?.[t] === true) state.done[t] = true;
     state.mini = old.mini === true;
+    if (old.room) state.room = old.room;
     if (old.date === day())
       for (const a in actions)
         state.counts[a] = clamp(Math.floor(Number(old.counts?.[a]) || 0), 0, a === 'feed' ? dailyFeeds : 3);
@@ -546,6 +547,7 @@
     }
     drag = null;
     watch = null;
+    room?.close();
     key = next;
     cloud = null;
     syncFailed = false;
@@ -569,6 +571,7 @@
       if (!old || read('imported.' + k) || !old.outfit) continue;
       if (
         !old.xp &&
+        !old.room &&
         old.food === 3 &&
         !Object.values(old.outfit).some(Boolean) &&
         !Object.keys(old.done || {}).length
@@ -903,10 +906,13 @@
     </div>`;
   }
   function panel() {
+    room?.refresh(notice);
     const keep = nest.scrollTop;
     const focused = document.activeElement;
     const focusKey = nest.contains(focused) ? focused?.dataset?.focus : null;
-    nest.innerHTML = `<div class="nest-bar"><h2 id="nestTitle">乔乔猫的小窝</h2><button id="shutNest" aria-label="收起小窝">×</button></div>
+    nest.innerHTML = `<div class="nest-bar"><h2 id="nestTitle">乔乔猫的小窝</h2>
+      ${room ? '<button id="visitDen"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 11 12 3 22 11M5 10V21H19V10M10 21V14H14V21"/></svg>我的房间</button>' : ''}
+      <button id="shutNest" aria-label="收起小窝">×</button></div>
       <div class="roomscene">
         <button class="avatar" data-care="pat" aria-label="摸摸乔乔猫">${sprite()}</button>
         <div><small id="owner"></small><strong>Lv.${level()} · ${levels[level() - 1]}</strong>
@@ -973,6 +979,7 @@
     bounce();
   }
   function bounce() {
+    room?.bounce();
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       nest
         .querySelector('.avatar svg')
@@ -998,6 +1005,13 @@
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
+    if (b.id === 'visitDen') {
+      if (canAct()) {
+        notice = '';
+        room.open();
+      }
+      return;
+    }
     if (b.id === 'shutNest') {
       nest.close();
       return;
@@ -1143,23 +1157,27 @@
     state.y = clamp(state.y + ({ ArrowUp: -16, ArrowDown: 16 }[e.key] || 0) / r.y, 0, 1);
     commit();
   });
-  buddy.addEventListener('click', (e) => {
-    if (ignoreClick && e.detail !== 0) {
-      ignoreClick = false;
-      return;
-    }
-    if (!key) {
-      identityCheck();
-      return;
-    }
+  function openNest() {
+    if (!key || document.querySelector('dialog[open]')) return;
     if (!memberMode()) settle();
-    identityCheck();
     notice = '';
     tab = 'care';
     panel();
     greeting.hidden = true;
     nest.showModal();
     nest.scrollTop = 0;
+  }
+  buddy.addEventListener('click', async (e) => {
+    if (ignoreClick && e.detail !== 0) {
+      ignoreClick = false;
+      return;
+    }
+    if (!key) {
+      buddy.setAttribute('aria-busy', 'true');
+      await identityCheck();
+      buddy.removeAttribute('aria-busy');
+    } else identityCheck();
+    openNest();
   });
   window.addEventListener('resize', place);
   if (window.ResizeObserver) new ResizeObserver(place).observe(document.documentElement);
@@ -1184,7 +1202,52 @@
       identityCheck();
     }
   }, 60000);
+  const room = window.createQiaoRoom?.({
+    info: () => ({
+      identity,
+      sprite,
+      food: state.food,
+      level: level(),
+      room: state.room,
+      cloud: memberMode(),
+      supported: !memberMode() || cloud?.roomVersion === 1,
+      synced: !memberMode() || !syncFailed,
+      persistent,
+    }),
+    play,
+    async save(layout, version, cost, bought) {
+      notice = '';
+      if (!canAct()) return false;
+      if (memberMode()) {
+        if (cloud.roomVersion !== 1) return false;
+        let saved = false;
+        await syncPet({ action: 'furnish', room: layout, version, cost }, key, () => {
+          saved = true;
+        });
+        return saved;
+      }
+      if ((state.room?.version || 0) !== version || state.food < cost) {
+        cloudNote('存档有变化，请取消后重新布置。');
+        return false;
+      }
+      state.food -= cost;
+      state.room = {
+        ...layout,
+        version: version + 1,
+        owned: [...new Set([...(state.room?.owned || []), ...bought])],
+      };
+      commit();
+      panel();
+      return true;
+    },
+  });
   state = defaultPet();
   draw();
-  identityCheck().then(greetOnce);
+  identityCheck().then(() => {
+    // 直达入口只打开本人的房间，不从链接读取账号或覆盖布置。
+    if (room && new URLSearchParams(location.search).get('room') === 'mine') {
+      openNest();
+      if (nest.open && canAct()) room.open();
+    } else greetOnce();
+  });
 })();

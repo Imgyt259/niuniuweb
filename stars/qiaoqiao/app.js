@@ -103,6 +103,18 @@
     if (Array.isArray(keys)) saved = new Set(keys);
   } catch {}
   let data = { star: {}, clips: [], notes: [], wallpapers: [], stickers: [], fanart: [], memes: [] };
+  // 相框只引用公开展品编号。收藏只影响本机选图顺序，不放进房间存档。
+  window.QiaoPet.portraits = () =>
+    works
+      .filter((w) => w.src)
+      .map((w) => ({
+        id: w.id,
+        name: w.name,
+        subtitle: w.subtitle,
+        src: w.src,
+        favorite: saved.has('cos:' + w.id),
+      }))
+      .sort((a, b) => Number(b.favorite) - Number(a.favorite));
   let ready = false,
     route = 'home',
     photoIndex = 0;

@@ -1,0 +1,495 @@
+#visitDen {
+  margin-left: auto;
+  margin-right: 10px;
+  background: #30385f;
+  color: #ffdfa4;
+  border-radius: 18px;
+  padding: 7px 13px;
+  font-size: 13px;
+}
+dialog#den {
+  width: min(942px, 96vw);
+  max-width: 98vw;
+  max-height: 96dvh;
+  padding: 0;
+  border: 1px solid #675579;
+  border-radius: 22px;
+  box-shadow: 0 24px 100px #05061bbf;
+  color: #fff6e4;
+  background: #1d1d37;
+  font:
+    14px/1.5 'Microsoft YaHei UI',
+    sans-serif;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  --sky: #343973;
+  --horizon: #e99496;
+  --city: #51426d;
+}
+#den::backdrop {
+  background: #080b20bf;
+  backdrop-filter: blur(6px);
+}
+#den[data-time='day'] {
+  --sky: #5cafe2;
+  --horizon: #fff2c4;
+  --city: #728ea6;
+}
+#den[data-time='sunset'] {
+  --sky: #8463ad;
+  --horizon: #ffae76;
+  --city: #81557a;
+}
+#den:not([data-time='night']) :is(.den-stars, .den-moon) {
+  display: none;
+}
+#den[data-theme='dusk'],
+#den [data-theme='dusk'] {
+  --wall: #352853;
+  --base: #966077;
+  --fabric: #a04265;
+  --seat: #ff9b8c;
+}
+#den[data-theme='rose'],
+#den [data-theme='rose'] {
+  --wall: #8b485e;
+  --base: #f7a583;
+  --fabric: #af5445;
+  --seat: #ffce91;
+}
+#den[data-theme='mint'],
+#den [data-theme='mint'] {
+  --wall: #234453;
+  --base: #699e91;
+  --fabric: #367474;
+  --seat: #9ed7b2;
+}
+#den button {
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  border-radius: 12px;
+}
+#den button:focus-visible {
+  outline: 2px solid #ffe49c;
+  outline-offset: 2px;
+}
+.den-head,
+.den-brand,
+.den-food,
+.den-line,
+.den-actions,
+.den-tools,
+.den-end,
+.den-list,
+.den-groups {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.den-head {
+  padding: 13px 19px;
+}
+.den-brand {
+  gap: 9px;
+  color: #ffdd9e;
+}
+#denTitle {
+  font-size: 18px;
+  line-height: 1.3;
+  margin: 0;
+  letter-spacing: 0.03em;
+}
+.den-owner {
+  max-width: 30%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.den-owner,
+.den-sync,
+.den-end small {
+  font-size: 12px;
+  color: #c3bbd9;
+}
+.den-sync {
+  padding-left: 12px;
+  border-left: 1px solid #ffffff30;
+}
+.den-food {
+  margin-left: auto;
+  color: #ffdf9e;
+  gap: 6px;
+  font-size: 14px;
+  padding: 6px 12px;
+  border-radius: 22px;
+  background: #ffe09f12;
+}
+#den [data-do='close'] {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fff1;
+}
+.den-stage {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 9/5;
+  overflow: hidden;
+  user-select: none;
+  cursor: pointer;
+  background: #553553;
+}
+.den-back,
+.den-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#den [data-piece],
+#den .den-pet {
+  position: absolute;
+  opacity: 1;
+  cursor: inherit;
+  filter: drop-shadow(0 4px 2px #411d3059);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#den [data-piece] svg,
+#den .den-pet svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+#den [data-piece] img {
+  position: absolute;
+  width: 79%;
+  height: 76%;
+  top: 9%;
+  left: 10.5%;
+  object-fit: cover;
+  object-position: center 30%;
+  border-radius: 1px;
+  pointer-events: none;
+}
+#den [data-piece]:not([disabled]) {
+  pointer-events: auto;
+  cursor: grab;
+}
+#den [data-piece]:active {
+  cursor: grabbing;
+}
+#den:not(.editing) [data-piece]:enabled {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#den [data-piece].picked {
+  outline: 2px dashed #fff5bc;
+  outline-offset: 2px;
+  background: #ffde9d20;
+  z-index: 510 !important;
+}
+#den .den-hour,
+#den .den-minute {
+  transform-origin: 39px 39px;
+  transform: rotate(var(--hour));
+}
+#den .den-minute {
+  transform: rotate(var(--minute));
+}
+#den .den-pet {
+  width: 14%;
+  top: 83%;
+  left: 50%;
+  transform: translate(-50%, -89%);
+  z-index: 520;
+  transition:
+    top 1.4s,
+    left 1.4s;
+}
+.den-pet:before {
+  content: '';
+  position: absolute;
+  bottom: 2%;
+  left: 7%;
+  width: 86%;
+  height: 13%;
+  background: #37142c69;
+  border-radius: 100%;
+  z-index: -1;
+}
+#den.editing .den-pet {
+  display: none;
+}
+#den .den-pet.resting {
+  width: 10%;
+}
+#den .den-pet.sleeping:after {
+  content: 'z Z';
+  position: absolute;
+  right: -25%;
+  top: -10%;
+  color: #fff6cc;
+  text-shadow: 0 1px 4px #391632;
+  font: bold clamp(12px, 2vw, 22px) Georgia;
+}
+#den .den-pet.jumping svg {
+  animation: den-hop 0.75s ease-in-out;
+}
+@keyframes den-hop {
+  50% {
+    transform: translateY(-36%) rotate(-7deg);
+  }
+}
+#den .den-pet {
+  transition-duration: 0.85s;
+  transition-property: left, top, width;
+}
+#den .den-pet.walking {
+  transition-duration: 1.4s;
+}
+#den .den-pet svg {
+  animation: den-breathe 3.5s ease-in-out infinite;
+  transform-origin: center 87%;
+}
+#den .walking svg {
+  animation: den-steps 0.35s ease-in-out infinite;
+}
+@keyframes den-breathe {
+  50% {
+    transform: scale(1.025, 0.963);
+  }
+}
+@keyframes den-steps {
+  25% {
+    transform: translateY(-6%) rotate(-5deg);
+  }
+  75% {
+    transform: translateY(-6%) rotate(5deg);
+  }
+}
+.den-line {
+  min-height: 44px;
+  padding: 8px 22px;
+  background: #302844;
+  color: #fff0d5;
+  font-size: 13px;
+}
+.den-line time {
+  color: #ffdb91;
+  font:
+    600 14px ui-monospace,
+    monospace;
+  border-right: 1px solid #fff3;
+  padding-right: 12px;
+}
+.den-controls {
+  padding: 14px 20px 17px;
+}
+#den .den-controls button {
+  padding: 9px 15px;
+  background: #ffffff0b;
+  min-height: 39px;
+}
+#den .den-actions button {
+  flex: 1;
+}
+#den .den-actions svg {
+  color: #ffbc9d;
+}
+#den .den-controls .den-primary {
+  color: #311d38;
+  background: linear-gradient(115deg, #ffe8ae, #ffbd86);
+}
+#den .den-primary svg {
+  color: inherit;
+}
+#den button:hover:not(:disabled):not([data-piece]) {
+  filter: brightness(1.15);
+  box-shadow: inset 0 0 0 1px #ffdfa866;
+}
+.den-tools,
+.den-end,
+.den-groups {
+  gap: 6px;
+}
+.den-groups,
+.den-end small {
+  margin-right: auto;
+}
+#den .den-tools button {
+  font-size: 13px;
+  min-height: 32px;
+  padding: 6px 10px;
+  background: none;
+}
+#den .den-tools .den-groups [aria-pressed='true'] {
+  color: #ffe199;
+  background: #ffdc9321;
+}
+#den .den-list {
+  margin: 6px 0 10px;
+  gap: 9px;
+  overflow-x: auto;
+  scrollbar-color: #6e6289 transparent;
+  scrollbar-width: thin;
+  padding: 4px 2px 9px;
+}
+#den .den-list button {
+  font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 64px;
+  padding: 6px 12px;
+  border: 1px solid #ffffff12;
+  text-align: left;
+}
+#den .den-list button[aria-pressed='true'] {
+  border-color: #ffd291;
+  background: #4e3848;
+}
+#den .den-list small {
+  display: block;
+  font-weight: 400;
+  color: #ffd49a;
+  margin-top: 2px;
+}
+#den .den-list svg {
+  width: 50px;
+  height: 48px;
+  overflow: hidden;
+}
+.den-list img {
+  width: 39px;
+  height: 50px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.den-list i {
+  width: 30px;
+  height: 30px;
+  border-radius: 100%;
+  background: linear-gradient(115deg, var(--wall) 34%, var(--base) 34% 67%, var(--seat) 67%);
+}
+@media (min-width: 761px) {
+  #den.editing {
+    width: min(942px, 96vw, max(640px, calc((96dvh - 328px) * 1.8)));
+  }
+}
+@media (max-width: 760px) {
+  #den {
+    border-radius: 16px;
+  }
+  .den-head {
+    padding: 10px 12px;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  #denTitle {
+    font-size: 16px;
+  }
+  .den-food {
+    font-size: 12px;
+    padding: 5px 9px;
+  }
+  .den-owner,
+  .den-sync {
+    font-size: 11px;
+    order: 1;
+  }
+  .den-owner {
+    max-width: 65%;
+    flex-basis: 60%;
+    margin-right: auto;
+  }
+  .den-sync {
+    border: none;
+  }
+  .den-controls {
+    padding: 10px;
+  }
+  .den-actions {
+    gap: 6px;
+  }
+  #den .den-actions button {
+    padding: 8px 3px;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .den-line {
+    padding: 7px 10px;
+    font-size: 12px;
+    gap: 7px;
+  }
+  .den-tools {
+    flex-wrap: wrap;
+  }
+  .den-groups {
+    width: 100%;
+  }
+  .den-groups button {
+    flex: 1;
+  }
+  #den .den-tools button {
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+  #den .den-tools > [data-do='remove'] {
+    margin-right: auto;
+  }
+  #den .den-list {
+    display: grid;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    gap: 6px;
+  }
+  #den .den-list:has([data-wall]) {
+    grid-template-rows: auto;
+  }
+  #den .den-list button {
+    font-size: 12px;
+    min-height: 55px;
+    padding: 4px 8px;
+  }
+  #den .den-list svg {
+    width: 38px;
+    height: 40px;
+  }
+  .den-end {
+    flex-wrap: wrap;
+    justify-content: end;
+  }
+  .den-end small {
+    width: 100%;
+    font-size: 11px;
+  }
+  .den-end button {
+    flex: 1;
+    white-space: nowrap;
+  }
+  #visitDen {
+    padding: 6px 8px;
+    margin-right: 5px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  #nest .nest-bar h2 {
+    font-size: 17px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #den .den-pet,
+  #den .den-pet.walking,
+  #den .den-pet svg,
+  #den .den-pet.jumping svg {
+    transition: none;
+    animation: none;
+  }
+}
