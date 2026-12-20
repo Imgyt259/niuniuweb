@@ -3209,7 +3209,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       }
       try {
         const pet = req.method === 'GET'
-          ? await readPet(db, member.id)
+          ? await readPet(db, member.id, url.searchParams.get('journal') === '1')
           : await actOnPet(db, member.id, await readJsonBody(req, 8192));
         sendJson(res, 200, pet);
       } catch (err) {
