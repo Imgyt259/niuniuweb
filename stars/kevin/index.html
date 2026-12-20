@@ -6,20 +6,57 @@
   <title>凯文 KING · 扎啤帮集中！！！</title>
   <meta name="description" content="扎啤帮集中！！！凯文 KING 的帮主档案、直播切片、表情包和水友留言。">
   <link rel="icon" href="/stars/kevin/assets/press-mark.svg">
+  <script>
+    // Start only the current cover before the module graph or public feed has loaded.
+    if (!['ink','pop'].includes(new URLSearchParams(location.search).get('style')) && /^#?\/?(?:home)?(?:\?|$)/.test(location.hash)) {
+      document.documentElement.classList.add('cover-entry')
+      const folder = matchMedia('(max-width:720px)').matches ? 'small/' : ''
+      for (const file of ['dusk.webp','lettering.webp']) {
+        const link = document.createElement('link')
+        Object.assign(link,{rel:'preload',as:'image',href:'/stars/kevin/assets/'+folder+file,fetchPriority:'high'})
+        document.head.append(link)
+      }
+    }
+  </script>
   <link rel="stylesheet" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
   <link rel="stylesheet" href="/stars/kevin/style.css?v=__V_CSS__">
   <link rel="stylesheet" href="/stars/kevin/ink.css?v=__V_CSS__">
-  <link rel="stylesheet" href="/stars/kevin/manga.css?v=__V_CSS__">
+  <link rel="stylesheet" href="/stars/kevin/manga.css?rev=__V_JS__">
   <link rel="stylesheet" href="/stars/kevin/desk.css?v=__V_CSS__">
   <link rel="stylesheet" href="/stars/kevin/chapters.css?v=__V_CSS__">
   <link rel="stylesheet" href="/stars/kevin/panels.css?v=__V_CSS__">
-  <script src="/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
+  <link rel="stylesheet" href="/stars/kevin/members.css?rev=__V_JS__">
+  <!-- 入口更新时一并刷新模块。子目录不参与主站版本计算，用 rev 保留短缓存。 -->
+  <link rel="preload" as="fetch" crossorigin href="/stars/kevin/data/profile.json">
+  <link rel="preload" as="fetch" crossorigin href="/stars/kevin/data/career.json">
+  <link rel="preload" as="fetch" crossorigin href="/stars/kevin/data/highlights.json">
+  <link rel="preload" as="fetch" crossorigin href="/stars/kevin/data/quotes.json">
+  <link rel="preload" as="fetch" crossorigin href="/stars/kevin/data/quiz.json">
+  <link rel="preload" as="fetch" crossorigin href="/stars/kevin/data/memes.json">
+  <script type="importmap">
+    {"imports": {
+      "/stars/kevin/modules/clips.js": "/stars/kevin/modules/clips.js?rev=__V_JS__",
+      "/stars/kevin/modules/community.js": "/stars/kevin/modules/community.js?rev=__V_JS__",
+      "/stars/kevin/modules/contributions.js": "/stars/kevin/modules/contributions.js?rev=__V_JS__",
+      "/stars/kevin/modules/desk.js": "/stars/kevin/modules/desk.js?rev=__V_JS__",
+      "/stars/kevin/modules/fun.js": "/stars/kevin/modules/fun.js?rev=__V_JS__",
+      "/stars/kevin/modules/home.js": "/stars/kevin/modules/home.js?rev=__V_JS__",
+      "/stars/kevin/modules/interactions.js": "/stars/kevin/modules/interactions.js?rev=__V_JS__",
+      "/stars/kevin/modules/member.js": "/stars/kevin/modules/member.js?rev=__V_JS__",
+      "/stars/kevin/modules/portraits.js": "/stars/kevin/modules/portraits.js?rev=__V_JS__",
+      "/stars/kevin/modules/profile.js": "/stars/kevin/modules/profile.js?rev=__V_JS__",
+      "/stars/kevin/modules/ranks.js": "/stars/kevin/modules/ranks.js?rev=__V_JS__",
+      "/stars/kevin/modules/ui.js": "/stars/kevin/modules/ui.js?rev=__V_JS__",
+      "/stars/kevin/modules/votes.js": "/stars/kevin/modules/votes.js?rev=__V_JS__"
+    }}
+  </script>
+  <script defer src="/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
   <script type="module" src="/stars/kevin/app.js?v=__V_JS__"></script>
 </head>
 <body>
   <header>
     <div class="bar">
-      <a href="#/home" class="brand"><img src="/stars/kevin/assets/avatar.jpg" alt="">KEVIN <b>KING</b></a>
+      <a href="#/home" class="brand"><img src="/stars/kevin/assets/small/avatar.webp" alt="">KEVIN <b>KING</b></a>
       <nav aria-label="凯文站内导航">
         <a href="#/home">首页</a>
         <a href="#/profile">帮主档案</a>
@@ -30,6 +67,10 @@
       <div class="tools">
         <a href="/" title="返回牛牛宇宙"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>牛牛宇宙</a>
         <a href="/data#/room/30279668" data-room><svg viewBox="0 0 24 24"><path d="M4 19v-7m7 7V4m7 15V9" stroke-width="3.6"/></svg>实时数据</a>
+        <a id="myPage" href="#/me" title="我的扎啤档案" aria-label="我的扎啤档案">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2c0-6 16-6 16 0v2"/></svg><span>我的档案</span>
+        </a>
+        <div id="memberNavSlot"><a href="https://nncm.top/" target="_blank" rel="noopener noreferrer">水友登录</a></div>
       </div>
     </div>
   </header>
@@ -38,6 +79,7 @@
     <strong>KEVIN KING</strong>
     <a href="/">牛牛宇宙</a><a data-room href="/data#/room/30279668">实时数据</a>
     <a href="https://www.huya.com/30279668" target="_blank" rel="noopener noreferrer">虎牙直播间 ↗</a>
+    <a href="#/me">我的扎啤档案</a><a href="#/fun?tab=rank">风云榜</a>
     <a href="#/gallery">图库</a><a href="#/submit">投稿</a><a href="/admin">星域后台</a>
   </footer>
   <dialog id="viewer" aria-labelledby="dialogTitle">

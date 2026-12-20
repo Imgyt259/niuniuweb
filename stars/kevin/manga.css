@@ -39,6 +39,8 @@ html.manga {
   .tools { font-weight:550; color:#eee0c8 }
   .tools a+a { border-color:#ddd1be61 }
   /* 一整幅黄昏街景。导航叠在夜空里，直播数据落在屋顶上。 */
+  &.cover-entry #view:not([data-page]) { padding-top:135px; background:var(--night); color:var(--cream) }
+  &.cover-entry body:has(#view:not([data-page])) header,
   body:has(.hero) header {
     position:absolute; top:0; width:100%; border-bottom:0;
     background:linear-gradient(180deg,#0d1929c9,transparent);
@@ -50,7 +52,8 @@ html.manga {
   .hero {
     --title:clamp(496px,44.5vw,865px);
     height:clamp(570px,45.5vw,930px); padding:0; isolation:isolate; overflow:hidden;
-    background:var(--night) url(assets/dusk.webp) center / 100% 100% no-repeat;
+    background:url(assets/dusk.webp) center / 100% 100% no-repeat,
+      linear-gradient(#172739,#ce7040 38% 65%,#172739 92%);
   }
   .hero-art {
     background:linear-gradient(180deg,#101e31ab,transparent 29%,transparent 68%,#101c2c70 97%),
@@ -65,6 +68,11 @@ html.manga {
     transform:rotate(-1.2deg); filter:drop-shadow(1px 2px #192332) drop-shadow(2px 4px #141d26);
   }
   .hero h1 img { aspect-ratio:3; object-fit:contain }
+  .hero h1:not(.printed) img { opacity:0 }
+  .hero h1:not(.printed)::before {
+    content:"凯文 KING"; position:absolute; inset:0; display:grid; place-items:center;
+    color:var(--cream); font:italic 950 calc(var(--title) * .19)/1 system-ui; transform:rotate(-3deg)
+  }
   .hero-copy p {
     position:absolute; top:57%; font-size:clamp(16px,1.27vw,26px); letter-spacing:.15em; font-weight:750;
     color:#131d27; -webkit-text-stroke:.01em;
@@ -370,11 +378,17 @@ html.manga {
     .saying button { width:34px }
   }
   @media(max-width:720px) {
+    body::after { mix-blend-mode:normal; opacity:.075 }
+    #checkin .face { background-image:url(assets/small/checkin.webp) }
+    .portals a::before { background-image:url(assets/small/arcade.webp) }
+    .portals a:nth-child(2)::before { background-image:url(assets/small/airmail.webp) }
+    .portals a:last-child::before { background-image:url(assets/small/skyline.webp) }
     .bar { padding:14px 0 8px; width:92%; gap:6px }
     .brand { font-size:clamp(15px,4.6vw,20px); -webkit-text-stroke:.4px }
     nav { gap:0; font-size:clamp(12px,3.4vw,15px); padding:0 }
     .hero {
       height:clamp(534px,120vw,650px); --title:min(79vw,426px);
+      background-image:url(assets/small/dusk.webp),linear-gradient(#172739,#ce7040 38% 65%,#172739 92%);
       background-size:135% 100%; background-position:9% bottom;
     }
     .hero-art {

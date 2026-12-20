@@ -1,18 +1,20 @@
 import { portraits, photoFrame, drawFrame } from './portraits.js'
-import { base, download, toast } from './ui.js'
+import { base, compact, displayAsset, download, toast } from './ui.js'
 
 // Names describe the images for screen readers only. The desk shows the images themselves.
 const sheets = [
-  { file:'victory.png', alt:'凯文对着镜头比耶', kind:'photo' },
-  { file:'moves.png', alt:'凯文跳舞的动图', kind:'photo', gif:'moves.gif', preview:'moves.webp' },
+  { file:'victory.png', width:532, height:445, alt:'凯文对着镜头比耶', kind:'photo' },
+  { file:'moves.png', width:246, height:300, alt:'凯文跳舞的动图', kind:'photo', gif:'moves.gif', preview:'moves.webp' },
   portraits[4],
-  { file:portraits[1].file, alt:portraits[1].alt, kind:'photo' },
+  { ...portraits[1], kind:'photo' },
   portraits[3], portraits[2], portraits[0]
 ]
 
+const still = sheet => sheet.gif && compact.matches ? base+'small/still.webp' : displayAsset(sheet.file)
+
 function tile(t,i) {
   return `<button type="button" class="scrap ${t.kind || 'cutout'}" data-face="${i}" aria-label="${t.alt}" aria-pressed="${!i}">
-    <span class="print">${t.outline ? photoFrame(t,'sticker-'+i) : `<img src="${base+t.file}" draggable="false" alt="">`}</span>
+    <span class="print">${t.outline ? photoFrame(t,'sticker-'+i) : `<img decoding="async" src="${still(t)}" width="${t.width}" height="${t.height}" draggable="false" alt="">`}</span>
     ${t.gif ? '<span class="gif-tag">GIF</span>' : ''}
     <canvas hidden></canvas>
   </button>`
@@ -53,14 +55,29 @@ export function desk() {
   </section>`
 }
 
-// Preview the exact PNG that will be downloaded when adding a caption.
-function paint(tile, caption) {
-  const img = tile.querySelector('img')
-  if (!img.naturalWidth) return false
+// Outlines use original image coordinates. Only load these pixels when editing or exporting.
+const originals = new WeakMap()
+async function original(tile) {
+  if (!originals.has(tile)) {
+    const img = new Image()
+    img.src = base + sheets[tile.dataset.face].file
+    originals.set(tile,img)
+  }
+  const img = originals.get(tile)
+  if (!img.naturalWidth) {
+    try { await img.decode() }
+    catch (err) {
+      originals.delete(tile)
+      throw err
+    }
+  }
+  return img
+}
+
+function paint(tile, caption, img, canvas) {
   const {trim = 0} = sheets[tile.dataset.face]
   const sourceWidth = img.naturalWidth
   const sourceHeight = img.naturalHeight - trim
-  const canvas = tile.querySelector('canvas')
   const scale = caption ? 640 / Math.max(sourceWidth,sourceHeight) : 1
   const h = Math.round(sourceHeight * scale)
   canvas.width = Math.round(sourceWidth * scale)
@@ -81,15 +98,17 @@ function paint(tile, caption) {
     ctx.textAlign = 'center'
     lines.forEach((line,i)=>ctx.fillText(line,canvas.width/2,h+70+i*68,canvas.width-28))
   }
-  return true
 }
 
-function saveTile(tile) {
+async function saveTile(tile) {
   const {file, gif, outline} = sheets[tile.dataset.face]
   const caption = tile.dataset.caption?.trim()
   if (caption || outline) {
-    if (!paint(tile,caption)) return toast('图片还没准备好，再试一次')
-    download(tile.querySelector('canvas'),'扎啤帮表情')
+    try {
+      const canvas = document.createElement('canvas')
+      paint(tile,caption,await original(tile),canvas)
+      download(canvas,'扎啤帮表情')
+    } catch { toast('原图还没加载好，请重试') }
   } else {
     const a = document.createElement('a')
     a.download = gif || file
@@ -115,10 +134,10 @@ export function mountDesk() {
   let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches
   function updateMovie() {
     const img = gif.querySelector('img')
-    const {file,preview} = sheets[gif.dataset.face]
+    const sheet = sheets[gif.dataset.face]
     const lettered = !!gif.dataset.caption?.trim()
     const on = playing && !lettered && !gif.hidden
-    const src = base + (on ? preview : file)
+    const src = on ? displayAsset(sheet.preview) : still(sheet)
     if (img.getAttribute('src') !== src) img.src = src
     play.hidden = gif.hidden || lettered
     play.textContent = on ? '暂停动图' : '播放动图'
@@ -130,10 +149,21 @@ export function mountDesk() {
     const caption = input.value.trim()
     active.dataset.caption = input.value
     if (active === gif) updateMovie()
-    const ready = !!caption && paint(active,caption)
-    active.querySelector('canvas').hidden = !ready
-    active.querySelector('.print').hidden = ready
-    active.classList.toggle('lettered',ready)
+    const tile = active
+    const canvas = tile.querySelector('canvas')
+    const show = ready => {
+      canvas.hidden = !ready
+      tile.querySelector('.print').hidden = ready
+      tile.classList.toggle('lettered',ready)
+    }
+    if (!caption) return show(false)
+    original(tile).then(img => {
+      if (!tile.isConnected || tile.dataset.caption.trim() !== caption) return
+      paint(tile,caption,img,canvas)
+      show(true)
+    }).catch(() => {
+      if (tile.isConnected && tile.dataset.caption.trim() === caption) toast('原图加载失败，请重试')
+    })
   }
   function select(tile) {
     active?.setAttribute('aria-pressed','false')
@@ -221,12 +251,12 @@ function bindDrag(pile, targets, select, drop) {
     if (e.pointerId !== drag?.id) return
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y
     if (!drag.moved && Math.hypot(dx,dy) < 5) return
+    const target = hit(e.clientX,e.clientY)
     drag.moved = true
     drag.tile.classList.add('dragging')
     pile.classList.add('holding')
     drag.tile.style.setProperty('--dx',dx+'px')
     drag.tile.style.setProperty('--dy',dy+'px')
-    const target = hit(e.clientX,e.clientY)
     for (const btn of targets) btn.classList.toggle('reached',btn === target)
   }
   pile.onpointerup = e => {

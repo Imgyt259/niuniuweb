@@ -1,8 +1,9 @@
+import { ranks, workBoard, visibleRows } from './ranks.js'
 import { stickers } from './contributions.js'
 import { desk } from './desk.js'
 import { termDetails } from './sources.js'
 import { esc, external, toast, page, title, random, source, shareCard } from './ui.js'
-import { rating, voteButtons } from './votes.js'
+import { memeEntries, voteButtons } from './votes.js'
 
 let round
 function start(d) {
@@ -44,8 +45,12 @@ function quiz(d) {
   </section>`
 }
 
+export function topStickers(d) {
+  return stickers(d,workBoard(d,'sticker').slice(0,visibleRows).map(w=>w.item))
+}
+
 function maker(d) {
-  return desk() + `<section id="stickers">${stickers(d)}</section>
+  return desk() + `<section id="stickers">${topStickers(d)}</section>
     <a class="upload-more" href="#/community?tab=jokes">去看水友整活 →</a>`
 }
 
@@ -53,9 +58,11 @@ function entry(m,clips) {
   const {source,meaning} = termDetails(m,clips)
   const name = esc(m.term)
   const long = String(m.term).length > 16 || meaning.length + String(m.example || '').length > 58
-  const heading = `<h3>${name}</h3>`
+  const heading = m.id && m.author_nick
+    ? `<div class="term-byline"><h3>${name}</h3><small><bdi>@${esc(m.author_nick)}</bdi></small></div>`
+    : `<h3>${name}</h3>`
   const info = `${heading}<p>${esc(meaning)}</p>${m.example ? '<p>「'+esc(m.example)+'」</p>' : ''}`
-  return `<article class="term${long ? ' extended' : ''}" data-cat="${esc(m.category)}" data-ref="${esc(source?.key)}" data-scene="${esc(source?.title)}">
+  return `<article class="term${long ? ' extended' : ''}">
     ${source ? `<a class="word-link" href="${esc(source.url)}" ${external}>${info}
       <span>看原片 ↗</span></a>` : `<div class="word-link">${info}</div>`}
     ${voteButtons(m.votes)}
@@ -63,43 +70,23 @@ function entry(m,clips) {
 }
 
 export function dict(d) {
-  const list = [
-    ...d.memes.map(m => ({...m,votes:rating(d,'meme:'+m.id,m)})),
-    ...d.terms.map(m => ({...m,votes:rating(d,'term:'+(m.voteId || m.bvid || m.term),m)}))
-  ]
-  const known = new Set(list.map(m=>m.term))
-  for (const q of d.quotes) {
-    if (!known.has(q.text)) list.push({term:q.text,category:'切片标题',meaning:q.scene+' · '+q.source,bvid:q.bvid,
-      votes:rating(d,'quote:'+(q.voteId || q.bvid || q.text),q)})
-  }
-  const categories = [...new Set(list.map(m=>m.category).filter(Boolean))]
-  const metric = d.termOrder === 'hot' ? 'likes' : d.termOrder === 'down' ? 'dislikes' : null
-  list.sort((a,b) => {
-    const gap = metric ? (b.votes[metric] ?? -1) - (a.votes[metric] ?? -1) : 0
-    return gap || (Number(b.created_at) || 0) - (Number(a.created_at) || 0)
-  })
+  const categories = [...new Set(memeEntries(d).map(m=>m.category).filter(Boolean))]
   return `<div class="controls"><input type="search" id="query" placeholder="搜梗、黑话或出处" aria-label="搜梗">
     <select id="termCat" aria-label="黑话分类"><option value="">全部分类</option>${categories.map(c=>`<option>${esc(c)}</option>`).join('')}</select>
-    <select id="termOrder" aria-label="梗墙排序"><option value="new">最新</option>
-      <option value="hot" ${d.termOrder === 'hot' ? 'selected' : ''}>赞最多</option>
-      <option value="down" ${d.termOrder === 'down' ? 'selected' : ''}>踩最多</option></select>
+    <select id="termOrder" aria-label="梗墙排序"><option value="hot">赞最多</option>
+      <option value="new">最新</option><option value="down">踩最多</option></select>
     <button aria-pressed="false" data-action="voted">我赞过的</button></div>
     <div class="term-cloud" role="group" aria-label="点梗名看详情"></div>
     <div class="cloud-nav">
-      <div class="cloud-pages" hidden>
-        <button data-action="prev-terms" aria-label="上一页">←</button>
-        <span aria-live="polite"></span>
-        <button data-action="more-terms" aria-label="下一页">→</button>
-      </div>
       <button data-action="term-list" aria-expanded="false" aria-controls="term-details"></button>
+      <a class="link" href="#/fun?tab=rank&board=meme">全部排行 →</a>
     </div>
-    <div class="word-wall" id="term-details">${list.map(m => entry(m,d.clips)).join('')}</div>
+    <div class="word-wall" id="term-details"></div>
     <p id="noTerms" hidden>没翻到，换个词试试。</p>`
 }
 
-const pageSize = 12
 const words = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh',{granularity:'word'}) : null
-// Cloud and list share the same entries and vote controls. Only the cloud pages.
+// Cloud and list share the same entries and vote controls.
 function toggleList(wall, open) {
   const toggle = document.querySelector('[data-action=term-list]')
   toggle.setAttribute('aria-expanded',String(open))
@@ -119,22 +106,13 @@ function selectTerm(wall,button) {
   return entry
 }
 
-function updateCloud(wall, matches, page) {
+function updateCloud(wall) {
   const cloud = document.querySelector('.term-cloud')
-  const pages = Math.ceil(matches.length / pageSize)
-  const current = Math.max(0,Math.min(page,pages-1))
-  wall.dataset.page = current
-  wall.dataset.total = matches.length
-  const nav = document.querySelector('.cloud-nav')
-  nav.hidden = !matches.length
-  nav.querySelector('.cloud-pages').hidden = pages <= 1
-  nav.querySelector('span').textContent = (current+1)+' / '+pages
-  nav.querySelector('[data-action=prev-terms]').disabled = !current
-  nav.querySelector('[data-action=more-terms]').disabled = current+1 >= pages
+  wall.dataset.total = wall.childElementCount
+  document.querySelector('.cloud-nav').hidden = !wall.childElementCount
   toggleList(wall,wall.classList.contains('expanded'))
   let active
-  const start = current*pageSize
-  const buttons = matches.slice(start,start+pageSize).map(([index,entry])=>{
+  const buttons = Array.from(wall.children,(entry,index)=>{
     const button = document.createElement('button')
     button.type = 'button'
     button.dataset.entry = index
@@ -160,20 +138,28 @@ function updateCloud(wall, matches, page) {
   selectTerm(wall,active)
 }
 
-export function search(page=0) {
+export function search(d) {
   const wall = document.querySelector('.word-wall')
-  const matches = []
   const query = document.querySelector('#query').value.trim().toLowerCase()
   const category = document.querySelector('#termCat').value
+  const order = document.querySelector('#termOrder').value
   const only = document.querySelector('[data-action=voted]').getAttribute('aria-pressed') === 'true'
-  for (const [index,el] of wall.querySelectorAll('.term').entries()) {
-    const text = [el.querySelector('.word-link').textContent,el.dataset.ref,el.dataset.scene,el.dataset.cat].join(' ')
-    const match = (!only || el.querySelector('.vote-up[aria-pressed=true]')) &&
-      (!category || category === el.dataset.cat) && text.toLowerCase().includes(query)
-    el.hidden = !match
-    if (match) matches.push([index,el])
+  // 先筛选完整梗库，再取前十，让榜外的梗仍可按名字、作者或出处找到。
+  const matches = workBoard(d,'meme').filter(({item:m})=>{
+    if ((only && m.votes.choice !== 'up') || (category && category !== m.category)) return false
+    if (!query) return true
+    const {source,meaning} = termDetails(m,d.clips)
+    return [m.term,m.author_nick && '@'+m.author_nick,meaning,m.example,source?.key,source?.title,m.category]
+      .some(value=>String(value || '').toLowerCase().includes(query))
+  })
+  if (order === 'new') matches.sort((a,b)=>b.time-a.time || (b.id || 0)-(a.id || 0))
+  if (order === 'down') matches.sort((a,b)=>(b.item.votes.dislikes ?? -1)-(a.item.votes.dislikes ?? -1))
+  if (query) {
+    const exact = w=>String(w.name).toLowerCase() === query
+    matches.sort((a,b)=>Number(exact(b))-Number(exact(a)))
   }
-  updateCloud(wall,matches,page)
+  wall.innerHTML = matches.slice(0,visibleRows).map(w=>entry(w.item,d.clips)).join('')
+  updateCloud(wall)
   document.querySelector('#noTerms').hidden = matches.length > 0
 }
 
@@ -192,12 +178,9 @@ export function funAction(el,d,render) {
     selectTerm(wall,null)
     toggleList(wall,!wall.classList.contains('expanded'))
   }
-  if (action === 'more-terms' || action === 'prev-terms') {
-    search(Number(wall.dataset.page) + (action === 'more-terms' ? 1 : -1))
-  }
   if (action === 'voted') {
     el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') !== 'true')
-    search()
+    search(d)
   }
   if (answer != null && round.answer == null) {
     round.answer = Number(answer)
@@ -210,9 +193,10 @@ export function funAction(el,d,render) {
 }
 
 export function fun(d, tab) {
-  const tabs = {maker:'表情包工厂', memes:'梗墙', quiz:'入帮考试'}
+  const tabs = {maker:'表情包工厂', memes:'梗墙', rank:'风云榜', quiz:'入帮考试'}
   const nav = Object.entries(tabs).map(([key,label]) => `<a href="#/fun?tab=${key}" ${tab === key ? 'aria-current="page"' : ''}>${label}</a>`).join('')
   let body = tab === 'memes' ? title('扎啤梗墙','<a href="#/submit?kind=meme">+ 补个梗</a>') + '<div id="dict">'+dict(d)+'</div>'
+    : tab === 'rank' ? '<div id="leaderboard">'+ranks(d)+'</div>'
     : tab === 'quiz' ? quiz(d) : maker(d)
   return page('扎啤制造厂', `<div class="tabs">${nav}</div>${body}`)
 }

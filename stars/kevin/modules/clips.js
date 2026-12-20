@@ -1,4 +1,4 @@
-import { base, esc, safeUrl, manga, bili, external, icon, page, random, modal, toast } from './ui.js'
+import { base, displayAsset, esc, safeUrl, manga, bili, external, icon, page, random, modal, toast } from './ui.js'
 import { clipStats, likeButton, likeClip } from './interactions.js'
 
 const categories = ['经典名场面','抽象整活','职业与游戏','牛牛联动','户外日常','偶尔正经']
@@ -23,12 +23,12 @@ export function mergeClips(highlights, raw, interactions) {
 }
 
 function card(c, compact = false) {
-  const poster = esc(safeUrl(c.cover_url) || base + (manga ? 'replay.webp' : 'avatar.jpg'))
+  const poster = esc(safeUrl(c.cover_url) || (manga ? displayAsset('replay.webp') : base+'avatar.jpg'))
   const url = esc(c.url)
   const local = video(c.url)
   const cover = local
     ? `<video src="${url}" controls playsinline preload="none" poster="${poster}"></video>`
-    : `<img loading="lazy" src="${poster}" alt=""><span class="play">▶</span>`
+    : `<img loading="lazy" decoding="async" data-src="${poster}" alt=""><span class="play">▶</span>`
   const info = `<div class="thumb">${cover}${c.duration ? '<time>'+esc(c.duration)+'</time>' : ''}</div>
     <h3>${esc(c.title)}</h3>`
   return `<article class="clip panel">

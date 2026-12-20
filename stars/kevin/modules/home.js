@@ -1,4 +1,4 @@
-import { ink, manga, base, esc, icon, external, bili, dateKey, get, save, toast, shareCard, title, random, safeUrl } from './ui.js'
+import { ink, manga, base, displayAsset, esc, icon, external, bili, dateKey, get, save, toast, shareCard, title, random, safeUrl } from './ui.js'
 import { checkinState, checkIn, countLabel } from './interactions.js'
 import { clipGrid, dice, newestFirst } from './clips.js'
 
@@ -22,7 +22,8 @@ export function checkin(d) {
     <i class="face ${side}"></i><span>${label}${side === picked ? '<b aria-hidden="true"> ✓</b>' : ''}<small>${line}</small><em class="tally" aria-live="polite">${countLabel(stats[side],' 人')}</em></span></button>`
   return `<div class="row"><h2>${icon('calendar')}今日打卡</h2>
     <time datetime="${today}">${today.slice(5).replace('-', ' / ')}　${new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',weekday:'long'}).format(new Date())}</time></div>
-    <div class="choices">${button('love','暖一下','守护凯文')}${button('devil','捅一下','凯文天天开心')}</div>`
+    <div class="choices">${button('love','暖一下','守护凯文')}${button('devil','捅一下','凯文天天开心')}</div>
+    <a class="check-tally" href="#/me">${d.account ? '我的打卡记录' : '游客也能打卡 · 登录后攒次数'} →</a>`
 }
 
 let batch = [], day
@@ -101,7 +102,7 @@ export function warm(d) {
     const clip = d.clips.find(c => c.bvid === item.bvid)
     const cover = safeUrl(clip?.cover_url)
     return `<a class="story" href="${bili(item.bvid)}" ${external}>
-      <span class="story-cover">${cover ? `<img loading="lazy" src="${esc(cover)}" alt="">` : ''}<i aria-hidden="true">▶</i></span>
+      <span class="story-cover">${cover ? `<img loading="lazy" decoding="async" data-src="${esc(cover)}" alt="">` : ''}<i aria-hidden="true">▶</i></span>
       <span><b>${esc(item.speaker)}</b><small>${esc(clip?.duration)}</small>
         <span>${esc(item.title)}</span></span></a>`
   }).join('')
@@ -126,10 +127,10 @@ function shout() {
 }
 
 function cameo(d) {
-  return `<section class="cameo">
+  return `<section class="cameo" data-defer>
     <button type="button" class="flip" data-action="portrait-swap" aria-pressed="false" aria-label="切换自拍原照和漫画分镜">
-      <span class="inked"><img src="${base}mint-hand.webp" loading="lazy" width="820" height="820" alt="凯文的绿发漫画肖像"></span>
-      <img class="photo" src="${base}mint-original.jpg" loading="lazy" alt="黑色羽绒服自拍原图">
+      <span class="inked"><img data-src="${displayAsset('mint-hand.webp')}" loading="lazy" decoding="async" width="820" height="820" alt="凯文的绿发漫画肖像"></span>
+      <img class="photo" data-src="${base}mint-original.jpg" loading="lazy" decoding="async" alt="黑色羽绒服自拍原图">
       <span class="flip-label">${portraitLabel}</span>
     </button>
     <div><h2>${esc(d.profile.cameo)}</h2>
@@ -140,7 +141,7 @@ function cameo(d) {
 
 export function home(d) {
   const masthead = ink ? '<span>凯文</span> <strong>KING</strong>' :
-    `<img alt="凯文 KING" src="${base}${manga ? 'lettering.webp' : 'title.webp'}" fetchpriority="high">`
+    `<img alt="凯文 KING" src="${manga ? displayAsset('lettering.webp') : base+'title.webp'}" fetchpriority="high">`
   return `<section class="hero">
     <div class="hero-art"></div>
     ${shout()}
@@ -163,7 +164,7 @@ export function home(d) {
     ${manga ? cameo(d) : ''}
     ${title('帮主名场面', `<a href="#/clips">全部实录 ${icon('arrow')}</a>`)}
     <div id="recommend">${recommendations(d)}</div>
-    <div class="portals"><a href="#/fun">扎啤制造厂 <span>斗图、考试、查梗</span>${icon('arrow')}</a>
+    <div class="portals" data-defer><a href="#/fun">扎啤制造厂 <span>斗图、考试、查梗</span>${icon('arrow')}</a>
       <a href="#/community">直播许愿池 <span>给帮主找点事</span>${icon('arrow')}</a>
       <a href="#/gallery">水友相册 <span>看看大家的投稿</span>${icon('arrow')}</a></div>
     <section id="stories">${warm(d)}</section>

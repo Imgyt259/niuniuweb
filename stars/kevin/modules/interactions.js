@@ -1,4 +1,5 @@
 import { dateKey, get, save, toast } from './ui.js'
+import { record } from './member.js'
 import { clipKey } from './sources.js'
 
 // Optional fields of /api/cosmos/star/kevin. Never send writes unless the
@@ -17,13 +18,13 @@ const pending = new Set()
 const sides = ['love','devil']
 export function checkinState(d) {
   const date = dateKey()
-  const local = get('checkin')
+  const local = !d.account && get('checkin')
   const stats = d.interactions?.checkin
   const today = stats?.date === date ? stats : null
   const enabled = today?.writable === true
   const side = today?.side ?? (!enabled && local?.date === date ? local.side : '')
   return {
-    date, enabled, picked:sides.includes(side) ? side : '', busy:pending.has(date),
+    date, enabled, picked:sides.includes(side) ? side : '', busy:pending.has(date) || !d.notesStatus || d.switching,
     love:count(today?.love), devil:count(today?.devil)
   }
 }
@@ -43,20 +44,26 @@ export async function checkIn(d,side,paint) {
   const {date,picked,busy,enabled} = checkinState(d)
   if (!sides.includes(side) || busy || picked) return
   if (!enabled) {
-    if (save('checkin',{date,side})) paint(true)
+    if (d.account || d.notesStatus === 'error') return toast('打卡没连上，再试一下')
+    if (save('checkin',{date,side})) {
+      paint(true)
+      toast('今天的选择只记在这台设备上')
+    }
     return
   }
+  const epoch = d.epoch
   pending.add(date)
   paint(false)
   try {
     const result = await post('checkin',{date,side})
+    if (epoch !== d.epoch) return
     if (result.date !== date || dateKey() !== date || !sides.includes(result.side) ||
       count(result.love) == null || count(result.devil) == null) throw new Error()
     d.writeVersion++
     if (d.interactions?.checkin?.date === date) {
       d.interactions.checkin = {date,love:result.love,devil:result.devil,side:result.side,writable:true}
     }
-    save('checkin',{date,side:result.side})
+    record(d,epoch,result.side,date)
   } catch { toast('打卡没确认成功，请稍后再试') }
   finally {
     pending.delete(date)
@@ -85,11 +92,13 @@ export async function likeClip(d, button, render) {
   const clip = d.clips[button.dataset.fav]
   if (!clip || clip.liked || pending.has(clip.ref)) return
   if (!clip.writable) return toast('暂时还不能点赞')
+  const epoch = d.epoch
   const key = clip.ref
   pending.add(key)
   button.disabled = true
   try {
     const result = await post('clip-like',{clip:key})
+    if (epoch !== d.epoch) return
     if (result.clip !== key || count(result.likes) == null || result.liked !== true) throw new Error()
     d.writeVersion++
     const stat = {likes:result.likes,liked:true}
