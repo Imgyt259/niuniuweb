@@ -21,7 +21,7 @@ if(data.daily_checkin_reward)document.querySelector('.checkin-reward strong').te
 function loadLeaderboard(){
 return fetch('/api/member/coin-leaderboard?limit=20',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'排行榜暂不可用');return d})}).then(function(d){
 var rows=Array.isArray(d.items)?d.items:[];
-$('coinLeaderboard').innerHTML=rows.length?rows.map(function(x){return '<div class="coin-rank-row"><span class="coin-rank-number">'+(x.rank<=3?['🥇','🥈','🥉'][x.rank-1]:'#'+x.rank)+'</span><b>'+escapeHtml(x.name)+'</b><span class="coin-rank-balance">'+fmt(x.balance)+' 牛币</span></div>'}).join(''):'<div class="ledger-empty">暂无公开上榜居民。你可以在会员资料隐私设置中选择是否公开。</div>';
+$('coinLeaderboard').innerHTML=rows.length?rows.map(function(x){return '<div class="coin-rank-row"><span class="coin-rank-number">'+escapeHtml(x.rank)+'</span><b>'+escapeHtml(x.name)+'</b><span class="coin-rank-balance">'+fmt(x.balance)+' 牛币</span></div>'}).join(''):'<div class="ledger-empty">暂无公开上榜居民。你可以在会员资料隐私设置中选择是否公开。</div>';
 }).catch(function(e){$('coinLeaderboard').innerHTML='<div class="ledger-empty">'+escapeHtml(e.message)+'</div>'});
 }
 function load(){
@@ -41,9 +41,13 @@ if(Array.isArray(data.catalog))shopItems=data.catalog;
 if(Array.isArray(data.inventory))shopInventory=data.inventory;
 if(typeof data.balance==='number'&&Number.isFinite(data.balance))shopBalance=data.balance;
 $('coinBalance').textContent=fmt(shopBalance);
-var tabs=document.querySelectorAll('[data-shop-filter]');tabs.forEach(function(t){t.classList.toggle('active',t.getAttribute('data-shop-filter')===shopFilter)});
+var tabs=document.querySelectorAll('[data-shop-filter]');tabs.forEach(function(t){
+  var active=t.getAttribute('data-shop-filter')===shopFilter;
+  t.classList.toggle('active',active);
+  t.setAttribute('aria-pressed',String(active));
+});
 var visible=shopItems.filter(function(x){return shopFilter==='all'||x.category===shopFilter});
-$('shopGrid').innerHTML=visible.map(function(x){var owned=x.owned;var category=x.category==='title'?'专属称号':x.category==='frame'?'头像框':'纪念勋章';return '<article class="shop-item '+(owned?'is-owned':'')+'"><div class="shop-item-art cat-'+x.category+'"><span>'+escapeHtml(x.icon)+'</span><small>'+escapeHtml(x.rarity)+'</small></div><div class="shop-item-body"><span class="shop-category">'+category+'</span><h3>'+escapeHtml(x.name)+'</h3><p class="shop-subtitle">'+escapeHtml(x.subtitle)+'</p><p class="shop-description">'+escapeHtml(x.description)+'</p><div class="shop-item-foot"><strong>✦ '+fmt(x.price)+' 牛币</strong><button class="shop-buy" data-buy="'+escapeHtml(x.id)+'" '+(owned?'disabled':'')+'>'+(owned?'已拥有':'立即兑换')+'</button></div></div></article>'}).join('')||'<div class="ledger-empty">这个分类暂时没有奖励。</div>';
+$('shopGrid').innerHTML=visible.map(function(x){var owned=x.owned;var category=x.category==='title'?'专属称号':x.category==='frame'?'头像框':'纪念勋章';return '<article class="shop-item '+(owned?'is-owned':'')+'"><div class="shop-item-art cat-'+escapeHtml(x.category)+'"><span>'+escapeHtml(x.icon)+'</span><small>'+escapeHtml(x.rarity)+'</small></div><div class="shop-item-body"><span class="shop-category">'+category+'</span><h3>'+escapeHtml(x.name)+'</h3><p class="shop-subtitle">'+escapeHtml(x.subtitle)+'</p><p class="shop-description">'+escapeHtml(x.description)+'</p><div class="shop-item-foot"><strong>✦ '+fmt(x.price)+' 牛币</strong><button class="shop-buy" data-buy="'+escapeHtml(x.id)+'" '+(owned?'disabled':'')+'>'+(owned?'已拥有':'立即兑换')+'</button></div></div></article>'}).join('')||'<div class="ledger-empty">这个分类暂时没有奖励。</div>';
 var inv=shopInventory;
 $('inventoryCount').textContent=inv.length+' 件已拥有';
 $('inventoryList').innerHTML=inv.length?inv.map(function(row){var x=row.item;if(!x)return '';return '<div class="inventory-item"><span class="inventory-icon">'+escapeHtml(x.icon)+'</span><div><b>'+escapeHtml(x.name)+'</b><small>'+ (x.category==='title'?'称号':x.category==='frame'?'头像框':'勋章') +' · '+fmt(x.price)+' 牛币</small></div><button data-equip="'+escapeHtml(x.id)+'">'+(row.equipped?'已装备':'装备')+'</button></div>'}).join(''):'<div class="ledger-empty">还没有收藏，去商城挑选第一件专属奖励吧。</div>';
