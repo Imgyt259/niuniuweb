@@ -206,6 +206,17 @@
     return lastLine;
   }
   function reply(k) {
+    if (k === 'feed' && state.counts.feed === 1) {
+      const special = {
+        1: '第一口虎粮！记住啦，这是我们一起吃饭的第一天。',
+        7: '一起吃了七天饭，以后也给你留个座。',
+        30: '已经有三十天等到你啦。今天换我陪你。',
+        100: '第一百个一起吃饭的日子，想跟你拍张合照！',
+      };
+      if (special[state.days]) return special[state.days];
+    }
+    if (k === 'pat' && state.hunger < 35) return '蹭蹭你的手。悄悄告诉你，肚子有点空。';
+    if (k === 'play' && state.counts.feed && state.counts.play === 1) return '吃饱啦，今天换我来追你！';
     const lines = [...(state.outfit.form ? tigerLines : actions)[k]];
     if (k === 'feed' && state.hunger >= 90) lines.push('肚子圆滚滚的，想靠着你打个盹。');
     if (k === 'pat' && state.joy < 45) lines.push('刚才有点想你，现在好多了。');
@@ -322,6 +333,7 @@
       if (state.done[type]) return;
       state.done[type] = true;
       state.food += tasks[type][1];
+      rememberDay('task', tasks[type][1]);
       commit();
       const message = tasks[type][0] + '完成，虎粮 +' + tasks[type][1] + '，现有 ' + state.food + ' 份';
       if (nest.open) {
@@ -504,6 +516,7 @@
     if (old.date === day()) for (const t in tasks) if (old.done?.[t] === true) state.done[t] = true;
     state.mini = old.mini === true;
     if (old.room) state.room = old.room;
+    if (Array.isArray(old.footprints)) state.footprints = old.footprints.slice(-90);
     if (old.date === day())
       for (const a in actions)
         state.counts[a] = clamp(Math.floor(Number(old.counts?.[a]) || 0), 0, a === 'feed' ? dailyFeeds : 3);
@@ -514,6 +527,28 @@
     settle();
   }
 
+  // 游客按本地自然日记足迹，会员只读服务端确认的记录。
+  const localDate = () =>
+    state.date
+      .split('-')
+      .map((v) => v.padStart(2, '0'))
+      .join('-');
+  function rememberDay(action, earned = 0, previous = level()) {
+    const date = localDate();
+    const rows = (state.footprints || []).filter(
+      (r) => r?.date <= date && Date.parse(date) - Date.parse(r.date) < 90 * 86400000,
+    );
+    let row = rows.at(-1);
+    if (row?.date !== date) {
+      row = { date };
+      rows.push(row);
+    }
+    Object.assign(row, { feed: state.counts.feed, pat: !!state.counts.pat, play: !!state.counts.play });
+    if (action === 'wear' || action === 'room') row[action] = true;
+    if (earned) row.earned = (row.earned || 0) + earned;
+    if (level() > previous) row.level = level();
+    state.footprints = rows;
+  }
   // 主站的会员身份与可选的宠物云存档分开处理。
   let hasPetApi = true;
   const memberMode = () => hasPetApi && key.startsWith('member.');
@@ -670,6 +705,7 @@
         syncFailed = true;
         if (body) cloudNote('暂时无法确认结果，请重新同步后查看。');
         else if (nest.open) panel();
+        window.dispatchEvent(new Event('qiao-progress'));
       }
     });
     return chain;
@@ -744,6 +780,7 @@
       if (memberMode()) {
         syncFailed = true;
         if (nest.open) panel();
+        window.dispatchEvent(new Event('qiao-progress'));
       } else switchPet('offline', '离线小窝');
     }
   }
@@ -754,7 +791,7 @@
   });
 
   // 分层矢量造型。全站浮窗和衣柜预览共用同一只猫。
-  function sprite() {
+  function sprite(previewForm) {
     const { hat, eyes, neck, fur } = state.outfit;
     const hats = [
       '<path fill="#ffd965" d="M52 35 43 9 63 20 73 4 85 20 107 10 96 37Z"/><path fill="#ff8bab" d="m73 16 6 7-6 6-6-6Z" stroke-width="1.8"/>',
@@ -809,7 +846,7 @@
       collars[1].replace('#ee6e90', '#5a9aff'),
       collars[2].replace('#bf344b', '#6b56c4').replace('#ffdd68', '#fff3a2'),
     );
-    const form = state.outfit.form || 0;
+    const form = Number.isInteger(previewForm) ? previewForm : state.outfit.form || 0;
     if (form) {
       const coat =
         form === 3
@@ -874,7 +911,7 @@
     overlapFrame = requestAnimationFrame(() => {
       overlapFrame = 0;
       const areas = document.querySelectorAll(
-        '#view form, #view .letter-tools, .issue-jump, .issue-actions, .issue-counts, .issue-print, .peak-list, .clip-browser, .issue-mail, #results .clip-summary, .album-tools, .term-foot, .lex-tools, footer a, footer button',
+        '#view form, #view .letter-tools, .issue-jump, .issue-actions, .issue-counts, .issue-print, .peak-list, .clip-browser, .issue-mail, #results .clip-summary, .album-tools, .term-foot, .lex-tools, .club-links, .club-tools, .form-grid, .vote-actions, .paw-calendar, #clubBody .club-minor, .log-day a, footer a, footer button',
       );
       const gutter = document.querySelector('header .shell').getBoundingClientRect().left;
       const dock = !drag && state.x === 1 && gutter >= 72;
@@ -939,6 +976,7 @@
     const strength = state.fade <= 14 ? state.fade / 14 : 1 + (state.fade - 14) / 24;
     document.documentElement.style.setProperty('--daily-strength', strength);
     place();
+    window.dispatchEvent(new Event('qiao-progress'));
   }
   const bar = (name, value, max) =>
     `<label class="gauge">${name}<progress value="${value}" max="${max}"></progress><small>${value} / ${max}</small></label>`;
@@ -957,6 +995,7 @@
       <button data-care="feed">喂虎粮<small>${state.counts.feed >= dailyFeeds ? '今日已喂满' : !state.food ? '暂无虎粮' : '消耗 1 份'}</small></button>
       <button data-care="play">逗猫<small>心情 +18</small></button>
     </div>
+    <button class="trail-open" data-trail>成长图鉴与陪伴足迹　→</button>
     <p class="care-tip">${unlockTip(lv)}</p>
     <p class="care-tip">${full ? '每天还可以继续喂养和互动。' : '每份虎粮增加 1 点成长，距离下一级还差 ' + (threshold[lv] - state.xp) + ' 点。'}${lv >= 15 ? ' 在装扮里切换猫和虎。' : ' 15 级可变身小老虎。'}</p>
     ${state.counts.pat === 3 ? '<a class="bonus" href="https://www.douyin.com/video/7702728799179452901" target="_blank" rel="noopener noreferrer">乔乔猫的秘密 · 去看小猫 ↗</a>' : ''}`;
@@ -1059,6 +1098,7 @@
     state.hunger = clamp(state.hunger + (k === 'feed' ? 22 : k === 'play' ? -4 : 0), 10, 100);
     state.joy = clamp(state.joy + (k === 'feed' ? 4 : k === 'play' ? 18 : 9), 10, 100);
     notice = level() > lv ? levelUp(level()) : reply(k);
+    rememberDay(k, 0, lv);
     commit();
     panel();
     bounce();
@@ -1147,6 +1187,11 @@
       });
       return;
     }
+    if ('trail' in d) {
+      nest.close();
+      location.hash = '#/journey';
+      return;
+    }
     if (d.gofood !== undefined) {
       tab = 'food';
       notice = '';
@@ -1178,6 +1223,7 @@
         return;
       }
       state.outfit[d.slot] = Number(d.index);
+      rememberDay('wear');
       notice = '换好啦，今天是' + item[0] + '造型。';
     } else if (d.tool === 'size') state.mini = !state.mini;
     else if (d.tool === 'quiet') {
@@ -1302,6 +1348,17 @@
       identityCheck();
     }
   }, 60000);
+  async function personalHistory(signal) {
+    const account = key;
+    const res = await fetch(petUrl + '?journal=1', {
+      cache: 'no-store',
+      signal: signal || AbortSignal.timeout(8500),
+    });
+    if (!res.ok) throw Error();
+    const data = await res.json();
+    if (key !== account || data.memberId !== Number(account.split('.')[1])) throw Error();
+    return { entries: data.entries || [], footprints: data.footprints || [] };
+  }
   const journal = window.createQiaoJournal?.({
     info: () => ({
       identity,
@@ -1319,16 +1376,7 @@
     read,
     write,
     async entries() {
-      const account = key;
-      const res = await fetch(petUrl + '?journal=1', {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        signal: AbortSignal.timeout(8500),
-      });
-      if (!res.ok) throw Error();
-      const data = await res.json();
-      if (key !== account || data.memberId !== Number(account.split('.')[1])) throw Error();
-      return data.entries;
+      return (await personalHistory()).entries;
     },
     async action(body) {
       if (!canAct() || cloud?.journalVersion !== 1) return false;
@@ -1374,11 +1422,59 @@
         version: version + 1,
         owned: [...new Set([...(state.room?.owned || []), ...bought])],
       };
+      rememberDay('room');
       commit();
       panel();
       return true;
     },
   });
+  window.QiaoPet.journey = () => {
+    if (!key) return null;
+    if (memberMode() && (!cloud || syncFailed || pendingLegacy))
+      return { pending: true, failed: syncFailed, legacy: !!pendingLegacy };
+    const lv = level();
+    return {
+      identity,
+      key,
+      revision: cloud?.revision,
+      outfit: state.outfit,
+      online: memberMode(),
+      persistent,
+      history: cloud?.trailVersion === 1,
+      date: memberMode() ? state.date : localDate(),
+      level: lv,
+      title: levels[lv - 1],
+      food: state.food,
+      days: state.days,
+      xp: state.xp,
+      feed: state.counts.feed,
+      form: state.outfit.form || 0,
+      next: threshold[lv],
+      base: threshold[lv - 1],
+      forms: clothing.form.map(([name, required], i) => ({
+        name,
+        required,
+        xp: threshold[required - 1],
+        image: sprite(i),
+      })),
+      footprints: memberMode() ? [] : state.footprints || [],
+      began: state.began,
+      nextUnlock: unlockTip(lv),
+    };
+  };
+  window.QiaoPet.personalHistory = personalHistory;
+  window.QiaoPet.visit = (dest) => {
+    if (!key || document.querySelector('dialog[open]')) return;
+    identityCheck();
+    openNest();
+    if (!nest.open || !canAct()) return;
+    if (dest === 'journal') journal.open();
+    else if (dest === 'room') room.open();
+    else if (['wardrobe', 'food'].includes(dest)) {
+      tab = dest;
+      panel();
+    }
+  };
   state = defaultPet();
   draw();
   identityCheck().then(() => {

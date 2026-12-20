@@ -112,6 +112,8 @@
   const labels = {
     home: '首页',
     daily: '乔乔日报',
+    journey: '我的陪伴足迹',
+    vote: '每周选角',
     works: 'Cos 作品',
     clips: '直播切片',
     stickers: '表情包',
@@ -255,6 +257,7 @@
     .filter((w) => !w.daily && w.src)
     .map((w) => ({ image_url: w.src, title: w.name + ' · ' + w.subtitle }));
   const photoDay = window.QiaoPet.photoDay;
+  const club = window.createQiaoClub({ works, esc, view, pet: window.QiaoPet });
   const daily = window.createQiaoDaily({
     data,
     esc,
@@ -781,8 +784,9 @@
   }
   enableReveals();
   const pagesInOrder = Array.from(document.querySelectorAll('.nav a'), (a) => a.hash.slice(2));
-  const pageIndex = (page) =>
-    pagesInOrder.indexOf(page === 'stickers' ? 'clips' : page === 'memes' ? 'archive' : page);
+  const parentPage = (page) =>
+    ({ stickers: 'clips', memes: 'archive', journey: 'wall', vote: 'wall' })[page] || page;
+  const pageIndex = (page) => pagesInOrder.indexOf(parentPage(page));
   function cycle(n, pick) {
     const list = previews();
     if (list.length < 2) return;
@@ -1331,6 +1335,7 @@
   function wall() {
     return (
       title('ihu 应援墙', '今天想对乔乔说什么？', skyControls()) +
+      club.links() +
       `<div id="skyHost">${starView ? sky() : ''}</div>` +
       `<form id="smWallForm" class="paper">
         <input name="nick" aria-label="昵称" maxlength="24" placeholder="你的昵称" required>
@@ -1375,6 +1380,7 @@
       `<section class="issue-ticket" aria-label="今日乔乔">${ready ? daily.ticket() : '正在整理日报…'}</section>` +
       `<div class="row tabs"><div><h2>今日放映 <small class="program-date">${photoDay().slice(5).replace('-', ' / ')}</small></h2><a href="#/stickers">表情包</a></div><a href="#/clips">全部切片 →</a></div>
       <div class="grid">${selectedClips() || empty('暂时没有可用切片。')}</div>` +
+      club.links() +
       heading('今日角色', '<a href="#/works">全部 Cos 作品 →</a>') +
       `<div class="contact-sheet home-sheet">${castOfDay().map(printCard).join('')}</div>` +
       (data.wallpapers.length
@@ -1405,6 +1411,8 @@
     releaseImage();
     const pages = {
       home,
+      journey: () => club.page('journey'),
+      vote: () => club.page('vote'),
       daily: () => (ready ? daily.page() : empty('正在整理日报…')),
       works: worksPage,
       archive,
@@ -1419,6 +1427,7 @@
     view.dataset.page = route;
     view.innerHTML = pages[route]();
     daily.mount();
+    club.mount(route);
     if (route === 'home') syncSideNotes();
     autoRoll();
     if (route === 'clips') results();
@@ -1464,8 +1473,7 @@
       ' · 乔乔乔大王 | ' +
       (document.documentElement.dataset.scene === 'cinema' ? '惜乔放映室' : '乔乔猫咖');
     document.querySelectorAll('header a').forEach((a) => {
-      if (a.hash === '#/' + (route === 'stickers' ? 'clips' : route === 'memes' ? 'archive' : route))
-        a.setAttribute('aria-current', 'page');
+      if (a.hash === '#/' + parentPage(route)) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     });
     render();
@@ -1821,7 +1829,7 @@
           render();
           $('smWallForm').replaceWith(form);
           jumpToNote();
-        } else if (route !== 'submit' && route !== 'works') render();
+        } else if (!['submit', 'works', 'journey', 'vote'].includes(route)) render();
       } else {
         data.star.live = fresh.star.live;
         const changed = JSON.stringify(data.star.notices) !== JSON.stringify(fresh.star.notices);

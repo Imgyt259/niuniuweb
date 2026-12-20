@@ -1,0 +1,574 @@
+/* 放映社沿用日报纸色和当前主题。 */
+.club-links,
+.club-columns,
+.vote-set,
+.trail-stats,
+.form-grid,
+.paw-calendar {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.club-links {
+  margin: 30px 0;
+}
+.club-links a,
+.club-paper,
+.club-head nav,
+.past-stars {
+  background: var(--diary-paper);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.club-links a,
+.club-head,
+.club-head nav,
+.log-top,
+.stage-show,
+.club-tools,
+.vote-intro,
+.vote-foot,
+.vote-actions,
+.past-stars {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.club-links a {
+  background: var(--diary-bg);
+  font: 700 22px/1.5 var(--song, system-ui);
+  padding: 19px 26px;
+  gap: 22px;
+}
+.club-links small {
+  display: block;
+  font: 400 14px/1.8 system-ui;
+  color: var(--diary-muted);
+}
+.club-links b {
+  margin-left: auto;
+  color: var(--punch);
+}
+.club-icon {
+  background: var(--diary-fill);
+  border-radius: 50%;
+  color: var(--diary-text);
+  width: 54px;
+  text-align: center;
+  font: 36px/54px Georgia;
+}
+.club-prints {
+  display: flex;
+  margin-right: 14px;
+}
+.club-prints img {
+  width: 43px;
+  height: 54px;
+  border: 2px solid #fff4d9;
+  object-fit: cover;
+  object-position: center 28%;
+  border-radius: 4px;
+  transform: rotate(-10deg);
+  margin-right: -16px;
+}
+.club-prints img:nth-child(2) {
+  transform: none;
+}
+.club-prints img:last-child {
+  transform: rotate(10deg);
+}
+.club-head,
+.log-top,
+.vote-intro,
+.vote-foot {
+  justify-content: space-between;
+}
+.club-head {
+  margin: 24px 0 18px;
+}
+.club-head > div > a,
+.club-minor,
+.past-stars a,
+.log-day a,
+.stage-show small,
+.club-head nav a:hover {
+  color: var(--punch);
+}
+.club-head h1 {
+  font: 700 clamp(28px, 3.1vw, 42px) / 1.4 var(--song, system-ui);
+  margin-top: 4px;
+}
+.club-head nav {
+  border-radius: 30px;
+  padding: 4px;
+  gap: 0;
+}
+.club-head nav a,
+.club-tools button,
+.vote-actions button {
+  border-radius: 24px;
+  padding: 11px 21px;
+  font-weight: 700;
+  font-size: 15px;
+  text-align: center;
+}
+.club-head nav a[aria-current],
+.club-primary,
+.vote-card button {
+  color: var(--diary-text);
+  background: var(--diary-fill);
+}
+.club-paper {
+  padding: clamp(16px, 2.3vw, 30px);
+  overflow-wrap: anywhere;
+}
+.club-columns {
+  grid-template-columns: minmax(0, 0.93fr) minmax(0, 1.07fr);
+  align-items: start;
+  gap: 24px;
+}
+.growth-card {
+  background: var(--diary-bg);
+}
+#clubBody h2 {
+  font: 700 26px/1.4 var(--song, system-ui);
+}
+#clubBody h3 {
+  font: 700 21px/1.5 var(--song, system-ui);
+}
+.growth-card h2 {
+  margin: 14px 0;
+}
+#clubBody progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  border: 0;
+  background: var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  appearance: none;
+  accent-color: var(--punch);
+  margin: 8px 0;
+}
+#clubBody progress::-webkit-progress-bar {
+  background: transparent;
+}
+#clubBody progress::-webkit-progress-value {
+  background: var(--punch);
+  border-radius: 10px;
+}
+.log-top,
+.trail-note,
+.vote-foot,
+.vote-intro p,
+.log-empty,
+.stage-show p,
+.chart-label small,
+.vote-card small {
+  color: var(--diary-muted);
+  font: 400 14px/1.7 system-ui;
+}
+.log-top h2,
+.log-top h3,
+.log-top b {
+  color: var(--ink);
+}
+#clubBody small {
+  font-size: 13px;
+}
+.trail-stats {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+  text-align: center;
+  font-size: 13px;
+  margin: 15px 0;
+}
+.trail-stats b {
+  display: block;
+  font: 700 24px/1.5 Georgia;
+  color: var(--punch);
+  margin-bottom: 3px;
+}
+.trail-stats span + span {
+  border-left: 1px dashed var(--line);
+}
+.club-tools button,
+.vote-actions button {
+  border: 1px solid var(--line);
+  flex: 1;
+}
+.club-tools button:not(.club-primary):hover,
+.vote-intro button:hover,
+.form-grid button:hover,
+.club-links a:hover,
+.paw-calendar button:enabled:hover {
+  border-color: var(--punch);
+}
+.chart-label {
+  margin-top: 18px;
+  padding-top: 13px;
+  border-top: 1px dashed var(--line);
+}
+.chart-label small {
+  margin-left: 8px;
+}
+.stage-show {
+  justify-content: center;
+  gap: 26px;
+  margin: 8px 0 12px;
+  min-height: 110px;
+}
+.stage-show p {
+  margin-bottom: 6px;
+}
+.stage-pet {
+  width: 30%;
+  max-width: 108px;
+  flex-shrink: 0;
+  background: radial-gradient(ellipse at 50% 85%, #ffbc7338 0, transparent 62%);
+}
+.stage-pet svg,
+.form-grid svg {
+  display: block;
+  width: 100%;
+}
+.form-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+.form-grid button,
+.paw-calendar button {
+  display: block;
+  min-width: 0;
+  background: var(--diary-paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 7px 2px;
+  font-size: 14px;
+}
+.form-grid svg {
+  max-width: 50px;
+  margin: auto;
+}
+.form-grid small {
+  display: block;
+  color: var(--diary-muted);
+  margin-top: 2px;
+}
+.form-grid [aria-pressed='true'],
+.paw-calendar [aria-pressed='true'],
+.vote-card.picked {
+  border-color: var(--punch);
+  box-shadow: inset 0 0 0 1px var(--punch);
+}
+.trail-note {
+  font-size: 13px;
+  margin-top: 16px;
+}
+.trail-open {
+  display: block;
+  text-align: center;
+  border: 1px solid #869bca6b;
+  border-radius: 10px;
+  font-size: 14px;
+  padding: 11px;
+  width: 100%;
+  margin: 12px 0;
+}
+.paw-calendar {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+  margin: 18px 0 26px;
+}
+.paw-calendar button {
+  font: 13px/1.4 system-ui;
+  color: var(--ink);
+}
+.paw-calendar i {
+  display: block;
+  font: 22px/1.1 Georgia;
+  color: var(--punch);
+  margin-top: 5px;
+}
+.paw-calendar button:disabled {
+  color: var(--diary-muted);
+  opacity: 0.7;
+  cursor: default;
+  background: none;
+}
+.paw-calendar button:disabled i {
+  color: inherit;
+}
+#logDays {
+  margin: 12px 0 0;
+}
+.log-day {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.log-day time {
+  color: var(--punch);
+  font: 700 15px/1.8 Georgia;
+}
+.log-day div {
+  position: relative;
+  padding: 0 0 18px 22px;
+  border-left: 1px solid var(--line);
+}
+.log-day div:before {
+  position: absolute;
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--punch);
+  top: 9px;
+  left: -5px;
+}
+.log-day:last-child div {
+  border-color: transparent;
+  padding-bottom: 5px;
+}
+.log-day p + p {
+  margin-top: 5px;
+}
+.log-empty {
+  padding: 18px 0;
+}
+.vote-intro {
+  margin-bottom: 20px;
+}
+.vote-intro p {
+  margin-top: 5px;
+}
+.vote-actions {
+  white-space: nowrap;
+}
+.vote-intro button {
+  padding: 8px 14px;
+  font-size: 14px;
+}
+.vote-set {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+.vote-card {
+  padding: 10px;
+}
+.vote-card > a {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  border-radius: 13px;
+}
+.vote-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.1;
+  object-fit: cover;
+  object-position: 50% 23%;
+}
+.vote-card a span {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  color: white;
+  font-size: 13px;
+  background: #111936c9;
+  border-radius: 20px;
+  padding: 6px 11px;
+}
+.vote-card > div {
+  padding: 14px 12px 10px;
+}
+.vote-card h3 {
+  margin: 3px 0 14px;
+}
+.vote-card button {
+  margin-top: 12px;
+}
+.vote-card button[aria-pressed='true'] {
+  background: transparent;
+  border-color: var(--punch);
+  color: var(--punch);
+}
+.vote-foot,
+.past-stars {
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.vote-foot p:first-child {
+  color: var(--punch);
+}
+.past-stars {
+  padding: 20px;
+}
+@media (max-width: 960px) {
+  .club-columns {
+    grid-template-columns: 1fr;
+  }
+  .vote-set {
+    gap: 12px;
+  }
+  .club-links a {
+    font-size: 18px;
+    gap: 14px;
+    padding: 14px;
+  }
+  .club-prints img {
+    width: 35px;
+    height: 48px;
+  }
+}
+@media (max-width: 720px) {
+  .club-head {
+    margin: 22px 0 16px;
+    flex-wrap: wrap;
+  }
+  .club-head nav {
+    width: 100%;
+  }
+  .club-head nav a {
+    flex: 1;
+    padding: 9px;
+  }
+  .club-links {
+    gap: 10px;
+    margin: 20px 0;
+  }
+  .club-links a {
+    position: relative;
+    font-size: 16px;
+    padding: 13px 10px;
+    display: block;
+  }
+  .club-links small {
+    font-size: 12px;
+  }
+  .club-links b {
+    position: absolute;
+    right: 10px;
+    top: 15px;
+  }
+  .club-prints,
+  .club-icon {
+    display: block;
+    height: 42px;
+    margin-bottom: 6px;
+  }
+  .club-icon {
+    font-size: 26px;
+    width: 42px;
+    line-height: 42px;
+  }
+  .club-prints img {
+    height: 40px;
+    width: 31px;
+  }
+  #clubBody h2 {
+    font-size: 22px;
+  }
+  #clubBody h3 {
+    font-size: 18px;
+  }
+  #clubBody small {
+    font-size: 12px;
+  }
+  .vote-intro,
+  .vote-foot {
+    display: block;
+  }
+  .vote-actions {
+    justify-content: space-between;
+    margin-top: 10px;
+  }
+  .vote-intro button {
+    flex: none;
+  }
+  .vote-set {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vote-card {
+    display: grid;
+    grid-template-columns: 40% minmax(0, 1fr);
+    gap: 13px;
+    padding: 8px;
+  }
+  .vote-card img {
+    aspect-ratio: auto;
+    position: absolute;
+    height: 100%;
+  }
+  .vote-card > div {
+    padding: 4px 4px 4px 0;
+  }
+  .vote-card h3 {
+    margin: 0 0 5px;
+  }
+  .vote-card button {
+    margin: 0;
+    padding: 8px;
+    font-size: 14px;
+  }
+  .vote-card a span {
+    font-size: 12px;
+    bottom: 5px;
+    right: 5px;
+  }
+  .club-tools button {
+    padding: 10px 4px;
+  }
+  .paw-calendar,
+  .form-grid {
+    gap: 4px;
+  }
+  .paw-calendar button {
+    font-size: 11px;
+    padding-inline: 0;
+  }
+  .form-grid button {
+    font-size: 12px;
+  }
+  .stage-show {
+    gap: 14px;
+  }
+  .log-top {
+    gap: 4px;
+  }
+  .log-day {
+    font-size: 14px;
+    grid-template-columns: 64px 1fr;
+  }
+  .log-day div {
+    padding-left: 15px;
+  }
+  .club-columns {
+    gap: 14px;
+  }
+  .log-top small {
+    min-width: 0;
+  }
+  .club-minor {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 359px) {
+  .club-paper:not(.vote-card) {
+    padding: 11px;
+  }
+  .trail-stats b {
+    font-size: 20px;
+  }
+  .log-top {
+    flex-wrap: wrap;
+  }
+  .club-links small {
+    font-size: 11px;
+  }
+  .paw-calendar {
+    gap: 2px;
+  }
+}
