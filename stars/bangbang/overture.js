@@ -10,6 +10,12 @@
   const live=document.querySelector('#flight-live'),stats=document.querySelector('.live-text');
   const ease='cubic-bezier(.22,1,.36,1)';
   const slides=Array.from(box.querySelectorAll('.slide'));
+  // 圣诞两天中央换成圣诞照片，展开后正好接上圣诞景。
+  if(dayCycle.festive(new Date())){
+    slides[0].dataset.file='hero-christmas-640.webp';
+    slides[0].dataset.color='#efcdbc';
+    slides[0].querySelector('img').style.objectPosition='50% 34%';
+  }
   Luna.routes=slides.map(el=>[el.getAttribute('aria-label'),el.dataset.page,el.dataset.file,
     el.querySelector('img').style.objectPosition,el.dataset.color]);
   const beacon=initial?.beacon||Luna.prism();

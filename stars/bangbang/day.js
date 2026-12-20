@@ -12,9 +12,10 @@ const dayCycle = (() => {
 
   if (new URLSearchParams(location.search).get('theme') === 'christmas') mode = 'christmas';
 
+  const festive = now => now.getMonth() === 11 && [24, 25].includes(now.getDate());
   function resolve(now) {
     if (mode !== 'auto') return mode;
-    if (now.getMonth() === 11 && [24, 25].includes(now.getDate())) return 'christmas';
+    if (festive(now)) return 'christmas';
     const hour = now.getHours();
     if (hour < 5 || hour >= 22) return 'night';
     if (hour < 11) return 'summer';
@@ -38,8 +39,8 @@ const dayCycle = (() => {
   const covers = {summer: 'hero-summer', sea: 'photo-noon-1', sunset: 'hero-sunset', night: 'photo-night-1', christmas: 'hero-christmas'};
   if (/^(#\/?(home)?)?$/.test(location.hash)) {
     if (!document.getElementById('overture').open) fetchCover(covers[initial], 'high');
-    // 从大厅进首页总是清晨那张，等大厅自己的图下完再取
-    else if (!thrifty) addEventListener('load', () => fetchCover(covers.summer, 'low'), {once: true});
+    // 从大厅进首页平时是清晨那张，圣诞两天是圣诞那张；等大厅自己的图下完再取
+    else if (!thrifty) addEventListener('load', () => fetchCover(covers[festive(new Date()) ? 'christmas' : 'summer'], 'low'), {once: true});
   }
   function fetchCover(name, priority) {
     const img = new Image();
@@ -74,7 +75,7 @@ const dayCycle = (() => {
   firstPet.src = petSource(chosen ? petState.mode : pets[initial], true);
   return {
     hall, thrifty, large, covers, dust, warmChristmas, pets, petKey, petState, firstPet, petSource,
-    resolve,
+    resolve, festive,
     apply,
     get mode() { return mode; },
     select(value) {

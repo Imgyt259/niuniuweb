@@ -836,18 +836,30 @@
     ctx.globalAlpha=1;
     frame=requestAnimationFrame(draw);
   }
-  let lastTheme;
+  const hall = document.getElementById('overture');
+  let lastTheme, waiting = false;
   function sync() {
     if (lastTheme === root.dataset.theme) return;
     lastTheme = root.dataset.theme;
     if (intro.open && pinned) return;
-    if (!home() || root.dataset.theme !== 'christmas' || reduce.matches || !ctx) {
+    if (root.dataset.theme !== 'christmas' || reduce.matches || !ctx) {
+      waiting=false;
       if (intro.open) finish();
       return;
     }
-    const query=new URLSearchParams(location.search);
-    if(!document.getElementById('overture').open)play(query.get('intro'),query.get('watch')==='1');
+    // 圣诞两天从内页进来的，也留到回首页时播
+    if (!home() && !dayCycle.festive(new Date())) return;
+    waiting=true;
+    raise();
   }
+  // 大厅开着就先等着，回到首页再补播这一次
+  function raise() {
+    if (!waiting || hall.open || !home() || root.dataset.theme !== 'christmas' || reduce.matches || document.querySelector('dialog[open]')) return;
+    waiting=false;
+    const query=new URLSearchParams(location.search);
+    play(query.get('intro'),query.get('watch')==='1');
+  }
+  hall.addEventListener('close', raise);
   function play(color, keep) {
     if (!ctx || document.querySelector('dialog[open]')) return;
     menu.open=false;
@@ -903,7 +915,7 @@
   exit.onclick = finish;
   pin.onclick = () => { setPinned(true); exit.focus(); };
   intro.oncancel = finish;
-  addEventListener('hashchange', () => { if (!home()) finish(); });
+  addEventListener('hashchange', () => { if (!home()) finish(); else if (dayCycle.hall.met) raise(); });
   reduce.addEventListener('change', () => { if (reduce.matches) finish(); });
   new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['data-theme']});
   sync();

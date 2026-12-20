@@ -10,7 +10,9 @@
     if (!metHall && /^(#\/?(home)?)?$/.test(location.hash)) {
       document.documentElement.setAttribute('data-arriving','');
       // 大厅的图只在大厅要打开时预载
-      for (const name of navigator.connection?.saveData ? ['hero-summer-640.webp'] : ['hero-summer-640.webp','wings.webp','thorax.webp','prism.webp','darkroom.png','wash.webp']) {
+      const now = new Date();
+      const middle = now.getMonth() === 11 && [24, 25].includes(now.getDate()) ? 'hero-christmas-640.webp' : 'hero-summer-640.webp';
+      for (const name of navigator.connection?.saveData ? [middle] : [middle,'wings.webp','thorax.webp','prism.webp','darkroom.png','wash.webp']) {
         const link = document.createElement('link');
         link.rel = 'preload'; link.as = 'image'; link.href = '/stars/bangbang/assets/' + name;
         if (name.startsWith('hero')) link.fetchPriority = 'high';
@@ -33,7 +35,7 @@
   <meta property="og:title" content="邦邦 · 蝶境">
   <meta property="og:description" content="清晨草帽、正午海鸥、黄昏鸡蛋花、深夜细雨。来看看邦邦，也留张便签。">
   <meta property="og:url" content="https://nncm.top/star/bangbang">
-  <meta property="og:image" content="https://nncm.top/stars/bangbang/assets/og-bangbang.webp">
+  <meta property="og:image" content="https://nncm.top/stars/bangbang/assets/og-bangbang.webp?v=2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
@@ -50,14 +52,14 @@
   <link rel="preload" as="style" href="/stars/bangbang/works.css?v=20261219r33">
   <link rel="preload" as="style" href="/stars/bangbang/cover.css?v=v3a">
   <link rel="preload" as="style" href="/stars/bangbang/ink.css?v=drift6">
-  <link rel="preload" as="style" href="/stars/bangbang/flight.css?v=v3a">
+  <link rel="preload" as="style" href="/stars/bangbang/flight.css?v=v3b">
   <!-- /preload:styles -->
 
-  <script defer src="/stars/bangbang/day.js?v=v3a"></script>
+  <script defer src="/stars/bangbang/day.js?v=v3b"></script>
   <link rel="preload" href="/stars/bangbang/fonts/bang-serif.woff2?v=7" as="font" type="font/woff2" crossorigin>
 
-  <script defer src="/stars/bangbang/overture.js?v=v3a"></script>
-  <script defer src="/stars/bangbang/christmas.js?v=dream1"></script>
+  <script defer src="/stars/bangbang/overture.js?v=v3b"></script>
+  <script defer src="/stars/bangbang/christmas.js?v=v3b"></script>
   <script defer src="/stars/bangbang/pet.js?v=v3a"></script>
   <script defer src="/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
   <script defer src="/stars/bangbang/pages.js?v=v3a"></script>
@@ -67,7 +69,7 @@
   <script defer src="/stars/bangbang/wall.js?v=v3a"></script>
   <script defer src="/stars/bangbang/lightbox.js?v=20261219r34"></script>
   <script defer src="/stars/bangbang/works.js?v=v3a"></script>
-  <script defer src="/stars/bangbang/app.js?v=v3a"></script>
+  <script defer src="/stars/bangbang/app.js?v=v3b"></script>
   <script defer src="/stars/bangbang/effects.js?v=drift9"></script>
   <script defer src="/stars/bangbang/ambience.js?v=drift6"></script>
   <script defer src="/stars/bangbang/flight.js?v=v3a"></script>
@@ -542,7 +544,7 @@ Luna.corner=({x,y,width,height,scale=1,tilt=-.18})=>{
   <link rel="stylesheet" href="/stars/bangbang/works.css?v=20261219r33">
   <link rel="stylesheet" href="/stars/bangbang/cover.css?v=v3a">
   <link rel="stylesheet" href="/stars/bangbang/ink.css?v=drift6">
-  <link rel="stylesheet" href="/stars/bangbang/flight.css?v=v3a">
+  <link rel="stylesheet" href="/stars/bangbang/flight.css?v=v3b">
 
   <dialog id="flight-live" aria-labelledby="flight-room">
     <form method="dialog"><button aria-label="返回蝶境"><svg><use href="#butterfly-mark"/></svg></button></form>

@@ -137,7 +137,8 @@ body:has(#overture[open]) :is(header,main) *{animation-play-state:paused!importa
 .rim-light{display:none}
 @media(min-width:1024px){
   body:not(.inside):not(.past) header{--nav-ink:#fff;--nav-shadow:#0009;background:linear-gradient(#12131388,#12131335);padding-inline:6vw}
-  #home{--brush:#f6f4f0;--sheet:#141415;--rim:#ffffff66;--seal:#fff}
+  /* 五景都用浅色字，盖过 ink.css 里黄昏和圣诞的深色墨 */
+  html[data-scene] #home{--brush:#f6f4f0;--sheet:#141415;--rim:#ffffff66;--seal:#fff}
   #home figure,#home .ink-landscape{background:#141415}
   #home .ink-air,#home .ink-landscape i{opacity:.15}
   #home .flight-space{inset:0 0 0 32%;display:block}
@@ -178,18 +179,19 @@ body:has(#overture[open]) :is(header,main) *{animation-play-state:paused!importa
 
 /* 同一卷底片，内页沿用暗房底色和照片对应的高光 */
 html:has(body.inside),body.inside{background:#0b1015}
-body.inside,body #bbView,body footer{
+body.inside,body.past header,body #bbView,body footer{
   --bg:#0b1015;--surface:#172129;--ink:#f5f1ea;--ink-dim:#b2bcc3;--accent:var(--tint,#e1cfb9);
   --accent-strong:var(--accent);--on-accent:#111920;--accent-soft:#ffffff10;--line:#ffffff29;
   --print:#111920;--print-ink:var(--ink);--card:#121b22;--note-a:var(--card);--note-b:var(--card);--note-c:var(--card);
   --lift:none;--hand:var(--serif);--tape:transparent;--shadow:none;--glow:transparent;color:var(--ink)
 }
 body.inside::after{background:url(assets/film.webp);opacity:.035}
-body.inside header{color:#f4f2ee;border-bottom:1px solid #ffffff1a}
-body.inside header::after{background:#0b1015ed;backdrop-filter:none;box-shadow:none}
-body.inside header .site-links{color:#d2d9de;font-size:12px}
-body.inside nav .is-on::after{height:1px;background:var(--accent)}
-body.inside #ambience,body.inside header summary{background:none;box-shadow:none;border:0;color:inherit}
+body:is(.inside,.past) header{color:#f4f2ee;border-bottom:1px solid #ffffff1a}
+body:is(.inside,.past) header::after{background:#0b1015ed;backdrop-filter:none;box-shadow:none}
+@media(min-width:861px){body:is(.inside,.past) header::after{bottom:0}}
+body:is(.inside,.past) header .site-links{color:#d2d9de;font-size:12px}
+body:is(.inside,.past) header nav .is-on::after{height:1px;background:var(--accent)}
+body:is(.inside,.past) header :is(#ambience,summary){background:none;box-shadow:none;border:0;color:inherit}
 body.inside main{padding-top:80px}
 body.inside #bbView{margin-top:0}
 body:not(.inside) main,body footer{background:#0b1015}
@@ -315,7 +317,7 @@ body:has(#overture[data-destination=live]) #flight-live[open]::before{content:""
  .coast-glint :where(.flare,.resting){position:absolute;left:8%;top:57%;width:110vw;transform:translate(-50%,-50%);mix-blend-mode:screen;opacity:.72}
  .coast-glint .resting{left:11%;mix-blend-mode:normal;width:18vw;transform:translate(-50%,-50%) rotate(23deg);opacity:.92}
 }
-@media(max-width:860px){body:not(.inside) header nav{--ink:#eee;--accent-strong:#b5eafa;background:#0b1015;color:#eee}}
+@media(max-width:860px){body:not(.inside) header nav{--ink:#eee;--ink-dim:#b2bcc3;--accent-strong:#b5eafa;background:#0b1015;color:#eee}}
 
 /* 避免绘制大厅背后的整页。主页按照片、天气、水波的顺序准备，内页直接等路由切换。 */
 

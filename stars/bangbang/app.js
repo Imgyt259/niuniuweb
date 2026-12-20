@@ -137,7 +137,7 @@
     if (Math.abs(dx) > Math.max(52, Math.abs(dy) * 1.6)) stepScene(dx < 0 ? 1 : -1);
   });
   const clock = document.querySelector('.chapter time');
-  // 海边封面从清晨起笔。只覆盖本次进入，下一时段或手动换景恢复正常联动。
+  // 海边封面从清晨起笔，圣诞两天改从圣诞景起笔。只覆盖本次进入，下一时段或手动换景恢复正常联动。
   let coverPeriod;
   document.addEventListener('cover-selected',()=>{
     coverPeriod=dayCycle.resolve(new Date());
@@ -147,7 +147,7 @@
     const now = new Date();
     const period = dayCycle.resolve(now);
     if(period!==coverPeriod)coverPeriod=null;
-    const key = coverPeriod ? 'summer' : period;
+    const key = coverPeriod ? (dayCycle.festive(now) ? 'christmas' : 'summer') : period;
     if (root.dataset.theme !== key || !clock.textContent) setTheme(key);
     const auto = dayCycle.mode === 'auto';
     const stamp = now.toTimeString().slice(0, 5);
