@@ -144,7 +144,7 @@ window.BangbangWall = (() => {
       toggle(false);
       // 刚贴的在「最新」最前面，切回去让人看得到
       if (order !== 'latest') sortBy('latest', box);
-      BangbangPet.cheer('贴上啦！邦邦会看到的');
+      BangbangPet.event('wall-posted');
     }));
   }
   function settle(form = document.getElementById('smWallForm'), busy = false) {

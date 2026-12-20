@@ -42,6 +42,10 @@ body:has(#overture[open]) :is(header,main) *{animation-play-state:paused!importa
 @media(max-width:680px){#overture .wordmark{left:5vw;font-size:19px;gap:5px}#overture .wordmark svg{width:28px}}
 @media(max-width:360px){#overture .wordmark{left:3vw;font-size:14px}#overture .wordmark svg{width:22px}}
 .hall-status time{font:13px system-ui;letter-spacing:.11em;font-variant-numeric:tabular-nums}
+#hall-music{width:44px;height:44px;margin-left:-6px;display:grid;place-items:center}
+#hall-music svg{width:21px;opacity:.6}
+#hall-music[aria-pressed=true] svg{opacity:1;animation:note-sway 1.3s ease-in-out infinite alternate}
+@keyframes note-sway{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
 #hall-audio{width:44px;height:44px;display:flex;align-items:center;justify-content:center;gap:3px}
 #hall-audio i{background:currentColor;width:1.5px;height:15px}
 #hall-audio i:nth-child(odd){height:8px;animation-delay:-.38s}
@@ -90,7 +94,7 @@ body:has(#overture[open]) :is(header,main) *{animation-play-state:paused!importa
   .hall-status{height:40px}.darkroom p::after,.darkroom p::before{display:none!important}
 }
 @media(prefers-reduced-motion:reduce){
-  #hall-audio i,.slot img{animation:none!important;transition:none!important}
+  #hall-audio i,#hall-music svg,.slot img{animation:none!important;transition:none!important}
 }
 #overture .tossed.dissolve{mask-image:radial-gradient(ellipse closest-side,#000 80%,transparent 155%)}
 .contact-ring{top:0;left:0}
@@ -191,7 +195,7 @@ body:is(.inside,.past) header::after{background:#0b1015ed;backdrop-filter:none;b
 @media(min-width:861px){body:is(.inside,.past) header::after{bottom:0}}
 body:is(.inside,.past) header .site-links{color:#d2d9de;font-size:12px}
 body:is(.inside,.past) header nav .is-on::after{height:1px;background:var(--accent)}
-body:is(.inside,.past) header :is(#ambience,summary){background:none;box-shadow:none;border:0;color:inherit}
+body:is(.inside,.past) header :is(#ambience,#music,summary){background:none;box-shadow:none;border:0;color:inherit}
 body.inside main{padding-top:80px}
 body.inside #bbView{margin-top:0}
 body:not(.inside) main,body footer{background:#0b1015}

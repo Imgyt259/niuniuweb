@@ -68,7 +68,7 @@ const dayCycle = (() => {
   // 小图是三列精灵表，每帧只有 160px，只用于缩略图和低像素密度的底栏。
   function petSource(who, mini = false) {
     const compact = mini || (matchMedia('(max-width:860px)').matches && devicePixelRatio <= 2);
-    return '/stars/bangbang/assets/pet-' + who + (compact ? '-480' : '') + '.webp';
+    return '/stars/bangbang/assets/pet-' + who + (compact ? '-480' : '') + (who === 'E' ? '.webp?v=2' : '.webp');
   }
   const firstPet = new Image();
   firstPet.fetchPriority = matchMedia('(max-width:680px)').matches ? 'low' : 'high';

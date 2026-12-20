@@ -39,8 +39,8 @@ body .brand g{fill:var(--bg)}
 body .chapter i{background:color-mix(in srgb,var(--ink) 26%,transparent)}
 body .chapter i::after{background:var(--surface)}
 body .chapter [aria-pressed=true] i{background:var(--accent-strong)}
-body #ambience{border-color:transparent;background:color-mix(in srgb,var(--ink) 8%,transparent)}
-body #ambience[aria-pressed=true]{background:var(--accent-strong);color:var(--on-accent)}
+body :is(#ambience,#music){border-color:transparent;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+body :is(#ambience,#music)[aria-pressed=true]{background:var(--accent-strong);color:var(--on-accent)}
 .eyebrow{color:var(--ink);font:500 15px var(--serif);letter-spacing:.12em}
 .eyebrow .orbit{color:var(--accent-strong)}
 @media(min-width:861px){.intro{top:48%}}
@@ -262,6 +262,7 @@ nav i{font-style:normal}
 /* ---- 页脚 ---- */
 body footer{display:block;margin:64px auto 44px;padding:0 20px;text-align:center;font-size:14px;line-height:1.9;color:var(--ink-dim)}
 footer p{margin:0}
+footer .foot-music{margin-top:4px;font-size:12px;opacity:.75}
 footer .foot-links{margin-top:8px;color:var(--ink)}
 footer a{display:inline-block;padding:5px 3px}
 footer .foot-admin{font-size:12px;color:var(--ink-dim)}
@@ -402,7 +403,7 @@ html:has(#noel[open]){overflow:hidden}
 [data-scene=christmas] h1 em{filter:drop-shadow(0 0 9px #ffce7c80)}
 [data-scene=christmas] .intro .bio{color:#ffede5}
 [data-scene=christmas] :is(.intro .button,.tree-player,.reel button,.pet-keys button),
-[data-scene=christmas] :is(#ambience,#fullPhoto,#noel button){
+[data-scene=christmas] :is(#ambience,#music,#fullPhoto,#noel button){
  background:linear-gradient(124deg,#ffffff3d,transparent 32%,#fff2ee12 48%,transparent 50%,#ffd9b929),
    linear-gradient(175deg,#ffffff19,#fff1df05 46%,#38000e17 52%,#ffffff16),#420a1e47;
  border:1px solid #ffe7db61;border-top-color:#fff8ecb0;border-bottom-color:#ffdbbc88;
