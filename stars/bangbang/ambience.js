@@ -9,7 +9,7 @@
     christmas: {name:'冬夜松林', low:180, high:1250, period:10, gain:.055},
     night: {name:'窗边细雨', low:480, high:6500, period:4, gain:.075}
   };
-  let context, noise, current, enabled = false;
+  let context, master, noise, current, enabled = false;
   function label() {
     const title = (enabled ? '关闭' : '开启') + '环境音 · ' + scenes[root.dataset.theme].name;
     button.title = title;
@@ -24,7 +24,7 @@
     const bus = ctx.createGain();
     bus.gain.value = 0;
     bus.gain.linearRampToValueAtTime(1, start + 1.4);
-    bus.connect(ctx.destination);
+    bus.connect(master);
     const sources = [];
     const timers = [];
     function randomCalls() {
@@ -88,11 +88,17 @@
     current = enabled ? createScene(root.dataset.theme) : null;
     label();
   }
+  // 桌宠说话时把环境音压低，说完再慢慢回来
+  document.addEventListener('bangbang:voice', event => {
+    master?.gain.setTargetAtTime(event.detail ? .22 : 1, context.currentTime, event.detail ? .08 : .4);
+  });
   button.addEventListener('click', async () => {
     button.disabled = true;
     try {
       if (!context) {
         context = new AudioContext();
+        master = context.createGain();
+        master.connect(context.destination);
         noise = context.createBuffer(1, context.sampleRate*8, context.sampleRate);
         const data = noise.getChannelData(0);
         for (let i = 0; i < data.length; i++) data[i] = Math.random()*2-1;

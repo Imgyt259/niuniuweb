@@ -1,7 +1,7 @@
 /* 桌宠。宽屏站在正文旁边的空白里；手机和小平板待在底栏右边那一格，都不压正文。 */
-#companion{--size:138px;position:fixed;z-index:25;right:8px;bottom:23%;width:calc(var(--size)*.68);user-select:none;-webkit-user-select:none;touch-action:manipulation;text-align:center}
+#companion{--base:138px;--size:calc(var(--base)*var(--scale,1));position:fixed;z-index:25;right:8px;bottom:23%;width:calc(var(--size)*.68);user-select:none;-webkit-user-select:none;touch-action:manipulation;text-align:center}
 /* 正文最宽 1160px，两边空出多少，桌宠就长多大 */
-@media(min-width:1377px){#companion{--size:clamp(138px,calc((50vw - 612px)/.68),222px)}}
+@media(min-width:1377px){#companion{--base:clamp(138px,calc((50vw - 612px)/.68),222px)}}
 #companion button{display:block}
 .pet-actor{position:relative;width:100%;height:var(--size);touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent}
 /* 让衣摆、头发和上跳区域也能接到点击，不挡底栏菜单。 */
@@ -13,7 +13,7 @@
  .pet-combo{top:-10px;left:-3px;font-size:12px;padding:1px 5px}
 }
 .pet-actor:active{cursor:grabbing}
-.pet-art{position:absolute;top:0;left:50%;width:var(--size);aspect-ratio:1;margin-left:calc(var(--size)*-.5);background-repeat:no-repeat;background-size:300% 200%;pointer-events:none;filter:drop-shadow(0 5px 5px color-mix(in srgb,var(--veil) 27%,transparent))}
+.pet-art{--grow:1;position:absolute;bottom:0;left:50%;width:calc(var(--size)*var(--grow));aspect-ratio:1;margin-left:calc(var(--size)*var(--grow)*-.5);background-repeat:no-repeat;background-size:300% 200%;pointer-events:none;filter:drop-shadow(0 5px 5px color-mix(in srgb,var(--veil) 27%,transparent))}
 /* 深夜给它一圈暖光 */
 [data-scene=night] .pet-art{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--light) 55%,transparent)) drop-shadow(0 0 16px color-mix(in srgb,var(--accent) 45%,transparent))}
 [data-scene=night] .pet-actor::before{content:"";position:absolute;inset:6% -12% 0;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 26%,transparent),transparent);pointer-events:none}
@@ -32,13 +32,13 @@
 :is(.pet-menu,.pet-fold):hover{background:var(--shade)}
 #companion :focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}
 
-.pet-line{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);width:max-content;max-width:min(250px,74vw);padding:7px 15px;border-radius:18px;background:var(--card-paper);color:var(--card-ink);box-shadow:0 4px 16px color-mix(in srgb,var(--veil) 24%,transparent);font:600 14px/1.5 var(--sans);text-wrap:balance;pointer-events:none}
+.pet-line{position:absolute;bottom:calc(100% + 4px + var(--lift,0px));left:50%;transform:translateX(-50%);width:max-content;max-width:min(250px,74vw);padding:7px 15px;border-radius:18px;background:var(--card-paper);color:var(--card-ink);box-shadow:0 4px 16px color-mix(in srgb,var(--veil) 24%,transparent);font:600 14px/1.5 var(--sans);text-wrap:balance;pointer-events:none}
 .pet-line[href]{pointer-events:auto;padding:11px 18px;background:var(--accent-strong);color:var(--on-accent)}
 .pet-line[href]::after{content:" →"}
 .pet-line:empty{display:none}
 
 /* 收起：一个小圆头像 */
-.mini .pet-actor,.mini .pet-fold,.mini .pet-line{display:none!important}
+.mini .pet-actor,.mini .pet-fold,.mini:not(.peek) .pet-line{display:none!important}
 #companion.mini{width:48px;right:14px}
 .mini .pet-menu{width:48px;height:48px;padding:0;border-radius:50%;background-color:var(--card-paper);background-size:540% 360%;background-position:8.5% 3%;box-shadow:0 0 0 2px var(--accent),0 4px 14px color-mix(in srgb,var(--veil) 26%,transparent)}
 .mini .pet-menu:hover{background-color:var(--card-edge)}
@@ -53,17 +53,33 @@
 .pet-line.is-snug,.pet-line.is-snug[href]{padding:6px 8px;font-size:13px;border-radius:15px;word-break:keep-all;overflow-wrap:anywhere}
 
 @media(max-width:860px){
- #companion{--size:clamp(80px,22.5vw,92px);right:2px;bottom:env(safe-area-inset-bottom,0px);width:80px;height:var(--size);display:grid;grid-template-columns:50px 30px;align-items:end}
- .pet-actor{width:50px}
+ #companion{--base:clamp(80px,22.5vw,92px);--body:calc(50px*var(--scale,1));right:2px;bottom:max(env(safe-area-inset-bottom,0px),var(--stand,0px));width:calc(var(--body) + 30px);height:var(--size);display:grid;grid-template-columns:var(--body) 30px;align-items:end}
+ .pet-actor{width:var(--body)}
  .pet-keys{flex-direction:column;gap:0;margin:0}
  .pet-menu,.pet-fold{width:30px;min-height:32px;padding:0;border-radius:9px;background:none;color:var(--accent-strong)}
  .pet-fold::before{top:15px}
  .pet-menu span{font-size:0}
  .pet-menu span::after{content:"⋯";margin:0;font-size:19px;line-height:1}
  :is(.pet-menu,.pet-fold):hover{background:var(--accent-soft)}
+ .stands:not(.mini) .pet-keys{gap:4px}
+ .stands:not(.mini) :is(.pet-menu,.pet-fold){min-height:30px;border-radius:15px;background:color-mix(in srgb,var(--shade) 78%,transparent);color:var(--on-photo)}
+ .stands .pet-fold::before{top:14px}
  #companion.mini{width:80px;height:64px;align-items:center;right:2px;display:grid;grid-template-columns:1fr;justify-items:center}
  .mini .pet-menu{width:46px;height:46px}
 }
+
+/* 海岛邦的新动作只画到腰，底边慢慢淡出去 */
+.pet-art.is-bust{-webkit-mask-image:linear-gradient(#000 74%,transparent 96%);mask-image:linear-gradient(#000 74%,transparent 96%)}
+
+/* ---- 对话选项 ---- */
+.pet-chat{position:absolute;z-index:2;display:grid;grid-template-columns:repeat(2,max-content);gap:6px;width:max-content;touch-action:manipulation}
+.pet-chat[hidden]{display:none}
+.pet-chat.is-tall{grid-template-columns:max-content}
+.pet-chat button{min-height:40px;padding:6px 13px;border-radius:20px;background:var(--card-paper);color:var(--card-ink);box-shadow:0 3px 12px color-mix(in srgb,var(--veil) 26%,transparent);font:600 14px/1.4 var(--sans);white-space:nowrap;text-align:left;-webkit-tap-highlight-color:transparent}
+.pet-chat button:hover{background:var(--accent-strong);color:var(--on-accent)}
+.pet-chat .pet-more{grid-column:1/-1;justify-self:end;min-height:34px;padding:4px 13px;background:color-mix(in srgb,var(--shade) 86%,transparent);color:var(--on-photo);font-size:13px}
+
+@media(max-width:359px){.pet-chat{gap:5px}.pet-chat button{min-height:34px;padding:4px 10px;font-size:13px}.pet-chat .pet-more{min-height:30px;padding:3px 11px}}
 
 /* ---- 菜单 ---- */
 #petPanel{width:min(480px,94vw);max-height:min(88svh,820px);overflow:auto;overscroll-behavior:contain;padding:22px 24px 20px;border-radius:8px;background:var(--bg);color:var(--ink);box-shadow:0 16px 50px color-mix(in srgb,var(--veil) 27%,transparent)}
@@ -76,6 +92,16 @@
 .pet-options,.pet-poses{display:grid;gap:8px;grid-template-columns:repeat(3,1fr)}
 #petPanel :is(.pet-list,.pet-options,.pet-poses) button{min-height:44px;padding:6px 2px;border-radius:9px 11px 8px 12px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);font-size:14px}
 #petPanel :is(.pet-list,.pet-options,.pet-poses) button:is(:hover,[aria-pressed=true]){background:var(--accent-soft);color:var(--accent-strong);box-shadow:inset 0 0 0 2px var(--accent)}
+.pet-set{display:flex;align-items:center;gap:14px;margin-top:12px}
+.pet-set>span{flex:none;font:600 15px var(--sans)}
+.pet-set>div{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#petPanel .pet-set div button{min-height:44px;border-radius:9px 11px 8px 12px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);font-size:14px}
+#petPanel .pet-set div button:is(:hover,[aria-pressed=true]){background:var(--accent-soft);color:var(--accent-strong);box-shadow:inset 0 0 0 2px var(--accent)}
+#petSound{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 4px;font-size:14px}
+#petSound i{position:relative;width:46px;height:26px;border-radius:13px;background:var(--line);box-shadow:inset 0 0 0 1px var(--ink-dim);transition:background .2s}
+#petSound i::after{content:"";position:absolute;left:4px;top:4px;width:18px;height:18px;border-radius:50%;background:var(--ink);transition:translate .2s}
+#petSound[aria-checked=true] i{background:var(--accent-strong)}
+#petSound[aria-checked=true] i::after{translate:20px;background:var(--on-accent)}
 .pet-list span,.pet-book span{display:block;width:100%;aspect-ratio:1;background-repeat:no-repeat;background-size:300% 200%}
 .pet-book{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:0;padding:0;list-style:none}
 .pet-book li{border-radius:7px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
@@ -104,6 +130,17 @@
  #companion[data-pose="0"] .pet-art{animation:petIdle 3s ease-in-out infinite}
  #companion[data-pose="1"] .pet-art{animation:petHop .48s ease-out 2}
  #companion[data-pose="2"] .pet-art{animation:petShake .18s ease-in-out 4}
+ #companion[data-pose="6"] .pet-art{transform-origin:50% 100%;animation:petWave .42s ease-in-out 4 alternate}
+ #companion[data-pose="7"] .pet-art{transform-origin:50% 100%;animation:petBeat .62s ease-in-out 3}
+ #companion:is([data-pose="8"],[data-pose="9"]) .pet-art{animation:petIdle 1.6s ease-in-out infinite}
+ #companion[data-pose="10"] .pet-art{animation:petPlay .3s ease-in-out 8 alternate}
+ #companion[data-pose="11"] .pet-art{animation:petSob .34s ease-in-out 7 alternate}
+ .pet-chat:not([hidden]) button{animation:petPop .24s var(--i,0s) ease-out both}
+ @keyframes petWave{from{rotate:-2.5deg}to{rotate:2.5deg}}
+ @keyframes petBeat{40%{scale:1.05}}
+ @keyframes petPlay{from{rotate:-1deg}to{rotate:1deg;translate:0 1px}}
+ @keyframes petSob{to{translate:0 2.5px}}
+ @keyframes petPop{from{opacity:0;translate:0 6px}}
  #companion[data-pose="5"] .pet-art{transform-origin:50% 5%;animation:petSwing .6s ease-in-out infinite alternate}
  @keyframes petIdle{50%{translate:0 -3px}}
  @keyframes petHop{50%{translate:0 -11px}}

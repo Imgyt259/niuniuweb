@@ -44,7 +44,7 @@
   <link rel="preload" as="style" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
   <link rel="preload" as="style" href="/stars/bangbang/scenes.css?v=v3a">
   <link rel="preload" as="style" href="/stars/bangbang/style.css?v=perf04">
-  <link rel="preload" as="style" href="/stars/bangbang/pet.css?v=v3a">
+  <link rel="preload" as="style" href="/stars/bangbang/pet.css?v=v4a">
   <link rel="preload" as="style" href="/stars/bangbang/pages.css?v=20261219r33">
   <link rel="preload" as="style" href="/stars/bangbang/journal.css?v=dream1">
   <link rel="preload" as="style" href="/stars/bangbang/archive.css?v=20261219r33">
@@ -55,23 +55,23 @@
   <link rel="preload" as="style" href="/stars/bangbang/flight.css?v=v3b">
   <!-- /preload:styles -->
 
-  <script defer src="/stars/bangbang/day.js?v=v3b"></script>
+  <script defer src="/stars/bangbang/day.js?v=v4a"></script>
   <link rel="preload" href="/stars/bangbang/fonts/bang-serif.woff2?v=7" as="font" type="font/woff2" crossorigin>
 
   <script defer src="/stars/bangbang/overture.js?v=v3b"></script>
   <script defer src="/stars/bangbang/christmas.js?v=v3b"></script>
-  <script defer src="/stars/bangbang/pet.js?v=v3a"></script>
+  <script defer src="/stars/bangbang/pet.js?v=v4a"></script>
   <script defer src="/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
   <script defer src="/stars/bangbang/pages.js?v=v3a"></script>
   <script defer src="/stars/bangbang/photos.js?v=v3a"></script>
   <script defer src="/stars/bangbang/home.js?v=dream1"></script>
   <script defer src="/stars/bangbang/archive.js?v=20261219r33"></script>
-  <script defer src="/stars/bangbang/wall.js?v=v3a"></script>
+  <script defer src="/stars/bangbang/wall.js?v=v4a"></script>
   <script defer src="/stars/bangbang/lightbox.js?v=20261219r34"></script>
   <script defer src="/stars/bangbang/works.js?v=v3a"></script>
   <script defer src="/stars/bangbang/app.js?v=v3b"></script>
   <script defer src="/stars/bangbang/effects.js?v=drift9"></script>
-  <script defer src="/stars/bangbang/ambience.js?v=drift6"></script>
+  <script defer src="/stars/bangbang/ambience.js?v=v4a"></script>
   <script defer src="/stars/bangbang/flight.js?v=v3a"></script>
   <style id="first-textures">
 #overture{
@@ -536,7 +536,7 @@ Luna.corner=({x,y,width,height,scale=1,tilt=-.18})=>{
   <link rel="stylesheet" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
   <link rel="stylesheet" href="/stars/bangbang/scenes.css?v=v3a">
   <link rel="stylesheet" href="/stars/bangbang/style.css?v=perf04">
-  <link rel="stylesheet" href="/stars/bangbang/pet.css?v=v3a">
+  <link rel="stylesheet" href="/stars/bangbang/pet.css?v=v4a">
   <link rel="stylesheet" href="/stars/bangbang/pages.css?v=20261219r33">
   <link rel="stylesheet" href="/stars/bangbang/journal.css?v=dream1">
   <link rel="stylesheet" href="/stars/bangbang/archive.css?v=20261219r33">
@@ -672,6 +672,7 @@ Luna.corner=({x,y,width,height,scale=1,tilt=-.18})=>{
   <div id="bbToast" role="status" hidden></div>
   <aside id="companion" class="mini" aria-label="邦邦桌宠">
     <button class="pet-actor" aria-label="和邦邦互动，可拖动" title="摸摸头，或拖动我"><span class="pet-art"></span></button>
+    <div class="pet-chat" role="group" aria-label="和邦邦说点什么" hidden></div>
     <div class="pet-keys"><button class="pet-menu" type="button" aria-haspopup="dialog" aria-label="切换桌宠与动作"><span></span></button><button class="pet-fold" type="button" aria-label="收起桌宠"></button></div>
     <a class="pet-live" href="https://www.huya.com/31460373" target="_blank" rel="noopener noreferrer" aria-label="邦邦正在直播，去直播间">LIVE</a>
     <span role="status"><a class="pet-line"></a></span>
@@ -681,6 +682,8 @@ Luna.corner=({x,y,width,height,scale=1,tilt=-.18})=>{
     <h2 id="petTitle">今天谁陪你？</h2>
     <div class="pet-list"></div>
     <div class="pet-options"><button type="button" data-mode="auto">跟随四景</button><button type="button" id="petReset">回到原位</button><button type="button" id="petMin">收起桌宠</button></div>
+    <div class="pet-set"><span id="petSizeLabel">大小</span><div role="group" aria-labelledby="petSizeLabel"><button type="button" data-size="s">标准</button><button type="button" data-size="l">大</button><button type="button" data-size="xl">特大</button></div></div>
+    <div class="pet-set"><span>声音</span><button type="button" id="petSound" role="switch" aria-checked="false" aria-label="桌宠声音"><i></i><b>关</b></button></div>
     <h3>摆个动作</h3>
     <div class="pet-poses"></div>
     <h3>桌宠图鉴 <small class="pet-count"></small><b class="pet-medal" hidden>桌宠全收集</b></h3>

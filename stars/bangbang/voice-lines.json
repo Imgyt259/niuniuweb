@@ -1,0 +1,539 @@
+{
+  "version": 3,
+  "_说明": "桌宠语音清单。audio 文件放在 stars/bangbang/assets/voice/ 下，建议 .m4a 或 .mp3，单条 1-3 秒。recorded 为 false 时只显示气泡文字、不播声音。source：clip=从切片剪原声（需先征得同意），record=请本人或粉丝录。 对话选项只使用台词本里已有的 30 句，不新增台词。",
+  "basePath": "assets/voice/",
+  "defaultMuted": true,
+  "cooldownMs": 1500,
+  "scenes": {
+    "tap": {
+      "_触发": "点一下桌宠，随机一句",
+      "lines": [
+        {
+          "id": "tap-01",
+          "text": "邦邦邦邦！",
+          "audio": "tap-01.m4a",
+          "source": "record",
+          "recorded": true
+        },
+        {
+          "id": "tap-02",
+          "text": "邦神神了！",
+          "audio": "tap-02.m4a",
+          "source": "record",
+          "recorded": true
+        },
+        {
+          "id": "tap-03",
+          "text": "鼓励鼓励鼓励鼓励",
+          "audio": "tap-03.m4a",
+          "source": "record",
+          "clip": "BV1MTmDzxEbt",
+          "recorded": true
+        },
+        {
+          "id": "tap-04",
+          "text": "干嘛呀，又戳我？",
+          "audio": "tap-04.m4a",
+          "source": "record",
+          "recorded": true
+        },
+        {
+          "id": "tap-05",
+          "text": "i邦有面！",
+          "audio": "tap-05.m4a",
+          "source": "record",
+          "recorded": true
+        }
+      ]
+    },
+    "happy": {
+      "_触发": "开心动作",
+      "lines": [
+        {
+          "id": "happy-01",
+          "text": "邦邦天天开心！",
+          "audio": "happy-01.m4a",
+          "source": "record",
+          "recorded": true
+        },
+        {
+          "id": "happy-02",
+          "text": "好厉害呀！",
+          "audio": "happy-02.m4a",
+          "source": "record",
+          "clip": "BV1cUUjzsEPB",
+          "recorded": true
+        },
+        {
+          "id": "happy-03",
+          "text": "我有点想团建的时候跳这个了",
+          "audio": "happy-03.m4a",
+          "source": "record",
+          "clip": "BV1yimQzxEQF",
+          "recorded": true
+        }
+      ]
+    },
+    "angry": {
+      "_触发": "短时间连点太多次",
+      "lines": [
+        {
+          "id": "angry-01",
+          "text": "打你屁股啦！打你屁股啦！",
+          "audio": "angry-01.m4a",
+          "source": "record",
+          "clip": "BV1GQmozDEPh",
+          "recorded": true
+        },
+        {
+          "id": "angry-02",
+          "text": "你以为哪都是牛牛传媒呀",
+          "audio": "angry-02.m4a",
+          "source": "record",
+          "clip": "BV1kgmZzBEUT",
+          "recorded": true
+        },
+        {
+          "id": "angry-03",
+          "text": "再戳我就下快攻了！",
+          "audio": "angry-03.m4a",
+          "source": "record",
+          "recorded": true
+        }
+      ]
+    },
+    "shy": {
+      "_触发": "害羞动作",
+      "lines": [
+        {
+          "id": "shy-01",
+          "text": "要不要亲亲啊",
+          "audio": "shy-01.m4a",
+          "source": "record",
+          "clip": "https://b23.tv/tX0dxgl",
+          "recorded": true
+        },
+        {
+          "id": "shy-02",
+          "text": "别看了别看了……",
+          "audio": "shy-02.m4a",
+          "source": "record",
+          "recorded": true
+        },
+        {
+          "id": "shy-03",
+          "text": "我高冷御姐的形象呢！",
+          "audio": "shy-03.m4a",
+          "source": "record",
+          "recorded": true
+        }
+      ]
+    },
+    "sleep": {
+      "_触发": "长时间没互动",
+      "lines": [
+        {
+          "id": "sleep-01",
+          "text": "下播就睡觉，睡醒就开播……",
+          "audio": "sleep-01.m4a",
+          "source": "record",
+          "recorded": true
+        },
+        {
+          "id": "sleep-02",
+          "text": "呼……熊猫在充电……",
+          "audio": "sleep-02.m4a",
+          "source": "record",
+          "recorded": true
+        },
+        {
+          "id": "sleep-03",
+          "text": "别吵，邦邦在做梦打瓦",
+          "audio": "sleep-03.m4a",
+          "source": "record",
+          "recorded": true
+        }
+      ]
+    },
+    "lifted": {
+      "_触发": "被拖起来",
+      "lines": [
+        {
+          "id": "lifted-01",
+          "text": "放我下来！",
+          "audio": "lifted-01.m4a",
+          "source": "record",
+          "recorded": true
+        },
+        {
+          "id": "lifted-02",
+          "text": "我恐高啊啊啊",
+          "audio": "lifted-02.m4a",
+          "source": "record",
+          "recorded": true
+        },
+        {
+          "id": "lifted-03",
+          "text": "我真的会断的！",
+          "audio": "lifted-03.m4a",
+          "source": "record",
+          "recorded": false
+        }
+      ]
+    },
+    "live-on": {
+      "_触发": "检测到开播",
+      "lines": [
+        {
+          "id": "live-on-01",
+          "text": "邦邦开播啦，冲啊！",
+          "audio": "live-on-01.m4a",
+          "source": "record",
+          "recorded": true
+        },
+        {
+          "id": "live-on-02",
+          "text": "今天不准提前下班！",
+          "audio": "live-on-02.m4a",
+          "source": "record",
+          "recorded": true
+        }
+      ]
+    },
+    "live-off": {
+      "_触发": "未开播时点桌宠，低概率出现",
+      "lines": [
+        {
+          "id": "live-off-01",
+          "text": "对不起对不起，明天真的会播的！",
+          "audio": "live-off-01.m4a",
+          "source": "record",
+          "clip": "BV1c2UjzdE2J",
+          "recorded": true
+        }
+      ]
+    }
+  },
+  "forms": {
+    "_说明": "形态专属台词，该形态下点击时优先从这里抽，抽不到再用 scenes.tap",
+    "E": {
+      "name": "皇帝邦",
+      "lines": [
+        {
+          "id": "emperor-01",
+          "text": "我皇袍加身，没带怕的！",
+          "audio": "emperor-01.m4a",
+          "source": "record",
+          "clip": "BV1NdmDz9Exj",
+          "recorded": true
+        },
+        {
+          "id": "emperor-02",
+          "text": "上朝！",
+          "audio": "emperor-02.m4a",
+          "source": "record",
+          "recorded": true
+        }
+      ]
+    },
+    "C": {
+      "name": "熊猫邦",
+      "lines": [
+        {
+          "id": "panda-01",
+          "text": "🐼🍜 嗦——",
+          "audio": "panda-01.m4a",
+          "source": "clip",
+          "clip": "BV1VPU7z5E6w",
+          "recorded": false
+        },
+        {
+          "id": "panda-02",
+          "text": "阿嚏，竹子味的",
+          "audio": "panda-02.m4a",
+          "source": "record",
+          "recorded": false
+        }
+      ]
+    },
+    "D": {
+      "name": "邦邦两拳",
+      "lines": [
+        {
+          "id": "fist-01",
+          "text": "手短短腿短短，也能打！",
+          "audio": "fist-01.m4a",
+          "source": "clip",
+          "clip": "BV1LJUjz5EVP",
+          "recorded": false
+        }
+      ]
+    }
+  },
+  "events": {
+    "unlock-23": {
+      "_触发": "连点 23 下解锁彩蛋",
+      "lines": [
+        {
+          "id": "unlock-01",
+          "text": "邦邦帮帮主一声令下！",
+          "audio": "unlock-01.m4a",
+          "source": "record",
+          "recorded": true
+        },
+        {
+          "id": "unlock-02",
+          "text": "你断了……你真的断了",
+          "audio": "unlock-02.m4a",
+          "source": "record",
+          "recorded": true
+        }
+      ]
+    },
+    "first-visit": {
+      "_触发": "当天第一次打开网站",
+      "pose": "wave",
+      "lines": [
+        {
+          "ref": "tap-01"
+        }
+      ]
+    },
+    "wall-posted": {
+      "_触发": "发完应援便签",
+      "pose": "heart",
+      "lines": [
+        {
+          "ref": "tap-05"
+        }
+      ]
+    },
+    "too-many-taps": {
+      "_触发": "短时间连点太多次（替代原来的生气）",
+      "pose": "cry",
+      "lines": [
+        {
+          "ref": "tap-04"
+        },
+        {
+          "ref": "angry-03"
+        }
+      ]
+    }
+  },
+  "poses": {
+    "_说明": "动作名对应图：pet-X 是原 6 个动作，pet-X-2 是新 6 个动作",
+    "idle": "pet-X 第1格 待机",
+    "happy": "pet-X 第2格 开心",
+    "angry": "pet-X 第3格 生气",
+    "shy": "pet-X 第4格 害羞",
+    "sleep": "pet-X 第5格 睡觉",
+    "lifted": "pet-X 第6格 拎起",
+    "wave": "pet-X-2 第1格 挥手",
+    "heart": "pet-X-2 第2格 比心",
+    "slurp": "pet-X-2 第3格 嗦面",
+    "makeup": "pet-X-2 第4格 化妆",
+    "game": "pet-X-2 第5格 打游戏",
+    "cry": "pet-X-2 第6格 哭哭"
+  },
+  "chat": {
+    "_说明": "点一下桌宠弹出对话选项，一次显示 4 个，可「换一批」。点选项后从 replies 里随机抽一句，按 pose 换动作、显示台词；recorded 为 true 才播语音",
+    "options": [
+      {
+        "id": "hi",
+        "label": "👋 嗨邦邦",
+        "replies": [
+          {
+            "line": "tap-01",
+            "pose": "wave"
+          },
+          {
+            "line": "tap-05",
+            "pose": "wave"
+          }
+        ]
+      },
+      {
+        "id": "love",
+        "label": "💗 喜欢你",
+        "replies": [
+          {
+            "line": "shy-01",
+            "pose": "heart"
+          },
+          {
+            "line": "shy-03",
+            "pose": "shy"
+          }
+        ]
+      },
+      {
+        "id": "pretty",
+        "label": "✨ 今天好看",
+        "replies": [
+          {
+            "line": "shy-02",
+            "pose": "makeup"
+          },
+          {
+            "line": "tap-03",
+            "pose": "makeup"
+          }
+        ]
+      },
+      {
+        "id": "eat",
+        "label": "🍜 吃了吗",
+        "replies": [
+          {
+            "line": "panda-01",
+            "pose": "slurp"
+          },
+          {
+            "line": "panda-01",
+            "pose": "cry"
+          }
+        ]
+      },
+      {
+        "id": "game",
+        "label": "🎮 打把瓦",
+        "replies": [
+          {
+            "line": "angry-01",
+            "pose": "game"
+          },
+          {
+            "line": "tap-02",
+            "pose": "game"
+          }
+        ]
+      },
+      {
+        "id": "live",
+        "label": "📺 什么时候播",
+        "whenLive": [
+          {
+            "line": "live-on-01",
+            "pose": "game"
+          },
+          {
+            "line": "live-on-02",
+            "pose": "game"
+          }
+        ],
+        "whenOff": [
+          {
+            "line": "sleep-01",
+            "pose": "sleep"
+          },
+          {
+            "line": "live-off-01",
+            "pose": "cry"
+          }
+        ]
+      },
+      {
+        "id": "night",
+        "label": "🌙 晚安",
+        "replies": [
+          {
+            "line": "sleep-02",
+            "pose": "sleep"
+          },
+          {
+            "line": "sleep-03",
+            "pose": "sleep"
+          }
+        ]
+      },
+      {
+        "id": "cheer",
+        "label": "💪 加油",
+        "replies": [
+          {
+            "line": "happy-01",
+            "pose": "happy"
+          },
+          {
+            "line": "tap-03",
+            "pose": "happy"
+          },
+          {
+            "line": "happy-02",
+            "pose": "happy"
+          }
+        ]
+      },
+      {
+        "id": "broke",
+        "label": "😢 邦邦你断了",
+        "replies": [
+          {
+            "line": "lifted-03",
+            "pose": "cry"
+          },
+          {
+            "line": "unlock-02",
+            "pose": "angry"
+          }
+        ]
+      },
+      {
+        "id": "panda",
+        "label": "🐼 熊猫",
+        "replies": [
+          {
+            "line": "angry-01",
+            "pose": "angry"
+          },
+          {
+            "line": "panda-01",
+            "pose": "slurp"
+          }
+        ]
+      }
+    ],
+    "formOverrides": {
+      "E": {
+        "extraOptions": [
+          {
+            "id": "court",
+            "label": "👑 上朝",
+            "replies": [
+              {
+                "line": "emperor-02",
+                "pose": "wave"
+              },
+              {
+                "line": "emperor-01",
+                "pose": "wave"
+              }
+            ]
+          }
+        ]
+      },
+      "C": {
+        "addReplies": {
+          "eat": [
+            {
+              "line": "panda-02",
+              "pose": "slurp"
+            }
+          ]
+        }
+      },
+      "D": {
+        "addReplies": {
+          "game": [
+            {
+              "line": "fist-01",
+              "pose": "game"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "_未录": "lifted-03、panda-01、panda-02、fist-01 还没有录音，只显示气泡文字；panda-01（嗦——）正在补录"
+}
