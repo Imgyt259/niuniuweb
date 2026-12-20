@@ -18,9 +18,9 @@
  <section class="exam-hero">
   <div class="exam-hero-orbit"></div><div class="exam-hero-copy">
    <span class="exam-kicker">NIUNIU COSMOS · FAN CERTIFICATION</span>
-   <h1>牛牛宇宙居民认证考试</h1><p>看过不算懂，答对才算数。来证明你是真正的牛牛宇宙居民。</p>
-   <div class="exam-hero-meta"><span>✦ 375 道去重题目</span><span>✦ 四档认证等级</span><span>✦ 通过考试赢取牛币</span></div>
-  </div><div class="exam-seal" aria-hidden="true"><span>牛</span><small>FAN<br>LEVEL</small></div>
+   <h1>牛牛宇宙居民认证考试</h1><p>铁蛋的紫色舞步，牛人的冷静宣言。两个直播间，你究竟懂几个梗？</p>
+   <div class="exam-hero-meta"><span>✦ 60 道全新切片题</span><span>✦ 四档认证等级</span><span>✦ 通过考试赢取牛币</span></div>
+  </div><div class="dual-mascots" aria-label="铁蛋与牛人原创吉祥物"><div class="mascot-side"><div class="mascot egg"><i></i><b></b><em></em></div><strong>DANK1NG</strong><small>铁蛋阵营</small></div><div class="mascot-side"><div class="mascot bull"><i></i><b></b><em></em></div><strong>苏弟</strong><small>牛人阵营</small></div></div>
  </section>
 
  <section class="exam-auth-gate" id="examAuthGate" hidden><div class="gate-emblem">牛</div><h2>登录后开启认证之旅</h2><p>考试记录、认证证书和牛币奖励都会绑定你的水友账号。</p><button class="exam-primary" id="examLoginBtn">登录 / 注册水友账号</button></section>
@@ -32,8 +32,8 @@
    <a href="/wallet">查看积分账本 ↗</a>
   </section>
 
-  <section id="examLobby">
-   <div class="section-heading"><div><span class="exam-kicker dark">CHOOSE YOUR CERTIFICATION</span><h2>选择你的认证等级</h2><p>每场考试随机抽题，同一场不会重复。正确率达到 80% 即可通过。</p></div><span class="question-pool">题库共 375 题</span></div>
+  <section id="examLobby"><div id="resumeBanner" class="resume-banner" hidden><span>你还有一场未完成的考试</span><button class="exam-primary" id="resumeBtn">继续答题 →</button></div>
+   <div class="section-heading"><div><span class="exam-kicker dark">CHOOSE YOUR CERTIFICATION</span><h2>选择你的认证等级</h2><p>蛋牛两线各占一半，随机打乱题目与选项。80% 通关，逐级解锁。</p></div><span class="question-pool">双核题库 · 60 题</span></div>
    <div class="exam-level-grid">
     <article class="level-card level-calf"><div class="level-top"><span class="level-number">01 / BEGINNER</span><span class="level-stamp">入门</span></div><div class="level-icon">犊</div><h3>初级牛犊认证</h3><p>成为牛牛宇宙的正式居民</p><div class="level-spec"><span>10 道题</span><span>通过奖励 <b>10 牛币</b></span></div><div class="level-cert">认证证件 · 牛牛宇宙居住证</div><button class="level-start" data-level="calf">开始考试 <span>→</span></button></article>
     <article class="level-card level-satellite"><div class="level-top"><span class="level-number">02 / SATELLITE</span><span class="level-stamp">进阶</span></div><div class="level-icon">卫</div><h3>卫星通行证</h3><p>你已经开始熟悉这里的轨道</p><div class="level-spec"><span>20 道题</span><span>通过奖励 <b>20 牛币</b></span></div><div class="level-cert">认证证件 · 卫星通行证</div><button class="level-start" data-level="satellite">开始考试 <span>→</span></button></article>
@@ -41,7 +41,7 @@
     <article class="level-card level-star"><div class="level-top"><span class="level-number">04 / STELLAR</span><span class="level-stamp">大师</span></div><div class="level-icon">星</div><h3>恒星通行证</h3><p>牛牛宇宙的终极考古挑战</p><div class="level-spec"><span>50 道题</span><span>通过奖励 <b>50 牛币</b></span></div><div class="level-cert">认证证件 · 恒星通行证</div><button class="level-start" data-level="star">开始考试 <span>→</span></button></article>
    </div>
    <div class="exam-rules"><div class="rules-title">认证规则</div><div class="rules-grid"><span><b>80%–99%</b> 首次通关发基础牛币（重考不重复发）</span><span><b>100%</b> 首次满分可拿 1.5 倍（已领首通补差额）</span><span><b>低于 80%</b> 不发放牛币与证件</span><span><b>答题记录</b> 自动保存，刷新页面可继续</span></div></div>
-   <section class="exam-history-panel"><div class="history-head"><div><span class="exam-kicker dark">YOUR JOURNEY</span><h2>我的认证档案</h2></div><span id="historyCount">0 场考试</span></div><div id="examHistory" class="history-list"><div class="history-empty">完成第一场考试后，你的认证档案会显示在这里。</div></div></section>
+   <section class="exam-history-panel"><div class="history-head"><div><span class="exam-kicker dark">YOUR JOURNEY</span><h2>我的认证档案</h2></div><span id="historyCount">最近 0 场考试</span></div><div id="examHistory" class="history-list"><div class="history-empty">完成第一场考试后，你的认证档案会显示在这里。</div></div></section>
   </section>
 
   <section id="examPlay" hidden>
@@ -53,20 +53,20 @@
     <div id="questionOptions" class="question-options"></div>
     <div class="question-footer"><button class="exam-secondary" id="prevQuestion">上一题</button><span id="answeredCount">已答 0 题</span><button class="exam-primary" id="nextQuestion">下一题 →</button><button class="exam-submit" id="submitExam" hidden>提交试卷</button></div>
    </article>
-   <p class="play-tip">提示：选项会即时保存；你可以返回修改答案。交卷后将显示正确答案与逐题复盘。</p>
+   <div id="answerMap" class="answer-map" aria-label="答题卡"></div><p class="play-tip">提示：选项会即时保存；你可以返回修改答案。交卷后将显示正确答案与逐题复盘。</p>
   </section>
 
   <section id="examResult" hidden>
    <article class="result-hero" id="resultHero"><span class="result-kicker">CERTIFICATION RESULT</span><div class="result-medal" id="resultMedal">牛</div><div class="result-score" id="resultScore">80<span>%</span></div><h2 id="resultFeedback">你真会啊</h2><p id="resultSub">本次认证考试成绩</p><div class="result-tags"><span id="resultPersonality">切片考古员</span><span id="resultCertificate">牛牛宇宙居住证</span></div></article>
    <div class="result-stats"><article><span>答对</span><strong id="resultCorrect">0</strong></article><article><span>答错</span><strong id="resultWrong">0</strong></article><article><span>本场获得牛币</span><strong id="resultReward">0</strong></article></div>
-   <section class="exam-panel"><div class="panel-title"><div><span class="exam-kicker dark">FAN PROFILE</span><h2>本场粉丝人格分析</h2></div></div><p id="personalityCopy" class="personality-copy"></p><div id="personStats" class="person-stats"></div></section>
-   <section class="exam-panel review-panel"><div class="panel-title"><div><span class="exam-kicker dark">ANSWER REVIEW</span><h2>逐题复盘</h2></div><span id="reviewCount">0 题</span></div><div id="reviewList" class="review-list"></div></section>
-   <div class="result-actions"><button class="exam-primary" id="resultBack">返回考试大厅</button><a class="exam-secondary" href="/wallet">查看牛币账本</a></div>
+   <section class="exam-panel"><div class="panel-title"><div><span class="exam-kicker dark">FAN PROFILE</span><h2>本场粉丝人格分析</h2></div></div><p id="personalityCopy" class="personality-copy"></p><div id="personStats" class="person-stats"></div><div id="topicStats" class="person-stats topic-stats"></div><button id="openPortrait" class="exam-secondary">查看我的蛋牛画像</button></section>
+   <section class="exam-panel review-panel"><div class="panel-title"><div><span class="exam-kicker dark">ANSWER REVIEW</span><h2>逐题复盘</h2></div><div><button class="exam-secondary" id="wrongOnly">只看错题</button> <span id="reviewCount">0 题</span></div></div><div id="reviewList" class="review-list"></div></section>
+   <div class="result-actions"><button class="exam-primary" id="resultBack">返回考试大厅</button><button class="exam-secondary" id="nextLevel" hidden>挑战下一级 →</button><a class="exam-secondary" href="/wallet">查看牛币账本</a></div>
   </section>
  </div>
- <div id="examToast" class="exam-toast" role="status" aria-live="polite"></div>
+ <dialog id="portraitDialog" class="portrait-dialog"><button id="closePortrait" class="portrait-close" aria-label="关闭">×</button><div id="portraitArt" class="portrait-art"><div class="mascot egg"><i></i><b></b><em></em></div><div class="mascot bull"><i></i><b></b><em></em></div></div><p class="portrait-eyebrow">本场娱乐画像</p><h2 id="portraitTitle"></h2><p id="portraitCopy"></p><div id="portraitScore"></div><p class="portrait-note">仅代表本场答题表现，不代表真实粉丝牌、身份或心理测评。</p><button class="exam-primary" id="sharePortrait">复制我的画像</button><button class="exam-secondary" id="savePortrait">保存分享图</button></dialog><div id="examToast" class="exam-toast" role="status" aria-live="polite"></div>
 </main>
-<footer class="exam-footer"><span>牛牛宇宙 · NIUNIU COSMOS</span><span>题库 500 题整理稿去重后 375 题 · 资料待逐题核验</span><a href="/">返回星图首页 ↗</a></footer>
+<footer class="exam-footer"><span>牛牛宇宙 · NIUNIU COSMOS</span><span>设计与开发属名：整个长沙我是老大</span><a href="/">返回星图首页 ↗</a></footer>
 <script defer src="/assets/member-ui.js?v=__V_MEMBER_UI_JS__"></script>
 <script defer src="/assets/exam.js?v=__V_EXAM_JS__"></script>
 </body></html>

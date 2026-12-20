@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {validateBank,draw,grade,prerequisites,LEVELS,PEOPLE} from '../exam-engine.mjs';
+const bank=JSON.parse(fs.readFileSync(new URL('../data/exam-bank.json',import.meta.url)));
+const pool=validateBank(bank);
+test('new source-linked two-core bank only',()=>{assert.equal(pool.length,60);assert.deepEqual(PEOPLE.map(p=>pool.filter(q=>q.person===p).length),[30,30]);assert.ok(pool.every(q=>!q.question.includes('鲤鱼炫')&&q.source_url));});
+test('all four levels balance both sources and shuffle choices without changing answers',()=>{for(const {count} of Object.values(LEVELS)){for(let i=0;i<25;i++){const chosen=draw(pool,count);assert.equal(chosen.length,count);assert.equal(new Set(chosen.map(q=>q.id)).size,count);assert.deepEqual(PEOPLE.map(p=>chosen.filter(q=>q.person===p).length),[count/2,count/2]);assert.ok(chosen.every(q=>q.options[q.answer]===q.answer_text));}}});
+test('strict sequential level unlock',()=>{assert.equal(prerequisites('calf',[]),true);assert.equal(prerequisites('star',['planet']),false);assert.equal(prerequisites('star',['calf','satellite','planet']),true);assert.equal(prerequisites('bogus',[]),false)});
+test('feedback boundary, exact pass and stable title',()=>{for(const [n,feedback] of [[0,'你就不会'],[3,'你懂条毛'],[5,'鼓励鼓励…'],[8,'你真会啊'],[10,'你真的断了…']]){const review=Array.from({length:10},(_,i)=>({person:PEOPLE[i%2],topic:'直播梗',is_correct:i<n}));const a=grade(review,'same');assert.equal(a.feedback,feedback);assert.equal(a.passed,n>=8);assert.equal(a.perfect,n===10);assert.equal(a.personality,grade(review,'same').personality);}});
