@@ -186,9 +186,8 @@ function myWorks(d,me) {
   }).join('')
   const badges = Object.entries(kinds).filter(([key])=>Array.isArray(me?.titles) && me.titles.includes(key))
   const labels = badges.map(([,k])=>`<b>${icon('cup')}${k.name}</b>`).join('')
-  const info = book ? '本机记录 · 只统计登录后在这里打的卡和当前收录的投稿' : '账号累计'
   const missing = d.notesStatus === 'error' ? '投稿没刷新出来' : !d.notesStatus ? '正在翻稿子…' : '还没有收录的投稿，先去补个梗？'
-  return `<div class="my-totals"><p>${info}</p><dl>${stats}</dl></div>
+  return `<div class="my-totals">${me ? '<p>账号累计</p>' : ''}<dl>${stats}</dl></div>
     ${labels ? '<div class="rank-titles">'+labels+'</div>' : ''}
     ${title('我的投稿','<button data-action="retry" aria-label="刷新投稿">'+icon('refresh')+'</button>')}
     ${posts.length ? listing(posts.map(w=>'<li>'+workLine(d,w)+'</li>')) : '<p>'+missing+'</p>'}`
