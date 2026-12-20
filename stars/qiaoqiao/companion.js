@@ -246,11 +246,12 @@
     greeting.style.setProperty('--tip', clamp(center - left - 5, 14, greeting.offsetWidth - 25) + 'px');
   }
   function greetOnce() {
+    if (read('quiet.' + key)) return;
     if (document.hidden) {
       document.addEventListener('visibilitychange', greetOnce, { once: true });
       return;
     }
-    if (drag || document.querySelector('dialog[open]')) return;
+    if (drag || buddy.classList.contains('yielding') || document.querySelector('dialog[open]')) return;
     greeting.textContent = hello();
     greeting.hidden = false;
     positionGreeting();
@@ -502,6 +503,7 @@
     }
     if (old.date === day()) for (const t in tasks) if (old.done?.[t] === true) state.done[t] = true;
     state.mini = old.mini === true;
+    if (old.room) state.room = old.room;
     if (old.date === day())
       for (const a in actions)
         state.counts[a] = clamp(Math.floor(Number(old.counts?.[a]) || 0), 0, a === 'feed' ? dailyFeeds : 3);
@@ -546,6 +548,8 @@
     }
     drag = null;
     watch = null;
+    room?.close();
+    journal?.close();
     key = next;
     cloud = null;
     syncFailed = false;
@@ -560,6 +564,7 @@
         if (Number.isFinite(previous?.[k])) state[k] = clamp(previous[k], 0, k === 'fade' ? maxFade : 1);
       state.mini = previous?.mini === true;
     } else restore();
+    publishShelf();
     draw();
     if (nest.open) panel();
   }
@@ -569,6 +574,7 @@
       if (!old || read('imported.' + k) || !old.outfit) continue;
       if (
         !old.xp &&
+        !old.room &&
         old.food === 3 &&
         !Object.values(old.outfit).some(Boolean) &&
         !Object.keys(old.done || {}).length
@@ -616,6 +622,7 @@
           hasPetApi = false;
           syncFailed = false;
           restore();
+          publishShelf();
           draw();
           if (nest.open) panel();
           return;
@@ -644,6 +651,7 @@
         syncFailed = false;
         pendingLegacy = data.revision === 0 ? legacyChoice() : null;
         state = { ...data.state, ...device() };
+        publishShelf();
         if (!drag) draw();
         if (
           nest.open &&
@@ -679,6 +687,23 @@
     }
     return true;
   }
+  function publishShelf() {
+    window.QiaoPet.onShelf?.(
+      key,
+      cloud?.journalVersion === 1 ? state.favorites || [] : memberMode() && !cloud ? null : undefined,
+    );
+  }
+  window.QiaoPet.refreshShelf = () => {
+    if (key) publishShelf();
+  };
+  window.QiaoPet.favorite = async (item, active) => {
+    if (cloud?.journalVersion !== 1 || !canAct()) return false;
+    let ok = false;
+    await syncPet({ action: 'favorite', item, active }, key, () => {
+      ok = true;
+    });
+    return ok;
+  };
   function startTimer(type) {
     if (memberMode() && canAct() && !state.done[type]) syncPet({ action: 'begin', task: type });
   }
@@ -840,7 +865,48 @@
     buddy.style.left = Math.round(10 + r.x * state.x) + 'px';
     buddy.style.top = Math.round(9 + r.y * state.y) + 'px';
     positionGreeting();
+    checkOverlap();
   }
+  // 不改动用户拖好的坐标。只有表单或翻信按钮经过宠物时，才临时让开。
+  let overlapFrame;
+  function checkOverlap() {
+    if (overlapFrame) return;
+    overlapFrame = requestAnimationFrame(() => {
+      overlapFrame = 0;
+      const areas = document.querySelectorAll('#view form, #view .letter-tools');
+      const box = {
+        left: buddy.offsetLeft,
+        top: buddy.offsetTop,
+        right: buddy.offsetLeft + buddy.offsetWidth,
+        bottom: buddy.offsetTop + buddy.offsetHeight,
+      };
+      // 在移动端给“全部切片”等入口留出位置，拖动时仍以手指为准。
+      let shift = 0;
+      if (!drag && innerWidth <= 600) {
+        for (const link of document.querySelectorAll('#view > .row > a')) {
+          const r = link.getBoundingClientRect();
+          if (r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top) {
+            shift = r.bottom + 6 - box.top;
+            if (box.bottom + shift > innerHeight - 4) shift = r.top - 6 - box.bottom;
+            break;
+          }
+        }
+      }
+      buddy.style.translate = shift ? '0 ' + shift + 'px' : '';
+      if (!greeting.hidden) positionGreeting();
+      const overlaps =
+        !drag &&
+        [...areas].some((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
+        });
+      buddy.classList.toggle('yielding', overlaps);
+      if (overlaps) greeting.hidden = true;
+    });
+  }
+  window.addEventListener('scroll', checkOverlap, { passive: true });
+  window.addEventListener('hashchange', checkOverlap);
+  if (window.ResizeObserver) new ResizeObserver(checkOverlap).observe($('view'));
   let drawnLevel;
   function draw() {
     drawnLevel = level();
@@ -899,14 +965,18 @@
       <input id="opacity" type="range" min="0" max="${maxFade}" step="1" value="${state.fade}"></label>
       <p>每天从相册随机选一张，放映室封面会更清晰。调到 0% 即可隐藏背景照片。</p>
       <div class="tools"><button data-tool="size">${state.mini ? '还原大小' : '缩小乔乔猫'}</button><button data-tool="reset">回到右下角</button></div>
+      <div class="tools"><button data-tool="quiet" aria-pressed="${!!read('quiet.' + key)}">进站问候 · ${read('quiet.' + key) ? '已关闭' : '已开启'}</button></div>
       <p>拖动猫咪就能换位置，也可以用方向键微调。</p>
     </div>`;
   }
   function panel() {
+    room?.refresh(notice);
     const keep = nest.scrollTop;
     const focused = document.activeElement;
     const focusKey = nest.contains(focused) ? focused?.dataset?.focus : null;
-    nest.innerHTML = `<div class="nest-bar"><h2 id="nestTitle">乔乔猫的小窝</h2><button id="shutNest" aria-label="收起小窝">×</button></div>
+    nest.innerHTML = `<div class="nest-bar"><h2 id="nestTitle">乔乔猫的小窝</h2>
+      ${room ? '<button id="visitDen"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 11 12 3 22 11M5 10V21H19V10M10 21V14H14V21"/></svg>我的房间</button>' : ''}
+      <button id="shutNest" aria-label="收起小窝">×</button></div>
       <div class="roomscene">
         <button class="avatar" data-care="pat" aria-label="摸摸乔乔猫">${sprite()}</button>
         <div><small id="owner"></small><strong>Lv.${level()} · ${levels[level() - 1]}</strong>
@@ -916,6 +986,7 @@
         ['care', '陪伴'],
         ['food', '赚虎粮'],
         ['wardrobe', '装扮'],
+        ['journal', '手账'],
         ['settings', '小窝设置'],
       ]
         .map(([k, n]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${n}</button>`)
@@ -973,6 +1044,7 @@
     bounce();
   }
   function bounce() {
+    room?.bounce();
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       nest
         .querySelector('.avatar svg')
@@ -998,6 +1070,13 @@
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
+    if (b.id === 'visitDen') {
+      if (canAct()) {
+        notice = '';
+        room.open();
+      }
+      return;
+    }
     if (b.id === 'shutNest') {
       nest.close();
       return;
@@ -1058,6 +1137,10 @@
       play(d.care);
       return;
     }
+    if (d.tab === 'journal') {
+      if (journal && canAct()) journal.open();
+      return;
+    }
     if (d.tab) {
       tab = d.tab;
       notice = '';
@@ -1077,7 +1160,10 @@
       state.outfit[d.slot] = Number(d.index);
       notice = '换好啦，今天是' + item[0] + '造型。';
     } else if (d.tool === 'size') state.mini = !state.mini;
-    else if (d.tool === 'reset') {
+    else if (d.tool === 'quiet') {
+      write('quiet.' + key, !read('quiet.' + key));
+      greeting.hidden = true;
+    } else if (d.tool === 'reset') {
       state.x = 1;
       state.y = 1;
       notice = '回到右下角啦。';
@@ -1108,7 +1194,14 @@
     ignoreClick = false;
     greeting.hidden = true;
     buddy.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, x: state.x, y: state.y };
+    const actual = buddy.getBoundingClientRect();
+    drag = {
+      id: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      x: state.x,
+      y: (actual.top - 9) / bounds().y,
+    };
   });
   function moveBuddy(e) {
     if (e.pointerId !== drag?.id) return;
@@ -1143,23 +1236,27 @@
     state.y = clamp(state.y + ({ ArrowUp: -16, ArrowDown: 16 }[e.key] || 0) / r.y, 0, 1);
     commit();
   });
-  buddy.addEventListener('click', (e) => {
-    if (ignoreClick && e.detail !== 0) {
-      ignoreClick = false;
-      return;
-    }
-    if (!key) {
-      identityCheck();
-      return;
-    }
+  function openNest() {
+    if (!key || document.querySelector('dialog[open]')) return;
     if (!memberMode()) settle();
-    identityCheck();
     notice = '';
     tab = 'care';
     panel();
     greeting.hidden = true;
     nest.showModal();
     nest.scrollTop = 0;
+  }
+  buddy.addEventListener('click', async (e) => {
+    if (ignoreClick && e.detail !== 0) {
+      ignoreClick = false;
+      return;
+    }
+    if (!key) {
+      buddy.setAttribute('aria-busy', 'true');
+      await identityCheck();
+      buddy.removeAttribute('aria-busy');
+    } else identityCheck();
+    openNest();
   });
   window.addEventListener('resize', place);
   if (window.ResizeObserver) new ResizeObserver(place).observe(document.documentElement);
@@ -1184,7 +1281,90 @@
       identityCheck();
     }
   }, 60000);
+  const journal = window.createQiaoJournal?.({
+    info: () => ({
+      identity,
+      key,
+      persistent,
+      level: level(),
+      days: state.days,
+      xp: state.xp,
+      food: state.food,
+      room: state.room,
+      online: cloud?.journalVersion === 1,
+      capsule: state.capsule,
+      revision: cloud?.revision,
+    }),
+    read,
+    write,
+    async entries() {
+      const account = key;
+      const res = await fetch(petUrl + '?journal=1', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8500),
+      });
+      if (!res.ok) throw Error();
+      const data = await res.json();
+      if (key !== account || data.memberId !== Number(account.split('.')[1])) throw Error();
+      return data.entries;
+    },
+    async action(body) {
+      if (!canAct() || cloud?.journalVersion !== 1) return false;
+      let ok = false;
+      await syncPet(body, key, () => {
+        ok = true;
+      });
+      return ok;
+    },
+    leave: () => nest.close(),
+  });
+  const room = window.createQiaoRoom?.({
+    info: () => ({
+      identity,
+      sprite,
+      food: state.food,
+      level: level(),
+      room: state.room,
+      cloud: memberMode(),
+      supported: !memberMode() || cloud?.roomVersion === 1,
+      synced: !memberMode() || !syncFailed,
+      persistent,
+    }),
+    play,
+    async save(layout, version, cost, bought) {
+      notice = '';
+      if (!canAct()) return false;
+      if (memberMode()) {
+        if (cloud.roomVersion !== 1) return false;
+        let saved = false;
+        await syncPet({ action: 'furnish', room: layout, version, cost }, key, () => {
+          saved = true;
+        });
+        return saved;
+      }
+      if ((state.room?.version || 0) !== version || state.food < cost) {
+        cloudNote('存档有变化，请取消后重新布置。');
+        return false;
+      }
+      state.food -= cost;
+      state.room = {
+        ...layout,
+        version: version + 1,
+        owned: [...new Set([...(state.room?.owned || []), ...bought])],
+      };
+      commit();
+      panel();
+      return true;
+    },
+  });
   state = defaultPet();
   draw();
-  identityCheck().then(greetOnce);
+  identityCheck().then(() => {
+    // 直达入口只打开本人的房间，不从链接读取账号或覆盖布置。
+    if (room && new URLSearchParams(location.search).get('room') === 'mine') {
+      openNest();
+      if (nest.open && canAct()) room.open();
+    } else greetOnce();
+  });
 })();

@@ -97,12 +97,50 @@
     fav: false,
   };
   const favKey = 'qiaoqiao.favorites.v1';
-  let saved = new Set();
-  try {
-    const keys = JSON.parse(localStorage.getItem(favKey));
-    if (Array.isArray(keys)) saved = new Set(keys);
-  } catch {}
-  let data = { star: { slug: 'qiaoqiao', name: '乔乔乔大王' }, clips: [], notes: [], wallpapers: [], stickers: [], fanart: [], memes: [] };
+  let saved = new Set(),
+    shelfKey = '',
+    cloudShelf = false,
+    loadingShelf = true;
+  const readList = (k) => {
+    try {
+      const v = JSON.parse(localStorage.getItem(k));
+      return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  };
+  const storedShelf = () => (shelfKey === 'guest.1' ? favKey : favKey + '.' + shelfKey);
+  const recentKey = () => 'qiaoqiao.recent.' + shelfKey;
+  function recordView(item) {
+    if (!shelfKey) return;
+    try {
+      localStorage.setItem(
+        recentKey(),
+        JSON.stringify([item, ...readList(recentKey()).filter((x) => x !== item)].slice(0, 12)),
+      );
+    } catch {}
+  }
+  let data = {
+    star: { slug: 'qiaoqiao', name: '乔乔乔大王' },
+    clips: [],
+    notes: [],
+    wallpapers: [],
+    stickers: [],
+    fanart: [],
+    memes: [],
+  };
+  // 相框只引用公开展品编号。收藏只影响本机选图顺序，不放进房间存档。
+  window.QiaoPet.portraits = () =>
+    works
+      .filter((w) => w.src)
+      .map((w) => ({
+        id: w.id,
+        name: w.name,
+        subtitle: w.subtitle,
+        src: w.src,
+        favorite: saved.has('cos:' + w.id),
+      }))
+      .sort((a, b) => Number(b.favorite) - Number(a.favorite));
   let ready = false,
     route = 'home',
     photoIndex = 0;
@@ -128,7 +166,7 @@
       ? Math.floor(s / 3600) + ' 小时 ' + Math.floor((s % 3600) / 60) + ' 分'
       : Math.floor((s || 0) / 60) + ' 分钟';
   const img = (source, title = '', eager = false) =>
-    `<img src="${esc(url(source, fallback))}" alt="${esc(title)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'}>`;
+    `<img src="${esc(url(source, fallback))}" alt="${esc(title)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
   const empty = (text, href = '', label = '') =>
     `<div class="empty">${esc(text)}${href ? `<a href="${href}">${label} →</a>` : ''}</div>`;
   const heading = (title, action = '') => `<div class="row"><h2>${esc(title)}</h2>${action}</div>`;
@@ -163,6 +201,7 @@
     const roomBtn = `<a class="btn ${on ? 'primary' : ''}" href="${room}" ${external}>${on ? '进虎牙直播间' : '虎牙直播间'} ↗</a>`;
     const cosBtn = `<a class="btn ${on ? '' : 'primary'}" href="#/works">看 Cos 作品 <span>→</span></a>`;
     if ($('status')) {
+      $('status').closest('.hero').classList.toggle('is-live', on);
       $('status').classList.toggle('on', on);
       $('status').textContent = name;
       $('actions').innerHTML = on ? roomBtn + cosBtn : cosBtn + roomBtn;
@@ -176,6 +215,21 @@
     .filter((w) => !w.daily && w.src)
     .map((w) => ({ image_url: w.src, title: w.name + ' · ' + w.subtitle }));
   const photoDay = window.QiaoPet.photoDay;
+  const programDay = () => Math.floor(Date.parse(photoDay()) / 86400000);
+  // 按北京时间轮换，不在刷新页面时重新抽签。一个角色每天最多出现一次。
+  function castOfDay() {
+    const roles = new Map();
+    for (const w of works.filter((w) => !w.daily && w.src)) {
+      if (!roles.has(w.name)) roles.set(w.name, []);
+      roles.get(w.name).push(w);
+    }
+    const groups = [...roles.values()],
+      day = programDay();
+    return groups.slice(0, 3).map((_, i) => {
+      const group = groups[(day + i) % groups.length];
+      return group[Math.floor(day / groups.length) % group.length];
+    });
+  }
   let currentDay = '',
     portraitTimer,
     paused = matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -282,16 +336,20 @@
     const entries = data.notes.filter(
       (n) => !n.pinned && String(n.content || '').trim() && Number.isSafeInteger(n.id),
     );
-    const now = new Date();
-    const today = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+    const today = programDay();
+    const letters = entries.filter((n) => {
+      const text = n.content.replace(/\s/g, '');
+      return text.length >= 6 && text.length <= 45 && new Set(text).size >= 5 && !/(.{1,4})\1{3}/u.test(text);
+    });
+    const choices = letters.length ? letters : entries;
     let note;
     try {
       const last = JSON.parse(localStorage.getItem('qiaoqiao.dailyNote'));
-      if (last?.day === today) note = entries.find((n) => n.id === last.id);
+      if (last?.day === today) note = choices.find((n) => n.id === last.id);
     } catch {}
     // 同一天不因新增投稿跳动。撤下的留言直接从候选中移除。
     if (!note && entries.length) {
-      note = entries[today % entries.length];
+      note = choices[today % choices.length];
       try {
         localStorage.setItem('qiaoqiao.dailyNote', JSON.stringify({ day: today, id: note.id }));
       } catch {}
@@ -347,6 +405,13 @@
   function jumpToNote() {
     const id = Number(new URLSearchParams(location.hash.split('?')[1]).get('note'));
     if (!id || route !== 'wall') return;
+    if (starView && $('skyLetter') && skyEntries().some((n) => n.id === id)) {
+      $('skyLetter').scrollIntoView({
+        block: 'center',
+        behavior: reduceMotion.matches ? 'instant' : 'smooth',
+      });
+      return;
+    }
     const node = $('note-' + id);
     if (node) {
       node.classList.add('chosen');
@@ -378,12 +443,14 @@
     return `<button class="fav" data-save="${esc(key)}" aria-label="${marked ? '取消收藏' : '收藏'}" aria-pressed="${marked}">${marked ? '♥' : '♡'}</button>`;
   }
   let roleQuery = '',
+    solo = '',
     focusId = works[0].id;
   const exhibit = $('exhibit');
   const number = (i) => String(i).padStart(2, '0');
   const favoriteKey = (w) => 'cos:' + w.id;
   const original = (w) => `<a href="${w.href}" ${external}>抖音原作 ↗</a>`;
   function matchesWork(w) {
+    if (solo && (solo === '日常' ? !w.daily : w.name !== solo)) return false;
     const inGroup =
       ui.series === '全部' ||
       ui.series === w.series ||
@@ -420,7 +487,7 @@
       <img class="wash" src="${w.src}" alt="">
       <div class="showcopy">
         <div class="edition"><i></i> XI QIAO　/　${w.daily ? 'DIARY' : 'COSPLAY'}</div>
-        <h1>镜头里的惜乔</h1>
+        <h1>${solo ? (solo === '日常' ? '镜头之外' : esc(solo) + ' · 角色展') : '镜头里的惜乔'}</h1>
         <div class="workline"><strong>${esc(w.name)}</strong><span>${esc(w.series)}</span></div>
         <p>${esc(w.subtitle)}　·　@${w.by}</p>
         <div class="showlinks"><button data-open-work="${w.id}">⛶　沉浸观展</button>${original(w)}</div>
@@ -445,6 +512,9 @@
     const photoList = list.filter((w) => w.src);
     const links = list.filter((w) => !w.src);
     drawStage();
+    view
+      .querySelectorAll('[data-solo]')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.solo === solo)));
     $('wallOfPrints').innerHTML =
       (photoList.length
         ? heading('光影相册 · ' + photoList.length) +
@@ -462,16 +532,59 @@
               : '没有匹配的作品。试试其他角色或系列。',
           ));
   }
+  function castRail() {
+    const groups = new Map();
+    for (const w of works) {
+      const label = w.daily ? '日常' : w.name;
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(w);
+    }
+    return `<div class="cast-rail filters" role="group" aria-label="角色专场">
+      <button data-solo=""><i aria-hidden="true">✦</i>全部展品</button>
+      ${[...groups]
+        .map(([name, group]) => {
+          const cover = group.find((w) => w.src);
+          return `<button data-solo="${esc(name)}">${cover ? img(cover.src) : `<i>${esc(name[0])}</i>`}
+          <span>${esc(name)}<small>${group.length} 件${cover ? '' : ' · 原作'}</small></span></button>`;
+        })
+        .join('')}
+    </div>`;
+  }
   function worksPage() {
     const tabs = ['全部', ...new Set(works.map((w) => w.series)), '我的收藏'];
     return (
-      `<div id="stage"></div><div class="filters exhibit-filters">
+      `<div id="stage"></div>${castRail()}<div class="filters exhibit-filters">
       <input type="search" id="roleSearch" placeholder="搜索角色、系列或作品" aria-label="搜索 Cos 作品" value="${esc(roleQuery)}">
       ${filters(tabs, ui.series, 'series')}</div>
       <div id="wallOfPrints"></div>` +
       heading('在抖音找到乔乔') +
       `<div class="social">${social(true)}</div>`
     );
+  }
+  let reelTimer,
+    playing = false;
+  function scheduleReel() {
+    clearTimeout(reelTimer);
+    if (!playing || !exhibit.open || document.hidden) return;
+    reelTimer = setTimeout(() => cycle(1), 5500);
+  }
+  document.addEventListener('visibilitychange', scheduleReel);
+  async function shareWork() {
+    const id = focusId;
+    const link = location.origin + location.pathname + '#/works?work=' + id;
+    const control = $('shareWork');
+    try {
+      await navigator.clipboard.writeText(link);
+      control.textContent = '已复制';
+      setTimeout(() => (control.textContent = '复制链接'), 2200);
+    } catch {
+      const input = document.createElement('input');
+      input.readOnly = true;
+      input.value = link;
+      input.setAttribute('aria-label', '复制当前作品链接');
+      control.replaceWith(input);
+      input.select();
+    }
   }
   function theater() {
     const list = previews();
@@ -485,8 +598,11 @@
     );
     const w = list[i];
     focusId = w.id;
+    recordView(favoriteKey(w));
     $('showroom').innerHTML = `<img class="wash" src="${w.src}" alt="">
-      <div class="ex-top">镜头里的惜乔　 /　 ${number(i + 1)} · ${number(list.length)}</div>
+      <div class="ex-top"><span>${number(i + 1)} / ${number(list.length)}</span>
+      <button id="autoExhibit" ${list.length < 2 ? 'disabled' : ''} aria-pressed="${playing}">${playing ? '暂停放映' : '自动放映'}</button>
+      <button id="shareWork">复制链接</button></div>
       <figure>${img(w.src, w.name + ' · ' + w.subtitle, true)}</figure>
       <div class="ex-info"><div aria-live="polite"><strong>${esc(w.name)}</strong>　${esc(w.series)}
       <p>${esc(w.subtitle)} · @${w.by}</p></div>
@@ -497,6 +613,7 @@
       current = strip.querySelector('[aria-pressed=true]');
     strip.scrollLeft = current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
     exhibit.querySelectorAll('[data-step]').forEach((b) => (b.disabled = list.length === 1));
+    scheduleReel();
   }
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   function appear(el, distance = 12) {
@@ -648,7 +765,13 @@
   function showClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.openWork) {
+    if (b.id === 'autoExhibit') {
+      playing = !playing;
+      b.setAttribute('aria-pressed', String(playing));
+      b.textContent = playing ? '暂停放映' : '自动放映';
+      scheduleReel();
+    } else if (b.id === 'shareWork') shareWork();
+    else if (b.dataset.openWork) {
       focusId = b.dataset.openWork;
       theater();
     } else if (b.dataset.pick) {
@@ -735,6 +858,11 @@
 
   $('leaveShow').onclick = () => exhibit.close();
   exhibit.addEventListener('close', () => {
+    playing = false;
+    clearTimeout(reelTimer);
+    if (exhibit.open) return;
+    if (route === 'works' && new URLSearchParams(location.hash.split('?')[1]).has('work'))
+      history.replaceState(history.state, '', '#/works');
     $('showroom').replaceChildren();
     if (route === 'works') searchWorks();
     else if (route === 'home')
@@ -746,7 +874,7 @@
   }
 
   const videoKey = (c) => 'clip:' + c.id;
-  function clip(c, short = '') {
+  function clip(c, short = '', tag = '') {
     const href = esc(url(c.url, '#/clips'));
     const isVideo = /\.(mp4|webm)(?:[?#]|$)/i.test(c.url);
     const caption = esc(c.title);
@@ -755,8 +883,8 @@
     const media = isVideo
       ? `<video controls playsinline preload="none" poster="${esc(url(cover, fallback))}" src="${href}"></video>`
       : `<a href="${href}" ${external} aria-label="播放 ${caption}">${img(cover)}${c.duration ? `<time>${esc(c.duration)}</time>` : ''}</a>`;
-    return `<article class="clip">
-      <div class="thumb">${media}${starButton(videoKey(c))}</div>
+    return `<article class="clip" data-clip-key="${esc(videoKey(c))}">
+      <div class="thumb">${media}${tag ? `<span class="program-tag">${tag}</span>` : ''}${starButton(videoKey(c))}</div>
       <div class="caption">
         <a href="${href}" ${action} title="${caption}">${esc(short || c.title)}${isVideo ? ' ↓' : ''}</a>
         <small>${esc(platforms[c.platform] || '视频')} · ${esc(c.author_nick || '水友')}${c.member_verified ? ' ✓' : ''}${c.play_count ? ' · ' + num(c.play_count) + ' 播放' : ''}</small>
@@ -769,24 +897,25 @@
       ['BV1X6UizhEDU', '乔乔乔大王 · Snowman'],
       ['BV15rmRzSEzN', '看 DANKING 模仿视频，笑到停不下'],
     ];
-    const picks = new Map(
-      data.clips
-        .filter((c) => c.featured)
-        .slice(0, 3)
-        .map((c) => [c, '']),
-    );
-    selections.forEach(([id, short]) => {
-      const c = data.clips.find((v) => v.bvid === id || v.url?.endsWith(id));
-      if (c) picks.set(c, short);
-    });
-    for (const item of data.clips) {
-      if (picks.size >= 3) break;
-      if (!picks.has(item)) picks.set(item, '');
+    const available = [...new Map(data.clips.map((c) => [c.bvid || c.url || c.id, c])).values()];
+    const curated = available.filter((c) => c.featured);
+    const match = (c) => selections.find(([id]) => c.bvid === id || c.url?.endsWith(id));
+    const featured = curated.length ? curated : available.filter(match);
+    const day = programDay();
+    const picks = [];
+    function take(item, tag) {
+      if (!item) return;
+      picks.push(clip(item, match(item)?.[1], tag));
+      available.splice(available.indexOf(item), 1);
     }
-    return [...picks]
-      .slice(0, 3)
-      .map(([c, short]) => clip(c, short))
-      .join('');
+    if (featured.length) take(featured[day % featured.length], '站内精选');
+    available.sort((a, b) => (b.pub_ts || b.created_at || 0) - (a.pub_ts || a.created_at || 0));
+    take(available[0], '近期收录');
+    for (const tag of ['今日回忆', '再看一条']) {
+      if (!available.length || picks.length === 3) break;
+      take(available[day % available.length], tag);
+    }
+    return picks.join('');
   }
   function clipsPage(stickers = false) {
     const sources = [...new Set(data.clips.map((c) => c.platform).filter(Boolean))];
@@ -983,15 +1112,66 @@
           .join('')}</div>`
       : empty('还没有便签，来写第一张吧。');
   }
+  let starView = true,
+    starId = 0;
+  // 每页固定星位，窄屏上触摸区域也不会叠在一起。置顶消息单列。
+  const skyPoints = [
+    [10, 42],
+    [25, 20],
+    [40, 32],
+    [54, 16],
+    [73, 24],
+    [89, 44],
+    [73, 60],
+    [60, 45],
+    [43, 66],
+    [24, 56],
+    [12, 81],
+    [87, 82],
+  ];
+  const skyEntries = () =>
+    data.notes.filter((n) => !n.pinned && Number.isSafeInteger(n.id) && String(n.content || '').trim());
+  function sky() {
+    const entries = skyEntries();
+    if (!entries.length) return '';
+    let i = entries.findIndex((n) => n.id === starId);
+    if (i < 0) i = 0;
+    const n = entries[i],
+      size = skyPoints.length,
+      start = i - (i % size);
+    starId = n.id;
+    const page = entries.slice(start, start + size);
+    return `<section class="night-mail" aria-label="星空来信">
+      <div class="sky-map">
+        <svg class="sky-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${skyPoints.slice(0, page.length).join(' ')}" vector-effect="non-scaling-stroke" fill="none" stroke="#dfdfff77" stroke-dasharray="4 5"/></svg>
+        ${page.map((m, k) => `<button class="mail-star" style="left:${skyPoints[k][0]}%;top:${skyPoints[k][1]}%" data-star="${m.id}" aria-label="第 ${start + k + 1} 封，来自 ${esc(m.nick || 'ihu')}" aria-pressed="${m === n}" title="${esc(m.nick || 'ihu')}"><svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M24 1C27 18 30 21 46 24C30 27 27 30 24 47C21 30 18 27 2 24C18 21 21 18 24 1"/></svg></button>`).join('')}
+        <span>点亮星星，读一封来信</span>
+      </div>
+      <div id="skyLetter">
+        <div class="letter-index">I H U　 /　 ${number(i + 1)}　·　${entries.length}</div>
+        <div aria-live="polite" class="letter-text"><p>${esc(n.content)}</p><small>—— @${esc(n.nick || 'ihu')}${n.member_verified ? ' ✓' : ''}</small></div>
+        <div class="letter-tools"><button data-like="${n.id}" ${n.liked ? 'disabled' : ''}>♥ ${num(n.likes)}</button>
+        <button data-sky-step="-1" aria-label="上一封" ${entries.length === 1 ? 'disabled' : ''}>←</button><button data-sky-step="1" ${entries.length === 1 ? 'disabled' : ''}>下一封 →</button></div>
+      </div>
+    </section>`;
+  }
+  function skyControls() {
+    return `<div class="filters sky-tabs"><button data-sky-view="stars" aria-pressed="${starView}">✦ 星空来信</button><button data-sky-view="notes" aria-pressed="${!starView}">便签墙</button></div>`;
+  }
+  function wallPost() {
+    const pinned = data.notes.filter((n) => n.pinned);
+    return starView && skyEntries().length ? (pinned.length ? notes(pinned) : '') : notes(data.notes);
+  }
   function wall() {
     return (
-      title('ihu 应援墙', '今天想对乔乔说什么？') +
+      title('ihu 应援墙', '今天想对乔乔说什么？', skyControls()) +
+      `<div id="skyHost">${starView ? sky() : ''}</div>` +
       `<form id="smWallForm" class="paper">
         <input name="nick" aria-label="昵称" maxlength="24" placeholder="你的昵称" required>
         <textarea name="content" aria-label="给乔乔的便签" placeholder="写下想和乔乔分享的心情…" maxlength="240" rows="3" required></textarea>
         <div class="row"><small>发布后，昵称和留言将公开展示。</small><button class="btn primary">贴上便签</button></div>
       </form>` +
-      notes(data.notes)
+      `<div id="wallPost">${wallPost()}</div>`
     );
   }
   function submission() {
@@ -1026,10 +1206,10 @@
     return (
       bulletin() +
       hero() +
-      `<div class="row tabs"><div><h2>精选切片</h2><a href="#/stickers">表情包</a></div><a href="#/clips">全部切片 →</a></div>
+      `<div class="row tabs"><div><h2>今日放映 <small class="program-date">${photoDay().slice(5).replace('-', ' / ')}</small></h2><a href="#/stickers">表情包</a></div><a href="#/clips">全部切片 →</a></div>
       <div class="grid">${selectedClips() || empty('暂时没有可用切片。')}</div>` +
-      heading('乔乔的 Cos 作品集', '<a href="#/works">更多角色 →</a>') +
-      `<div class="contact-sheet home-sheet">${works.slice(0, 3).map(printCard).join('')}</div>` +
+      heading('今日角色', '<a href="#/works">全部 Cos 作品 →</a>') +
+      `<div class="contact-sheet home-sheet">${castOfDay().map(printCard).join('')}</div>` +
       (data.wallpapers.length
         ? heading('相册里的乔乔', '<a href="#/gallery">全部照片 →</a>') +
           `<div class="grid snaps">${data.wallpapers
@@ -1083,6 +1263,15 @@
     if ($('light').open) $('light').close();
     const [path, params] = location.hash.replace(/^#\/?/, '').split('?');
     route = path === 'memes' ? 'archive' : Object.hasOwn(labels, path) ? path : 'home';
+    const sharedId = new URLSearchParams(params).get('work');
+    const requestedNote = Number(new URLSearchParams(params).get('note'));
+    if (route === 'wall' && requestedNote) starId = requestedNote;
+    const sharedWork = route === 'works' && works.find((w) => w.id === sharedId && w.src);
+    if (sharedWork) {
+      focusId = sharedWork.id;
+      solo = roleQuery = '';
+      ui.series = '全部';
+    }
     const kind = new URLSearchParams(params).get('type');
     ui.submitKind = Object.hasOwn(categories, kind) ? kind : 'clip';
     document.title =
@@ -1096,6 +1285,7 @@
     render();
     window.scrollTo(0, 0);
     jumpToNote();
+    if (sharedWork) theater();
     if (path === 'memes') $('memeSearch')?.scrollIntoView();
   }
   function updateList() {
@@ -1109,6 +1299,7 @@
       updateList();
     }
     if (target.id === 'roleSearch') {
+      solo = '';
       roleQuery = target.value;
       searchWorks();
     }
@@ -1157,12 +1348,84 @@
       preview.src = objectUrl;
     }
   });
-  function save(button) {
+  function paintFavorites() {
+    if (route === 'works' && ui.series === '我的收藏') searchWorks();
+    if (route === 'clips' && ui.fav) results();
+    document.querySelectorAll('button[data-save]').forEach((b) => {
+      const active = saved.has(b.dataset.save);
+      b.setAttribute('aria-pressed', String(active));
+      b.setAttribute('aria-label', active ? '取消收藏' : '收藏');
+      b.textContent = active ? '♥' : '♡';
+    });
+    if (exhibit.open && ui.series === '我的收藏' && route === 'works') theater();
+  }
+  window.QiaoPet.onShelf = (account, keys) => {
+    const next = new Set(keys || []);
+    const changed =
+      shelfKey !== account || loadingShelf !== (keys === null) || cloudShelf !== Array.isArray(keys);
+    if (!changed && (!cloudShelf || (next.size === saved.size && [...next].every((x) => saved.has(x)))))
+      return;
+    shelfKey = account;
+    cloudShelf = Array.isArray(keys);
+    loadingShelf = keys === null;
+    saved = keys === undefined ? new Set(readList(storedShelf())) : next;
+    if (changed && exhibit.open && !loadingShelf) recordView(favoriteKey({ id: focusId }));
+    paintFavorites();
+  };
+  window.QiaoPet.library = () => {
+    const describe = (item) => {
+      const work = works.find((w) => favoriteKey(w) === item);
+      if (work)
+        return {
+          title: work.name + ' · ' + work.subtitle,
+          href: work.src ? '#/works?work=' + work.id : work.href,
+        };
+      const clip = data.clips.find((c) => videoKey(c) === item);
+      return clip ? { title: clip.title, href: url(clip.url, '#/clips') } : null;
+    };
+    return {
+      recent: readList(recentKey()).map(describe).filter(Boolean),
+      favorites: [...saved].reverse().map(describe).filter(Boolean),
+    };
+  };
+  view.addEventListener('click', (e) => {
+    const a = e.target.closest('a');
+    const item = a?.closest('[data-clip-key]')?.dataset.clipKey;
+    if (item) recordView(item);
+  });
+  view.addEventListener(
+    'play',
+    (e) => {
+      const item = e.target.closest('[data-clip-key]')?.dataset.clipKey;
+      if (item) recordView(item);
+    },
+    true,
+  );
+  const pendingFavorites = new Set();
+  async function save(button) {
     const key = button.dataset.save;
+    if (loadingShelf) {
+      toast('正在读取收藏，请稍后再试。');
+      return;
+    }
+    if (cloudShelf) {
+      const account = shelfKey;
+      if (pendingFavorites.has(key)) return;
+      const active = !saved.has(key);
+      pendingFavorites.add(key);
+      try {
+        const ok = await window.QiaoPet.favorite(key, active);
+        if (account === shelfKey)
+          toast(ok ? (active ? '已收藏到会员账号' : '已取消收藏') : '收藏未同步，请打开乔乔猫检查存档。');
+      } finally {
+        pendingFavorites.delete(key);
+      }
+      return;
+    }
     if (saved.has(key)) saved.delete(key);
     else saved.add(key);
     try {
-      localStorage.setItem(favKey, JSON.stringify([...saved]));
+      localStorage.setItem(storedShelf(), JSON.stringify([...saved]));
       toast(saved.has(key) ? '已收藏到这台设备' : '已取消收藏');
     } catch {
       toast('浏览器未开启本地存储，收藏仅在本次打开期间有效。');
@@ -1186,6 +1449,9 @@
       const note = data.notes.find((n) => Number(n.id) === id);
       if (note) Object.assign(note, { liked: true, likes: result.likes });
       button.textContent = '♥ ' + num(result.likes);
+      const star = view.querySelector('[data-star="' + id + '"]');
+      if (star && !reduceMotion.matches)
+        star.animate([{ scale: 1 }, { scale: 1.6 }, { scale: 1 }], { duration: 620 });
     } catch (error) {
       button.disabled = false;
       toast(error.message);
@@ -1195,12 +1461,43 @@
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
-    if (d.smLb && Number(d.smLb) < 0) {
+    if (d.skyView) {
+      starView = d.skyView === 'stars';
+      view
+        .querySelectorAll('[data-sky-view]')
+        .forEach((btn) => btn.setAttribute('aria-pressed', String(btn === b)));
+      $('skyHost').innerHTML = starView ? sky() : '';
+      $('wallPost').innerHTML = wallPost();
+      if (!starView) $('note-' + starId)?.classList.add('chosen');
+    } else if (d.star || d.skyStep) {
+      const entries = skyEntries();
+      const index = entries.findIndex((n) => n.id === starId);
+      starId = d.star
+        ? Number(d.star)
+        : entries[(index + Number(d.skyStep) + entries.length) % entries.length].id;
+      $('skyHost').innerHTML = sky();
+      const target = d.star ? '[data-star="' + starId + '"]' : '[data-sky-step="' + d.skyStep + '"]';
+      view.querySelector(target)?.focus({ preventScroll: true });
+      appear(view.querySelector('.letter-text'));
+    } else if (d.smLb && Number(d.smLb) < 0) {
       const photo = dailyPhotos.find((g) => g.id === Number(d.smLb));
       if (photo) lightbox(photo);
     } else if (d.save) save(b);
     else if (d.like) like(b);
-    else if (d.series) {
+    else if (d.solo !== undefined) {
+      solo = d.solo;
+      roleQuery = '';
+      ui.series = '全部';
+      $('roleSearch').value = '';
+      view
+        .querySelectorAll('[data-series]')
+        .forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.series === ui.series)));
+      searchWorks();
+      appear($('stage'));
+      if ($('stage').childElementCount)
+        window.scrollTo({ top: 0, behavior: reduceMotion.matches ? 'instant' : 'smooth' });
+    } else if (d.series) {
+      solo = '';
       ui.series = d.series;
       render();
       appear($('wallOfPrints'));
@@ -1295,7 +1592,8 @@
           if (!previous) view.insertAdjacentHTML('afterbegin', bulletin());
           else if (!previous.open) previous.outerHTML = bulletin();
         }
-        if (route === 'home' && !$('light').open && currentDay !== photoDay()) {
+        if (route !== 'clips' && Array.isArray(fresh.clips)) data.clips = fresh.clips;
+        if (route === 'home' && !$('light').open && !exhibit.open && currentDay !== photoDay()) {
           data.wallpapers = fresh.wallpapers || [];
           data.fanart = fresh.fanart || [];
           render();
@@ -1351,6 +1649,7 @@
     true,
   );
   navigate();
+  window.QiaoPet.refreshShelf();
   refresh();
   setInterval(() => {
     if (!document.hidden) refresh();
