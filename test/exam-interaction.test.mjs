@@ -8,7 +8,7 @@ import {bank} from './exam-fixture.mjs';
 const questions=bank.sections.flatMap(s=>s.questions.slice(0,5).map(q=>({id:q.id,question:q.question,person:s.person,options:q.options,topic:q.topic})));
 const attempt={id:'fixture',level:'calf',questions};
 
-function fixture(storage=new Map(),active=false,failSubmit=false){
+function fixture(storage=new Map(),active=false,failSubmit=false,gradePassed=true,reduced=false,alreadyCompleted=false){
  const nodes=new Map(),apiCalls=[],scheduled=new Map();let timerId=0;
  const make=()=>{
   const attributes=new Map();
@@ -30,10 +30,10 @@ function fixture(storage=new Map(),active=false,failSubmit=false){
   if(url.endsWith('/current'))d={attempt:active?{id:attempt.id,level:attempt.level}:null};
   if(url.endsWith('/start')){if(JSON.parse(opts.body).password!=='fixture-password')return {ok:false,status:403,json:async()=>({error:'内测密码不正确'})};d={attempt}}
   if(url.endsWith('/submit')&&failSubmit)return {ok:false,status:503,json:async()=>({error:'判卷暂不可用'})};
-  if(url.endsWith('/submit'))d={result:{level:'calf',score:80,feedback:'你真会啊',passed:true,personality:'双核考子',personality_copy:'仅测试',fan_profile:{code:'PMHS',title:'铁蛋·名场面典藏家',side:'egg',motif:'紫色舞步',collection:'居民图鉴',outfit:{id:'cs',name:'深蓝解说服'},axes:[]},correct_count:8,wrong_count:2,reward:10,person_stats:[{person:'DANK1NG',accuracy:100,total:5,correct:5},{person:'Karsamzing苏弟',accuracy:60,total:5,correct:3}],topic_stats:[{topic:'兄弟联动',accuracy:50,total:4,correct:2}],review:[{person:'Karsamzing苏弟',question:'测试问题',topic:'兄弟联动',options:{A:'测试'},user_answer:'A',correct_text:'测试',is_correct:false,source_url:'https://www.bilibili.com/video/BV1DN4y1D7WN/'}]}};
+  if(url.endsWith('/submit'))d={already_completed:alreadyCompleted,result:{level:'calf',score:gradePassed?80:60,feedback:gradePassed?'你真会啊':'鼓励鼓励…',passed:gradePassed,personality:'双核考子',personality_copy:'仅测试',fan_profile:{code:'PMHS',title:'铁蛋·名场面典藏家',side:'egg',motif:'紫色舞步',collection:'居民图鉴',outfit:{id:'cs',name:'深蓝解说服'},axes:[]},correct_count:8,wrong_count:2,reward:10,person_stats:[{person:'DANK1NG',accuracy:100,total:5,correct:5},{person:'Karsamzing苏弟',accuracy:60,total:5,correct:3}],topic_stats:[{topic:'兄弟联动',accuracy:50,total:4,correct:2}],review:[{person:'Karsamzing苏弟',question:'测试问题',topic:'兄弟联动',options:{A:'测试'},user_answer:'A',correct_text:'测试',is_correct:false,source_url:'https://www.bilibili.com/video/BV1DN4y1D7WN/'}]}};
   return {ok:true,json:async()=>d};
  };
- const window={scrollTo(){},NNMemberUI:{init:async()=>member}};
+ const window={scrollTo(){},matchMedia:()=>({matches:reduced}),NNMemberUI:{init:async()=>member}};
  vm.runInNewContext(script,{window,document:doc,fetch,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},setTimeout(fn,ms){const id=++timerId;scheduled.set(id,{fn,ms});return id},clearTimeout(id){scheduled.delete(id)},console});
  return {get,level,apiCalls,drawText,async verify(p='fixture-password'){get('betaPassword').value=p;await get('betaForm').onsubmit({preventDefault(){}})},runTimers(ms){for(const [id,t] of [...scheduled])if(t.ms===ms){scheduled.delete(id);t.fn()}},choose(k){get('questionOptions').onclick({target:{closest:()=>({dataset:{answer:k}})}})},jump(i){get('answerMap').onclick({target:{closest:()=>({dataset:{jump:String(i)}})}})}};
 }
@@ -57,7 +57,7 @@ test('双线进度、存疑、跳题、刷新恢复、交卷检查与战报；�
  assert.equal(r.get('questionIndex').textContent,'第 1 题');await r.get('submitExam').onclick();const pending=r.get('confirmSubmit').onclick();await flush();assert.equal(r.get('fuseProgress').dataset.phase,'burst');assert.equal(r.get('examResult').hidden,true);r.runTimers(1850);await pending;await flush();
  const call=r.apiCalls.find(c=>c.url.endsWith('/submit'));const payload=JSON.parse(call.opts.body);assert.deepEqual(Object.keys(payload).sort(),['answers','attempt_id','password']);assert.equal(Object.keys(payload.answers).length,10);
  assert.match(r.get('fanDebrief').innerHTML,/铁蛋频道优先/);assert.match(r.get('clipRecapList').innerHTML,/BV1DN4y1D7WN/);
- assert.equal(r.get('portraitDialog').open,true);assert.equal(r.get('resultPortraitPanel').hidden,false);assert.equal(r.get('portraitImage').hidden,false);assert.equal(r.get('portraitImage').src,r.get('resultPortraitImage').src);assert.ok(r.drawText.includes('铁蛋·名场面典藏家'));assert.ok(r.drawText.includes('名场面场记'));assert.equal(storage.size,0);
+ assert.equal(r.get('betelDialog').open,false);assert.equal(r.get('portraitDialog').open,true);assert.equal(r.get('resultPortraitPanel').hidden,false);assert.equal(r.get('portraitImage').hidden,false);assert.equal(r.get('portraitImage').src,r.get('resultPortraitImage').src);assert.ok(r.drawText.includes('铁蛋·名场面典藏家'));assert.ok(r.drawText.includes('名场面场记'));assert.equal(storage.size,0);
 });
 
 test('交卷失败不会提前爆开，也不会丢失答题记录',async()=>{
@@ -74,3 +74,21 @@ test('连答可关闭，标记题不会自动跳转，蛋牛问候可交互',asy
 });
 
 test('内测密码不正确则不显示试题，返回大厅之后每次继续都须再验证',async()=>{const f=fixture();await flush();f.level.onclick();assert.equal(f.get('betaDialog').open,true);assert.equal(f.get('examPlay').hidden,true);await f.verify('bad');assert.equal(f.get('betaDialog').open,true);assert.equal(f.get('examPlay').hidden,true);assert.match(f.get('betaError').textContent,/不正确/);await f.verify();assert.equal(f.get('examPlay').hidden,false);f.get('backLobby').onclick();assert.equal(f.get('questionOptions').innerHTML,'');f.get('resumeBtn').onclick();assert.equal(f.get('betaDialog').open,true);await f.verify();assert.equal(f.get('examPlay').hidden,false)});
+
+test('未过考试：牛粪演出之后，满屏槟榔闪光必须先于成绩；可跳过且不改变成绩',async()=>{
+ const f=fixture(new Map(),false,false,false);await flush();f.level.onclick();await f.verify();
+ for(let i=0;i<10;i++){f.jump(i);f.choose('A')}
+ await f.get('submitExam').onclick();const pending=f.get('confirmSubmit').onclick();await flush();
+ assert.equal(f.get('betelDialog').open,false);assert.equal(f.get('examResult').hidden,true);
+ f.runTimers(1850);await flush();assert.equal(f.get('betelDialog').open,true);assert.equal(f.get('examResult').hidden,true);
+ f.get('betelSkip').onclick();await pending;assert.equal(f.get('betelDialog').open,false);assert.equal(f.get('examResult').hidden,false);assert.equal(f.get('resultScore').innerHTML,'60<span>%</span>');
+});
+test('减少动态效果自动降级，已完成的考试不会重复触发闪光',async()=>{
+ for(const repeat of [false,true]){
+  const f=fixture(new Map(),false,false,false,true,repeat);await flush();f.level.onclick();await f.verify();
+  for(let i=0;i<10;i++){f.jump(i);f.choose('A')}
+  await f.get('submitExam').onclick();const pending=f.get('confirmSubmit').onclick();await flush();
+  if(!repeat){assert.equal(f.get('betelDialog').dataset.reduced,'true');assert.equal(f.get('betelDialog').open,true);f.runTimers(850)}else assert.equal(f.get('betelDialog').open,false);
+  await pending;assert.equal(f.get('examResult').hidden,false);
+ }
+});
