@@ -201,3 +201,5 @@
 
 .wallet-brand b,.wallet-brand i,.coin-tag,.panel-kicker,.earn-symbol{font-size:12px;color:var(--muted);font-weight:500}
 .panel-kicker{display:block;margin-bottom:3px}.earn-symbol{min-width:20px}.wallet-brand{flex-wrap:wrap;gap:6px}
+
+@media (max-width:780px) { .wallet-brand { flex:1 1 0; min-width:0; } .wallet-topbar #memberNavSlot { flex:none; margin-left:auto; } }
