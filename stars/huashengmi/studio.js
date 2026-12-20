@@ -1050,61 +1050,83 @@ window.HuashengmiStudio = (() => {
       { title: '🍿 干饭与抽象典藏页', theme: 'sakura', slots: Array(9).fill('') }
     ]);
 
-    const wish = {
-      owned: [],
-      counts: {},
-      urPity: 0,
-      ssrPity: 0,
-      dust: 0,
-      total: 0,
-      favId: '',
-      targetId: '',
-      sleeve: 'none',
-      sfx: true,
-      bannerId: 'standard',
-      altCards: [],
-      albumPages: defaultAlbumPages(),
-      daily: null,
-      claimedGifts: [],
-      history: [],
-      urIntervals: [],
-      sinceLastUr: 0
-    };
-    try {
-      const oldOwned = JSON.parse(localStorage.getItem(CARDS_KEY) || '[]');
-      if (Array.isArray(oldOwned)) wish.owned = [...new Set(oldOwned)];
-      const saved = JSON.parse(localStorage.getItem(WISH_KEY) || '{}');
-      if (saved && typeof saved === 'object') {
-        if (Array.isArray(saved.owned)) wish.owned = [...new Set(saved.owned)];
-        if (saved.counts && typeof saved.counts === 'object') wish.counts = Object.assign({}, saved.counts);
-        wish.urPity = Math.max(0, Math.min(29, Number(saved.urPity) || 0));
-        wish.ssrPity = Math.max(0, Math.min(9, Number(saved.ssrPity) || 0));
-        wish.dust = Math.max(0, Number(saved.dust) || 0);
-        wish.total = Math.max(0, Number(saved.total) || 0);
-        if (typeof saved.favId === 'string') wish.favId = saved.favId;
-        if (typeof saved.targetId === 'string') wish.targetId = saved.targetId;
-        if (SLEEVE_KEYS.includes(saved.sleeve)) wish.sleeve = saved.sleeve;
-        if (typeof saved.sfx === 'boolean') wish.sfx = saved.sfx;
-        if (typeof saved.bannerId === 'string') wish.bannerId = saved.bannerId;
-        if (Array.isArray(saved.altCards)) wish.altCards = saved.altCards.slice(0, 60);
-        if (Array.isArray(saved.albumPages) && saved.albumPages.length) {
-          wish.albumPages = saved.albumPages.slice(0, 6).map(p => ({
-            title: String(p?.title || '我的活页手账').slice(0, 20),
-            theme: ['cream', 'sakura', 'night', 'kraft'].includes(p?.theme) ? p.theme : 'cream',
-            slots: Array.from({ length: 9 }, (_, i) => String(p?.slots?.[i] || ''))
-          }));
+    const profile = window.HuashengmiProfile || null;
+
+    function createDefaultWish() {
+      return {
+        owned: [],
+        counts: {},
+        urPity: 0,
+        ssrPity: 0,
+        dust: 0,
+        total: 0,
+        favId: '',
+        targetId: '',
+        sleeve: 'none',
+        sfx: true,
+        bannerId: 'standard',
+        altCards: [],
+        albumPages: defaultAlbumPages(),
+        daily: null,
+        claimedGifts: [],
+        history: [],
+        urIntervals: [],
+        sinceLastUr: 0
+      };
+    }
+
+    const wish = createDefaultWish();
+
+    function hydrateWish() {
+      Object.assign(wish, createDefaultWish());
+      try {
+        let saved = null;
+        if (profile) {
+          saved = profile.read('wish', null);
+        } else {
+          const oldOwned = JSON.parse(localStorage.getItem(CARDS_KEY) || '[]');
+          if (Array.isArray(oldOwned)) wish.owned = [...new Set(oldOwned)];
+          saved = JSON.parse(localStorage.getItem(WISH_KEY) || '{}');
         }
-        if (saved.daily && typeof saved.daily === 'object') wish.daily = saved.daily;
-        if (Array.isArray(saved.claimedGifts)) wish.claimedGifts = saved.claimedGifts.slice(-80);
-        if (Array.isArray(saved.history)) wish.history = saved.history.slice(0, 60);
-        if (Array.isArray(saved.urIntervals)) wish.urIntervals = saved.urIntervals.slice(0, 40);
-        wish.sinceLastUr = Math.max(0, Number(saved.sinceLastUr) || 0);
-      }
-      wish.owned.forEach(id => {
-        if (!wish.counts[id] || wish.counts[id] < 1) wish.counts[id] = 1;
-      });
-    } catch {}
-    const saveWish = () => { try { localStorage.setItem(WISH_KEY, JSON.stringify(wish)); } catch {} };
+        if (saved && typeof saved === 'object') {
+          if (Array.isArray(saved.owned)) wish.owned = [...new Set(saved.owned)];
+          if (saved.counts && typeof saved.counts === 'object') wish.counts = Object.assign({}, saved.counts);
+          wish.urPity = Math.max(0, Math.min(29, Number(saved.urPity) || 0));
+          wish.ssrPity = Math.max(0, Math.min(9, Number(saved.ssrPity) || 0));
+          wish.dust = Math.max(0, Number(saved.dust) || 0);
+          wish.total = Math.max(0, Number(saved.total) || 0);
+          if (typeof saved.favId === 'string') wish.favId = saved.favId;
+          if (typeof saved.targetId === 'string') wish.targetId = saved.targetId;
+          if (SLEEVE_KEYS.includes(saved.sleeve)) wish.sleeve = saved.sleeve;
+          if (typeof saved.sfx === 'boolean') wish.sfx = saved.sfx;
+          if (typeof saved.bannerId === 'string') wish.bannerId = saved.bannerId;
+          if (Array.isArray(saved.altCards)) wish.altCards = saved.altCards.slice(0, 60);
+          if (Array.isArray(saved.albumPages) && saved.albumPages.length) {
+            wish.albumPages = saved.albumPages.slice(0, 6).map(p => ({
+              title: String(p?.title || '我的活页手账').slice(0, 20),
+              theme: ['cream', 'sakura', 'night', 'kraft'].includes(p?.theme) ? p.theme : 'cream',
+              slots: Array.from({ length: 9 }, (_, i) => String(p?.slots?.[i] || ''))
+            }));
+          }
+          if (saved.daily && typeof saved.daily === 'object') wish.daily = saved.daily;
+          if (Array.isArray(saved.claimedGifts)) wish.claimedGifts = saved.claimedGifts.slice(-80);
+          if (Array.isArray(saved.history)) wish.history = saved.history.slice(0, 60);
+          if (Array.isArray(saved.urIntervals)) wish.urIntervals = saved.urIntervals.slice(0, 40);
+          wish.sinceLastUr = Math.max(0, Number(saved.sinceLastUr) || 0);
+        }
+        wish.owned.forEach(id => {
+          if (!wish.counts[id] || wish.counts[id] < 1) wish.counts[id] = 1;
+        });
+      } catch {}
+    }
+
+    hydrateWish();
+    const saveWish = () => {
+      try {
+        if (profile) profile.write('wish', wish);
+        else localStorage.setItem(WISH_KEY, JSON.stringify(wish));
+      } catch {}
+    };
 
     const getCardCount = id => Math.max(0, Number(wish.counts[id]) || (wish.owned.includes(id) ? 1 : 0));
     const getCardTier = id => {
@@ -1634,6 +1656,103 @@ window.HuashengmiStudio = (() => {
         sfxBtn.classList.toggle('is-on', wish.sfx);
       }
       renderHistoryBox();
+      syncProfileBar();
+    }
+
+    function getTodayDateKey() {
+      return profile?.getTodayKey?.() || plus.getTodayKey?.() || '';
+    }
+
+    function performDailyCheckin() {
+      if (!profile) return null;
+      const res = profile.doCheckin();
+      if (!res.ok) return res;
+      wish.dust += res.bonusDust;
+      saveWish();
+      playApi?.addXp?.(res.bonusXp);
+      playApi?.earnBadge?.('checkin');
+      if (res.streak >= 3) playApi?.earnBadge?.('koi3');
+      syncHud();
+      syncDailyDot();
+      if (activeTab === 'daily') renderDaily();
+      WishAudio.playFlip();
+      notifyToast(`📅 签到成功（连签 ${res.streak} 天）！星辉 +${res.bonusDust}，已解锁今日免费锦鲤首抽 🎏！`);
+      return res;
+    }
+
+    function executeDailyKoiDraw() {
+      if (!pool.length) return;
+      const today = getTodayDateKey();
+      if (wish.daily && wish.daily.date === today) {
+        notifyToast('今日免费锦鲤首抽已经领过啦，明天 00:00 再来～');
+        return;
+      }
+      if (profile && !profile.getCheckin().checkedInToday) {
+        notifyToast('请先完成今日签到，再开启免费锦鲤首抽哦～');
+        return;
+      }
+      const res = rollSingleWish();
+      wish.daily = plus.buildDailyFortune(res.card);
+      wish.daily.date = today;
+      saveWish();
+      profile?.consumeKoiDraw?.(res.card);
+      showCard(res.card);
+      renderDaily();
+      syncProfileBar();
+      playApi?.addXp?.(12);
+      if (res.card.rarity === 'UR') playApi?.unlock3500?.('每日锦鲤首抽命中金光 UR！');
+      playApi?.say?.(`🔮 今日锦鲤签：${wish.daily.rank}！推荐吃 ${wish.daily.food}～`, 4500);
+      notifyToast(`🔮 今日免费锦鲤首抽：【${res.card.rarity}】${res.card.title}！桌宠亲密度 +12`);
+      revealQueue = [res];
+      revealTotalDust = res.dustGained;
+      playMeteorCinema(res.card.rarity, false, () => showRevealStep(0));
+    }
+
+    function syncProfileBar() {
+      const badgeEl = document.getElementById('wishProfileBadge');
+      const loginEl = document.getElementById('wishProfileLoginLink');
+      const dailyBtn = document.getElementById('wishDailyKoiBtn');
+      const dailyMeta = document.getElementById('wishDailyMeta');
+      const st = profile ? profile.getState() : { loggedIn: false, label: '游客本地档案' };
+
+      if (badgeEl) {
+        badgeEl.textContent = st.loggedIn ? `🐾 已绑定 ${st.label}` : '🐾 游客本地档案';
+        badgeEl.classList.toggle('is-member', Boolean(st.loggedIn));
+      }
+      if (loginEl) loginEl.hidden = Boolean(st.loggedIn);
+
+      if (!dailyBtn) return;
+      const today = getTodayDateKey();
+      const ck = profile ? profile.getCheckin() : { checkedInToday: true, streak: 0, totalDays: 0 };
+      const done = Boolean(wish.daily && wish.daily.date === today);
+      dailyBtn.classList.remove('is-checkin', 'is-koi-ready', 'is-done');
+      if (done) {
+        dailyBtn.disabled = true;
+        dailyBtn.classList.add('is-done');
+        dailyBtn.textContent = ck.streak > 0 ? `✅ 今日已签（连签 ${ck.streak} 天）· 锦鲤已抽` : '✅ 今日锦鲤首抽已领';
+        if (dailyMeta) {
+          const c = findCardById(wish.daily.cardId);
+          dailyMeta.textContent = c
+            ? `今日锦鲤手气：【${c.rarity}】${c.title}（${wish.daily.rank}）· 明天 00:00 重置`
+            : '今日锦鲤首抽已领取 · 明天 00:00 重置';
+        }
+      } else if (!ck.checkedInToday) {
+        dailyBtn.disabled = false;
+        dailyBtn.classList.add('is-checkin');
+        dailyBtn.textContent = '📅 每日签到 · 解锁免费锦鲤首抽';
+        if (dailyMeta) {
+          dailyMeta.textContent = ck.totalDays > 0
+            ? `累计已签 ${ck.totalDays} 天 · 签到送 +3 星辉 + 8 亲密度，并解锁今日免费锦鲤首抽`
+            : '今日签到送 +3 星辉 + 8 亲密度，并解锁「每日锦鲤一抽」免费抽奖';
+        }
+      } else {
+        dailyBtn.disabled = false;
+        dailyBtn.classList.add('is-koi-ready');
+        dailyBtn.textContent = '🎏 免费锦鲤首抽（已签到 · 立即开抽）';
+        if (dailyMeta) {
+          dailyMeta.textContent = `今日已签到（连签 ${ck.streak} 天）· 免费锦鲤首抽已解锁，点击立即抽取！`;
+        }
+      }
     }
 
     function showCard(c) {
@@ -2679,13 +2798,16 @@ window.HuashengmiStudio = (() => {
       });
     }
 
-    // (5) 每日免费锦鲤一抽
+    // (5) 每日签到 + 每日免费锦鲤一抽
     function syncDailyDot() {
       const dot = document.getElementById('wishDailyDot');
       if (!dot) return;
-      const done = Boolean(wish.daily && wish.daily.date === plus.getTodayKey?.());
-      dot.textContent = done ? '已领' : '免费';
+      const today = getTodayDateKey();
+      const done = Boolean(wish.daily && wish.daily.date === today);
+      const checkedIn = profile ? profile.getCheckin().checkedInToday : true;
+      dot.textContent = done ? '已领' : (checkedIn ? '免费' : '签到');
       dot.classList.toggle('is-done', done);
+      syncProfileBar();
     }
 
     function renderDaily() {
@@ -2693,7 +2815,8 @@ window.HuashengmiStudio = (() => {
       const body = document.getElementById('dailyBody');
       if (!body) return;
       body.textContent = '';
-      const today = plus.getTodayKey?.() || '';
+      const today = getTodayDateKey();
+      const ck = profile ? profile.getCheckin() : { checkedInToday: true, streak: 0, totalDays: 0 };
       if (wish.daily && wish.daily.date === today) {
         const card = findCardById(wish.daily.cardId) || pool[0];
         const box = document.createElement('div');
@@ -2722,30 +2845,49 @@ window.HuashengmiStudio = (() => {
         const p2 = document.createElement('span'); p2.textContent = `💃 幸运舞台：${wish.daily.song}`;
         const p3 = document.createElement('span'); p3.textContent = '🐾 桌宠亲密度 +12 已到账';
         pills.append(p1, p2, p3);
+        if (ck.streak > 0) {
+          const p4 = document.createElement('span');
+          p4.textContent = `📅 已连签 ${ck.streak} 天（累计 ${ck.totalDays} 天）`;
+          pills.append(p4);
+        }
         info.append(rk, tp, pills);
         box.append(artBtn, info);
         body.append(box);
         return;
       }
 
+      if (profile && !ck.checkedInToday) {
+        const gate = document.createElement('div');
+        gate.className = 'daily-checkin-gate';
+        const hint = document.createElement('p');
+        hint.className = 'daily-checkin-hint';
+        hint.textContent = ck.totalDays > 0
+          ? `你已累计在练舞室签到 ${ck.totalDays} 天！先完成今日签到（+3 星辉 / +8 亲密度），即可解锁今日免费锦鲤首抽 🎏`
+          : '先完成今日练舞室签到（送 +3 星辉 & +8 桌宠亲密度），即可解锁今日免费锦鲤首抽 & 运势签 🎏';
+        const checkBtn = document.createElement('button');
+        checkBtn.type = 'button';
+        checkBtn.className = 'st-btn-primary daily-draw-btn';
+        checkBtn.textContent = '📅 立即每日签到 · 解锁免费锦鲤首抽';
+        checkBtn.addEventListener('click', () => {
+          performDailyCheckin();
+        });
+        gate.append(hint, checkBtn);
+        body.append(gate);
+        return;
+      }
+
+      if (ck.streak > 0) {
+        const okTip = document.createElement('p');
+        okTip.className = 'daily-checkin-hint';
+        okTip.textContent = `✅ 今日已签到（连签 ${ck.streak} 天）· 免费锦鲤首抽已解锁！`;
+        body.append(okTip);
+      }
+
       const drawBtn = document.createElement('button');
       drawBtn.type = 'button';
       drawBtn.className = 'st-btn-wish10 daily-draw-btn';
       drawBtn.textContent = '🔮 立即抽取今日免费锦鲤小卡 & 运势签';
-      drawBtn.addEventListener('click', () => {
-        if (!pool.length) return;
-        const res = rollSingleWish();
-        wish.daily = plus.buildDailyFortune(res.card);
-        saveWish();
-        showCard(res.card);
-        renderDaily();
-        playApi?.addXp?.(12);
-        playApi?.say?.(`🔮 今日锦鲤签：${wish.daily.rank}！推荐吃 ${wish.daily.food}～`, 4500);
-        notifyToast(`🔮 今日免费锦鲤首抽：【${res.card.rarity}】${res.card.title}！桌宠亲密度 +12`);
-        revealQueue = [res];
-        revealTotalDust = res.dustGained;
-        playMeteorCinema(res.card.rarity, false, () => showRevealStep(0));
-      });
+      drawBtn.addEventListener('click', executeDailyKoiDraw);
       body.append(drawBtn);
     }
 
@@ -2940,6 +3082,49 @@ window.HuashengmiStudio = (() => {
     });
     document.getElementById('holoDraw1Btn')?.addEventListener('click', () => drawCards(1));
     document.getElementById('holoDraw10Btn')?.addEventListener('click', () => drawCards(10));
+    document.getElementById('wishDailyKoiBtn')?.addEventListener('click', () => {
+      if (!profile) { executeDailyKoiDraw(); return; }
+      const ck = profile.getCheckin();
+      if (!ck.checkedInToday) {
+        performDailyCheckin();
+      } else {
+        executeDailyKoiDraw();
+      }
+    });
+    document.getElementById('wishBackupToggle')?.addEventListener('click', e => {
+      const box = document.getElementById('wishBackupBox');
+      if (!box) return;
+      box.hidden = !box.hidden;
+      e.currentTarget.setAttribute('aria-expanded', String(!box.hidden));
+      e.currentTarget.classList.toggle('is-on', !box.hidden);
+    });
+    document.getElementById('wishExportCodeBtn')?.addEventListener('click', async () => {
+      if (!profile) return;
+      const code = profile.exportBackup();
+      const input = document.getElementById('wishBackupInput');
+      if (input) input.value = code;
+      try {
+        await navigator.clipboard.writeText(code);
+        notifyToast('💾 本地存档码已复制到剪贴板，可粘贴到新设备恢复～');
+      } catch {
+        notifyToast('💾 已生成本地存档码，请手动复制输入框内容～');
+      }
+    });
+    document.getElementById('wishImportCodeBtn')?.addEventListener('click', () => {
+      if (!profile) return;
+      const input = document.getElementById('wishBackupInput');
+      const code = input ? input.value : '';
+      if (!code.trim()) {
+        notifyToast('请先粘贴以 HSM4- 开头的存档码再导入～');
+        return;
+      }
+      const res = profile.importBackup(code);
+      if (!res.ok) {
+        notifyToast(res.error || '导入失败');
+        return;
+      }
+      notifyToast('🎉 存档导入成功，已同步小卡册、签到、桌宠与点赞记录！');
+    });
     document.getElementById('wishTenClose')?.addEventListener('click', () => {
       const box = document.getElementById('wishTenBox');
       if (box) box.hidden = true;
@@ -3230,6 +3415,26 @@ window.HuashengmiStudio = (() => {
     renderBanners();
     syncDailyDot();
     rebuildPool();
+    profile?.onChange?.((snap, reason) => {
+      if (reason === 'identity' || reason === 'import') {
+        hydrateWish();
+        syncSleeveButtons();
+        renderBanners();
+        syncDailyDot();
+        renderBinder();
+        if (activeTab === 'album') renderAlbum();
+        else if (activeTab === 'daily') renderDaily();
+        else if (activeTab === 'forge') renderForge();
+        else if (activeTab === 'gift') renderGiftPanel();
+        if (wish.favId && pool.some(c => c.id === wish.favId)) {
+          currentCard = pool.find(c => c.id === wish.favId);
+        }
+        if (currentCard) showCard(currentCard);
+      } else {
+        syncDailyDot();
+        if (activeTab === 'daily') renderDaily();
+      }
+    });
     document.addEventListener('click', e => {
       if (!e.target.closest('[data-open-cards]')) return;
       renderBanners();

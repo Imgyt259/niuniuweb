@@ -10,13 +10,14 @@
   <link rel="stylesheet" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
   <link rel="stylesheet" href="/stars/huashengmi/style.css?v=8106d722fd6a">
   <link rel="stylesheet" href="/stars/huashengmi/pages.css?v=3fd1b8b8ad80">
-  <link rel="stylesheet" href="/stars/huashengmi/play.css?v=e4fd06ca9655">
+  <link rel="stylesheet" href="/stars/huashengmi/play.css?v=e6404dffea20">
   <script defer src="/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
   <script defer src="/stars/huashengmi/local-media.js?v=d31659a5f2d6"></script>
-  <script defer src="/stars/huashengmi/pet.js?v=18c7bfd1cbe3"></script>
+  <script defer src="/stars/huashengmi/profile.js?v=17b1b99e34af"></script>
+  <script defer src="/stars/huashengmi/pet.js?v=87f0f3038a0f"></script>
   <script defer src="/stars/huashengmi/cards-plus.js?v=51e3e5b67a36"></script>
-  <script defer src="/stars/huashengmi/studio.js?v=712894d25363"></script>
-  <script defer src="/stars/huashengmi/app.js?v=6786697d28a5"></script>
+  <script defer src="/stars/huashengmi/studio.js?v=9a1467711a65"></script>
+  <script defer src="/stars/huashengmi/app.js?v=0b2aa8c7c94c"></script>
 </head>
 <body>
   <!-- 全站固定沉浸全景背景（学习 /star/liyuxuan：多幕平滑切换 + 下拉柔和压暗，彻底告别单调白底） -->
@@ -406,6 +407,18 @@
       <p>内置<strong>星空流星祈愿动画 &amp; 逐张独立揭晓</strong>、<strong>10 抽必出 SSR+ / 30 抽金光 UR 保底</strong>、<strong>心愿定轨 UP</strong>、<strong>重复觉醒鎏金镀膜</strong>与<strong>单卡沉浸赏析 + 痛卡套</strong>！</p>
     </div>
 
+    <!-- 身份档案条 & 每日签到 · 免费锦鲤首抽 -->
+    <div class="wish-profile-bar" id="wishProfileBar">
+      <div class="wish-profile-left">
+        <span class="wish-profile-badge" id="wishProfileBadge">🐾 游客本地档案</span>
+        <a class="wish-profile-login" id="wishProfileLoginLink" href="/" target="_blank" rel="noopener">登录主站可按账号隔离 →</a>
+        <span class="wish-daily-meta" id="wishDailyMeta">今日签到送 +3 星辉 + 8 亲密度，并解锁「每日锦鲤一抽」免费抽奖</span>
+      </div>
+      <div class="wish-profile-right">
+        <button type="button" class="wish-daily-btn is-checkin" id="wishDailyKoiBtn">📅 每日签到 · 解锁免费锦鲤首抽</button>
+      </div>
+    </div>
+
     <!-- 祈愿保底状态条 + 音效/战绩/爆率开关 -->
     <div class="wish-hud">
       <div class="wish-stat">🌟 距金光 UR 保底 <strong id="wishUrPity">30 抽</strong></div>
@@ -417,6 +430,18 @@
         <button type="button" class="wish-rate-btn" id="wishSfxToggle" aria-pressed="true" title="开关祈愿星空音效">🔊 音效开</button>
         <button type="button" class="wish-rate-btn" id="wishHistoryToggle" aria-expanded="false">📜 欧气战绩</button>
         <button type="button" class="wish-rate-btn" id="wishRatesToggle" aria-expanded="false">📊 爆率说明</button>
+        <button type="button" class="wish-rate-btn" id="wishBackupToggle" aria-expanded="false">💾 存档码</button>
+      </div>
+    </div>
+
+    <!-- 本地存档导出/导入面板 -->
+    <div class="wish-rates-box wish-backup-box" id="wishBackupBox" hidden>
+      <div><strong>💾 本地娱乐存档码（换设备迁移小卡册 / 签到 / 桌宠 / 点赞标记）</strong></div>
+      <p class="wish-backup-tip">所有抽卡、每日签到、桌宠与点赞防重复状态均保存在本机浏览器；已登录水友会自动按账号隔离存档，换设备时可用下方存档码迁移。</p>
+      <div class="wish-backup-row">
+        <input type="text" id="wishBackupInput" placeholder="点击「复制存档码」导出，或粘贴 HSM4-... 存档码后点导入" autocomplete="off" spellcheck="false">
+        <button type="button" class="st-btn-soft" id="wishExportCodeBtn">📤 复制存档码</button>
+        <button type="button" class="st-btn-primary" id="wishImportCodeBtn">📥 导入存档码</button>
       </div>
     </div>
 
@@ -909,6 +934,7 @@
       <span class="gc-kicker">DANCING PET &amp; WARDROBE · 跳舞桌宠控制台</span>
       <h2 id="petDexTitle">💃 跳舞桌宠 &amp; 毛绒衣橱</h2>
       <p id="dexSummary">毛绒花生米 16 帧《恋爱的条件》高能编舞，点桌宠即可实时切倍速！还能摇干饭运势签、打 Call 应援、喂 5 种专属特效美食与哄睡互动～</p>
+      <div class="dex-profile-badge" id="dexProfileBadge">🐾 游客本地档案（登录主站可分账号保存）</div>
     </div>
 
     <div class="dex-dance-panel">
@@ -942,7 +968,7 @@
     <div class="dex-sec-title">毛绒整套穿搭</div>
     <div class="dex-forms" id="dexForms"></div>
 
-    <div class="dex-sec-title">互动成就徽章（<span id="dexProgress">0 / 8</span>）</div>
+    <div class="dex-sec-title">互动成就徽章（<span id="dexProgress">0 / 10</span>）</div>
     <div class="dex-badges" id="dexBadges"></div>
   </dialog>
 
