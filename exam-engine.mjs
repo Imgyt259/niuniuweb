@@ -3,26 +3,49 @@ export const LEVELS = Object.freeze({
  calf:{count:10,reward:10,label:'初级牛犊认证',certificate:'牛牛宇宙居住证'},
  satellite:{count:20,reward:20,label:'卫星通行证',certificate:'牛牛宇宙卫星通行证'},
  planet:{count:40,reward:40,label:'行星通行证',certificate:'牛牛宇宙行星通行证'},
- star:{count:50,reward:50,label:'恒星通行证',certificate:'牛牛宇宙恒星通行证'}
+ star:{count:50,reward:50,label:'恒星通行证',certificate:'牛牛宇宙恒星通行证'},
+ graduate:{count:60,reward:60,label:'牛牛传媒研究生准入考试',certificate:'牛牛传媒研究生准入证'}
 });
 export const LEVEL_ORDER=Object.keys(LEVELS);
 export const PEOPLE=['DANK1NG','Karsamzing苏弟'];
 export const KEYS=['A','B','C','D'];
 export function prerequisites(level,passed){let index=LEVEL_ORDER.indexOf(level);return index>=0 && LEVEL_ORDER.slice(0,index).every(x=>passed.includes(x));}
 export function shuffle(input){const a=[...input];for(let i=a.length-1;i>0;i--){const j=randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a;}
-export function validateBank(bank){
+export const questionType=q=>q.type||'single';
+export const normalizeFill=s=>String(s??'').normalize('NFKC').trim().toLowerCase().replace(/[\s\p{P}]/gu,'');
+export function normalizeResponse(q,value){
+ const type=questionType(q);
+ if(type==='fill')return typeof value==='string'&&value.trim().length<=120&&normalizeFill(value)?value.trim():null;
+ if(type==='multi')return Array.isArray(value)&&value.length>0&&value.every(k=>KEYS.includes(k))&&new Set(value).size===value.length?[...value].sort():null;
+ return typeof value==='string'&&Object.hasOwn(q.options||{},value.toUpperCase())?value.toUpperCase():null;
+}
+export function responseCorrect(q,value){
+ const v=normalizeResponse(q,value),type=questionType(q);if(v===null)return false;
+ if(type==='fill')return q.accepted_answers.some(a=>normalizeFill(a)===normalizeFill(v));
+ if(type==='multi')return v.join(',')===[...q.answer].sort().join(',');
+ return v===q.answer;
+}
+export function responseText(q,value){
+ const v=normalizeResponse(q,value);return v===null?'未答':questionType(q)==='fill'?v:Array.isArray(v)?v.map(k=>q.options[k]).join('；'):q.options[v];
+}
+export function validateBank(bank,{graduate=false}={}){
  const pool=(bank.sections||[]).flatMap(s=>(s.questions||[]).map(q=>({...q,person:s.person})));
  const ids=new Set(), stems=new Set(), facts=new Set();
  for(const q of pool){const stem=q.question.normalize('NFKC').replace(/[\p{P}\s]/gu,'');
- const vals=KEYS.map(k=>String(q.options?.[k]||'').trim());
- if(!PEOPLE.includes(q.person)||typeof q.id!=='string'||!q.id||!stem||typeof q.fact_id!=='string'||!q.fact_id||facts.has(q.fact_id)||ids.has(q.id)||stems.has(stem)||!KEYS.includes(q.answer)||Object.keys(q.options||{}).length!==4||KEYS.some(k=>typeof q.options?.[k]!=='string')||vals.some(v=>!v)||new Set(vals.map(v=>v.toLowerCase())).size!==4||q.options[q.answer]!==q.answer_text||!/^https:\/\/www\.bilibili\.com\/video\/BV[\w]+\/$/.test(q.source_url))throw Error('Invalid exam question '+q.id);
+ const type=questionType(q),allowed=type==='judge'?['A','B']:type==='fill'?[]:KEYS;
+ const vals=allowed.map(k=>String(q.options?.[k]||'').trim());
+ const optionsValid=type==='fill'?(!q.options||Object.keys(q.options).length===0):Object.keys(q.options||{}).length===allowed.length&&allowed.every(k=>typeof q.options?.[k]==='string')&&vals.every(Boolean)&&new Set(vals.map(v=>v.toLowerCase())).size===vals.length;
+ const answerValid=type==='fill'?Array.isArray(q.accepted_answers)&&q.accepted_answers.length>0&&q.accepted_answers.every(a=>typeof a==='string'&&normalizeFill(a))&&q.accepted_answers.includes(q.answer_text):type==='multi'?Array.isArray(q.answer)&&q.answer.length>=2&&q.answer.length<4&&new Set(q.answer).size===q.answer.length&&q.answer.every(k=>KEYS.includes(k))&&q.answer.map(k=>q.options[k]).join('；')===q.answer_text:allowed.includes(q.answer)&&q.options[q.answer]===q.answer_text;
+ if(!PEOPLE.includes(q.person)||typeof q.id!=='string'||!q.id||!stem||typeof q.fact_id!=='string'||!q.fact_id||facts.has(q.fact_id)||ids.has(q.id)||stems.has(stem)||!(graduate?['single','multi','judge','fill']:['single']).includes(type)||!optionsValid||!answerValid||!/^https:\/\/www\.bilibili\.com\/video\/BV[\w]+\/$/.test(q.source_url))throw Error('Invalid exam question '+q.id);
  ids.add(q.id);stems.add(stem);facts.add(q.fact_id);}
  if(Number(bank.total_questions)!==pool.length||PEOPLE.some(p=>pool.filter(q=>q.person===p).length<25))throw Error('Insufficient balanced bank');
  return pool;
 }
 export function draw(pool,count){if(!Number.isInteger(count)||count%2||count<2)throw Error('Invalid count');return shuffle(PEOPLE.flatMap(p=>{const group=shuffle(pool.filter(q=>q.person===p));if(group.length<count/2)throw Error('Insufficient bank');return group.slice(0,count/2)})).map(q=>{
+ const type=questionType(q);if(type==='fill'||type==='judge')return {...q};
  const order=shuffle(KEYS),options=Object.fromEntries(KEYS.map((k,i)=>[k,q.options[order[i]]]));
- return {...q,options,answer:KEYS[order.indexOf(q.answer)]};
+ const answer=type==='multi'?q.answer.map(k=>KEYS[order.indexOf(k)]).sort():KEYS[order.indexOf(q.answer)];
+ return {...q,options,answer};
 });}
 export function grade(review,attemptId){
  const correct=review.filter(q=>q.is_correct).length,total=review.length,score=Math.round(100*correct/total),passed=correct*5>=total*4,perfect=correct===total;

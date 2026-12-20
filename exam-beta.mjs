@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { validateBank } from './exam-engine.mjs';
+import { validateBank, LEVELS, PEOPLE } from './exam-engine.mjs';
 
 const hash=s=>crypto.createHash('sha256').update(s,'utf8').digest();
 export function passwordStatus(provided, configured=process.env.NNCM_EXAM_BETA_PASSWORD) {
@@ -10,11 +10,11 @@ export function passwordStatus(provided, configured=process.env.NNCM_EXAM_BETA_P
  return 200;
 }
 export const isCurrentQuestion=q=>typeof q?.id==='string'&&q.id.startsWith('v4-');
-export function publicQuestions(questions){return questions.map(({id,person,question,options,topic})=>({id,person,question,options,topic}));}
+export function publicQuestions(questions){return questions.map(({id,person,question,options,topic,type})=>({id,person,question,options,topic,...(type?{type}:{})}));}
 export function pendingMetadata(row){return row?{id:row.id,level:row.level,started_at:Number(row.started_at),expires_at:Number(row.expires_at)}:null}
 export function publicHistoryResult(result){if(!result||typeof result!=='object')return {};const {review,...summary}=result;return summary;}
-let cached;
-export function loadPrivateExamPool(file=process.env.NNCM_EXAM_BANK_PATH, appDir=process.cwd(), forbiddenDirs=[]){
+const cached=new Map();
+export function loadPrivateExamPool(file=process.env.NNCM_EXAM_BANK_PATH, appDir=process.cwd(), forbiddenDirs=[],kind='resident'){
  if(!file||!path.isAbsolute(file))throw Error('Private bank path required');
  const real=fs.realpathSync(file);
  // Never use a tracked repository file or anything in served content.
@@ -23,10 +23,13 @@ export function loadPrivateExamPool(file=process.env.NNCM_EXAM_BANK_PATH, appDir
  for(const dir of forbiddenDirs){if(fs.existsSync(dir)){const blocked=fs.realpathSync(dir);if(real===blocked||real.startsWith(blocked+path.sep))throw Error('Bank cannot be in served uploads');}}
  const stat=fs.statSync(real);
  if(!stat.isFile()||stat.size>5*1024*1024)throw Error('Invalid private bank');
- if(cached?.real===real&&cached.mtime===stat.mtimeMs&&cached.size===stat.size)return cached.pool;
+ const cacheKey=kind+':'+real, previous=cached.get(cacheKey);
+ if(previous?.mtime===stat.mtimeMs&&previous.size===stat.size)return previous.pool;
  const bank=JSON.parse(fs.readFileSync(real,'utf8'));
  if(!/^4\.\d+$/.test(String(bank.version))||Number(String(bank.version).split('.')[1])<3)throw Error('Use refined version 4.3 or newer');
- const pool=validateBank(bank);
- if(pool.length<200||!pool.every(isCurrentQuestion))throw Error('Private bank version/size invalid');
- cached={real,mtime:stat.mtimeMs,size:stat.size,pool};return pool;
+ const pool=validateBank(bank,{graduate:kind==='graduate'});
+ const graduate=kind==='graduate';
+ if(pool.length<(graduate?LEVELS.graduate.count:200)||PEOPLE.some(p=>pool.filter(q=>q.person===p).length<(graduate?LEVELS.graduate.count/2:25))||!pool.every(q=>isCurrentQuestion(q)&&q.id.startsWith('v4-grad-')===graduate))throw Error('Private bank version/size/type invalid');
+ if(graduate&&PEOPLE.some(p=>Object.entries({single:15,multi:5,judge:5,fill:5}).some(([type,count])=>pool.filter(q=>q.person===p&&(q.type||'single')===type).length<count)))throw Error('Graduate type distribution invalid');
+ cached.set(cacheKey,{mtime:stat.mtimeMs,size:stat.size,pool});return pool;
 }
