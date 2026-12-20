@@ -1,0 +1,53 @@
+/* 每日放映与角色专场 */
+.program-date{font:600 13px ui-monospace,monospace;color:var(--gold,var(--punch));letter-spacing:.04em}
+.program-tag{position:absolute;left:10px;top:10px;pointer-events:none;line-height:1.6;font-weight:600;font-size:12px;padding:2px 9px;color:#ffe1aa;background:#10152bd9;border-radius:6px;box-shadow:0 2px 12px #0003}
+:root[data-scene=cinema] .hero.is-live{box-shadow:inset 0 -3px #ffcd7c88,inset 0 -40px 100px #bd553422}
+.filters.cast-rail{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;overflow:auto;scrollbar-width:thin;scrollbar-color:#ac8f864d transparent;margin:22px 0 0;padding:3px 3px 9px;scroll-snap-type:x proximity}
+.filters.cast-rail button{flex:none;border-radius:34px;scroll-snap-align:start;padding:5px 15px 5px 6px;line-height:1.35;gap:9px;text-align:left;min-height:54px;white-space:nowrap}
+.cast-rail img,.cast-rail i{width:42px;height:42px;object-fit:cover;object-position:50% 24%;border-radius:50%;display:grid;place-items:center;font:18px serif;background:#66729444}
+.cast-rail small{display:block;font:12px/1.6 'Microsoft YaHei UI',sans-serif;opacity:.78}
+.filters.exhibit-filters{margin-top:12px}
+.ex-top{display:flex;align-items:center;gap:9px;padding-right:46px;letter-spacing:.04em}
+.ex-top span{margin-right:auto;font:14px monospace;white-space:nowrap}
+.ex-top button,.ex-top input{color:#fff6e3;border-radius:22px;border:1px solid #ffffff50;font-size:13px;letter-spacing:0;padding:7px 13px;background:#162141a3;min-width:0;white-space:nowrap}
+.ex-top input{width:132px}
+.ex-top button[aria-pressed=true]{color:#ffdea7;background:#ffffff22}
+.sky-tabs.filters{margin:0;gap:6px}
+.night-mail{isolation:isolate;position:relative;display:grid;grid-template-columns:1.2fr 1fr;align-items:stretch;margin-bottom:26px;overflow:hidden;border-radius:20px;border:1px solid #c6d3ff36;color:#fffaea;box-shadow:0 12px 30px #060c261a;background:radial-gradient(ellipse at 20% 135%,#f9b48a 0%,#bd839d 18%,#4e528a 41%,transparent 67%),linear-gradient(126deg,#0b1738,#1c3265 55%,#101731)}
+.night-mail:before,.night-mail:after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none}
+.night-mail:before{background:radial-gradient(1.4px 1.4px at 31px 23px,#fffde4,transparent) 0 0/108px 103px,radial-gradient(1px 1px at 24px 85px,#ccdeff,transparent) 0 0/63px 91px,radial-gradient(1px 1px at 29px 26px,#fff5d1,transparent) 0 0/39px 57px}
+.night-mail:after{background:linear-gradient(157deg,#2d3869,#0e1738 70%);clip-path:polygon(0 84%,7% 93%,14% 89%,21% 98%,38% 84%,47% 95%,64% 80%,90% 89%,100% 74%,100% 100%,0 100%)}
+.sky-map{position:relative;min-height:302px;margin:6px 5px 22px}
+.sky-lines{width:100%;height:100%;position:absolute;inset:0}
+.sky-map span{position:absolute;bottom:-6px;left:0;width:100%;text-align:center;font-size:12px;letter-spacing:.18em;color:#fff2da;text-shadow:0 1px 6px #171846}
+.mail-star{position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;color:#fff4d5;filter:drop-shadow(0 0 5px #f2e1ff)}
+.mail-star svg{width:21px;height:21px;transition:transform .35s}
+.mail-star:nth-of-type(3n) svg{width:15px;height:15px}
+.mail-star:hover svg,.mail-star[aria-pressed=true] svg{transform:scale(1.5);color:#ffe097}
+.mail-star[aria-pressed=true]{background:#ffe09622;border:1px solid #ffdf9888;box-shadow:0 0 24px #ffe2a14d;filter:drop-shadow(0 0 4px #ffd96f)}
+#skyLetter{align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;min-width:0;background:linear-gradient(135deg,#223363bc,#0c1639bc);border:1px solid #ecd6ff40;backdrop-filter:blur(9px);border-radius:15px;margin:24px 25px 24px 0;padding:26px 30px;gap:16px}
+.letter-index{color:#ffdf95;font:600 12px monospace;letter-spacing:.1em}
+.letter-text{overflow:auto;overflow-wrap:anywhere;max-height:185px}
+.letter-text p{font-family:var(--song,serif);font-size:clamp(17px,1.6vw,23px);line-height:1.7;margin:0;white-space:pre-wrap}
+.letter-text small{display:block;text-align:right;margin-top:10px;font-size:13px;color:#dce1fc}
+.letter-tools{display:flex;align-items:center;gap:8px}
+.letter-tools button{color:#fff3da;background:#ffffff10;border:1px solid #ffffff35;border-radius:40px;padding:6px 14px;font-size:13px;min-height:37px}
+.letter-tools button:first-child{margin-right:auto;color:#ffb9ba}
+.letter-tools button:not(:disabled):hover{background:#ffffff24}
+@media(max-width:730px){
+ .row.page-title:has(.sky-tabs){flex-wrap:wrap;gap:12px}
+ .sky-tabs.filters button{flex:none;font-size:13px;padding:0 13px;min-height:36px}
+ .night-mail{grid-template-columns:minmax(0,1fr);margin-bottom:17px}
+ .sky-map{min-height:215px}
+ #skyLetter{margin:8px 12px 12px;gap:12px;padding:17px}
+ .letter-text{max-height:128px}
+ .letter-tools button{padding:5px 12px}
+ .ex-top{gap:4px;padding-right:42px}
+ .ex-top span{font-size:12px}
+ .ex-top button{font-size:12px;padding:7px 9px}
+ .filters.cast-rail button{min-height:46px;padding:4px 12px 4px 4px}
+ .cast-rail img,.cast-rail i{width:37px;height:37px}
+ .program-date{display:none}
+}
+@media(max-height:510px) and (orientation:landscape){.ex-top{padding-right:0}}
+@media(prefers-reduced-motion:reduce){.mail-star svg{transition:none}}
