@@ -1181,6 +1181,7 @@ async function searchUsers(range, rawQ, roomId = null, vctx = null) {
     return {
       uid: x.uid,
       nick: (c && c.nick) || '匿名',
+      cosmetics:visibleCosmetics(x.uid,vctx),
       avatar: normalizeAvatar(c && c.avatar),
       amount: canSeeRevenue ? round2(x.fen / 100) : null,
       gift_count: x.gift_count,
@@ -1399,6 +1400,7 @@ async function buildUserDetail(uid, range, opts = {}) {
   return {
     uid: id,
     nick: finalNick,
+    cosmetics: visibleCosmetics(id,vctx),
     avatar: finalAvatar,
     room_id: roomId,
     range: { key: range.key, from: range.from, to: range.to, label: range.label },
@@ -2685,6 +2687,7 @@ async function buildConsumerDetail(uid, range, opts = {}) {
     uid: id,
     uid_masked: maskUid(id),
     nick: finalNick,
+    cosmetics: visibleCosmetics(id,vctx),
     avatar: finalAvatar,
     group,
     sort: opts.sort || 'spend',
@@ -3199,6 +3202,16 @@ function canViewUserProfile(targetUid, vctx) {
   return Boolean(pref && pref.profile_public && pref.leaderboard_visibility === 'public');
 }
 
+// Only expose cosmetic IDs for a viewer allowed to see the actual identity.
+function visibleCosmetics(uid,vctx) {
+  const u=String(uid||'');
+  if(!u||!vctx)return [];
+  const pref=vctx.memberPrivacyMap?.get(u);
+  const self=vctx.selfHuyaUid===u;
+  if(!self && (!pref?.profile_public || pref.leaderboard_visibility!=='public' || vctx.hiddenUids?.has(u)))return [];
+  return Array.isArray(pref?.cosmetics)?pref.cosmetics:[];
+}
+
 function projectLeaderboardAuthor(uid, nick, avatar, rank, vctx, isSingleAward = false) {
   const u = String(uid ?? '').trim();
   const isSelf = Boolean(vctx.selfHuyaUid && u && u === vctx.selfHuyaUid);
@@ -3224,6 +3237,7 @@ function projectLeaderboardAuthor(uid, nick, avatar, rank, vctx, isSingleAward =
       anonymous: false,
       clickable: true,
       is_self: true,
+      cosmetics: visibleCosmetics(u,vctx),
     };
   }
   const pref = u && vctx.memberPrivacyMap ? vctx.memberPrivacyMap.get(u) : null;
@@ -3259,6 +3273,7 @@ function projectLeaderboardAuthor(uid, nick, avatar, rank, vctx, isSingleAward =
     verified: true,
     anonymous: false,
     clickable: profilePublic,
+    cosmetics: visibleCosmetics(u,vctx),
     is_self: false,
   };
 }
@@ -3286,6 +3301,7 @@ function projectStreamAuthor(uid, nick, avatar, vctx) {
       verified: true,
       clickable: true,
       is_self: true,
+      cosmetics: visibleCosmetics(u,vctx),
     };
   }
   const pref = u && vctx.memberPrivacyMap ? vctx.memberPrivacyMap.get(u) : null;
@@ -3309,6 +3325,7 @@ function projectStreamAuthor(uid, nick, avatar, vctx) {
       verified: true,
       anonymous: false,
       clickable: true,
+      cosmetics: visibleCosmetics(u,vctx),
       is_self: false,
     };
   }

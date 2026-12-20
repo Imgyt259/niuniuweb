@@ -18,6 +18,14 @@
   var activeGalleryTab = 'wallpaper';
   var toastTimer = null;
 
+  function cosmeticClass(items,category){
+    var row=(Array.isArray(items)?items:[]).find(function(x){return x.category===category && (category==='frame'?/^frame-(golden-orbit|nebula|supernova|egg|bull|dual)$/:/^nick-(egg|bull|rose|dual|gold)$/).test(x.item_id)});
+    return row?' nnc-'+row.item_id:'';
+  }
+  function decoratedNote(n){
+    var frame=cosmeticClass(n.cosmetics,'frame'),nick=cosmeticClass(n.cosmetics,'nickname');
+    return (frame?'<span class="nnc-wall-avatar'+frame+'">'+esc(String(n.nick||'牛').slice(0,1))+'</span>':'')+'<span class="nnc-wall-nick'+nick+'">@'+esc(n.nick)+'</span>';
+  }
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -272,7 +280,7 @@
           return '<article class="note-card' + (n.pinned ? ' is-pin' : '') + '">' +
             '<div class="note-txt">' + (n.pinned ? '📌 ' : '') + esc(n.content) + '</div>' +
             '<div class="note-foot">' +
-              '<span class="note-nick">@' + esc(n.nick) + badge + '</span>' +
+              '<span class="note-nick">' + decoratedNote(n) + badge + '</span>' +
               '<button type="button" class="note-like" data-like-note="' + n.id + '">♥ ' + fmtInt(n.likes) + '</button>' +
             '</div>' +
           '</article>';

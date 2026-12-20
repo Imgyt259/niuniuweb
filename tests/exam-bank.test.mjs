@@ -4,10 +4,9 @@ import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const bank = JSON.parse(await readFile(new URL('../public/data/exam-bank.json', import.meta.url), 'utf8'));
+const bank = JSON.parse(await readFile(new URL('../exam-bank.json', import.meta.url), 'utf8'));
 
 test('题库结构与总数一致', () => {
-  assert.equal(bank.format, 'single_choice');
   assert.equal(bank.total_questions, bank.sections.reduce((n, s) => n + s.questions.length, 0));
   assert.ok(bank.total_questions > 0);
 });

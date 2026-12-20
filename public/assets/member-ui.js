@@ -45,6 +45,9 @@
       '.nnm-trigger.is-logged{padding-right:10px}',
       '.nnm-dot{width:7px;height:7px;border-radius:50%;background:#10B981;flex-shrink:0;box-shadow:0 0 0 2px rgba(16,185,129,.18)}',
       '.nnm-dot.is-unverified{background:#94A3B8;box-shadow:none}',
+      '.nnm-frame{width:27px;height:27px;border-radius:50%;display:grid;place-items:center;background:var(--nnm-ring);flex-shrink:0;box-shadow:0 0 0 1px #b7a3cd55}.nnm-frame i{width:20px;height:20px;display:grid;place-items:center;border-radius:50%;background:#fff9ef;color:#302849;font-size:11px;font-style:normal;font-weight:900}',
+      '.nnm-frame-golden-orbit{--nnm-ring:conic-gradient(#80551c,#ffe7ab,#ab7331,#80551c)}.nnm-frame-nebula{--nnm-ring:conic-gradient(#5e3da2,#d6b8ff,#547fc4,#5e3da2)}.nnm-frame-supernova{--nnm-ring:conic-gradient(#b84280,#ffdc8a,#f8a8bd,#b84280)}.nnm-frame-egg{--nnm-ring:conic-gradient(#663990,#f9d785,#a067cf,#663990)}.nnm-frame-bull{--nnm-ring:conic-gradient(#176a51,#cbf4d1,#b7924c,#176a51)}.nnm-frame-dual{--nnm-ring:conic-gradient(#713f99,#ebc875,#209276,#b8ebbe,#9764c4,#713f99)}',
+      '.nnm-nick-egg{--nnm-nick:linear-gradient(100deg,#6741a0,#9369b2,#8b622c)}.nnm-nick-bull{--nnm-nick:linear-gradient(100deg,#146348,#25866b,#527b39)}.nnm-nick-rose{--nnm-nick:linear-gradient(100deg,#a43176,#6b3eb2,#355cba)}.nnm-nick-dual{--nnm-nick:linear-gradient(100deg,#925d1b,#7349af,#167c63,#7956a5)}.nnm-nick-gold{--nnm-nick:linear-gradient(100deg,#795017,#b58422,#6d5019)}[class*="nnm-nick-"]{background:var(--nnm-nick);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:850}',
       '.nnm-name{max-width:108px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.nnm-caret{width:12px;height:12px;color:#64748B;flex-shrink:0;transition:transform .15s}',
       '.nnm-trigger[aria-expanded="true"] .nnm-caret{transform:rotate(180deg)}',
@@ -195,6 +198,11 @@
 
     var m = _state.member;
     var name = displayName(m);
+    var cosmetics = Array.isArray(m.cosmetics) ? m.cosmetics : [];
+    var frame = cosmetics.find(function(x){return x.category==='frame' && /^frame-(golden-orbit|nebula|supernova|egg|bull|dual)$/.test(x.item_id)});
+    var nick = cosmetics.find(function(x){return x.category==='nickname' && /^nick-(egg|bull|rose|dual|gold)$/.test(x.item_id)});
+    var nickClass = nick ? ' nnm-'+nick.item_id : '';
+    var avatar = frame ? '<span class="nnm-frame nnm-'+frame.item_id+'"><i>'+esc(name.slice(0,1))+'</i></span>' : '';
     var verified = !!m.huya_uid;
     var dotCls = verified ? 'nnm-dot' : 'nnm-dot is-unverified';
     var subText = verified
@@ -204,12 +212,12 @@
     mount.innerHTML =
       '<button type="button" class="nnm-trigger is-logged" id="nnmUserBtn" aria-haspopup="menu" aria-expanded="' + (_dropdownOpen ? 'true' : 'false') + '">' +
         '<span class="' + dotCls + '" aria-hidden="true"></span>' +
-        '<span class="nnm-name">' + esc(name) + '</span>' +
+        avatar + '<span class="nnm-name' + nickClass + '">' + esc(name) + '</span>' +
         '<svg class="nnm-caret" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>' +
       '</button>' +
       '<div class="nnm-menu" id="nnmUserMenu" role="menu"' + (_dropdownOpen ? '' : ' hidden') + '>' +
         '<div class="nnm-menu-head">' +
-          '<div class="nnm-menu-title">' + esc(name) + '</div>' +
+          '<div class="nnm-menu-title' + nickClass + '">' + esc(name) + '</div>' +
           '<div class="nnm-menu-sub"><span class="' + dotCls + '" aria-hidden="true"></span><span>' + subText + '</span></div>' +
         '</div>' +
         '<a class="nnm-menu-item" role="menuitem" href="/data#/me" id="nnmGoMe">我的数据账本 &amp; 隐私</a>' +
@@ -238,7 +246,7 @@
       panel.className = 'nnm-cosmetics';
       if (equipped.length) {
         panel.innerHTML = '<div class="nnm-cosmetics-label">我的宇宙装扮</div>' + equipped.map(function (entry) {
-          var kind = entry.category === 'title' ? '称号' : entry.category === 'frame' ? '头像框' : '勋章';
+          var kind = entry.category === 'title' ? '称号' : entry.category === 'frame' ? '头像框' : entry.category === 'nickname' ? '彩色昵称' : '勋章';
           return '<span class="nnm-cosmetic-chip"><i>' + esc(entry.item.icon || '✦') + '</i>' + esc(kind + ' · ' + entry.item.name) + '</span>';
         }).join('');
       } else {

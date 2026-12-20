@@ -2,6 +2,14 @@
 (function (global) {
   'use strict';
 
+  function cosmeticClass(items,category){
+    var row=(Array.isArray(items)?items:[]).find(function(x){return x.category===category && (category==='frame'?/^frame-(golden-orbit|nebula|supernova|egg|bull|dual)$/:/^nick-(egg|bull|rose|dual|gold)$/).test(x.item_id)});
+    return row?' nnc-'+row.item_id:'';
+  }
+  function decoratedNote(n){
+    var frame=cosmeticClass(n.cosmetics,'frame'),nick=cosmeticClass(n.cosmetics,'nickname');
+    return (frame?'<span class="nnc-wall-avatar'+frame+'">'+esc(String(n.nick||'牛').slice(0,1))+'</span>':'')+'<span class="nnc-wall-nick'+nick+'">@'+esc(n.nick)+'</span>';
+  }
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -375,7 +383,7 @@
           (n.pinned ? '<div class="sm-note-pin">📌 站长置顶便签</div>' : '') +
           '<div class="sm-note-txt">' + esc(n.content) + '</div>' +
           '<div class="sm-note-foot">' +
-            '<span>@' + esc(n.nick) + verifiedBadge(n.member_verified, '✓ 已认证虎牙') + '</span>' +
+            '<span>' + decoratedNote(n) + verifiedBadge(n.member_verified, '✓ 已认证虎牙') + '</span>' +
             '<button type="button" class="sm-like-btn" data-sm-like="' + n.id + '">♥ ' + fmtInt(n.likes) + '</button>' +
           '</div>' +
         '</article>';

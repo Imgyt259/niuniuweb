@@ -37,6 +37,14 @@
     xiaoshuang: '#1890E8',
   };
 
+  function cosmeticClass(items,category){
+    var row=(Array.isArray(items)?items:[]).find(function(x){return x.category===category && (category==='frame'?/^frame-(golden-orbit|nebula|supernova|egg|bull|dual)$/:/^nick-(egg|bull|rose|dual|gold)$/).test(x.item_id)});
+    return row?' nnc-'+row.item_id:'';
+  }
+  function decoratedNote(n){
+    var frame=cosmeticClass(n.cosmetics,'frame'),nick=cosmeticClass(n.cosmetics,'nickname');
+    return (frame?'<span class="nnc-wall-avatar'+frame+'">'+esc(String(n.nick||'牛').slice(0,1))+'</span>':'')+'<span class="nnc-wall-nick'+nick+'">@'+esc(n.nick)+'</span>';
+  }
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -830,7 +838,7 @@
               '<div class="wall-note-txt">“' + esc(n.content) + '”</div>' +
               '<div class="wall-note-meta">' +
                 '<span class="wall-note-star">' + (n.star ? '<img src="' + esc(n.star.avatar_proxy) + '" alt="">' : '') + '致 ' + esc(sn) + '</span>' +
-                '<span>@' + esc(n.nick) + (n.member_verified ? '<span class="wall-verified-badge">✓ 已认证水友</span>' : '') + '</span>' +
+                '<span>' + decoratedNote(n) + (n.member_verified ? '<span class="wall-verified-badge">✓ 已认证水友</span>' : '') + '</span>' +
               '</div>' +
             '</a>';
           }).join('')

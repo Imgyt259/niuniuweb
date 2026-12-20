@@ -1,3 +1,4 @@
+import { LEVELS, prerequisites, validateBank, draw, grade } from './exam-engine.mjs';
 import { SnapshotCache, errorCode } from './runtime.mjs';
 import { AnalysisBusy } from './analysis-control.mjs';
 // 牛牛宇宙 · NIUNIU COSMOS 社区后端模块（PostgreSQL 16 异步连接池 + 本地图片/视频上传托管 + 多水友管理员 RBAC 协作）
@@ -1058,7 +1059,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   async function getMemberPrivacyMap() {
     return privacyCache.get('members', PRIVACY_CACHE_TTL_MS, async () => {
       const rows = await db.qAll(
-        `SELECT id, username, display_name, huya_uid, huya_nick, huya_avatar, leaderboard_visibility, profile_public
+        `SELECT id, username, display_name, huya_uid, huya_nick, huya_avatar, leaderboard_visibility, profile_public,
+         COALESCE((SELECT json_agg(json_build_object('item_id',c.item_id,'category',c.category)) FROM member_cosmetics c WHERE c.member_id=member_users.id AND c.equipped=1), '[]'::json) AS cosmetics
          FROM member_users
          WHERE huya_uid IS NOT NULL AND disabled = 0`
       );
@@ -1077,6 +1079,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
             ? String(r.leaderboard_visibility)
             : 'anonymous',
           profile_public: Number(r.profile_public) === 1,
+          cosmetics: Array.isArray(r.cosmetics) ? r.cosmetics : [],
         });
       }
       return map;
@@ -1109,7 +1112,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   function invalidatePrivacyState(opts = {}) {
     if (opts.displayUid) {
       privacyCache.delete('members');
-      homeCache.clear(); // Public pulse contains projected nicknames.
+      invalidateHomeCache(); // Public pulse and support notes contain projected cosmetics.
     } else {
       privacyCache.clear();
       if (opts.clearHome) invalidateHomeCache();
@@ -1391,7 +1394,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         ORDER BY created_at DESC LIMIT 9
       `),
       db.qAll(`
-        SELECT id, star_slug, nick, content, pinned, likes, member_verified, created_at
+        SELECT id, star_slug, nick, content, pinned, likes, member_verified, created_at, COALESCE((SELECT json_agg(json_build_object('item_id',c.item_id,'category',c.category))
+            FROM member_cosmetics c JOIN member_users u ON u.id=c.member_id
+            WHERE c.member_id=wall_notes.member_id AND c.equipped=1 AND u.disabled=0
+              AND wall_notes.member_verified=1 AND u.profile_public=1 AND u.leaderboard_visibility='public'), '[]'::json) AS cosmetics
         FROM wall_notes WHERE status = 'approved'
         ORDER BY pinned DESC, created_at DESC LIMIT 12
       `),
@@ -1583,7 +1589,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         ORDER BY created_at DESC LIMIT 120
       `, cleanSlug),
       db.qAll(`
-        SELECT id, nick, content, pinned, likes, member_verified, created_at
+        SELECT id, nick, content, pinned, likes, member_verified, created_at, COALESCE((SELECT json_agg(json_build_object('item_id',c.item_id,'category',c.category))
+            FROM member_cosmetics c JOIN member_users u ON u.id=c.member_id
+            WHERE c.member_id=wall_notes.member_id AND c.equipped=1 AND u.disabled=0
+              AND wall_notes.member_verified=1 AND u.profile_public=1 AND u.leaderboard_visibility='public'), '[]'::json) AS cosmetics
         FROM wall_notes WHERE star_slug = ? AND status = 'approved'
         ORDER BY pinned DESC, created_at DESC LIMIT 100
       `, cleanSlug),
@@ -2725,7 +2734,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     // ===== 牛币商城：服务端扣款、库存与装扮管理 =====
-    const shopCatalog = [{"id":"title-niuniu-veteran","category":"title","name":"牛牛老住户","subtitle":"在牛牛宇宙留下足迹","description":"专属会员称号，展示你的老住户身份。","price":60,"rarity":"普通","icon":"✦"},{"id":"title-meme-scholar","category":"title","name":"名场面研究员","subtitle":"梗点捕捉能力认证","description":"献给认真补课、熟悉名场面的水友。","price":120,"rarity":"稀有","icon":"⌘"},{"id":"title-cosmos-legend","category":"title","name":"牛牛宇宙传说","subtitle":"星际级收藏称号","description":"高阶收藏称号，彰显你的宇宙资历。","price":300,"rarity":"典藏","icon":"♛"},{"id":"frame-golden-orbit","category":"frame","name":"鎏金轨道","subtitle":"暖金星环头像框","description":"金色星环环绕头像，低调闪耀。","price":80,"rarity":"普通","icon":"◎"},{"id":"frame-nebula","category":"frame","name":"星云漫游","subtitle":"紫蓝星云头像框","description":"带有星云层次感的专属头像框。","price":150,"rarity":"稀有","icon":"✧"},{"id":"frame-supernova","category":"frame","name":"超新星","subtitle":"高亮爆发头像框","description":"为你的头像加上一圈耀眼星芒。","price":280,"rarity":"典藏","icon":"✹"},{"id":"badge-first-light","category":"badge","name":"初见星光","subtitle":"牛牛宇宙启程纪念","description":"记录你成为牛牛宇宙水友的第一枚勋章。","price":40,"rarity":"普通","icon":"★"},{"id":"badge-exam-master","category":"badge","name":"名场面通关者","subtitle":"居民认证考试纪念勋章","description":"纪念你在牛牛宇宙居民认证考试中的成绩。","price":100,"rarity":"稀有","icon":"◆"},{"id":"badge-double-core","category":"badge","name":"双核见证者","subtitle":"双核恒星特别纪念","description":"献给见证牛牛传媒双核故事的水友。","price":220,"rarity":"典藏","icon":"✪"}];
+    const shopCatalog = [{"id":"title-niuniu-veteran","category":"title","name":"牛牛老住户","subtitle":"在牛牛宇宙留下足迹","description":"专属会员称号，展示你的老住户身份。","price":35,"rarity":"普通","icon":"✦"},{"id":"title-meme-scholar","category":"title","name":"名场面研究员","subtitle":"梗点捕捉能力认证","description":"献给认真补课、熟悉名场面的水友。","price":75,"rarity":"稀有","icon":"⌘"},{"id":"title-cosmos-legend","category":"title","name":"牛牛宇宙传说","subtitle":"星际级收藏称号","description":"高阶收藏称号，彰显你的宇宙资历。","price":160,"rarity":"典藏","icon":"♛"},{"id":"frame-golden-orbit","category":"frame","name":"鎏金轨道","subtitle":"暖金星环头像框","description":"金色星环环绕头像，低调闪耀。","price":65,"rarity":"普通","icon":"◎"},{"id":"frame-nebula","category":"frame","name":"星云漫游","subtitle":"紫蓝星云头像框","description":"带有星云层次感的专属头像框。","price":115,"rarity":"稀有","icon":"✧"},{"id":"frame-supernova","category":"frame","name":"超新星","subtitle":"高亮爆发头像框","description":"为你的头像加上一圈耀眼星芒。","price":220,"rarity":"典藏","icon":"✹"},{"id":"badge-first-light","category":"badge","name":"初见星光","subtitle":"牛牛宇宙启程纪念","description":"记录你成为牛牛宇宙水友的第一枚勋章。","price":25,"rarity":"普通","icon":"★"},{"id":"badge-exam-master","category":"badge","name":"名场面通关者","subtitle":"居民认证考试纪念勋章","description":"纪念你在牛牛宇宙居民认证考试中的成绩。","price":65,"rarity":"稀有","icon":"◆"},{"id":"badge-double-core","category":"badge","name":"双核见证者","subtitle":"双核恒星特别纪念","description":"献给见证牛牛传媒双核故事的水友。","price":120,"rarity":"典藏","icon":"✪"},{"id":"frame-egg","category":"frame","name":"铁蛋·紫焰","subtitle":"金紫珐琅蛋壳","description":"双层紫金光环与蛋壳高光。","price":80,"rarity":"稀有","icon":"🥚"},{"id":"frame-bull","category":"frame","name":"牛人·翡翠角","subtitle":"青金牛角星环","description":"翡翠星环配一对立体金角。","price":80,"rarity":"稀有","icon":"🐮"},{"id":"frame-dual","category":"frame","name":"蛋牛·双核共振","subtitle":"双阵营交错光环","description":"金紫与翡翠双核交织，典藏款。","price":240,"rarity":"典藏","icon":"✦"},{"id":"nick-egg","category":"nickname","name":"铁蛋紫金","subtitle":"紫金渐变昵称","description":"紫罗兰至金色渐变，带细微光泽。","price":55,"rarity":"稀有","icon":"🥚"},{"id":"nick-bull","category":"nickname","name":"牛人翡翠","subtitle":"翡翠青绿昵称","description":"深绿到青金渐变，辨识度清晰。","price":55,"rarity":"稀有","icon":"🐮"},{"id":"nick-rose","category":"nickname","name":"星河玫瑰","subtitle":"玫瑰紫蓝昵称","description":"亮玫红至蓝紫的双色昵称。","price":85,"rarity":"稀有","icon":"✦"},{"id":"nick-dual","category":"nickname","name":"双核虹彩","subtitle":"双核炫彩昵称","description":"金、紫、青绿三段变色，典藏昵称。","price":160,"rarity":"典藏","icon":"✧"},{"id":"nick-gold","category":"nickname","name":"恒星鎏金","subtitle":"金属金昵称","description":"深金与浅金的金属渐变。","price":110,"rarity":"稀有","icon":"★"}];
     if (pathname === '/api/member/shop' && req.method === 'GET') {
       const member = await getMemberFromReq(req);
       if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
@@ -2773,13 +2782,19 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const item = shopCatalog.find((x) => x.id === String(body.item_id || ''));
       if (!item) { sendJson(res, 400, { error: '装扮不存在' }); return true; }
       const result = await db.withTx(async (tx) => {
-        const owned = await tx.qGet('SELECT item_id FROM member_cosmetics WHERE member_id = ? AND item_id = ? FOR UPDATE', member.id, item.id);
+        await tx.qGet('SELECT id FROM member_users WHERE id = ? FOR UPDATE', member.id);
+        const owned = await tx.qGet('SELECT item_id, equipped FROM member_cosmetics WHERE member_id = ? AND item_id = ? FOR UPDATE', member.id, item.id);
         if (!owned) return { error: '请先兑换这件奖励', status: 404 };
-        await tx.qRun('UPDATE member_cosmetics SET equipped = 0 WHERE member_id = ? AND category = ?', member.id, item.category);
-        await tx.qRun('UPDATE member_cosmetics SET equipped = 1 WHERE member_id = ? AND item_id = ?', member.id, item.id);
+        if (body.equipped === false) {
+          await tx.qRun('UPDATE member_cosmetics SET equipped = 0 WHERE member_id = ? AND item_id = ?', member.id, item.id);
+        } else {
+          await tx.qRun('UPDATE member_cosmetics SET equipped = 0 WHERE member_id = ? AND category = ?', member.id, item.category);
+          await tx.qRun('UPDATE member_cosmetics SET equipped = 1 WHERE member_id = ? AND item_id = ?', member.id, item.id);
+        }
         return { ok: true, item_id: item.id, category: item.category };
       });
       if (result.error) { sendJson(res, result.status, result); return true; }
+      invalidatePrivacyState({clearHome:true});
       sendJson(res, 200, result);
       return true;
     }
@@ -2789,7 +2804,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const member = await getMemberFromReq(req);
       if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
       const row = await db.qGet(
-        "SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? ORDER BY started_at DESC LIMIT 1",
+        "SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v3-%' ORDER BY started_at DESC LIMIT 1",
         member.id, Date.now()
       );
       if (!row) { sendJson(res, 200, { attempt: null }); return true; }
@@ -2797,7 +2812,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       sendJson(res, 200, {
         attempt: {
           id: row.id, level: row.level, started_at: Number(row.started_at), expires_at: Number(row.expires_at),
-          questions: stored.map((q) => ({ id: q.id, person: q.person, question: q.question, options: q.options }))
+          questions: stored.map((q) => ({ id: q.id, person: q.person, question: q.question, options: q.options, topic:q.topic }))
         }
       });
       return true;
@@ -2810,11 +2825,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         "SELECT id, level, score, correct_count, total_count, reward, result_json, started_at, completed_at FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' ORDER BY completed_at DESC LIMIT 20",
         member.id
       );
-      const passedRows = await db.qAll(
-        "SELECT DISTINCT level FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' AND score >= 80",
-        member.id
-      );
-      sendJson(res, 200, { passed_levels: passedRows.map((r) => r.level), history: rows.map((r) => ({
+      const passedRows = await db.qAll("SELECT DISTINCT level FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' AND score >= 80", member.id);
+      sendJson(res, 200, { passed_levels: passedRows.map(r=>r.level), history: rows.map((r) => ({
         id: r.id, level: r.level, score: Number(r.score), correct_count: Number(r.correct_count),
         total_count: Number(r.total_count), reward: Number(r.reward), started_at: Number(r.started_at),
         completed_at: Number(r.completed_at), result: safeJsonParse(r.result_json, {})
@@ -2829,86 +2841,47 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 429, { error: '考试开启过于频繁，请稍后再试' }); return true;
       }
       const body = await readJsonBody(req, 8 * 1024);
-      const levels = {
-        calf: { count: 10, reward: 10, label: '初级牛犊认证', certificate: '牛牛宇宙居住证' },
-        satellite: { count: 20, reward: 20, label: '卫星通行证', certificate: '牛牛宇宙卫星通行证' },
-        planet: { count: 40, reward: 40, label: '行星通行证', certificate: '牛牛宇宙行星通行证' },
-        star: { count: 50, reward: 50, label: '恒星通行证', certificate: '牛牛宇宙恒星通行证' }
-      };
-      const level = levels[String(body.level || '')];
+      const key = String(body.level || '');
+      const level = Object.hasOwn(LEVELS,key) ? LEVELS[key] : null;
       if (!level) { sendJson(res, 400, { error: '考试等级无效' }); return true; }
-      const prerequisites = { satellite: ['calf', '牛犊'], planet: ['satellite', '卫星'], star: ['planet', '行星'] };
-      const prerequisite = prerequisites[String(body.level || '')];
-      if (prerequisite) {
-        const passedPrerequisite = await db.qGet(
-          "SELECT id FROM member_exam_attempts WHERE member_id = ? AND level = ? AND status = 'completed' AND score >= 80 LIMIT 1",
-          member.id, prerequisite[0]
-        );
-        if (!passedPrerequisite) {
-          sendJson(res, 403, { error: '请先通过' + prerequisite[1] + '认证考试，才能解锁当前等级' });
-          return true;
-        }
-      }
+      const passedRows = await db.qAll("SELECT DISTINCT level FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' AND score >= 80", member.id);
+      if (!prerequisites(key, passedRows.map(r=>r.level))) { sendJson(res,403,{error:'请先通过前一级认证'}); return true; }
       const current = await db.qGet(
-        "SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? ORDER BY started_at DESC LIMIT 1",
+        "SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v3-%' ORDER BY started_at DESC LIMIT 1",
         member.id, Date.now()
       );
       if (current) {
         const stored = JSON.parse(current.questions_json || '[]');
         sendJson(res, 200, { attempt: {
           id: current.id, level: current.level, started_at: Number(current.started_at), expires_at: Number(current.expires_at),
-          questions: stored.map((q) => ({ id: q.id, person: q.person, question: q.question, options: q.options }))
+          questions: stored.map((q) => ({ id: q.id, person: q.person, question: q.question, options: q.options, topic:q.topic }))
         }, resumed: true });
         return true;
       }
       let pool = globalThis.__nnExamBankPool;
       if (!Array.isArray(pool) || !pool.length) {
         try {
-          const bank = JSON.parse(fs.readFileSync(path.join(__cosmosDir, 'public', 'data', 'exam-bank.json'), 'utf8'));
-          pool = (bank.sections || []).flatMap((section) => (section.questions || []).map((q) => ({
-            id: q.id, person: section.person, question: q.question, options: q.options,
-            answer: q.answer, answer_text: q.answer_text
-          })));
-          if (pool.length) globalThis.__nnExamBankPool = pool;
+          const bank = JSON.parse(fs.readFileSync(path.join(__cosmosDir, 'exam-bank.json'), 'utf8'));
+          pool = validateBank(bank);
+          globalThis.__nnExamBankPool = pool;
         } catch {
           sendJson(res, 503, { error: '考试题库暂不可用，请稍后再试' }); return true;
         }
       }
-      const deck = pool.slice();
-      if (deck.length < level.count) {
-        sendJson(res, 503, { error: '有效题目数量不足，不能重复抽题凑数' }); return true;
-      }
-      const groupedPool = new Map();
-      for (const question of deck) {
-        if (!groupedPool.has(question.person)) groupedPool.set(question.person, []);
-        groupedPool.get(question.person).push(question);
-      }
-      for (const group of groupedPool.values()) {
-        for (let i = group.length - 1; i > 0; i--) {
-          const j = crypto.randomInt(i + 1); [group[i], group[j]] = [group[j], group[i]];
-        }
-      }
-      const groups = [...groupedPool.values()];
-      const chosen = [];
-      while (chosen.length < level.count && groups.some((g) => g.length)) {
-        for (const group of groups) {
-          if (group.length && chosen.length < level.count) chosen.push(group.pop());
-        }
-      }
-      for (let i = chosen.length - 1; i > 0; i--) {
-        const j = crypto.randomInt(i + 1); [chosen[i], chosen[j]] = [chosen[j], chosen[i]];
-      }
+      let chosen;
+      try { chosen = draw(pool, level.count); }
+      catch { sendJson(res,503,{error:'有效题目数量不足'}); return true; }
       const nowMs = Date.now();
       const attemptId = crypto.randomUUID();
       const expiresAt = nowMs + 4 * 60 * 60 * 1000;
-      await db.qRun(
-        "INSERT INTO member_exam_attempts (id, member_id, level, questions_json, status, total_count, started_at, expires_at) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)",
-        attemptId, member.id, String(body.level), JSON.stringify(chosen), level.count, nowMs, expiresAt
-      );
-      sendJson(res, 200, { attempt: {
-        id: attemptId, level: String(body.level), started_at: nowMs, expires_at: expiresAt,
-        questions: chosen.map((q) => ({ id: q.id, person: q.person, question: q.question, options: q.options }))
-      }, resumed: false });
+      const started = await db.withTx(async tx=>{
+        await tx.qGet('SELECT id FROM member_users WHERE id = ? FOR UPDATE', member.id);
+        const pending = await tx.qGet("SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v3-%' ORDER BY started_at DESC LIMIT 1",member.id,nowMs);
+        if(pending) return {attempt:{id:pending.id,level:pending.level,started_at:Number(pending.started_at),expires_at:Number(pending.expires_at),questions:JSON.parse(pending.questions_json).map(q=>({id:q.id,person:q.person,question:q.question,options:q.options,topic:q.topic}))},resumed:true};
+        await tx.qRun("INSERT INTO member_exam_attempts (id, member_id, level, questions_json, status, total_count, started_at, expires_at) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)",attemptId,member.id,key,JSON.stringify(chosen),level.count,nowMs,expiresAt);
+        return {attempt:{id:attemptId,level:key,started_at:nowMs,expires_at:expiresAt,questions:chosen.map(q=>({id:q.id,person:q.person,question:q.question,options:q.options,topic:q.topic}))},resumed:false};
+      });
+      sendJson(res,200,started);
       return true;
     }
 
@@ -2928,14 +2901,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         if (Number(attempt.expires_at) < Date.now()) return { error: '本场考试已超时，请重新开始', status: 410 };
         const questions = JSON.parse(attempt.questions_json || '[]');
         const answers = body.answers && typeof body.answers === 'object' ? body.answers : {};
-        const levelMeta = {
-          calf: { reward: 10, label: '初级牛犊认证', certificate: '牛牛宇宙居住证' },
-          satellite: { reward: 20, label: '卫星通行证', certificate: '牛牛宇宙卫星通行证' },
-          planet: { reward: 40, label: '行星通行证', certificate: '牛牛宇宙行星通行证' },
-          star: { reward: 50, label: '恒星通行证', certificate: '牛牛宇宙恒星通行证' }
-        };
-        const meta = levelMeta[attempt.level];
+        const meta = LEVELS[attempt.level];
         if (!meta || !questions.length) return { error: '考试数据异常，请联系管理员', status: 500 };
+        if (questions.some(q=>!String(q.id).startsWith('v3-'))) return {error:'题库已更新，请返回大厅重新开始',status:410};
+        if (questions.some(q=>!['A','B','C','D'].includes(String(answers[q.id]||'').toUpperCase()))) return {error:'请完成全部题目后交卷',status:400};
         const review = questions.map((q) => {
           const selected = String(answers[q.id] || '').toUpperCase();
           const validSelected = ['A','B','C','D'].includes(selected) ? selected : '';
@@ -2943,73 +2912,16 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           return {
             id: q.id, person: q.person, question: q.question, options: q.options,
             user_answer: validSelected, correct_answer: q.answer, correct_text: q.answer_text,
-            is_correct: correct
+            is_correct: correct, topic:q.topic, source_url:q.source_url
           };
         });
         const correctCount = review.filter((q) => q.is_correct).length;
         const total = review.length;
-        const score = Math.round(correctCount / total * 100);
-        const passed = score >= 80;
-        const perfect = score === 100;
+        const profile = grade(review, attemptId);
+        const {score, passed, perfect} = profile;
         const passRef = 'exam-pass:' + attempt.level;
         const perfectRef = 'exam-perfect:' + attempt.level;
         const perfectBonus = Math.round(meta.reward * 0.5);
-        let feedback = '你就不会';
-        if (score >= 30 && score < 50) feedback = '你懂条毛';
-        else if (score >= 50 && score < 80) feedback = '鼓励鼓励鼓励鼓励';
-        else if (score >= 80 && score < 100) feedback = '你真会啊';
-        else if (perfect) feedback = '牛牛宇宙活体百科实锤！';
-        const personStats = {};
-        for (const q of review) {
-          if (!personStats[q.person]) personStats[q.person] = { total: 0, correct: 0 };
-          personStats[q.person].total++;
-          if (q.is_correct) personStats[q.person].correct++;
-        }
-        const stats = Object.entries(personStats).map(([person, v]) => ({
-          person, total: v.total, correct: v.correct,
-          accuracy: Math.round(v.correct / v.total * 100)
-        })).sort((a,b) => b.accuracy - a.accuracy);
-        const rankedStats = [...stats].sort((a, b) => b.accuracy - a.accuracy || b.total - a.total);
-        const strongest = rankedStats[0] || null;
-        const weakest = rankedStats.length > 1 ? rankedStats[rankedStats.length - 1] : null;
-        const accuracySpread = strongest && weakest ? strongest.accuracy - weakest.accuracy : 0;
-        const dankStats = stats.find((s) => s.person === 'DANK1NG') || null;
-        const suStats = stats.find((s) => s.person === 'Karsamzing苏弟') || null;
-        const focusGap = dankStats && suStats ? dankStats.accuracy - suStats.accuracy : 0;
-        const topicRules = [
-          { topic: '经典弹幕', re: /弹幕|口头禅|公屏|刷|喊|称呼/ },
-          { topic: '直播名场面', re: /名场面|切片|直播|节目|翻车|名句/ },
-          { topic: '赛事与职业', re: /职业|比赛|战队|major|Major|赛事|CS|冠军|退役/ },
-          { topic: '人物关系梗', re: /搭档|兄弟|联动|关系|连麦|双排|互怼/ },
-        ];
-        const topicStats = {};
-        for (const q of review) {
-          const text = String(q.question || '') + ' ' + String(q.answer_text || '');
-          const rule = topicRules.find((r) => r.re.test(text)) || { topic: '综合梗库' };
-          if (!topicStats[rule.topic]) topicStats[rule.topic] = { total: 0, correct: 0 };
-          topicStats[rule.topic].total++;
-          if (q.is_correct) topicStats[rule.topic].correct++;
-        }
-        const topicBreakdown = Object.entries(topicStats)
-          .map(([topic, v]) => ({ topic, total: v.total, correct: v.correct, accuracy: Math.round(v.correct / v.total * 100) }))
-          .sort((x, y) => y.accuracy - x.accuracy || y.total - x.total);
-        const bestTopic = topicBreakdown[0] || null;
-        let selectedProfile;
-        if (score >= 90 && accuracySpread <= 12) selectedProfile = { title: '蛋苏双开门·宇宙总考古', copy: '两边都熟，冷门也不虚。你的脑内像装着一座双人名场面档案馆：蛋神的梗能接，苏弟的切片也能秒认。', style: '双核全能型', rarity: '隐藏档案' };
-        else if (score >= 80 && focusGap >= 16) selectedProfile = { title: '蛋神梗库首席管理员', copy: '本场 DANK1NG 相关题目明显更稳。别人还在搜索关键词，你已经把经典弹幕、职业名场面和冷门细节按年份归档。', style: 'DANK1NG偏科型', rarity: '进阶居民' };
-        else if (score >= 80 && focusGap <= -16) selectedProfile = { title: '苏弟切片活体索引', copy: '本场 Karsamzing苏弟 相关题目更拿手。熟悉的切片一出现，你脑内自动播放前因后果，连小细节都能接上。', style: '苏弟偏科型', rarity: '进阶居民' };
-        else if (score >= 80) selectedProfile = { title: '彩字外表·双核脑回路', copy: '整体答题稳定，两个频道都能切换。偶尔脑回路会突然拐弯，但关键梗基本都在知识树上。“彩字”在这里仅是玩梗，不代表真实粉丝牌状态。', style: '均衡熟练型', rarity: '资深居民' };
-        else if (score >= 60 && Math.abs(focusGap) >= 25) selectedProfile = focusGap > 0
-          ? { title: '单推浓度超标·蛋区结晶', copy: '你对 DANK1NG 的熟悉程度明显更高，答题时像是自动开启了单推滤镜。知识点资源分配非常有个人主张。', style: 'DANK1NG偏科型', rarity: '偏科档案' }
-          : { title: '单推浓度超标·苏区结晶', copy: '你对 Karsamzing苏弟 的熟悉程度明显更高，苏弟相关题目像回家一样顺手。另一边的知识库建议尽快补课。', style: '苏弟偏科型', rarity: '偏科档案' };
-        else if (score >= 60 && bestTopic && bestTopic.accuracy >= 80 && bestTopic.total >= 3) selectedProfile = { title: '切片考古挖掘机', copy: '你在「' + bestTopic.topic + '」这一类题目上尤其有感觉。知识不一定面面俱到，但只要切到熟悉领域，你就是牛牛宇宙的移动搜索框。', style: '专项考古型', rarity: '稀有档案' };
-        else if (score >= 50) selectedProfile = { title: '理论考子·实战白字脑回路', copy: '你已经掌握不少梗，但临场选择时偶尔会和正确答案擦肩而过。脑内知识库有货，只是检索系统还需要升级。“白字”只是答题状态梗，不代表真实粉丝牌。', style: '反差整活型', rarity: '趣味档案' };
-        else if (score >= 30) selectedProfile = { title: '结晶浓度检测中', copy: '你已经有自己的熟悉区，但知识点还没完全连成网。建议从错题对应的名场面开始补课——结晶不是一天炼成的。', style: '入坑成长型', rarity: '新居民档案' };
-        else selectedProfile = { title: '牛牛宇宙迷路游客', copy: '刚刚进入牛牛宇宙，部分梗还处于首次加载状态。先去补几段经典切片；下一次回来，你可能就从游客变成考古队员。', style: '新人探索型', rarity: '新居民档案' };
-        const personality = selectedProfile.title;
-        const personalityCopy = selectedProfile.copy;
-        const personalityStyle = selectedProfile.style;
-        const personalityBasis = '画像依据：总准确率 ' + score + '% · DANK1NG ' + (dankStats ? dankStats.correct + '/' + dankStats.total + '（' + dankStats.accuracy + '%）' : '题量不足') + ' · Karsamzing苏弟 ' + (suStats ? suStats.correct + '/' + suStats.total + '（' + suStats.accuracy + '%）' : '题量不足') + (bestTopic ? ' · 优势题型：' + bestTopic.topic + '（' + bestTopic.accuracy + '%）' : '');
         const nowMs = Date.now();
         let reward = 0;
         let rewardNote = '';
@@ -3055,7 +2967,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           attempt_id: attemptId, level: attempt.level, level_label: meta.label,
           certificate: passed ? meta.certificate : '', score, correct_count: correctCount,
           wrong_count: total - correctCount, total_count: total, reward, reward_note: rewardNote, passed, perfect,
-          feedback, personality, personality_copy: personalityCopy, personality_style: personalityStyle, personality_basis: personalityBasis, personality_rarity: selectedProfile.rarity, person_stats: stats, topic_stats: topicBreakdown, review, completed_at: nowMs
+          ...profile, review, completed_at: nowMs
         };
         if (walletBalance != null) resultPayload.wallet_balance = walletBalance;
         await tx.qRun(
@@ -3227,7 +3139,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       ]);
       sendJson(res, 200, {
         logged_in: Boolean(member),
-        member: member ? sanitizeMember(member) : null,
+        member: member ? {...sanitizeMember(member), cosmetics:(await db.qAll('SELECT item_id, category FROM member_cosmetics WHERE member_id = ? AND equipped = 1', member.id)).filter(x=>shopCatalog.some(item=>item.id===x.item_id))} : null,
         is_super_admin: Boolean(admin && admin.role === 'super_admin'),
         is_admin: Boolean(admin),
         revenue_policy: policy,
