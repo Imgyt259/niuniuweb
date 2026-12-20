@@ -218,9 +218,11 @@ test('乔乔猫 · 跨设备养成', { skip: !connectionString }, async (t) => {
     const wall = '/api/cosmos/submit/wall';
     const msg = { star_slug: 'qiaoqiao', nick: 'test', content: '测试便签' };
     assert.equal((await request(phone, { ...msg, content: '' }, wall)).status, 400);
-    await request(phone, { ...msg, star_slug: 'dank1ng' }, wall);
+    await request(phone, { ...msg, star_slug: 'dank1ng', content: '其他主播的便签' }, wall);
     assert.equal((await request(phone)).state.food, 0);
-    for (const session of [phone, desktop]) assert.equal((await request(session, msg, wall)).status, 201);
+    assert.equal((await request(phone, msg, wall)).status, 201);
+    assert.equal((await request(desktop, msg, wall)).status, 429);
+    assert.equal((await request(desktop, { ...msg, content: '来自另一台设备的祝福' }, wall)).status, 201);
     assert.equal((await request(desktop)).state.food, 2);
     await request(
       desktop,
@@ -228,6 +230,43 @@ test('乔乔猫 · 跨设备养成', { skip: !connectionString }, async (t) => {
       '/api/cosmos/submit/clip',
     );
     assert.equal((await request(phone)).state.food, 4);
+  });
+  await t.test('手账按会员隔离，跨设备收藏可并发增删，信件到期前不返回正文', async () => {
+    const entry = async (token) => request(token, null, endpoint + '?journal=1');
+    const list = await entry(desktop);
+    assert.deepEqual(list.entries.map((e) => e.kind).sort(), ['clip', 'note', 'note']);
+    assert.deepEqual((await entry(other)).entries, []);
+    const id = await account('journal'),
+      one = await session(id),
+      two = await session(id);
+    const favorite = (token, item, active = true) =>
+      request(token, { action: 'favorite', item, active, memberId: id });
+    assert.equal((await favorite(one, 'https://example.org')).status, 400);
+    await Promise.all([
+      favorite(one, 'cos:7710214352695970149'),
+      favorite(two, 'clip:34'),
+      favorite(two, 'clip:34'),
+    ]);
+    assert.equal((await request(one)).state.favorites.length, 2);
+    assert.deepEqual((await favorite(two, 'clip:34', false)).state.favorites, ['cos:7710214352695970149']);
+    const post = { action: 'seal', memberId: id, days: 7, text: '只在七天后出现' };
+    assert.equal((await request(one, { ...post, days: 0 })).status, 400);
+    const sealed = await request(one, post);
+    assert.equal(sealed.status, 200);
+    assert.equal(JSON.stringify(sealed).includes(post.text), false);
+    const opens = sealed.state.capsule.opens;
+    assert.equal((await request(two, post)).status, 409);
+    assert.deepEqual((await entry(two)).state.capsule, { opens });
+    assert.equal((await request(other)).state.capsule, undefined);
+    const original = Date.now;
+    try {
+      Date.now = () => opens;
+      assert.equal((await readPet(db, id)).state.capsule.text, post.text);
+    } finally {
+      Date.now = original;
+    }
+    assert.equal((await request(two, { action: 'discard', memberId: id, opens: 0 })).status, 409);
+    assert.equal((await request(two, { action: 'discard', memberId: id, opens })).state.capsule, undefined);
   });
   await t.test('保留有效的旧存档，包括当日已经领取的虎粮和喂养次数', async () => {
     const id = await account('legacy');

@@ -57,11 +57,14 @@ function advance(s, now) {
   }
 }
 function result(id, s, revision, earned = 0) {
-  const { started, ...state } = s;
+  const { started, capsule, ...state } = s;
+  // 只在到期后把正文交给当前会员；所有读写响应都经这一处投影。
+  if (capsule) state.capsule = capsule.opens <= Date.now() ? capsule : { opens: capsule.opens };
   return {
     memberId: id,
     revision,
     roomVersion: 1,
+    journalVersion: 1,
     state,
     level: level(s),
     earned,
@@ -201,12 +204,28 @@ function care(s, k, now) {
   s.hunger = Math.max(10, Math.min(100, s.hunger + (k === 'feed' ? 22 : k === 'play' ? -4 : 0)));
   s.joy = Math.min(100, s.joy + (k === 'feed' ? 4 : k === 'play' ? 18 : 9));
 }
-export async function readPet(db, id) {
+// 仅用户打开手账时查询，日常轮询不联查投稿。
+export async function readPet(db, id, journal = false) {
   const row = await db.qGet('SELECT state,revision FROM qiaoqiao_pets WHERE member_id=?', id);
   const now = Date.now(),
     s = row?.state ?? fresh(now);
   advance(s, now);
-  return result(id, s, row?.revision ?? 0);
+  const snapshot = result(id, s, row?.revision ?? 0);
+  if (journal) {
+    snapshot.entries = await db.qAll(
+      `SELECT * FROM (
+        SELECT 'note' AS kind, id, content AS title, created_at FROM wall_notes WHERE star_slug='qiaoqiao' AND member_id=? AND status='approved'
+        UNION ALL SELECT 'clip', id, title, created_at FROM clips WHERE star_slug='qiaoqiao' AND member_id=? AND status='approved'
+        UNION ALL SELECT 'gallery', id, title, created_at FROM gallery_items WHERE star_slug='qiaoqiao' AND member_id=? AND status='approved'
+        UNION ALL SELECT 'meme', id, term, created_at FROM memes WHERE star_slug='qiaoqiao' AND member_id=? AND status='approved'
+      ) AS own ORDER BY created_at DESC, id DESC LIMIT 30`,
+      id,
+      id,
+      id,
+      id,
+    );
+  }
+  return snapshot;
 }
 // 必须在同一事务内调用。首次并发创建也走同一把行锁。
 async function mutate(tx, id, body, submission) {
@@ -236,6 +255,38 @@ async function mutate(tx, id, body, submission) {
         break;
       case 'furnish':
         furnish(s, body);
+        break;
+      case 'favorite': {
+        const { item, active } = body;
+        requirePet(
+          typeof item === 'string' &&
+            /^(cos:\d{19}|clip:[1-9]\d{0,15})$/.test(item) &&
+            typeof active === 'boolean',
+          '收藏编号无效。',
+        );
+        const keys = new Set(s.favorites || []);
+        if (active) keys.add(item);
+        else keys.delete(item);
+        requirePet(keys.size <= 500, '收藏已满，请先整理收藏。');
+        s.favorites = [...keys];
+        break;
+      }
+      case 'seal': {
+        requirePet(!s.capsule, '已有一封信，请先查看手账。', 409);
+        requirePet(
+          [1, 7, 30, 365].includes(body.days) &&
+            typeof body.text === 'string' &&
+            body.text.trim().length > 0 &&
+            body.text.length <= 240 &&
+            !body.text.includes('\0'),
+          '请检查时间和信件内容。',
+        );
+        s.capsule = { opens: now + body.days * dayMs, text: body.text.trim() };
+        break;
+      }
+      case 'discard':
+        requirePet(s.capsule && body.opens === s.capsule.opens, '信件已变化，请重新查看手账。', 409);
+        delete s.capsule;
         break;
       case 'begin':
       case 'finish':
