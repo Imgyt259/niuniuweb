@@ -1652,7 +1652,7 @@ window.HuashengmiStudio = (() => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            star: 'huashengmi',
+            star_slug: 'huashengmi',
             title: '[语音] ' + label,
             url,
             tags: 'voice-clip|bili|' + cat,

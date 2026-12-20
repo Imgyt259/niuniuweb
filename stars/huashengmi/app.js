@@ -1314,14 +1314,14 @@
       if (!content) { toast('请先写下你的想法或建议～'); return; }
       if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '发送中…'; }
       try {
-        await requestJson('/api/cosmos/submit/note', {
-          star: slug,
+        await requestJson('/api/cosmos/submit/wall', {
+          star_slug: slug,
           nick: nick || '热心米崽',
           content: `[意见反馈] 【${cat}】${content}`
         }, 15000);
         form.reset();
         toast('💌 已提交给管理员审核！管理员精选通过后会展示在愿望箱供大家点赞～');
-        await load(true);
+        await load({ afterWrite: true });
         renderFeedbackList();
       } catch (err) {
         toast(err.message || '发送失败，请稍后重试');
