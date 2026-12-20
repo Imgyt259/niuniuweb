@@ -423,6 +423,32 @@ export async function initPgSchema(db, opts = {}) {
       updated_at BIGINT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS star_checkins (
+      star_slug TEXT NOT NULL,
+      day_key TEXT NOT NULL,
+      voter_key TEXT NOT NULL,
+      side TEXT NOT NULL,
+      created_at BIGINT NOT NULL,
+      PRIMARY KEY (star_slug, day_key, voter_key)
+    );
+
+    CREATE TABLE IF NOT EXISTS star_clip_likes (
+      star_slug TEXT NOT NULL,
+      clip_key TEXT NOT NULL,
+      voter_key TEXT NOT NULL,
+      created_at BIGINT NOT NULL,
+      PRIMARY KEY (star_slug, clip_key, voter_key)
+    );
+
+    CREATE TABLE IF NOT EXISTS star_votes (
+      star_slug TEXT NOT NULL,
+      target_key TEXT NOT NULL,
+      voter_key TEXT NOT NULL,
+      vote TEXT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      PRIMARY KEY (star_slug, target_key, voter_key)
+    );
+
     CREATE TABLE IF NOT EXISTS admin_users (
       id BIGSERIAL PRIMARY KEY,
       username TEXT NOT NULL UNIQUE,

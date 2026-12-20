@@ -1695,6 +1695,174 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     else songsCache.clear();
   }
 
+  const INTERACTION_STARS = new Set(['kevin']);
+  const INTERACTION_TOTALS_TTL_MS = 15 * 1000;
+  const CLIP_KEY_RE = /^(?:BV[0-9A-Za-z]{8,14}|#[1-9]\d{0,9})$/;
+  const VOTE_KEY_RE = /^(?:meme:[1-9]\d{0,9}|wish:[1-9]\d{0,9}|term:[A-Za-z0-9_-]{1,40}|quote:[A-Za-z0-9_-]{1,40})$/;
+  const VISITOR_COOKIE_NAME = 'nn_vid';
+  const interactionsTotalsCache = new Map();
+  const staticInteractionKeysCache = new Map();
+
+  function invalidateInteractionsCache(slug) {
+    if (slug) interactionsTotalsCache.delete(String(slug).toLowerCase());
+    else interactionsTotalsCache.clear();
+  }
+
+  function getStaticInteractionKeys(slug) {
+    const clean = String(slug || '').toLowerCase();
+    if (staticInteractionKeysCache.has(clean)) return staticInteractionKeysCache.get(clean);
+    const out = { clips: [], votes: [] };
+    const readJson = (file) => {
+      try {
+        const raw = fs.readFileSync(path.join(__cosmosDir, 'stars', clean, 'data', file), 'utf8');
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
+    for (const c of readJson('highlights.json')) {
+      const bv = String(c?.bvid || '').trim();
+      if (CLIP_KEY_RE.test(bv)) out.clips.push(bv);
+    }
+    for (const m of readJson('memes.json')) {
+      const id = String(m?.voteId || m?.bvid || '').trim();
+      const key = 'term:' + id;
+      if (VOTE_KEY_RE.test(key)) out.votes.push(key);
+    }
+    for (const q of readJson('quotes.json')) {
+      const id = String(q?.voteId || q?.bvid || '').trim();
+      const key = 'quote:' + id;
+      if (VOTE_KEY_RE.test(key)) out.votes.push(key);
+    }
+    staticInteractionKeysCache.set(clean, out);
+    return out;
+  }
+
+  async function resolveVoter(req, mintIfMissing = false) {
+    const member = await getMemberFromReq(req);
+    if (member && member.id) {
+      return { voterKey: `m:${member.id}`, setCookie: null };
+    }
+    const cookies = parseCookies(req);
+    const existing = String(cookies[VISITOR_COOKIE_NAME] || '').trim();
+    if (/^[a-f0-9]{32}$/.test(existing)) {
+      return { voterKey: `v:${existing}`, setCookie: null };
+    }
+    if (!mintIfMissing) return { voterKey: '', setCookie: null };
+    const token = crypto.randomBytes(16).toString('hex');
+    return {
+      voterKey: `v:${token}`,
+      setCookie: buildCookie(VISITOR_COOKIE_NAME, token, 365 * 24 * 3600, req),
+    };
+  }
+
+  async function getInteractionTotals(slug, dayKey) {
+    const clean = String(slug || '').toLowerCase();
+    const cached = interactionsTotalsCache.get(clean);
+    const now = Date.now();
+    if (cached && cached.dayKey === dayKey && now - cached.at < INTERACTION_TOTALS_TTL_MS) {
+      return cached;
+    }
+    const [checkinRows, clipRows, voteRows] = await Promise.all([
+      db.qAll('SELECT side, COUNT(*)::int AS c FROM star_checkins WHERE star_slug = ? AND day_key = ? GROUP BY side', clean, dayKey),
+      db.qAll('SELECT clip_key, COUNT(*)::int AS c FROM star_clip_likes WHERE star_slug = ? GROUP BY clip_key', clean),
+      db.qAll('SELECT target_key, vote, COUNT(*)::int AS c FROM star_votes WHERE star_slug = ? GROUP BY target_key, vote', clean),
+    ]);
+    const checkin = { love: 0, devil: 0 };
+    for (const r of checkinRows) {
+      if (r.side === 'love') checkin.love = Number(r.c) || 0;
+      else if (r.side === 'devil') checkin.devil = Number(r.c) || 0;
+    }
+    const clips = Object.create(null);
+    for (const r of clipRows) clips[r.clip_key] = Number(r.c) || 0;
+    const votes = Object.create(null);
+    for (const r of voteRows) {
+      if (!votes[r.target_key]) votes[r.target_key] = { up: 0, down: 0 };
+      if (r.vote === 'up') votes[r.target_key].up = Number(r.c) || 0;
+      else if (r.vote === 'down') votes[r.target_key].down = Number(r.c) || 0;
+    }
+    const entry = { dayKey, at: now, checkin, clips, votes };
+    interactionsTotalsCache.set(clean, entry);
+    return entry;
+  }
+
+  async function buildStarInteractions(slug, detail, req) {
+    const clean = String(slug || '').toLowerCase();
+    const dayKey = beijingDayStr(Date.now());
+    const [{ voterKey }, totals] = await Promise.all([
+      resolveVoter(req, false),
+      getInteractionTotals(clean, dayKey),
+    ]);
+    let mySide = null;
+    const myClips = new Set();
+    const myVotes = Object.create(null);
+    if (voterKey) {
+      const [cRow, lRows, vRows] = await Promise.all([
+        db.qGet('SELECT side FROM star_checkins WHERE star_slug = ? AND day_key = ? AND voter_key = ?', clean, dayKey, voterKey),
+        db.qAll('SELECT clip_key FROM star_clip_likes WHERE star_slug = ? AND voter_key = ?', clean, voterKey),
+        db.qAll('SELECT target_key, vote FROM star_votes WHERE star_slug = ? AND voter_key = ?', clean, voterKey),
+      ]);
+      if (cRow && (cRow.side === 'love' || cRow.side === 'devil')) mySide = cRow.side;
+      for (const r of lRows) myClips.add(r.clip_key);
+      for (const r of vRows) {
+        if (r.vote === 'up' || r.vote === 'down') myVotes[r.target_key] = r.vote;
+      }
+    }
+    const staticKeys = getStaticInteractionKeys(clean);
+    const clips = {};
+    const addClip = (k) => {
+      if (!k || !CLIP_KEY_RE.test(k)) return;
+      clips[k] = { likes: Number(totals.clips[k]) || 0, liked: myClips.has(k) };
+    };
+    for (const k of staticKeys.clips) addClip(k);
+    for (const c of (detail?.clips || [])) {
+      const key = (c && typeof c.bvid === 'string' && /^BV[0-9A-Za-z]{8,14}$/.test(c.bvid))
+        ? c.bvid
+        : (Number.isSafeInteger(Number(c?.id)) && Number(c.id) > 0 ? '#' + Number(c.id) : '');
+      addClip(key);
+    }
+    for (const k of Object.keys(totals.clips)) addClip(k);
+
+    const votes = {};
+    const addVote = (k, baseLikes = 0) => {
+      if (!k || !VOTE_KEY_RE.test(k)) return;
+      const vt = totals.votes[k] || { up: 0, down: 0 };
+      votes[k] = {
+        likes: Math.max(0, Number(baseLikes) || 0) + (Number(vt.up) || 0),
+        dislikes: Number(vt.down) || 0,
+        vote: myVotes[k] || null,
+      };
+    };
+    for (const k of staticKeys.votes) addVote(k, 0);
+    for (const m of (detail?.memes || [])) {
+      if (m?.id > 0) addVote(`meme:${Number(m.id)}`, 0);
+    }
+    for (const n of (detail?.notes || [])) {
+      if (n?.id > 0 && String(n.content || '').trim().startsWith('【直播许愿】')) {
+        addVote(`wish:${Number(n.id)}`, Number(n.likes) || 0);
+      }
+    }
+    for (const k of Object.keys(totals.votes)) {
+      if (!Object.prototype.hasOwnProperty.call(votes, k) && !k.startsWith('wish:')) addVote(k, 0);
+    }
+
+    return {
+      checkin: {
+        date: dayKey,
+        love: totals.checkin.love,
+        devil: totals.checkin.devil,
+        side: mySide,
+        writable: true,
+      },
+      clips,
+      clipLikesWritable: true,
+      votes,
+      memeVotesWritable: true,
+      wishVotesWritable: true,
+    };
+  }
+
   // ---------- 静态上传文件出流（支持图片与 MP3/MP4/WebM HTTP Range 流式播放） ----------
   function serveUpload(req, res, filename) {
     const clean = String(filename || '').trim();
@@ -3418,6 +3586,110 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
+    const interactionPost = pathname.match(/^\/api\/cosmos\/star\/([a-z0-9_-]+)\/(checkin|clip-like|vote)$/i);
+    if (interactionPost && req.method === 'POST') {
+      const slug = interactionPost[1].toLowerCase();
+      const action = interactionPost[2].toLowerCase();
+      if (!INTERACTION_STARS.has(slug) || !STAR_BY_SLUG.has(slug)) {
+        sendJson(res, 404, { error: 'interactions not enabled' });
+        return true;
+      }
+      const { ban } = await checkIpBanned(ip);
+      if (ban) { sendJson(res, 403, { error: '当前网络已被临时限制操作' }); return true; }
+      if (!checkRateLimit(ip, `star_${action}`, 60, 10 * 60 * 1000)) {
+        sendJson(res, 429, { error: '操作太频繁啦，请稍后再试' });
+        return true;
+      }
+      const body = await readJsonBody(req, 4 * 1024);
+      const { voterKey, setCookie } = await resolveVoter(req, true);
+      const headers = { 'Cache-Control': 'private, no-store', ...(setCookie ? { 'Set-Cookie': setCookie } : {}) };
+      const nowMs = Date.now();
+      const dayKey = beijingDayStr(nowMs);
+
+      if (action === 'checkin') {
+        const reqDate = safeStr(body.date, 16);
+        const side = safeStr(body.side, 8);
+        if (reqDate !== dayKey || (side !== 'love' && side !== 'devil')) {
+          sendJson(res, 400, { error: '打卡参数无效或日期已跨天，请刷新重试' }, headers);
+          return true;
+        }
+        await db.qRun(
+          `INSERT INTO star_checkins (star_slug, day_key, voter_key, side, created_at)
+           VALUES (?, ?, ?, ?, ?) ON CONFLICT (star_slug, day_key, voter_key) DO NOTHING`,
+          slug, dayKey, voterKey, side, nowMs
+        );
+        invalidateInteractionsCache(slug);
+        const [mine, rows] = await Promise.all([
+          db.qGet('SELECT side FROM star_checkins WHERE star_slug = ? AND day_key = ? AND voter_key = ?', slug, dayKey, voterKey),
+          db.qAll('SELECT side, COUNT(*)::int AS c FROM star_checkins WHERE star_slug = ? AND day_key = ? GROUP BY side', slug, dayKey),
+        ]);
+        let love = 0, devil = 0;
+        for (const r of rows) {
+          if (r.side === 'love') love = Number(r.c) || 0;
+          else if (r.side === 'devil') devil = Number(r.c) || 0;
+        }
+        sendJson(res, 200, { ok: true, date: dayKey, side: mine?.side || side, love, devil }, headers);
+        return true;
+      }
+
+      if (action === 'clip-like') {
+        const clipKey = safeStr(body.clip, 24);
+        if (!CLIP_KEY_RE.test(clipKey)) {
+          sendJson(res, 400, { error: '切片编号无效' }, headers);
+          return true;
+        }
+        await db.qRun(
+          `INSERT INTO star_clip_likes (star_slug, clip_key, voter_key, created_at)
+           VALUES (?, ?, ?, ?) ON CONFLICT (star_slug, clip_key, voter_key) DO NOTHING`,
+          slug, clipKey, voterKey, nowMs
+        );
+        invalidateInteractionsCache(slug);
+        const row = await db.qGet('SELECT COUNT(*)::int AS c FROM star_clip_likes WHERE star_slug = ? AND clip_key = ?', slug, clipKey);
+        sendJson(res, 200, { ok: true, clip: clipKey, liked: true, likes: Number(row?.c) || 0 }, headers);
+        return true;
+      }
+
+      if (action === 'vote') {
+        const targetKey = safeStr(body.key, 48);
+        const rawVote = body.vote;
+        const vote = rawVote === null ? null : (rawVote === 'up' || rawVote === 'down' ? rawVote : undefined);
+        if (!VOTE_KEY_RE.test(targetKey) || vote === undefined) {
+          sendJson(res, 400, { error: '投票参数无效' }, headers);
+          return true;
+        }
+        let baseLikes = 0;
+        if (targetKey.startsWith('wish:')) {
+          const wishId = Number(targetKey.slice(5));
+          const row = await db.qGet("SELECT likes FROM wall_notes WHERE id = ? AND star_slug = ? AND status = 'approved'", wishId, slug);
+          if (!row) { sendJson(res, 404, { error: '许愿记录不存在' }, headers); return true; }
+          baseLikes = Math.max(0, Number(row.likes) || 0);
+        } else if (targetKey.startsWith('meme:')) {
+          const memeId = Number(targetKey.slice(5));
+          const row = await db.qGet("SELECT id FROM memes WHERE id = ? AND star_slug = ? AND status = 'approved'", memeId, slug);
+          if (!row) { sendJson(res, 404, { error: '梗词条不存在' }, headers); return true; }
+        }
+        if (vote === null) {
+          await db.qRun('DELETE FROM star_votes WHERE star_slug = ? AND target_key = ? AND voter_key = ?', slug, targetKey, voterKey);
+        } else {
+          await db.qRun(
+            `INSERT INTO star_votes (star_slug, target_key, voter_key, vote, updated_at)
+             VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT (star_slug, target_key, voter_key) DO UPDATE SET vote = EXCLUDED.vote, updated_at = EXCLUDED.updated_at`,
+            slug, targetKey, voterKey, vote, nowMs
+          );
+        }
+        invalidateInteractionsCache(slug);
+        const rows = await db.qAll('SELECT vote, COUNT(*)::int AS c FROM star_votes WHERE star_slug = ? AND target_key = ? GROUP BY vote', slug, targetKey);
+        let up = 0, down = 0;
+        for (const r of rows) {
+          if (r.vote === 'up') up = Number(r.c) || 0;
+          else if (r.vote === 'down') down = Number(r.c) || 0;
+        }
+        sendJson(res, 200, { ok: true, key: targetKey, vote, likes: baseLikes + up, dislikes: down }, headers);
+        return true;
+      }
+    }
+
     const ms = pathname.match(/^\/api\/cosmos\/star\/([a-z0-9_-]+)$/i);
     if (ms && req.method === 'GET') {
       recordSiteVisit(req, ip).catch(() => {});
@@ -3426,6 +3698,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         () => buildStarDetail(slug), { hardUntil:liveExpiry });
       const detail = entry?.detail;
       if (!detail) { sendJson(res, 404, { error: 'star not found' }); return true; }
+      if (INTERACTION_STARS.has(slug)) {
+        const interactions = await buildStarInteractions(slug, detail, req);
+        sendJson(res, 200, { ...detail, interactions }, { 'Cache-Control': 'private, no-store' });
+        return true;
+      }
       sendJson(res, 200, detail);
       return true;
     }
