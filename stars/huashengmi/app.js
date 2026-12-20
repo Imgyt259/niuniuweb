@@ -286,6 +286,63 @@
     const scenes = (cfg.scenes && cfg.scenes.length) ? cfg.scenes : FALLBACK_CONFIG.scenes;
     host.textContent = '';
 
+    const discoBtn = document.getElementById('discoBtn');
+    const heroStage = document.getElementById('heroStage');
+    const DISCO_ANCHORS = {
+      dance: { x: 0.779, y: 0.123, size: 0.188 },
+      music: { x: 0.784, y: 0.123, size: 0.188 }
+    };
+    const parseObjPos = raw => {
+      const parts = String(raw || '50% 50%').trim().split(/\s+/);
+      const toRatio = (tok, fallback) => {
+        if (!tok) return fallback;
+        if (tok === 'left' || tok === 'top') return 0;
+        if (tok === 'right' || tok === 'bottom') return 1;
+        if (tok === 'center') return 0.5;
+        if (tok.endsWith('%')) {
+          const n = parseFloat(tok);
+          return Number.isFinite(n) ? n / 100 : fallback;
+        }
+        return fallback;
+      };
+      return [toRatio(parts[0], 0.5), toRatio(parts[1], 0.5)];
+    };
+    let discoRaf = 0;
+    const syncDiscoHotspot = () => {
+      discoRaf = 0;
+      if (!discoBtn || !heroStage || heroStage.offsetParent === null) return;
+      const sc = scenes[current];
+      const img = imgs[current];
+      if (!sc || sc.hasDisco === false || !img) return;
+      const boxW = host.offsetWidth;
+      const boxH = host.offsetHeight;
+      if (!boxW || !boxH) return;
+      const anchor = sc.discoAnchor || DISCO_ANCHORS[sc.id] || DISCO_ANCHORS.dance;
+      const natW = img.naturalWidth || 1942;
+      const natH = img.naturalHeight || 809;
+      const [posX, posY] = parseObjPos(getComputedStyle(img).objectPosition);
+      const scale = Math.max(boxW / natW, boxH / natH);
+      const drawW = natW * scale;
+      const drawH = natH * scale;
+      const offX = (boxW - drawW) * posX;
+      const offY = (boxH - drawH) * posY;
+      const cx = host.offsetLeft + offX + anchor.x * drawW;
+      const cy = host.offsetTop + offY + anchor.y * drawH;
+      const diam = Math.max(52, Math.round(anchor.size * drawH * 1.04));
+      const heroRect = heroStage.getBoundingClientRect();
+      const heroTopAtZero = heroRect.top + window.scrollY;
+      const heroLeftAtZero = heroRect.left + window.scrollX;
+      const safeCy = Math.max(heroTopAtZero + 14, cy);
+      discoBtn.style.left = Math.round(cx - heroLeftAtZero - diam / 2) + 'px';
+      discoBtn.style.top = Math.round(safeCy - heroTopAtZero - diam / 2) + 'px';
+      discoBtn.style.right = 'auto';
+      discoBtn.style.width = diam + 'px';
+      discoBtn.style.height = diam + 'px';
+    };
+    const scheduleDiscoSync = () => {
+      if (!discoRaf) discoRaf = requestAnimationFrame(syncDiscoHotspot);
+    };
+
     const imgs = scenes.map((sc, i) => {
       const img = document.createElement('img');
       img.className = 'pano-slide' + (i === 0 ? ' is-current' : '');
@@ -293,6 +350,7 @@
       img.draggable = false;
       img.style.setProperty('--pos', sc.position || '62% center');
       img.style.setProperty('--mpos', sc.mobilePosition || '80% center');
+      img.addEventListener('load', scheduleDiscoSync);
       if (i === 0) {
         img.src = sc.image;
         if (sc.smallImage) {
@@ -334,12 +392,20 @@
       document.getElementById('panoLabel').textContent = sc.label || '';
       document.getElementById('greeting').textContent = sc.greeting || '米崽们，准备好了吗？';
       play?.onSceneChange?.(sc.hasDisco !== false);
+      scheduleDiscoSync();
     }
 
     document.getElementById('scenePrev')?.addEventListener('click', () => select(requested - 1));
     document.getElementById('sceneNext')?.addEventListener('click', () => select(requested + 1));
-    bindSwipe(document.getElementById('heroStage'), step => select(requested + step));
+    bindSwipe(heroStage, step => select(requested + step));
     play?.onSceneChange?.(scenes[0]?.hasDisco !== false);
+    if ('ResizeObserver' in window) {
+      const ro = new ResizeObserver(scheduleDiscoSync);
+      ro.observe(host);
+      if (heroStage) ro.observe(heroStage);
+    }
+    window.addEventListener('resize', scheduleDiscoSync, { passive: true });
+    scheduleDiscoSync();
 
     // 平滑滚动压暗
     let ticking = false;
