@@ -5,8 +5,12 @@ window.BangbangPhotos = (() => {
   // 每景三张，先用自己分组的照片。黄昏和深夜不够，就从本景主图里裁一张特写，点开看完整主图；
   // 只有「拍完照再吃蛋糕」会同时出现在黄昏和深夜。at 是取景位置
   const photos = {
-    'xmas-dress': {text:'圣诞红裙', at:'50% 34%', small:'hero-christmas.jpg', ratio:1.334},
-    'xmas-hat': {text:'圣诞快乐，i邦', at:'50% 28%', small:'christmas-hat.jpg', ratio:1.333},
+    lawn:{text:'午后的草坪'},candle:{text:'窗边烛光',ratio:1.352},shore:{text:'逆光的海风'},
+    laugh:{text:'忍不住笑了'},fields:{text:'窗外的麦田'},letter:{text:'等一条消息'},
+    camera:{text:'镜头里的夜晚'},frost:{text:'雪地里的墨镜'},snow:{text:'白帽与雪松'},
+    lake:{text:'湖边的风',ratio:1.481},velvet:{text:'黑裙与暖灯',ratio:1.34},
+    'xmas-dress': {text:'圣诞红裙', at:'50% 34%', hero:'hero-christmas', small:'hero-christmas-640.webp', ratio:1.334},
+    'xmas-hat': {text:'圣诞快乐，i邦', at:'50% 28%', hero:'christmas-hat', small:'christmas-hat-640.webp', ratio:1.333},
     'dawn-1': {text: '白T恤和小红帽', at: '50% 30%'},
     'dawn-2': {text: '窗边晒太阳', at: '50% 45%'},
     'dawn-3': {text: '木屋檐下的风', at: '50% 62%'},
@@ -22,7 +26,7 @@ window.BangbangPhotos = (() => {
     'night-hero': {text: '桌上点着小蜡烛', at: '50% 50%', ratio: 1.347, small: 'closeup-night.webp', hero: 'hero-night'}
   };
   const picks = {
-    christmas: ['xmas-dress', 'xmas-hat'],
+    christmas: ['xmas-dress', 'xmas-hat','snow','frost'],
     dawn: ['dawn-1', 'dawn-2', 'dawn-3'], noon: ['noon-1', 'noon-2', 'noon-3'],
     dusk: ['dusk-2', 'dusk-hero', 'dusk-1'], night: ['night-1', 'night-hero', 'dusk-1']
   };
@@ -36,9 +40,9 @@ window.BangbangPhotos = (() => {
   };
   // 写真集每组的照片，主图排第一；ratio 是高除以宽，用来排瀑布流
   const groups = {
-    christmas: ['xmas-dress', 'xmas-hat'],
-    dawn: ['dawn-hero', 'dawn-1', 'dawn-2', 'dawn-3'], noon: ['noon-hero', 'noon-1', 'noon-2', 'noon-3'],
-    dusk: ['dusk-hero', 'dusk-2', 'dusk-1'], night: ['night-hero', 'night-1']
+    christmas: ['xmas-dress', 'xmas-hat','snow','frost'],
+    dawn: ['lake','dawn-hero', 'dawn-1', 'dawn-2', 'dawn-3'], noon: ['lawn','fields','noon-hero', 'noon-1', 'noon-2', 'noon-3'],
+    dusk: ['shore','dusk-hero', 'dusk-2', 'dusk-1','letter'], night: ['camera','laugh','velvet','candle','night-hero', 'night-1']
   };
 
   // 四景各一个小装饰，按 data-scene 显示
@@ -51,7 +55,7 @@ window.BangbangPhotos = (() => {
     night: `<svg class="o-night" viewBox="0 0 72 64"><path class="f" d="M36 8c8 13 13 20 13 28a13 13 0 0 1-26 0c0-8 5-15 13-28z"/><path class="f" d="M12 26c4 7 7 10 7 15a7 7 0 0 1-14 0c0-5 3-8 7-15zM60 30c4 7 7 10 7 15a7 7 0 0 1-14 0c0-5 3-8 7-15z"/><path class="h" d="M30 36c0 4 2 7 5 8"/></svg>`
   };
 
-  const full = id => id.startsWith('xmas-') ? dir + photos[id].small : `${dir}${photos[id].hero || `photo-${id}`}.webp`;
-  const small = id => id.startsWith('xmas-') ? dir + photos[id].small : `${dir}${photos[id].hero || `photo-${id}`}-640.webp`;
+  const full = id => `${dir}${photos[id].hero || `photo-${id}`}.${id.startsWith('xmas-') ? 'jpg' : 'webp'}`;
+  const small = id => `${dir}${photos[id].hero || `photo-${id}`}-640.webp`;
   return {dir, photos, picks, scenes, groups, ornaments, full, small};
 })();

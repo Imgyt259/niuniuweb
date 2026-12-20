@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1050" viewBox="0 0 900 1050" preserveAspectRatio="none">
+ <defs>
+  <filter id="bloom" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+   <feTurbulence type="fractalNoise" baseFrequency=".009 .014" numOctaves="5" seed="42" result="n"/>
+   <feDisplacementMap in="SourceGraphic" in2="n" scale="225" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <linearGradient id="bleed">
+   <stop stop-opacity="0"/><stop offset=".11" stop-opacity=".26"/><stop offset=".16" stop-opacity=".72"/>
+   <stop offset=".26"/><stop offset=".74"/><stop offset=".84" stop-opacity=".72"/>
+   <stop offset=".89" stop-opacity=".26"/><stop offset="1" stop-opacity="0"/>
+  </linearGradient>
+ </defs>
+ <rect x="76" y="-90" width="748" height="1240" fill="url(#bleed)" filter="url(#bloom)"/>
+</svg>

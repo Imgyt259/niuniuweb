@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 350">
+ <defs>
+  <linearGradient id="wash" x2="1" y2=".4">
+   <stop stop-opacity=".98"/><stop offset=".42" stop-opacity=".43"/><stop offset=".8" stop-opacity=".13"/><stop offset="1" stop-opacity=".9"/>
+  </linearGradient>
+  <filter id="edge" x="-15%" y="-15%" width="130%" height="130%">
+   <feTurbulence baseFrequency=".09" numOctaves="4" seed="33" result="n"/>
+   <feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <path id="upper" d="M3 186C48 152 56 82 131 44Q185 17 224 16C219 50 205 111 176 141Q161 156 139 162Q76 175 3 186Z"/>
+  <path id="lower" d="M4 188Q90 160 147 166C166 184 159 212 144 219Q147 245 117 249Q104 267 85 262Q76 280 66 280Q64 311 52 331L51 278Q18 268 4 188Z"/>
+ </defs>
+ <g filter="url(#edge)" stroke="#000">
+  <g fill="url(#wash)" stroke-width="4">
+   <use href="#upper"/><use href="#lower"/>
+  </g>
+  <path d="M8 185Q118 166 166 124L160 133Q176 120 181 106L178 125Q195 92 196 67L201 79L216 24Q122 47 74 104Q108 39 225 15Q218 107 167 149Q146 166 8 185M6 193Q29 258 61 255L72 266L89 245Q107 248 116 230Q134 238 130 214Q155 208 144 167Q175 203 144 220Q136 248 118 248Q69 294 48 273Z"/>
+  <g fill="none" stroke-width="2">
+   <path d="M4 185Q73 144 98 105Q131 51 219 21M8 185Q87 148 115 118Q156 75 209 53M12 184Q100 152 127 138T202 87M99 103L116 119L128 138L133 158M137 65L153 87L164 113L175 139M9 188Q85 182 155 191M10 190Q97 199 144 218M9 190Q90 217 117 248M9 191Q67 230 83 263M9 191Q55 245 59 271M100 167Q122 183 101 204L89 224L71 239L47 250"/>
+  </g>
+ </g>
+ <g fill="none" stroke="#000" opacity=".75">
+  <path d="M0 181Q50 158 85 87T232 11Q208 52 194 112T79 176M22 213Q41 297 94 265T166 201M57 331Q93 289 60 245"/>
+  <path stroke-width=".6" d="M10 182C109 129 49 44 227 23Q168 154 157 154T55 165M25 207Q57 306 114 259T147 165"/>
+ </g>
+ <path d="M24 169L2 184L49 131L34 158L61 143L42 162L62 157L14 187L77 191L46 194L72 211L25 202L44 230L15 210L6 187Z"/>
+</svg>

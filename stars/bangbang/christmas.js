@@ -10,7 +10,6 @@
   const {dust, warmChristmas} = dayCycle;
   const trigger = document.querySelector('[data-choice=christmas]');
   const warm = () => {
-    dayCycle.loadPhoto('christmas', true);
     if (!reduce.matches) warmChristmas();
   };
   for (const type of ['pointerenter', 'focus', 'pointerdown']) trigger.addEventListener(type, warm);
@@ -68,8 +67,7 @@
   function resize() {
     width = innerWidth;
     height = innerHeight;
-    const daily=intro.classList.contains('arrival');
-    const density = Math.min(devicePixelRatio, daily?1.4:1.6, (daily?1600:2000)/Math.max(width,height));
+    const density = Math.min(devicePixelRatio,1.6,2000/Math.max(width,height));
     lake.width = Math.min(width,900);
     lake.height = Math.ceil(height*.6);
     canvas.width = width*density;
@@ -82,12 +80,6 @@
     clearTimeout(deadline);
     removeEventListener('resize',resize);
     if (intro.open) intro.close();
-    if(intro.classList.contains('arrival')){
-      intro.classList.remove('arrival');
-      intro.style.removeProperty('background');
-      intro.style.removeProperty('opacity');
-      intro.setAttribute('aria-label','圣诞开场');
-    }
     canvas.width = canvas.height = 1;
     lake.width = lake.height = 1;
     particles = wings = needles = pixels = lamps = null;
@@ -844,349 +836,17 @@
     ctx.globalAlpha=1;
     frame=requestAnimationFrame(draw);
   }
-  // One opening per document, sharing the Christmas wing texture and canvas.
-  function arrival(){
-    if(!root.hasAttribute('data-arriving'))return;
-    root.removeAttribute('data-arriving');
-    if(!home() || reduce.matches || !ctx || root.dataset.theme==='christmas' || intro.open)return;
-    const key=root.dataset.theme;
-    const colors={
-      summer:['silver','#ffe1a3','#302237','#132235'],
-      sea:['ice','#ceefff','#16435c','#040f21'],
-      sunset:['rose','#ffbf9f','#6a2c39','#210e21'],
-      night:['violet','#ffd8a3','#39204d','#09091a']
-    };
-    const [name,ink,sky,baseColor]=colors[key];
-    choosePalette(name);
-    palette={...palette,chain:ink,ribbon:ink,ornament:key==='summer'?ink:palette.ornament};
-    intro.classList.add('arrival');
-    intro.style.background='radial-gradient(ellipse at 50% 48%,'+sky+','+baseColor+' 75%)';
-    intro.setAttribute('aria-label','邦邦开场');
-    pin.hidden=true;
-    exit.textContent='跳过 ›';
-    resize();
-    addEventListener('resize',resize);
-    intro.showModal();
-    deadline=setTimeout(finish,4500);
-    dayCycle.loadPhoto(key,true);
-    const photo=document.querySelector('.portrait.'+key);
-    let ready=false;
-    const loaded=new Promise(resolve=>{
-      document.addEventListener('DOMContentLoaded',()=>resolve(dayCycle.firstLoad),{once:true});
-    });
-    Promise.allSettled([loaded,photo.decode(),dayCycle.firstPet.decode(),
-      document.fonts.load('700 48px "Bang Serif"','邦邦'),
-      document.fonts.load('32px "Bang Hand"','Bangbang')]).then(()=>{ready=true;});
-    paintWing();
-    const stars=Array.from({length:144},()=>[Math.random(),Math.random(),Math.random()]);
-    // Pressure along each brush stroke. Adjacent points form a tapered ribbon.
-    const brushwork=[
-      ['M9 51 C24 57 59 32 92 34 Q94 36 76 43',[1,10,9,7,14,2,0]],
-      ['M18 80 Q41 76 74 64 Q84 61 81 64 L46 84',[0,9,8,12,2,0]],
-      ['M-3 117 Q6 117 23 111 Q72 90 107 89',[1,14,11,7,6,1]],
-      ['M51 0 Q69 5 65 27 C58 88 46 147 -12 175',[2,19,15,14,17,14,8,1]],
-      ['M101 43 C121 41 150 13 168 20 Q174 24 135 79 C133 86 176 95 163 125 Q155 144 119 117',[1,9,15,20,10,5,13,21,17,6,0]],
-      ['M111 30 C118 51 99 126 100 186',[2,15,12,14,18,12,0]]
-    ];
-    const strokes=[];
-    const begin=.38, writingTime=2.05;
-    for(let i=0;i<2;i++){
-      for(const [n,[line,pressure]] of brushwork.entries()){
-        const path=document.createElementNS('http://www.w3.org/2000/svg','path');
-        path.setAttribute('d',line);
-        const length=path.getTotalLength();
-        const points=[];
-        for(let k=0;k<=52;k++){
-          const u=k/52, p=path.getPointAtLength(length*u);
-          const f=u*(pressure.length-1), j=Math.min(pressure.length-2,Math.floor(f));
-          const r=(pressure[j]+(pressure[j+1]-pressure[j])*(f-j))*.5;
-          points.push({x:i*210-190+p.x-.145*p.y+12,y:p.y-83-p.x*.09+(i?0:8),r});
-        }
-        for(const [k,p] of points.entries()){
-          const a=points[Math.max(0,k-1)], b=points[Math.min(52,k+1)];
-          const scale=p.r/Math.max(.001,Math.hypot(b.x-a.x,b.y-a.y));
-          p.dx=(a.y-b.y)*scale;
-          p.dy=(b.x-a.x)*scale;
-        }
-        const start=i*.5+[0,.061,.12,.19,.294,.405][n];
-        const span=[.048,.045,.055,.088,.1,.08][n];
-        strokes.push({points,start,span});
-      }
-    }
-    const dustPoints=stars.map(([a],j)=>strokes[j%12].points[Math.floor(a*52)]);
-    const crystal=ctx.createLinearGradient(0,-105,25,102);
-    crystal.addColorStop(0,'white');
-    crystal.addColorStop(.35,ink);
-    crystal.addColorStop(.5,'#fff');
-    crystal.addColorStop(1,ink);
-    function writeName(t,fade){
-      const progress=(t-begin)/writingTime;
-      ctx.save();
-      ctx.globalCompositeOperation="source-over";
-      ctx.fillStyle=crystal;
-      ctx.globalAlpha=.96;
-      let tip;
-      for(const {points,start,span} of strokes){
-        if(progress<=start)break;
-        const end=Math.floor(52*clamp((progress-start)/span));
-        ctx.beginPath();
-        for(let k=0;k<=end;k++){
-          const p=points[k];
-          ctx.lineTo(p.x+p.dx,p.y+p.dy);
-        }
-        for(let k=end;k>=0;k--){
-          const p=points[k];
-          ctx.lineTo(p.x-p.dx,p.y-p.dy);
-        }
-        ctx.fill();
-        ctx.strokeStyle='#ffffffaa';
-        ctx.lineWidth=.65;
-        ctx.stroke();
-        if(end<52)tip=points[end];
-      }
-      if(fade>0){
-        for(const [j,[,b,c]] of stars.entries()){
-          const {x,y}=dustPoints[j];
-          ctx.globalAlpha=1-fade*.6;
-          gleam(x*(1+fade*2)+(b-.5)*125*fade,y*(1+fade*3),2+9*c**4);
-        }
-      }
-      ctx.restore();
-      for(let j=0;j<96;j++){
-        const {points,start,span}=strokes[j%12];
-        const [a,b,c]=stars[j];
-        if(progress<start+span*a)continue;
-        const p=points[Math.floor(a*52)];
-        const flash=Math.max(0,1-Math.abs(p.x+255-(t-2.27)*705)/72);
-        ctx.globalAlpha=.13+.29*Math.sin(t*4+j)**6+.35*flash;
-        if(j%7===0)glint(p.x,p.y,7+14*flash);
-        else gleam(p.x+p.dx,p.y+p.dy,3+c*8+flash*13);
-      }
-      return tip;
-    }
-    // Smooth the short pen lifts into a flight path. The filament stays on the nib.
-    function flightPoint(u){
-      let prev=strokes[0].points[0],end=0;
-      for(const stroke of strokes){
-        const {points,start,span}=stroke;
-        if(u<start){
-          const v=smooth((u-end)/(start-end));
-          return {x:prev.x+(points[0].x-prev.x)*v,y:prev.y+(points[0].y-prev.y)*v};
-        }
-        end=start+span;
-        if(u<=end)return points[Math.round(clamp((u-start)/span)*52)];
-        prev=points[52];
-      }
-      return prev;
-    }
-    const track=Array.from({length:241},(_,k)=>{
-      let x=0,y=0;
-      for(let j=-15;j<=15;j++){
-        const p=flightPoint(clamp((k+j)/240));
-        x+=p.x;y+=p.y;
-      }
-      return {x:x/31,y:y/31};
-    });
-    // Cache the filaments, mist and individual grains once per opening.
-    const stream=document.createElement('canvas');
-    stream.width=1500;
-    stream.height=400;
-    const g=stream.getContext('2d');
-    const tint={summer:'#ffa25e',sea:'#5eaaff',sunset:'#ff6687',night:'#9663ff'}[key];
-    const opal={summer:'#a2f8ef',sea:'#a28aff',sunset:'#ffd484',night:'#ff96de'}[key];
-    const ridge=(x,s)=>200+91*Math.sin(x*.005-1.9)+s*(38+46*Math.cos(x*.007+s*.6));
-    g.globalCompositeOperation='lighter';
-    for(let i=0;i<110;i++){
-      const s=Math.random()*2-1;
-      g.strokeStyle=i%3===0?opal:i%3===1?tint:ink;
-      g.globalAlpha=i<20?.014:.035+Math.random()**5*.31;
-      g.lineWidth=i<20?22+Math.random()*60:.25+Math.random()*.95;
-      g.beginPath();
-      for(let x=0;x<=1500;x+=4)g.lineTo(x,ridge(x,s)+9*Math.sin(x*.011+i));
-      g.stroke();
-    }
-    for(let i=0;i<5600;i++){
-      const x=Math.random()*1500;
-      const y=ridge(x,Math.random()*2-1)+(Math.random()-.5)*Math.random()**3*235;
-      const r=Math.random()**9;
-      g.fillStyle=i%3?ink:opal;
-      g.globalAlpha=.18+Math.random()*.68;
-      g.fillRect(x,y,.55+r*1.6,.55+r*1.6);
-      if(r>.72)g.drawImage(glow,x-5,y-5,11,11);
-    }
-    function glint(x,y,r){
-      gleam(x,y,r*.85);
-      ctx.fillStyle='#fff';
-      ctx.beginPath();
-      ctx.moveTo(x-r,y);
-      ctx.quadraticCurveTo(x,y+.7,x,y-r*.65);
-      ctx.quadraticCurveTo(x,y+.7,x+r,y);
-      ctx.quadraticCurveTo(x,y-.7,x,y+r*.65);
-      ctx.quadraticCurveTo(x,y-.7,x-r,y);
-      ctx.fill();
-    }
-    function halo(t,fade,unit){
-      const light=smooth(t/.75);
-      const flare=smooth((t-2.28)/.24)*(1-smooth((t-2.52)/.54));
-      const w=Math.max(1050,width/unit*1.32);
-      for(const side of [-1,1]){
-        ctx.save();
-        ctx.rotate(-.19+.039*Math.sin(t*1.7));
-        ctx.scale(side,side);
-        const offset=150+fade*132+10*Math.cos(t*2+side);
-        ctx.translate(-w*(.5+.08*Math.sin(t*1.3+side)),offset);
-        ctx.scale(w/1500,.78);
-        ctx.globalAlpha=(.36+.48*light+flare*.15);
-        ctx.drawImage(stream,0,-200);
-        for(let j=0;j<72;j++){
-          const [a,b,c]=stars[j+(side>0?72:0)];
-          const x=(a*1500+t*(62+c*106))%1500;
-          const y=ridge(x,b*2-1)-200;
-          ctx.globalAlpha=light*(.15+.8*Math.sin(t*3+j)**4);
-          if(j%8===0)glint(x,y,6+13*c);
-          else gleam(x,y,2+7*c**4);
-        }
-        ctx.restore();
-      }
-      ctx.save();
-      ctx.rotate(-.22);
-      for(let k=0;k<3;k++){
-        ctx.strokeStyle=ink;
-        ctx.globalAlpha=light*(.39-k*.1);
-        ctx.lineWidth=.67;
-        ctx.beginPath();
-        const theta=t*.61+k*2.09;
-        ctx.ellipse(0,0,312+k*18+fade*140,143+14*k,0,theta-1.85,theta);
-        ctx.stroke();
-        const x=Math.cos(theta)*(312+k*18+fade*140),y=Math.sin(theta)*(143+14*k);
-        glint(x,y,20);
-      }
-      ctx.restore();
-      if(flare){
-        ctx.globalAlpha=.47*flare;
-        ctx.save();
-        ctx.scale(1,.022);
-        gleam(187,-110/.022,252);
-        ctx.restore();
-        for(let j=0;j<76;j++){
-          const [a,b,c]=stars[j], r=(t-2.28)*(60+290*b);
-          gleam(187+r*Math.cos(a*6.28),-110+r*Math.sin(a*6.28),2+7*c**5);
-        }
-      }
-    }
-    const wing=document.createElement('canvas');
-    wing.width=210;
-    wing.height=365;
-    wing.getContext('2d').drawImage(glass,0,0,210,365);
-    const begun=performance.now();
-    let reveal;
-    function tick(now){
-      if(!intro.open)return;
-      const t=Math.max(0,now-begun)/1000;
-      if(reveal===undefined && t>=2.92 && (ready || t>=4))reveal=t;
-      const fade=reveal===undefined?0:smooth((t-reveal)/.45);
-      if(fade>=1)return finish();
-      if(fade>0)intro.style.opacity=1-fade;
-      ctx.clearRect(0,0,width,height);
-      ctx.save();
-      ctx.globalCompositeOperation='lighter';
-      for(const [a,b,c] of stars){
-        ctx.globalAlpha=(.36+.28*Math.sin(t*2+a*80))*c;
-        gleam(a*width,(b*height-t*9*c+height)%height,2+6*c**5);
-      }
-      // Staggered shooting stars stay above and below the lettering.
-      for(let j=0;j<6;j++){
-        const u=(t*.53+j*.37)%1;
-        const x=width*(1.12-u*1.24);
-        const y=height*((j%2?.67:.015)+u*.19+.04*(j%3));
-        const length=Math.min(width*.27,175);
-        ctx.save();
-        ctx.translate(x,y);
-        ctx.rotate(-.29);
-        ctx.globalAlpha=.78*Math.sin(Math.PI*u)**2;
-        const tail=ctx.createLinearGradient(0,0,length,0);
-        tail.addColorStop(0,ink);
-        tail.addColorStop(1,ink+'00');
-        ctx.fillStyle=tail;
-        ctx.fillRect(0,0,length,1);
-        glint(0,0,9);
-        ctx.restore();
-      }
-      const unit=Math.min(width*.75,height*1.03,625)/500;
-      const progress=clamp((t-begin)/writingTime);
-      ctx.save();
-      ctx.translate(width*.5,height*.5);
-      ctx.scale(unit,unit);
-      halo(t,fade,unit);
-      const tip=writeName(t,fade);
-      const entry=smooth(t/begin), leave=smooth((progress-.93)/.07);
-      const index=Math.min(239,Math.floor(progress*240));
-      const a=track[index], b=track[index+1], mix=progress*240-index;
-      const p={x:a.x+(b.x-a.x)*mix,y:a.y+(b.y-a.y)*mix};
-      const bx=p.x+32-220*(1-entry)+leave*58+fade*180;
-      const by=(p.y*.54-64)*(1-leave)-leave*110-62*(1-entry)-fade*160+Math.sin(t*6)*5;
-      if(tip){
-        ctx.strokeStyle=ink;
-        ctx.lineWidth=1.25;
-        ctx.globalAlpha=.8;
-        ctx.beginPath();
-        ctx.moveTo(bx,by);
-        ctx.quadraticCurveTo(bx-26,by+34,tip.x,tip.y);
-        ctx.stroke();
-        gleam(tip.x,tip.y,26);
-      }
-      for(let j=0;j<55;j++){
-        const [a,b,c]=stars[j];
-        const tail=track[Math.floor(clamp(progress-a*.11)*240)];
-        ctx.globalAlpha=.74*(1-a);
-        gleam(bx+tail.x-p.x-a*32,by+(tail.y-p.y)*.54+18+(b-.5)*a*48,2+6*c);
-      }
-      ctx.globalAlpha=.21;
-      gleam(bx,by,105);
-      for(const side of [-1,1]){
-        ctx.save();
-        const u=t*1.7+side;
-        ctx.translate(side*(240+70*Math.cos(u)),side*(136+34*Math.sin(u)));
-        ctx.rotate(side*.63);
-        const size=.035+.011*Math.sin(u);
-        ctx.scale(size*(1-.6*Math.sin(t*8)**4),size);
-        ctx.globalAlpha=.94;
-        ctx.drawImage(wing,0,-504,552,960);
-        ctx.scale(-1,1);
-        ctx.drawImage(wing,0,-504,552,960);
-        gleam(0,0,195);
-        ctx.restore();
-      }
-      ctx.translate(bx,by);
-      ctx.rotate(.24+.19*Math.sin(t*3));
-      const scale=.092+.10*(1-entry)+leave*.06+fade*.32;
-      ctx.scale(scale,scale);
-      ctx.globalAlpha=1;
-      for(const side of [-1,1]){
-        ctx.save();
-        ctx.scale(side*(.95-.56*Math.sin(6*t)**4),1);
-        ctx.drawImage(wing,0,-504,552,960);
-        ctx.restore();
-      }
-      gleam(0,0,72);
-      ctx.restore();
-      ctx.restore();
-      frame=requestAnimationFrame(tick);
-    }
-    tick(begun);
-  }
   let lastTheme;
   function sync() {
     if (lastTheme === root.dataset.theme) return;
     lastTheme = root.dataset.theme;
-    if(intro.classList.contains('arrival'))finish();
     if (intro.open && pinned) return;
     if (!home() || root.dataset.theme !== 'christmas' || reduce.matches || !ctx) {
       if (intro.open) finish();
       return;
     }
     const query=new URLSearchParams(location.search);
-    play(query.get('intro'),query.get('watch')==='1');
+    if(!document.getElementById('overture').open)play(query.get('intro'),query.get('watch')==='1');
   }
   function play(color, keep) {
     if (!ctx || document.querySelector('dialog[open]')) return;
@@ -1247,5 +907,5 @@
   reduce.addEventListener('change', () => { if (reduce.matches) finish(); });
   new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['data-theme']});
   sync();
-  arrival();
+
 })();

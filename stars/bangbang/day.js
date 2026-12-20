@@ -28,48 +28,12 @@ const dayCycle = (() => {
     root.dataset.theme = key;
   }
 
-  const widths = {summer:1152, sea:1440, sunset:1440, night:1151};
-  const sizes = '(max-width:860px) 100vw, 72vw';
-  function candidates(key) {
-    const path = '/stars/bangbang/assets/hero-' + key;
-    const small = path + '-640.webp 640w, ' + path + '-960.webp 960w';
-    return small + ', ' + path + '.webp ' + widths[key] + 'w';
-  }
-
-  // 四张大图只先下载当前景，其余等切换到或页面空闲时再取。
-  function loadPhoto(key, urgent) {
-    const img = document.querySelector('.portrait.' + key);
-    if (!img) return;
-    if (urgent) img.fetchPriority = 'high';
-    if (img.hasAttribute('src')) return;
-    if (!document.querySelector('.portrait[aria-hidden]')) {
-      // 首屏直接复用 head 预载的高清原图，不经过缩略图或渐进替换。
-      document.querySelectorAll('.portrait').forEach(item => item.setAttribute('aria-hidden', item !== img));
-      img.decoding = 'sync';
-      if (key !== 'christmas') img.addEventListener('error', () => {
-        img.src = img.dataset.full.replace('.webp', '-960.webp');
-      }, {once:true});
-    } else if (key !== 'christmas') {
-      img.sizes = sizes;
-      img.srcset = candidates(key);
-    }
-    img.src = img.dataset.full;
-  }
-
   const initial = resolve(new Date());
   apply(initial);
-  // 解析页面头部时就请求当前景的高清图。
   if (/^(#\/?(home)?)?$/.test(location.hash)) {
-    if(initial!=='christmas' && !matchMedia('(prefers-reduced-motion: reduce)').matches){
-      document.documentElement.setAttribute('data-arriving','');
-      setTimeout(()=>document.documentElement.removeAttribute('data-arriving'),4500);
-    }
-    const photo = document.createElement('link');
-    photo.rel = 'preload';
-    photo.as = 'image';
-    photo.fetchPriority = 'high';
-    photo.href = '/stars/bangbang/assets/hero-' + initial + (initial === 'christmas' ? '.jpg' : '.webp');
-    document.head.append(photo);
+    document.documentElement.setAttribute('data-arriving','');
+    setTimeout(()=>document.documentElement.removeAttribute('data-arriving'),8000);
+
   }
   const dust = new Image();
   function warmChristmas() {
@@ -88,13 +52,12 @@ const dayCycle = (() => {
     return '/stars/bangbang/assets/pet-' + who + (compact ? '-480' : '') + '.webp';
   }
   const firstPet = new Image();
-  firstPet.fetchPriority = 'high';
-  firstPet.src = petSource(chosen ? petState.mode : pets[initial], petState.mini === true);
+  firstPet.fetchPriority = matchMedia('(max-width:680px)').matches ? 'low' : 'high';
+  firstPet.src = petSource(chosen ? petState.mode : pets[initial], true);
   return {
     dust, warmChristmas, pets, petKey, petState, firstPet, petSource,
     resolve,
     apply,
-    loadPhoto,
     get mode() { return mode; },
     select(value) {
       if (!modes.includes(value)) return;

@@ -1,6 +1,7 @@
 (function () {
   'use strict';
 
+  if (!window.LyPondScene) document.body.classList.remove('ly-opening');
   var SLUG = 'liyuxuan';
   var view = document.getElementById('kzView');
   var liveEl = document.getElementById('lyLive');
@@ -18,9 +19,10 @@
   var reflectionTimer = null;
   var reflectionIndex = 0;
   var songState = { songs: [], activeId: '', ready: false, error: '', serverActiveId: '' };
-  var ui = { clipPlat: 'all', galFilter: 'all', memeQ: '', memeCat: 'all', openMemeId: 0, submitKind: 'clip', selectedNoteId: 0, wallPage: 0 };
+  var ui = { clipPlat: 'all', galFilter: null, memeQ: '', memeCat: 'all', openMemeId: 0, submitKind: 'clip', selectedNoteId: 0, wallPage: 0 };
   var state = { data: null, route: 'home', realLoaded: false };
   var avatarUrl = '/stars/liyuxuan/assets/liyuxuan-avatar.jpg';
+  var galleryLabels = { desktop: '横屏壁纸', mobile: '竖屏写真', fanart: '粉丝二创', stickers: '表情包' };
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
   function fmtDur(sec) { var s = Math.max(0, Math.round(Number(sec) || 0)); if (s <= 0) return '未开播'; if (s < 60) return '1 分钟'; var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h > 0 ? (m > 0 ? h + '小时' + m + '分' : h + '小时') : (m + ' 分钟'); }
@@ -28,7 +30,24 @@
   function toast(msg) { if (!toastEl) return; toastEl.textContent = msg; toastEl.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.hidden = true; }, 3200); }
   function fallbackData() { return { star: { slug: SLUG, name: '鲤鱼炫', role: '牛牛传媒主播', badge_name: '电饭煲', room_id: '25294100', huya_url: 'https://www.huya.com/25294100', cover_url: '/stars/liyuxuan/cover.jpg', avatar_proxy: '/stars/liyuxuan/assets/liyuxuan-mascot.png', bio: '把直播间的高光、鱼塘里的水纹和水友写下的信，放进一座会呼吸的蓝色鱼塘。', live: { live_status: 'OFF', live_seconds: 0, chats: 0 } }, wallpapers: [], fanart: [], clips: [], stickers: [], memes: [], notes: [], notices: [], milestones: [], persona: [] }; }
   function normalizeData(d) { var base = fallbackData(); d = d && typeof d === 'object' ? d : {}; d.star = Object.assign(base.star, d.star || {}); d.star.avatar_proxy = avatarUrl; ['wallpapers', 'fanart', 'clips', 'stickers', 'memes', 'notes', 'notices', 'milestones', 'persona'].forEach(function (key) { d[key] = Array.isArray(d[key]) ? d[key] : []; }); return d; }
-  function parseRoute() { var h = (location.hash || '#/home').replace(/^#\/?/, '').split('?')[0].toLowerCase(); if (h === 'memes') return 'archive'; if (h === 'stickers') return 'clips'; return ['home', 'archive', 'clips', 'gallery', 'wall', 'submit', 'song-admin'].indexOf(h) >= 0 ? h : 'home'; }
+  function parseRoute() {
+    var parts = location.hash.replace(/^#\/?/, '').split('?');
+    var h = parts[0].toLowerCase();
+    var params = new URLSearchParams(parts[1]);
+    if (h === 'memes') return 'archive';
+    if (h === 'gallery' || h === 'stickers') {
+      var tab = h === 'stickers' ? 'stickers' : params.get('tab');
+      ui.galFilter = ['desktop', 'mobile', 'fanart', 'stickers'].includes(tab) ? tab : null;
+      return 'gallery';
+    }
+    if (h === 'submit') {
+      var kind = params.get('kind');
+      ui.submitKind = ['sticker', 'gallery', 'meme'].includes(kind) ? kind : 'clip';
+      ui.submitTab = ['desktop', 'mobile', 'fanart'].includes(params.get('tab')) ? params.get('tab') : 'desktop';
+      ui.submitCategory = params.get('category');
+    }
+    return ['home', 'archive', 'clips', 'wall', 'submit', 'song-admin'].includes(h) ? h : 'home';
+  }
   function syncNav() { document.querySelectorAll('[data-route]').forEach(function (a) { a.classList.toggle('is-on', a.getAttribute('data-route') === state.route); }); }
   function syncTopbar() { var topbar = document.getElementById('lyTopbar'); if (topbar) topbar.classList.toggle('is-scrolled', window.scrollY > 22); }
   function updateLive(d) { if (!liveEl) return; var live = d.star && d.star.live ? d.star.live : {}; var on = live.live_status === 'ON'; liveEl.classList.toggle('is-on', on); liveEl.innerHTML = '<i></i><span>' + (on ? ('LIVE · ' + fmtDur(live.live_seconds)) : ('OFF AIR · 今日弹幕 ' + fmtInt(live.chats))) + '</span>'; }
@@ -149,10 +168,16 @@
       });
       frame.addEventListener('pointercancel', function () { dragStart = null; frame.classList.remove('is-dragging'); });
     }
-    reflectionTimer = setInterval(function () {
-      if (document.hidden || state.route !== 'home') return;
-      step(1);
-    }, 6000);
+    function beginRotation() {
+      if (!img.isConnected) return;
+      reflectionTimer = setInterval(function () {
+        if (document.hidden || state.route !== 'home') return;
+        step(1);
+      }, 6000);
+    }
+    if (document.body.classList.contains('ly-opening')) {
+      document.addEventListener('ly-pond-ready', beginRotation, { once: true });
+    } else beginRotation();
   }
 
   function loadSongs() {
@@ -202,7 +227,7 @@
   function renderHome(d) {
     var s = d.star || {}, live = s.live || {}, liveOn = live.live_status === 'ON';
     return '<section class="ly-page ly-home-page" data-route-page="home">' +
-      '<div class="ly-home-left"><div class="ly-home-copy ly-enter-card"><h1><span class="ly-title-line">烟火落进水面，</span><span class="ly-title-line is-accent">鲤鱼炫正在池心发光</span></h1><p>' + esc(s.bio || '把直播间的高光、鱼塘里的水纹和水友写下的信，放进一座会呼吸的蓝色鱼塘。') + '</p></div>' +
+      '<div class="ly-home-left"><div class="ly-home-copy ly-enter-card"><h1><span class="ly-title-line">烟火落进水面，</span><span class="ly-title-line is-accent"><span class="ly-title-name">鲤鱼炫</span>正在池心发光</span></h1></div>' +
       '<div class="ly-home-bottom"><div class="ly-bottle-cta"><span class="ly-bottle-emoji" aria-hidden="true">◌</span><div><b>池心有漂流瓶</b><small>点击进入水友留言湾</small></div><a href="#/wall" aria-label="进入漂流瓶留言湾">→</a></div></div>' +
       '<div class="ly-home-extras ly-enter-card">' + window.NiuniuStarModules.renderHomeExtras(d) + '</div></div>' +
       '<div class="ly-home-right"><aside class="ly-live-card ly-enter-card"><div class="ly-card-kicker">LIVE POND · 直播现场</div><div class="ly-live-state ' + (liveOn ? 'is-on' : '') + '"><i></i>' + (liveOn ? '开播中' : '休息中') + '</div><div class="ly-live-row"><span>直播时长</span><b data-live-value="duration">' + esc(liveOn ? fmtDur(live.live_seconds) : '未开播') + '</b></div><div class="ly-live-row"><span>今日弹幕</span><b data-live-value="chats">' + fmtInt(live.chats) + '</b></div><div class="ly-live-row"><span>已收录内容</span><b data-live-value="items">' + itemCount(d) + ' 项</b></div><div class="ly-live-row"><span>房间号</span><b data-live-value="room">' + esc(s.room_id || '25294100') + '</b></div><div class="ly-live-row"><span>粉丝牌</span><b data-live-value="badge">' + esc(s.badge_name || '电饭煲') + '</b></div><div class="ly-live-row"><span>当前水温</span><b>晴日 · 蓝</b></div></aside>' +
@@ -210,6 +235,9 @@
   }
 
   var BOTTLES_PER_PAGE = 12;
+  var bottleArt = '<span class="ly-bottle-float" aria-hidden="true">' +
+    '<span class="ly-bottle-cap"></span><span class="ly-bottle-glass">' +
+    '<span class="ly-bottle-paper"></span><span class="ly-bottle-shine"></span></span></span>';
   function bottlePosition(index) { var positions = [[11, 18], [30, 11], [50, 19], [70, 12], [86, 26], [17, 47], [38, 43], [60, 42], [82, 52], [12, 73], [36, 72], [65, 71]]; return positions[index % positions.length]; }
   function noteDetail(note) { if (!note) return '<div class="ly-wall-detail-empty"><span class="ly-bottle-big">◌</span><h3>点一只漂流瓶</h3><p>每一只瓶子里，都有水友写给鲤鱼炫的一句话。</p></div>'; var vBadge = Number(note.member_verified) === 1 ? ' <span class="ly-verified-badge">✓ 已认证虎牙</span>' : ''; return '<div class="ly-wall-detail-note"><div class="ly-detail-kicker">BOTTLE #' + String(note.id).padStart(2, '0') + '</div><h3>@' + esc(note.nick || '水友') + vBadge + '</h3><p>' + esc(note.content || '') + '</p><div class="ly-detail-foot"><span>' + esc(note.created_at ? new Date(note.created_at).toLocaleDateString('zh-CN') : '刚刚') + '</span><button type="button" class="ly-like-btn" data-sm-like="' + esc(note.id) + '">♥ ' + fmtInt(note.likes) + '</button></div></div>'; }
   function renderWall(d) {
@@ -222,10 +250,12 @@
     var bottles = pageNotes.map(function (n, i) {
       var pos = bottlePosition(i);
       var nick = n.nick || '水友', content = n.content || '', mark = Number(n.member_verified) === 1 ? ' ✓' : '';
-      var edge = (pos[0] <= 14 ? ' is-edge-left' : (pos[0] >= 80 ? ' is-edge-right' : '')) + (pos[1] <= 19 ? ' is-edge-top' : '');
-      return '<button type="button" class="ly-drift-bottle' + edge + (selected && Number(selected.id) === Number(n.id) ? ' is-selected' : '') + '" data-ly-bottle="' + esc(n.id) + '" style="left:' + pos[0] + '%;top:' + pos[1] + '%" aria-label="查看 @' + esc(nick) + ' 的漂流瓶"><span class="ly-bottle-cap"></span><span class="ly-bottle-glass"><span class="ly-bottle-paper"></span><span class="ly-bottle-shine"></span></span><span class="ly-bottle-nick">@' + esc(nick + mark) + '</span><span class="ly-bottle-tooltip">' + esc('@' + nick + mark + '：' + content) + '</span></button>';
+      var edge = (pos[0] <= 14 ? ' is-edge-left' : (pos[0] >= 80 ? ' is-edge-right' : '')) + (pos[1] <= 26 ? ' is-edge-top' : '');
+      var placement = '--x:' + pos[0] + '%;--y:' + pos[1] + '%;--phase:-' + (i * 1370) + 'ms';
+      return '<button type="button" class="ly-drift-bottle' + edge + (selected && Number(selected.id) === Number(n.id) ? ' is-selected' : '') + '" data-ly-bottle="' + esc(n.id) + '" style="' + placement + '" aria-label="查看 @' + esc(nick) + ' 的漂流瓶">' +
+        bottleArt + '<span class="ly-bottle-nick">@' + esc(nick + mark) + '</span><span class="ly-bottle-tooltip"><span>' + esc('@' + nick + mark + '：' + content) + '</span></span></button>';
     }).join('');
-    if (!bottles) bottles = '<button type="button" class="ly-drift-bottle is-empty" data-ly-empty-bottle aria-label="写下第一只漂流瓶"><span class="ly-bottle-cap"></span><span class="ly-bottle-glass"><span class="ly-bottle-paper"></span><span class="ly-bottle-shine"></span></span><span class="ly-bottle-nick">第一只漂流瓶</span></button>';
+    if (!bottles) bottles = '<button type="button" class="ly-drift-bottle is-empty" data-ly-empty-bottle aria-label="写下第一只漂流瓶">' + bottleArt + '<span class="ly-bottle-nick">第一只漂流瓶</span></button>';
     var pager = totalPages > 1
       ? '<div class="ly-wall-pager" role="navigation" aria-label="漂流瓶翻页">' +
           '<button type="button" class="ly-pager-btn" data-wall-prev' + (ui.wallPage <= 0 ? ' disabled' : '') + '>‹ 上一批</button>' +
@@ -245,6 +275,369 @@
     return '<section class="ly-page ly-song-admin-page" data-route-page="song-admin"><div class="ly-page-head"><div><div class="ly-kicker">SONG ROOM · 每日一曲</div><h1>管理鱼塘里的歌</h1><p>上传 MP3（≤ 8MB）到服务器，选择今天播放的声音。</p></div><a class="ly-btn ly-btn-ghost" href="#/home">返回池面 <span>→</span></a></div><div class="ly-song-admin-grid"><form class="ly-song-form" id="lySongForm"><div class="ly-card-kicker">UPLOAD A TRACK</div><label>歌曲标题<input class="ly-input" name="title" required maxlength="80" placeholder="例如：晴天的鱼鳞"></label><label>演唱者 / 来源<input class="ly-input" name="artist" maxlength="60" placeholder="可填写歌手或曲目来源"></label><label>展示日期<input class="ly-input" name="date" type="date"></label><label>MP3 音源（≤ 8MB）<input class="ly-file" name="file" type="file" accept="audio/mpeg,.mp3" required></label><button type="submit" class="ly-btn ly-btn-primary">上传到服务器 <span>↗</span></button><p class="ly-form-note">仅总站长可上传 MP3（二进制流直写磁盘，上限 8MB）。为保护音乐版权，请仅上传原创、无版权或已获授权音频，勿上传翻唱或商用歌曲。上传前请先登录 <a href="/admin">后台管理员</a>。</p>' + authHint + '</form><div class="ly-song-list"><div class="ly-card-kicker">SERVER PLAYLIST · 服务器曲库</div>' + (songState.error && !authHint ? '<p class="ly-error">' + esc(songState.error) + '</p>' : '') + (list || '<p class="ly-muted">还没有歌曲，先上传一首 MP3。</p>') + '</div></div></section>';
   }
 
+  var canManageMemes = false;
+  var permissionCheck = 0;
+  var deletingMemes = new Set();
+
+  // 只在档案页查看当前管理员可管理的主播。实际删除仍由服务端按词条归属鉴权。
+  async function checkMemeAccess() {
+    var check = ++permissionCheck;
+    canManageMemes = false;
+    if (state.route !== 'archive') return;
+    syncMemeActions();
+    try {
+      var response = await fetch('/api/admin/me', { cache: 'no-store' });
+      if (!response.ok) return;
+      var me = await response.json();
+      if (check !== permissionCheck || state.route !== 'archive') return;
+      canManageMemes = Array.isArray(me.manageable_stars) &&
+        me.manageable_stars.some(function (star) { return star.slug === SLUG; });
+      syncMemeActions();
+    } catch { /* 无法确认权限时保持只读。 */ }
+  }
+
+  function syncMemeActions() {
+    view.querySelectorAll('.ly-meme-actions').forEach(function (row) { row.remove(); });
+    if (!canManageMemes || state.route !== 'archive') return;
+    view.querySelectorAll('[data-sm-acc]').forEach(function (entry) {
+      var id = Number(entry.dataset.smAcc);
+      var body = entry.querySelector('.sm-acc-body');
+      if (!body || !Number.isSafeInteger(id) || id <= 0) return;
+      var row = document.createElement('div');
+      row.className = 'ly-meme-actions';
+      row.textContent = '词条 #' + id;
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ly-mini-btn is-danger';
+      button.disabled = deletingMemes.has(id);
+      button.textContent = button.disabled ? '删除中…' : '删除词条';
+      button.addEventListener('click', function () { deleteMeme(id); });
+      row.append(button);
+      body.append(row);
+    });
+  }
+
+  async function deleteMeme(id) {
+    if (!canManageMemes || state.route !== 'archive' || deletingMemes.has(id)) return;
+    var meme = state.data.memes.find(function (item) { return Number(item.id) === id; });
+    if (!meme) { render(); toast('词条列表已更新，请重新查看。'); return; }
+    var message = '永久删除词条 #' + id + '「' + meme.term + '」？\n' +
+      '整理人：@' + (meme.author_nick || '水友分享') + '\n' + meme.meaning +
+      '\n\n仅删除这一条，操作无法撤销。';
+    if (!window.confirm(message)) return;
+    deletingMemes.add(id);
+    syncMemeActions();
+    try {
+      var response = await fetch('/api/admin/moderate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'meme', id: id, action: 'delete' })
+      });
+      if (response.status === 401 || response.status === 403) {
+        permissionCheck++;
+        canManageMemes = false;
+        toast(response.status === 401 ? '管理员登录已过期，请重新登录。' : '没有管理该词条的权限。');
+        return;
+      }
+      var result = await response.json();
+      if (!response.ok || !result.ok) {
+        toast(result.error || '删除失败，请稍后重试。');
+        return;
+      }
+      state.data.memes = state.data.memes.filter(function (item) { return Number(item.id) !== id; });
+      if (Number(ui.openMemeId) === id) ui.openMemeId = 0;
+      if (!state.data.memes.some(function (item) { return item.category === ui.memeCat; })) ui.memeCat = 'all';
+      if (state.route === 'archive') render();
+      toast('已删除词条 #' + id + '「' + meme.term + '」');
+    } catch {
+      toast('未能确认删除结果，请刷新后核对。');
+    } finally {
+      deletingMemes.delete(id);
+      syncMemeActions();
+    }
+  }
+
+  function renderArchive(d, modules) {
+    // 平台分区不代表主播定位。只调整本页档案，不改接口数据或水友投稿。
+    var star = { ...d.star };
+    var cs2 = /CS\s*2/i;
+    if (cs2.test(star.role)) star.role = '牛牛传媒主播';
+    if (cs2.test(star.bio)) star.bio = '欢迎来到鲤鱼炫的蓝色鱼塘。这里收录了直播切片、写真和水友们的漂流瓶留言。';
+    if (Array.isArray(star.persona)) {
+      star.persona = star.persona.map(function (card) {
+        if (!cs2.test([card.title, card.desc, card.quote].join(' '))) return card;
+        return {
+          title: '直播间日常',
+          desc: '来直播间和鲤鱼炫聊聊天，错过的精彩片段可以在「水下切片」里找到。',
+          quote: cs2.test(card.quote) ? '' : card.quote
+        };
+      });
+    }
+    if (Array.isArray(star.milestones)) {
+      star.milestones = star.milestones.map(function (item) {
+        if (!cs2.test(item.desc)) return item;
+        return { ...item, desc: item.desc.replace(/，开启\s*CS\s*2\s*直播之旅/i, '').replace(/CS\s*2\s*/gi, '') };
+      });
+    }
+    // 公共通行证会给空分区填上默认游戏名，需连同「主玩分区」整行移除。
+    var template = document.createElement('template');
+    template.innerHTML = modules.renderArchivePage({ ...d, star: star }, ui);
+    template.content.querySelectorAll('a[href="#/submit"]').forEach(function (link) {
+      link.href = submitUrl('meme', ui.memeCat === 'all' ? null : ui.memeCat);
+    });
+    template.content.querySelectorAll('.sm-pass-row').forEach(function (row) {
+      if (row.querySelector('span')?.textContent === '主玩分区') row.remove();
+    });
+    return template.innerHTML;
+  }
+
+  // 这三份二创在接口中归为壁纸。按文件名识别，兼容相对路径和预览域名。
+  var fanartFiles = new Set([
+    'mxu5p1g3-934daa1d62d0.jpg',
+    'mxtt0fo9-04fea0d04c2c.jpg',
+    'mxtfm05y-2b9002d5dd2f.jpg'
+  ]);
+
+  // 旧投稿的方向可能是接口默认值。新投稿有对应的分类标签，优先尊重投稿人的选择。
+  var photoDirections = new Map();
+  var galleryFrame = 0;
+  function checkPhotoDirections(photos) {
+    photos.forEach(function (photo) {
+      var url = photo.image_url;
+      if (photoDirections.has(url)) return;
+      if (['desktop', 'mobile'].includes(photo.aspect) && photo.tags === galleryLabels[photo.aspect]) {
+        photoDirections.set(url, photo.aspect);
+        return;
+      }
+      photoDirections.set(url, null);
+      var img = new Image();
+      function finish(direction) {
+        photoDirections.set(url, direction);
+        if (galleryFrame || state.route !== 'gallery') return;
+        galleryFrame = requestAnimationFrame(function () {
+          galleryFrame = 0;
+          if (state.route === 'gallery') render();
+        });
+      }
+      img.onload = function () { finish(img.naturalHeight > img.naturalWidth ? 'mobile' : 'desktop'); };
+      img.onerror = function () { finish(photo.aspect === 'mobile' ? 'mobile' : 'desktop'); };
+      img.src = url;
+    });
+  }
+
+  // 公共切片页自带独立表情包区，本站统一使用图库的展品卡片。
+  function renderMedia(route, d, modules) {
+    var template = document.createElement('template');
+    if (route === 'clips') {
+      template.innerHTML = modules.renderClipsPage({ ...d, stickers: [] }, ui);
+      template.content.querySelector('#smStickersSec')?.remove();
+      return template.innerHTML;
+    }
+
+    var groups = { desktop: [], mobile: [], fanart: d.fanart.slice(), stickers: d.stickers };
+    var photos = [];
+    d.wallpapers.forEach(function (item) {
+      var filename = String(item.image_url || '').split(/[?#]/)[0].split('/').pop();
+      if (fanartFiles.has(filename)) groups.fanart.push({ ...item, kind: 'fanart' });
+      else photos.push(item);
+    });
+    checkPhotoDirections(photos);
+    var loadingPhotos = false;
+    photos.forEach(function (photo) {
+      var direction = photoDirections.get(photo.image_url);
+      if (direction) groups[direction].push(photo);
+      else loadingPhotos = true;
+    });
+    var candidates = loadingPhotos ? ['desktop', 'mobile'] : Object.keys(groups);
+    var activeTab = ui.galFilter || candidates.find(function (key) { return groups[key].length; }) || 'desktop';
+    var onlyStickers = activeTab === 'stickers';
+    // 只把选中分类传给公共组件，避免按接口的默认方向重复筛选。
+    var galleryData = { ...d, wallpapers: groups[activeTab], fanart: [] };
+    template.innerHTML = modules.renderGalleryPage(galleryData, { ...ui, galFilter: 'all' });
+    var gallery = template.content;
+    var filters = gallery.querySelector('.sm-lex-bar');
+    gallery.querySelector('.sm-sec-h2').textContent = '写真、二创与表情包';
+    var labels = galleryLabels;
+    filters.replaceChildren();
+    Object.keys(groups).forEach(function (key) {
+      var tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'sm-fpill' + (key === activeTab ? ' is-on' : '');
+      tab.dataset.smGfilt = key;
+      tab.setAttribute('aria-pressed', String(key === activeTab));
+      var loading = loadingPhotos && (key === 'desktop' || key === 'mobile');
+      tab.textContent = labels[key] + ' (' + (loading ? '…' : groups[key].length) + ')';
+      filters.append(tab);
+    });
+    if (!groups[activeTab].length) {
+      var empty = gallery.querySelector('.sm-empty');
+      if (loadingPhotos && (activeTab === 'desktop' || activeTab === 'mobile')) {
+        empty.textContent = '正在整理图库…';
+      } else {
+        empty.querySelector('h3').textContent = '还没有' + labels[activeTab];
+        empty.querySelector('p').textContent = '欢迎投递第一张' + labels[activeTab] + '！';
+      }
+    }
+    gallery.querySelectorAll('a[href="#/submit"]').forEach(function (link) {
+      link.href = onlyStickers ? submitUrl('sticker') : submitUrl('gallery', activeTab);
+      link.textContent = '+ 投递' + labels[activeTab];
+    });
+    if (!onlyStickers) return template.innerHTML;
+    gallery.querySelectorAll('[data-sm-dl]').forEach(function (save) {
+      var copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'sm-gal-dl';
+      copy.dataset.smCopy = save.getAttribute('href');
+      copy.textContent = '复制';
+      save.firstChild.textContent = '保存';
+      save.before(copy);
+    });
+    return template.innerHTML;
+  }
+
+  function submitUrl(kind, selection) {
+    var params = new URLSearchParams({ kind: kind });
+    if (selection != null) params.set(kind === 'meme' ? 'category' : 'tab', selection);
+    return '#/submit?' + params;
+  }
+
+  function populateMemeCategories(form, memes) {
+    var select = form.querySelector('select');
+    var custom = form.querySelector('.ly-new-category');
+    var categories = new Set(memes.map(function (m) { return m.category; }).filter(Boolean));
+    select.replaceChildren();
+    categories.forEach(function (name) { select.add(new Option(name, name)); });
+    select.add(new Option('自定义分类', ''));
+    if (custom.value || ui.submitCategory === '' || categories.has(ui.submitCategory)) {
+      select.value = custom.value ? '' : ui.submitCategory;
+    }
+    select.dispatchEvent(new Event('change'));
+  }
+
+  function bindMemeForm(form, memes) {
+    var custom = form.elements.category;
+    var select = document.createElement('select');
+    select.className = 'sm-sel';
+    custom.before(select);
+    custom.value = custom.defaultValue = '';
+    custom.placeholder = '填写新分类，最多 20 个字';
+    custom.setAttribute('aria-label', '自定义分类名称');
+    custom.classList.add('ly-new-category');
+    select.addEventListener('change', function () {
+      var isCustom = !select.value;
+      select.name = isCustom ? '' : 'category';
+      custom.name = isCustom ? 'category' : '';
+      custom.hidden = custom.disabled = !isCustom;
+      custom.required = isCustom;
+      if (state.realLoaded) {
+        ui.submitCategory = select.value;
+        history.replaceState(history.state, '', submitUrl('meme', select.value));
+      }
+    });
+    custom.addEventListener('input', function () {
+      var name = custom.value.trim();
+      custom.setCustomValidity(!name ? '请填写分类名称' : name === 'all' || name === '全部' ? '请使用具体的分类名称' : '');
+    });
+    populateMemeCategories(form, memes);
+  }
+
+  function bindGalleryForm(form) {
+    var select = form.elements.kind;
+    var sticker = ui.submitKind === 'sticker';
+    form.elements.title.placeholder = sticker ? '给这张表情包起个名字' : '给这幅作品起个名字';
+    if (sticker) {
+      select.replaceChildren(new Option(galleryLabels.stickers, 'sticker', true, true));
+      select.disabled = true;
+      // 禁用的选择框不会进入 FormData，显式保留接口需要的作品类型。
+      form.addEventListener('formdata', function (event) {
+        event.formData.set('kind', 'sticker');
+      });
+      return;
+    }
+    var file = form.elements.file;
+    var hint = document.createElement('small');
+    hint.className = 'ly-submit-hint';
+    hint.setAttribute('role', 'status');
+    select.after(hint);
+    select.replaceChildren();
+    ['desktop', 'mobile', 'fanart'].forEach(function (tab) {
+      select.add(new Option(galleryLabels[tab], tab));
+    });
+    select.value = ui.submitTab;
+    function isPhoto() { return ['desktop', 'mobile'].includes(select.value); }
+    function sync() {
+      ui.submitTab = select.value;
+      hint.textContent = isPhoto() ? '选择图片后自动识别横竖屏，也可以手动调整。' : '';
+      history.replaceState(history.state, '', submitUrl('gallery', select.value));
+    }
+    var detection = 0;
+    select.addEventListener('change', function () {
+      detection++;
+      file.setCustomValidity('');
+      sync();
+    });
+    file.addEventListener('change', async function () {
+      var id = ++detection;
+      var image = file.files[0];
+      file.setCustomValidity('');
+      if (!isPhoto() || !image || image.size > 8 * 1024 * 1024) return;
+      var bitmap;
+      try {
+        file.setCustomValidity('正在识别图片方向，请稍候');
+        bitmap = await createImageBitmap(image);
+        if (id !== detection || !form.isConnected) return;
+        select.value = bitmap.height > bitmap.width ? 'mobile' : 'desktop';
+        sync();
+        hint.textContent = '已识别为' + galleryLabels[select.value] + '，可手动调整。';
+      } catch {
+        if (id === detection) hint.textContent = '无法识别图片方向，请手动选择类别。';
+      } finally {
+        if (bitmap) bitmap.close();
+        if (id === detection) file.setCustomValidity('');
+      }
+    });
+    // 横屏和竖屏共用 wallpaper 类型，方向单独提交。
+    form.addEventListener('formdata', function (event) {
+      if (!isPhoto()) return;
+      event.formData.set('kind', 'wallpaper');
+      event.formData.set('aspect', select.value);
+      event.formData.set('tags', galleryLabels[select.value]);
+    });
+    sync();
+  }
+
+  function bindClipForm(form) {
+    var url = form.elements.url;
+    var hint = document.createElement('small');
+    hint.className = 'ly-submit-hint';
+    hint.setAttribute('role', 'status');
+    url.after(hint);
+    url.addEventListener('input', function () {
+      var host = '';
+      try { host = new URL(url.value).hostname; } catch { /* 输入中的地址可能不完整。 */ }
+      var platform = /(^|\.)(bilibili\.com|b23\.tv)$/.test(host) ? 'B站'
+        : /(^|\.)(douyin\.com|iesdouyin\.com)$/.test(host) ? '抖音'
+        : /(^|\.)huya\.com$/.test(host) ? '虎牙'
+        : /(^|\.)(xiaohongshu\.com|xhslink\.com)$/.test(host) ? '小红书' : '其他平台';
+      hint.textContent = host ? '识别平台 · ' + platform : '';
+    });
+    url.parentElement.insertAdjacentHTML('afterend',
+      '<div class="sm-field"><label>视频时长（选填）</label>' +
+      '<input class="sm-inp" name="duration" maxlength="16" placeholder="例如 03:25 或 1:02:30" ' +
+      'pattern="([0-9]+:)?[0-5]?[0-9]:[0-5][0-9]" title="请填写分:秒或时:分:秒"></div>');
+  }
+
+  function bindSubmission(d) {
+    var form = view.querySelector('#smSubmitForm');
+    if (ui.submitKind === 'meme') bindMemeForm(form, d.memes);
+    else if (ui.submitKind === 'clip') bindClipForm(form);
+    else bindGalleryForm(form);
+    form.querySelectorAll('.sm-field').forEach(function (field, i) {
+      var control = field.querySelector('input, select, textarea');
+      control.id = 'lySubmitField' + i;
+      field.querySelector('label').htmlFor = control.id;
+    });
+  }
+
   function render() {
     if (!state.data || !window.NiuniuStarModules || !view) return;
     stopReflectionCarousel();
@@ -253,13 +646,19 @@
     if (state.route === 'home') html = renderHome(d);
     else if (state.route === 'wall') html = renderWall(d);
     else if (state.route === 'song-admin') html = renderSongAdmin();
-    else if (state.route === 'archive') html = renderInner('archive', M.renderArchivePage(d, ui));
-    else if (state.route === 'clips') html = renderInner('clips', M.renderClipsPage(d, ui));
-    else if (state.route === 'gallery') html = renderInner('gallery', M.renderGalleryPage(d, ui));
+    else if (state.route === 'archive') html = renderInner('archive', renderArchive(d, M));
+    else if (state.route === 'clips' || state.route === 'gallery') html = renderInner(state.route, renderMedia(state.route, d, M));
     else if (state.route === 'submit') html = renderInner('submit', M.renderSubmitPage(d, ui));
     view.innerHTML = html;
+    if (state.route === 'submit') bindSubmission(d);
+    if (state.route === 'archive') syncMemeActions();
     if (state.route === 'wall') bindWallBottles();
-    if (state.route === 'home') startReflectionCarousel(state.data);
+    if (state.route === 'home') {
+      view.querySelectorAll('.sm-portal[href="#/clips"] .sm-p-t').forEach(function (title) {
+        if (title.textContent.startsWith('表情包仓库')) title.closest('a').href = '#/gallery?tab=stickers';
+      });
+      startReflectionCarousel(state.data);
+    }
     if (state.route === 'home' && window.LyPondScene) window.LyPondScene.setMode('home');
     if (state.route !== 'home' && state.route !== 'wall' && window.LyPondScene) window.LyPondScene.setMode('ambient');
     if (state.route === 'wall' && window.LyPondScene) window.LyPondScene.setMode('wall');
@@ -305,7 +704,25 @@
       render();
     });
   }
-  function refreshStarData() { return fetch('/api/cosmos/star/' + encodeURIComponent(SLUG), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (fresh) { if (fresh && fresh.star) { var firstLoad = !state.realLoaded; state.realLoaded = true; state.data = normalizeData(fresh); updateLive(state.data); syncHomeLiveCard(state.data); if (firstLoad) render(); else if (state.route === 'home' && !reflectionTimer) startReflectionCarousel(state.data); } return state.data; }).catch(function () { return state.data; }); }
+  function refreshStarData() {
+    return fetch('/api/cosmos/star/' + encodeURIComponent(SLUG), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (fresh) {
+        if (fresh && fresh.star) {
+          var firstLoad = !state.realLoaded;
+          state.realLoaded = true;
+          state.data = normalizeData(fresh);
+          updateLive(state.data);
+          syncHomeLiveCard(state.data);
+          // 接口返回时只补齐分类，保留用户已填写的内容和已选择的文件。
+          if (state.route === 'submit') {
+            if (firstLoad && ui.submitKind === 'meme') populateMemeCategories(view.querySelector('#smSubmitForm'), state.data.memes);
+          } else if (firstLoad) render();
+          else if (state.route === 'home' && !reflectionTimer) startReflectionCarousel(state.data);
+        }
+        return state.data;
+      }).catch(function () { return state.data; });
+  }
   function openLightbox(item) { if (!lightboxDialog || !item) return; lbTitle.textContent = item.title || '倒影原图'; lbBody.innerHTML = '<img src="' + esc(item.image_url) + '" alt="' + esc(item.title) + '"><div style="margin-top:14px"><a class="ly-btn ly-btn-primary" href="' + esc(item.image_url) + '" download>下载原图</a></div>'; lightboxDialog.showModal(); }
 
   function bindSongEvents() {
@@ -356,11 +773,42 @@
   }
 
   if (document.getElementById('lbClose')) document.getElementById('lbClose').onclick = function () { lightboxDialog.close(); };
+  var thanksDialog = document.getElementById('lyThanks');
+  document.getElementById('lyThanksTrigger').addEventListener('click', function () {
+    thanksDialog.showModal();
+    thanksDialog.querySelector('.ly-thanks-content').scrollTop = 0;
+  });
+  thanksDialog.querySelector('.ly-thanks-close').addEventListener('click', function () { thanksDialog.close(); });
+  thanksDialog.addEventListener('click', function (event) {
+    if (event.target === thanksDialog) thanksDialog.close();
+  });
+  window.addEventListener('hashchange', function () { if (thanksDialog.open) thanksDialog.close(); });
+  // 筛选仍由公共模块处理，地址同步后可直接分享或刷新当前分类。
+  view.addEventListener('click', function (event) {
+    var submit = event.target.closest('[data-sm-skind]');
+    if (submit) {
+      var kind = submit.dataset.smSkind;
+      if (kind === ui.submitKind) {
+        event.stopImmediatePropagation();
+        return;
+      }
+      ui.submitTab = 'desktop';
+      ui.submitCategory = null;
+      history.replaceState(history.state, '', submitUrl(kind));
+    }
+    var filter = event.target.closest('[data-sm-gfilt]');
+    if (filter) {
+      var tab = filter.dataset.smGfilt;
+      history.replaceState(history.state, '', '#/gallery?tab=' + encodeURIComponent(tab));
+    }
+  });
   window.NiuniuStarModules.bindInteractions({ root: view, slug: SLUG, getData: function () { return state.data; }, ui: ui, rerender: render, toast: toast, openLightbox: openLightbox });
   bindSongEvents();
-  window.addEventListener('hashchange', function () { state.route = parseRoute(); render(); window.scrollTo({ top: 0, behavior: 'instant' }); });
+  window.addEventListener('hashchange', function () { state.route = parseRoute(); checkMemeAccess(); render(); window.scrollTo({ top: 0, behavior: 'instant' }); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkMemeAccess(); });
   window.addEventListener('scroll', syncTopbar, { passive: true });
   state.route = parseRoute(); state.data = normalizeData(fallbackData()); render();
+  checkMemeAccess();
   loadSongs().then(function () { if (state.route === 'song-admin') render(); else syncPlayer(false); });
   refreshStarData();
   refreshTimer = setInterval(function () { if (!document.hidden) refreshStarData(); }, 60000);

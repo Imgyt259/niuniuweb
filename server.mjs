@@ -2939,6 +2939,38 @@ function getAssetEntry(relPath) {
   return getPublicFileEntry(ASSETS_DIR, relPath);
 }
 
+const starDirHashCache = new Map();
+const STAR_DIR_HASH_TTL_MS = 15 * 1000;
+function getStarDirHash(slug, exts) {
+  const clean = String(slug || '').replace(/[^a-z0-9_-]/gi, '');
+  if (!clean) return '0';
+  const dir = path.join(STARS_DIR, clean);
+  const key = `${clean}:${exts.join(',')}`;
+  const now = Date.now();
+  const prev = starDirHashCache.get(key);
+  if (prev && now - prev.checkedAt < STAR_DIR_HASH_TTL_MS) return prev.hash;
+  let names = [];
+  try {
+    names = fs.readdirSync(dir).filter((n) => exts.some((x) => n.toLowerCase().endsWith(x))).sort();
+  } catch {
+    return '0';
+  }
+  const hasher = crypto.createHash('sha1');
+  let sig = '';
+  for (const n of names) {
+    const e = getPublicFileEntry(STARS_DIR, `${clean}/${n}`);
+    if (!e) continue;
+    sig += `${n}:${e.hash};`;
+  }
+  if (prev && prev.sig === sig) {
+    prev.checkedAt = now;
+    return prev.hash;
+  }
+  const hash = sig ? hasher.update(sig).digest('hex').slice(0, 10) : '0';
+  starDirHashCache.set(key, { sig, hash, checkedAt: now });
+  return hash;
+}
+
 const pageHtmlCache = new Map();
 function getPageHtml(filename, vars) {
   const norm = String(filename || '').replace(/\\/g, '/');
@@ -2949,10 +2981,15 @@ function getPageHtml(filename, vars) {
   const resolved = {};
   let sig = `${st.mtimeMs}`;
   for (const [token, assetRel] of Object.entries(vars || {})) {
-    const e = assetRel.startsWith('stars/')
-      ? getPublicFileEntry(STARS_DIR, assetRel.slice('stars/'.length))
-      : getAssetEntry(assetRel);
-    const h = e ? e.hash : '0';
+    let h = '0';
+    if (assetRel.startsWith('star-dir:')) {
+      h = getStarDirHash(assetRel.slice('star-dir:'.length), ['.js', '.css']);
+    } else {
+      const e = assetRel.startsWith('stars/')
+        ? getPublicFileEntry(STARS_DIR, assetRel.slice('stars/'.length))
+        : getAssetEntry(assetRel);
+      h = e ? e.hash : '0';
+    }
     resolved[token] = h;
     sig += `:${token}=${h}`;
   }
@@ -3795,8 +3832,8 @@ const server = http.createServer(async (req, res) => {
       const customHtml = path.join(STARS_DIR, slug, 'index.html');
       if (fs.existsSync(customHtml)) {
         sendHtmlPage(req, res, path.join('stars', slug, 'index.html'), {
-          __V_CSS__: `stars/${slug}/style.css`,
-          __V_JS__: `stars/${slug}/app.js`,
+          __V_CSS__: `star-dir:${slug}`,
+          __V_JS__: `star-dir:${slug}`,
           __V_STAR_MOD_JS__: 'star-modules.js',
           __V_STAR_MOD_CSS__: 'star-modules.css',
           __V_LOGO__: 'logo.png',

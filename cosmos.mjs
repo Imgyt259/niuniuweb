@@ -255,6 +255,8 @@ export const STAR_BY_ROOM = new Map(STAR_ROSTER.map((s) => [s.room_id, s]));
 const MAX_JSON_BODY = 12 * 1024 * 1024; // 12MB（支持最大 8MB 图片 base64 上传）
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const MAX_AUDIO_BYTES = 8 * 1024 * 1024; // 流式直写磁盘上限 8MB，避免 base64 展开爆内存
+const MAX_STATIC_UPLOAD_BYTES = 2 * 1024 * 1024;
+const MAX_GIF_UPLOAD_BYTES = 3 * 1024 * 1024;
 const SESSION_TTL_MS = 14 * 24 * 3600 * 1000;
 const MEMBER_SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
 const HUYA_CODE_TTL_MS = 5 * 60 * 1000;
@@ -1261,6 +1263,12 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
     const info = detectImageType(buf);
     if (!info) return { error: '无效的图片文件内容' };
+    if (info.ct === 'image/gif' && buf.length > MAX_GIF_UPLOAD_BYTES) {
+      return { error: '动图 GIF 大小不能超过 3MB' };
+    }
+    if (info.ct !== 'image/gif' && buf.length > MAX_STATIC_UPLOAD_BYTES) {
+      return { error: '静态图片大小不能超过 2MB，请先压缩或通过网页端上传' };
+    }
     const fname = `${Date.now().toString(36)}-${crypto.randomBytes(6).toString('hex')}${info.ext}`;
     fs.writeFileSync(path.join(uploadsDir, fname), buf);
     return { url: `/uploads/${fname}`, bytes: buf.length, ct: info.ct };
@@ -1685,6 +1693,174 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   function invalidateSongsCache(slug) {
     if (slug) songsCache.delete(String(slug).toLowerCase());
     else songsCache.clear();
+  }
+
+  const INTERACTION_STARS = new Set(['kevin']);
+  const INTERACTION_TOTALS_TTL_MS = 15 * 1000;
+  const CLIP_KEY_RE = /^(?:BV[0-9A-Za-z]{8,14}|#[1-9]\d{0,9})$/;
+  const VOTE_KEY_RE = /^(?:meme:[1-9]\d{0,9}|wish:[1-9]\d{0,9}|term:[A-Za-z0-9_-]{1,40}|quote:[A-Za-z0-9_-]{1,40})$/;
+  const VISITOR_COOKIE_NAME = 'nn_vid';
+  const interactionsTotalsCache = new Map();
+  const staticInteractionKeysCache = new Map();
+
+  function invalidateInteractionsCache(slug) {
+    if (slug) interactionsTotalsCache.delete(String(slug).toLowerCase());
+    else interactionsTotalsCache.clear();
+  }
+
+  function getStaticInteractionKeys(slug) {
+    const clean = String(slug || '').toLowerCase();
+    if (staticInteractionKeysCache.has(clean)) return staticInteractionKeysCache.get(clean);
+    const out = { clips: [], votes: [] };
+    const readJson = (file) => {
+      try {
+        const raw = fs.readFileSync(path.join(__cosmosDir, 'stars', clean, 'data', file), 'utf8');
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
+    for (const c of readJson('highlights.json')) {
+      const bv = String(c?.bvid || '').trim();
+      if (CLIP_KEY_RE.test(bv)) out.clips.push(bv);
+    }
+    for (const m of readJson('memes.json')) {
+      const id = String(m?.voteId || m?.bvid || '').trim();
+      const key = 'term:' + id;
+      if (VOTE_KEY_RE.test(key)) out.votes.push(key);
+    }
+    for (const q of readJson('quotes.json')) {
+      const id = String(q?.voteId || q?.bvid || '').trim();
+      const key = 'quote:' + id;
+      if (VOTE_KEY_RE.test(key)) out.votes.push(key);
+    }
+    staticInteractionKeysCache.set(clean, out);
+    return out;
+  }
+
+  async function resolveVoter(req, mintIfMissing = false) {
+    const member = await getMemberFromReq(req);
+    if (member && member.id) {
+      return { voterKey: `m:${member.id}`, setCookie: null };
+    }
+    const cookies = parseCookies(req);
+    const existing = String(cookies[VISITOR_COOKIE_NAME] || '').trim();
+    if (/^[a-f0-9]{32}$/.test(existing)) {
+      return { voterKey: `v:${existing}`, setCookie: null };
+    }
+    if (!mintIfMissing) return { voterKey: '', setCookie: null };
+    const token = crypto.randomBytes(16).toString('hex');
+    return {
+      voterKey: `v:${token}`,
+      setCookie: buildCookie(VISITOR_COOKIE_NAME, token, 365 * 24 * 3600, req),
+    };
+  }
+
+  async function getInteractionTotals(slug, dayKey) {
+    const clean = String(slug || '').toLowerCase();
+    const cached = interactionsTotalsCache.get(clean);
+    const now = Date.now();
+    if (cached && cached.dayKey === dayKey && now - cached.at < INTERACTION_TOTALS_TTL_MS) {
+      return cached;
+    }
+    const [checkinRows, clipRows, voteRows] = await Promise.all([
+      db.qAll('SELECT side, COUNT(*)::int AS c FROM star_checkins WHERE star_slug = ? AND day_key = ? GROUP BY side', clean, dayKey),
+      db.qAll('SELECT clip_key, COUNT(*)::int AS c FROM star_clip_likes WHERE star_slug = ? GROUP BY clip_key', clean),
+      db.qAll('SELECT target_key, vote, COUNT(*)::int AS c FROM star_votes WHERE star_slug = ? GROUP BY target_key, vote', clean),
+    ]);
+    const checkin = { love: 0, devil: 0 };
+    for (const r of checkinRows) {
+      if (r.side === 'love') checkin.love = Number(r.c) || 0;
+      else if (r.side === 'devil') checkin.devil = Number(r.c) || 0;
+    }
+    const clips = Object.create(null);
+    for (const r of clipRows) clips[r.clip_key] = Number(r.c) || 0;
+    const votes = Object.create(null);
+    for (const r of voteRows) {
+      if (!votes[r.target_key]) votes[r.target_key] = { up: 0, down: 0 };
+      if (r.vote === 'up') votes[r.target_key].up = Number(r.c) || 0;
+      else if (r.vote === 'down') votes[r.target_key].down = Number(r.c) || 0;
+    }
+    const entry = { dayKey, at: now, checkin, clips, votes };
+    interactionsTotalsCache.set(clean, entry);
+    return entry;
+  }
+
+  async function buildStarInteractions(slug, detail, req) {
+    const clean = String(slug || '').toLowerCase();
+    const dayKey = beijingDayStr(Date.now());
+    const [{ voterKey }, totals] = await Promise.all([
+      resolveVoter(req, false),
+      getInteractionTotals(clean, dayKey),
+    ]);
+    let mySide = null;
+    const myClips = new Set();
+    const myVotes = Object.create(null);
+    if (voterKey) {
+      const [cRow, lRows, vRows] = await Promise.all([
+        db.qGet('SELECT side FROM star_checkins WHERE star_slug = ? AND day_key = ? AND voter_key = ?', clean, dayKey, voterKey),
+        db.qAll('SELECT clip_key FROM star_clip_likes WHERE star_slug = ? AND voter_key = ?', clean, voterKey),
+        db.qAll('SELECT target_key, vote FROM star_votes WHERE star_slug = ? AND voter_key = ?', clean, voterKey),
+      ]);
+      if (cRow && (cRow.side === 'love' || cRow.side === 'devil')) mySide = cRow.side;
+      for (const r of lRows) myClips.add(r.clip_key);
+      for (const r of vRows) {
+        if (r.vote === 'up' || r.vote === 'down') myVotes[r.target_key] = r.vote;
+      }
+    }
+    const staticKeys = getStaticInteractionKeys(clean);
+    const clips = {};
+    const addClip = (k) => {
+      if (!k || !CLIP_KEY_RE.test(k)) return;
+      clips[k] = { likes: Number(totals.clips[k]) || 0, liked: myClips.has(k) };
+    };
+    for (const k of staticKeys.clips) addClip(k);
+    for (const c of (detail?.clips || [])) {
+      const key = (c && typeof c.bvid === 'string' && /^BV[0-9A-Za-z]{8,14}$/.test(c.bvid))
+        ? c.bvid
+        : (Number.isSafeInteger(Number(c?.id)) && Number(c.id) > 0 ? '#' + Number(c.id) : '');
+      addClip(key);
+    }
+    for (const k of Object.keys(totals.clips)) addClip(k);
+
+    const votes = {};
+    const addVote = (k, baseLikes = 0) => {
+      if (!k || !VOTE_KEY_RE.test(k)) return;
+      const vt = totals.votes[k] || { up: 0, down: 0 };
+      votes[k] = {
+        likes: Math.max(0, Number(baseLikes) || 0) + (Number(vt.up) || 0),
+        dislikes: Number(vt.down) || 0,
+        vote: myVotes[k] || null,
+      };
+    };
+    for (const k of staticKeys.votes) addVote(k, 0);
+    for (const m of (detail?.memes || [])) {
+      if (m?.id > 0) addVote(`meme:${Number(m.id)}`, 0);
+    }
+    for (const n of (detail?.notes || [])) {
+      if (n?.id > 0 && String(n.content || '').trim().startsWith('【直播许愿】')) {
+        addVote(`wish:${Number(n.id)}`, Number(n.likes) || 0);
+      }
+    }
+    for (const k of Object.keys(totals.votes)) {
+      if (!Object.prototype.hasOwnProperty.call(votes, k) && !k.startsWith('wish:')) addVote(k, 0);
+    }
+
+    return {
+      checkin: {
+        date: dayKey,
+        love: totals.checkin.love,
+        devil: totals.checkin.devil,
+        side: mySide,
+        writable: true,
+      },
+      clips,
+      clipLikesWritable: true,
+      votes,
+      memeVotesWritable: true,
+      wishVotesWritable: true,
+    };
   }
 
   // ---------- 静态上传文件出流（支持图片与 MP3/MP4/WebM HTTP Range 流式播放） ----------
@@ -2634,7 +2810,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         "SELECT id, level, score, correct_count, total_count, reward, result_json, started_at, completed_at FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' ORDER BY completed_at DESC LIMIT 20",
         member.id
       );
-      sendJson(res, 200, { history: rows.map((r) => ({
+      const passedRows = await db.qAll(
+        "SELECT DISTINCT level FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' AND score >= 80",
+        member.id
+      );
+      sendJson(res, 200, { passed_levels: passedRows.map((r) => r.level), history: rows.map((r) => ({
         id: r.id, level: r.level, score: Number(r.score), correct_count: Number(r.correct_count),
         total_count: Number(r.total_count), reward: Number(r.reward), started_at: Number(r.started_at),
         completed_at: Number(r.completed_at), result: safeJsonParse(r.result_json, {})
@@ -2657,6 +2837,18 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       };
       const level = levels[String(body.level || '')];
       if (!level) { sendJson(res, 400, { error: '考试等级无效' }); return true; }
+      const prerequisites = { satellite: ['calf', '牛犊'], planet: ['satellite', '卫星'], star: ['planet', '行星'] };
+      const prerequisite = prerequisites[String(body.level || '')];
+      if (prerequisite) {
+        const passedPrerequisite = await db.qGet(
+          "SELECT id FROM member_exam_attempts WHERE member_id = ? AND level = ? AND status = 'completed' AND score >= 80 LIMIT 1",
+          member.id, prerequisite[0]
+        );
+        if (!passedPrerequisite) {
+          sendJson(res, 403, { error: '请先通过' + prerequisite[1] + '认证考试，才能解锁当前等级' });
+          return true;
+        }
+      }
       const current = await db.qGet(
         "SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? ORDER BY started_at DESC LIMIT 1",
         member.id, Date.now()
@@ -2686,10 +2878,26 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       if (deck.length < level.count) {
         sendJson(res, 503, { error: '有效题目数量不足，不能重复抽题凑数' }); return true;
       }
-      for (let i = deck.length - 1; i > 0; i--) {
-        const j = crypto.randomInt(i + 1); [deck[i], deck[j]] = [deck[j], deck[i]];
+      const groupedPool = new Map();
+      for (const question of deck) {
+        if (!groupedPool.has(question.person)) groupedPool.set(question.person, []);
+        groupedPool.get(question.person).push(question);
       }
-      const chosen = deck.slice(0, level.count);
+      for (const group of groupedPool.values()) {
+        for (let i = group.length - 1; i > 0; i--) {
+          const j = crypto.randomInt(i + 1); [group[i], group[j]] = [group[j], group[i]];
+        }
+      }
+      const groups = [...groupedPool.values()];
+      const chosen = [];
+      while (chosen.length < level.count && groups.some((g) => g.length)) {
+        for (const group of groups) {
+          if (group.length && chosen.length < level.count) chosen.push(group.pop());
+        }
+      }
+      for (let i = chosen.length - 1; i > 0; i--) {
+        const j = crypto.randomInt(i + 1); [chosen[i], chosen[j]] = [chosen[j], chosen[i]];
+      }
       const nowMs = Date.now();
       const attemptId = crypto.randomUUID();
       const expiresAt = nowMs + 4 * 60 * 60 * 1000;
@@ -2746,11 +2954,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         const passRef = 'exam-pass:' + attempt.level;
         const perfectRef = 'exam-perfect:' + attempt.level;
         const perfectBonus = Math.round(meta.reward * 0.5);
-        let feedback = '这次先熟悉一下牛牛宇宙，下一次继续挑战！';
-        if (score >= 30 && score < 50) feedback = '已经发现一些名场面线索，继续加油！';
-        else if (score >= 50 && score < 80) feedback = '掌握得不错，再补齐细节就能通关！';
-        else if (score >= 80 && score < 100) feedback = '认证通过！你确实很懂牛牛宇宙。';
-        else if (perfect) feedback = '满分通关！牛牛宇宙活体百科实锤！';
+        let feedback = '你就不会';
+        if (score >= 30 && score < 50) feedback = '你懂条毛';
+        else if (score >= 50 && score < 80) feedback = '鼓励鼓励鼓励鼓励';
+        else if (score >= 80 && score < 100) feedback = '你真会啊';
+        else if (perfect) feedback = '牛牛宇宙活体百科实锤！';
         const personStats = {};
         for (const q of review) {
           if (!personStats[q.person]) personStats[q.person] = { total: 0, correct: 0 };
@@ -2765,24 +2973,43 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         const strongest = rankedStats[0] || null;
         const weakest = rankedStats.length > 1 ? rankedStats[rankedStats.length - 1] : null;
         const accuracySpread = strongest && weakest ? strongest.accuracy - weakest.accuracy : 0;
-        let personality = '牛牛宇宙新居民';
-        let personalityCopy = '这次答题先帮你建立了第一份牛牛宇宙熟悉度档案。继续积累不同人物的名场面，画像会更准确。';
-        if (perfect) {
-          personality = '牛牛宇宙活体百科';
-          personalityCopy = '本场全题答对，三条人物主线都没有漏网之鱼。你展现出极强的名场面辨识表现，属于本场的满分考古型居民。';
-        } else if (score >= 80 && stats.length >= 2 && accuracySpread <= 15) {
-          personality = '全域巡游型居民';
-          personalityCopy = '你对不同人物的熟悉度比较均衡，没有明显偏科，属于能在牛牛宇宙多条主线之间自由穿梭的全域巡游型。';
-        } else if (score >= 80 && strongest && strongest.total >= 3) {
-          personality = (strongest.person || '主线') + '专线考古员';
-          personalityCopy = '本场你在「' + strongest.person + '」相关题目上表现最突出（' + strongest.accuracy + '%）。你更熟悉这条人物主线，适合继续向其他人物的名场面扩展。';
-        } else if (score >= 50) {
-          personality = '名场面潜力股';
-          personalityCopy = '你已经掌握了不少名场面，但不同人物之间的熟悉度还有提升空间。建议从本场错题对应的人物主线开始补档。';
-        } else if (score >= 30) {
-          personality = '弹幕路过型选手';
-          personalityCopy = '你对部分梗有印象，但细节还没完全串起来。多回顾错题里的事件和人物，再来挑战会更稳。';
+        const dankStats = stats.find((s) => s.person === 'DANK1NG') || null;
+        const suStats = stats.find((s) => s.person === 'Karsamzing苏弟') || null;
+        const focusGap = dankStats && suStats ? dankStats.accuracy - suStats.accuracy : 0;
+        const topicRules = [
+          { topic: '经典弹幕', re: /弹幕|口头禅|公屏|刷|喊|称呼/ },
+          { topic: '直播名场面', re: /名场面|切片|直播|节目|翻车|名句/ },
+          { topic: '赛事与职业', re: /职业|比赛|战队|major|Major|赛事|CS|冠军|退役/ },
+          { topic: '人物关系梗', re: /搭档|兄弟|联动|关系|连麦|双排|互怼/ },
+        ];
+        const topicStats = {};
+        for (const q of review) {
+          const text = String(q.question || '') + ' ' + String(q.answer_text || '');
+          const rule = topicRules.find((r) => r.re.test(text)) || { topic: '综合梗库' };
+          if (!topicStats[rule.topic]) topicStats[rule.topic] = { total: 0, correct: 0 };
+          topicStats[rule.topic].total++;
+          if (q.is_correct) topicStats[rule.topic].correct++;
         }
+        const topicBreakdown = Object.entries(topicStats)
+          .map(([topic, v]) => ({ topic, total: v.total, correct: v.correct, accuracy: Math.round(v.correct / v.total * 100) }))
+          .sort((x, y) => y.accuracy - x.accuracy || y.total - x.total);
+        const bestTopic = topicBreakdown[0] || null;
+        let selectedProfile;
+        if (score >= 90 && accuracySpread <= 12) selectedProfile = { title: '蛋苏双开门·宇宙总考古', copy: '两边都熟，冷门也不虚。你的脑内像装着一座双人名场面档案馆：蛋神的梗能接，苏弟的切片也能秒认。', style: '双核全能型', rarity: '隐藏档案' };
+        else if (score >= 80 && focusGap >= 16) selectedProfile = { title: '蛋神梗库首席管理员', copy: '本场 DANK1NG 相关题目明显更稳。别人还在搜索关键词，你已经把经典弹幕、职业名场面和冷门细节按年份归档。', style: 'DANK1NG偏科型', rarity: '进阶居民' };
+        else if (score >= 80 && focusGap <= -16) selectedProfile = { title: '苏弟切片活体索引', copy: '本场 Karsamzing苏弟 相关题目更拿手。熟悉的切片一出现，你脑内自动播放前因后果，连小细节都能接上。', style: '苏弟偏科型', rarity: '进阶居民' };
+        else if (score >= 80) selectedProfile = { title: '彩字外表·双核脑回路', copy: '整体答题稳定，两个频道都能切换。偶尔脑回路会突然拐弯，但关键梗基本都在知识树上。“彩字”在这里仅是玩梗，不代表真实粉丝牌状态。', style: '均衡熟练型', rarity: '资深居民' };
+        else if (score >= 60 && Math.abs(focusGap) >= 25) selectedProfile = focusGap > 0
+          ? { title: '单推浓度超标·蛋区结晶', copy: '你对 DANK1NG 的熟悉程度明显更高，答题时像是自动开启了单推滤镜。知识点资源分配非常有个人主张。', style: 'DANK1NG偏科型', rarity: '偏科档案' }
+          : { title: '单推浓度超标·苏区结晶', copy: '你对 Karsamzing苏弟 的熟悉程度明显更高，苏弟相关题目像回家一样顺手。另一边的知识库建议尽快补课。', style: '苏弟偏科型', rarity: '偏科档案' };
+        else if (score >= 60 && bestTopic && bestTopic.accuracy >= 80 && bestTopic.total >= 3) selectedProfile = { title: '切片考古挖掘机', copy: '你在「' + bestTopic.topic + '」这一类题目上尤其有感觉。知识不一定面面俱到，但只要切到熟悉领域，你就是牛牛宇宙的移动搜索框。', style: '专项考古型', rarity: '稀有档案' };
+        else if (score >= 50) selectedProfile = { title: '理论考子·实战白字脑回路', copy: '你已经掌握不少梗，但临场选择时偶尔会和正确答案擦肩而过。脑内知识库有货，只是检索系统还需要升级。“白字”只是答题状态梗，不代表真实粉丝牌。', style: '反差整活型', rarity: '趣味档案' };
+        else if (score >= 30) selectedProfile = { title: '结晶浓度检测中', copy: '你已经有自己的熟悉区，但知识点还没完全连成网。建议从错题对应的名场面开始补课——结晶不是一天炼成的。', style: '入坑成长型', rarity: '新居民档案' };
+        else selectedProfile = { title: '牛牛宇宙迷路游客', copy: '刚刚进入牛牛宇宙，部分梗还处于首次加载状态。先去补几段经典切片；下一次回来，你可能就从游客变成考古队员。', style: '新人探索型', rarity: '新居民档案' };
+        const personality = selectedProfile.title;
+        const personalityCopy = selectedProfile.copy;
+        const personalityStyle = selectedProfile.style;
+        const personalityBasis = '画像依据：总准确率 ' + score + '% · DANK1NG ' + (dankStats ? dankStats.correct + '/' + dankStats.total + '（' + dankStats.accuracy + '%）' : '题量不足') + ' · Karsamzing苏弟 ' + (suStats ? suStats.correct + '/' + suStats.total + '（' + suStats.accuracy + '%）' : '题量不足') + (bestTopic ? ' · 优势题型：' + bestTopic.topic + '（' + bestTopic.accuracy + '%）' : '');
         const nowMs = Date.now();
         let reward = 0;
         let rewardNote = '';
@@ -2828,7 +3055,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           attempt_id: attemptId, level: attempt.level, level_label: meta.label,
           certificate: passed ? meta.certificate : '', score, correct_count: correctCount,
           wrong_count: total - correctCount, total_count: total, reward, reward_note: rewardNote, passed, perfect,
-          feedback, personality, personality_copy: personalityCopy, person_stats: stats, review, completed_at: nowMs
+          feedback, personality, personality_copy: personalityCopy, personality_style: personalityStyle, personality_basis: personalityBasis, personality_rarity: selectedProfile.rarity, person_stats: stats, topic_stats: topicBreakdown, review, completed_at: nowMs
         };
         if (walletBalance != null) resultPayload.wallet_balance = walletBalance;
         await tx.qRun(
@@ -3410,6 +3637,110 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
+    const interactionPost = pathname.match(/^\/api\/cosmos\/star\/([a-z0-9_-]+)\/(checkin|clip-like|vote)$/i);
+    if (interactionPost && req.method === 'POST') {
+      const slug = interactionPost[1].toLowerCase();
+      const action = interactionPost[2].toLowerCase();
+      if (!INTERACTION_STARS.has(slug) || !STAR_BY_SLUG.has(slug)) {
+        sendJson(res, 404, { error: 'interactions not enabled' });
+        return true;
+      }
+      const { ban } = await checkIpBanned(ip);
+      if (ban) { sendJson(res, 403, { error: '当前网络已被临时限制操作' }); return true; }
+      if (!checkRateLimit(ip, `star_${action}`, 60, 10 * 60 * 1000)) {
+        sendJson(res, 429, { error: '操作太频繁啦，请稍后再试' });
+        return true;
+      }
+      const body = await readJsonBody(req, 4 * 1024);
+      const { voterKey, setCookie } = await resolveVoter(req, true);
+      const headers = { 'Cache-Control': 'private, no-store', ...(setCookie ? { 'Set-Cookie': setCookie } : {}) };
+      const nowMs = Date.now();
+      const dayKey = beijingDayStr(nowMs);
+
+      if (action === 'checkin') {
+        const reqDate = safeStr(body.date, 16);
+        const side = safeStr(body.side, 8);
+        if (reqDate !== dayKey || (side !== 'love' && side !== 'devil')) {
+          sendJson(res, 400, { error: '打卡参数无效或日期已跨天，请刷新重试' }, headers);
+          return true;
+        }
+        await db.qRun(
+          `INSERT INTO star_checkins (star_slug, day_key, voter_key, side, created_at)
+           VALUES (?, ?, ?, ?, ?) ON CONFLICT (star_slug, day_key, voter_key) DO NOTHING`,
+          slug, dayKey, voterKey, side, nowMs
+        );
+        invalidateInteractionsCache(slug);
+        const [mine, rows] = await Promise.all([
+          db.qGet('SELECT side FROM star_checkins WHERE star_slug = ? AND day_key = ? AND voter_key = ?', slug, dayKey, voterKey),
+          db.qAll('SELECT side, COUNT(*)::int AS c FROM star_checkins WHERE star_slug = ? AND day_key = ? GROUP BY side', slug, dayKey),
+        ]);
+        let love = 0, devil = 0;
+        for (const r of rows) {
+          if (r.side === 'love') love = Number(r.c) || 0;
+          else if (r.side === 'devil') devil = Number(r.c) || 0;
+        }
+        sendJson(res, 200, { ok: true, date: dayKey, side: mine?.side || side, love, devil }, headers);
+        return true;
+      }
+
+      if (action === 'clip-like') {
+        const clipKey = safeStr(body.clip, 24);
+        if (!CLIP_KEY_RE.test(clipKey)) {
+          sendJson(res, 400, { error: '切片编号无效' }, headers);
+          return true;
+        }
+        await db.qRun(
+          `INSERT INTO star_clip_likes (star_slug, clip_key, voter_key, created_at)
+           VALUES (?, ?, ?, ?) ON CONFLICT (star_slug, clip_key, voter_key) DO NOTHING`,
+          slug, clipKey, voterKey, nowMs
+        );
+        invalidateInteractionsCache(slug);
+        const row = await db.qGet('SELECT COUNT(*)::int AS c FROM star_clip_likes WHERE star_slug = ? AND clip_key = ?', slug, clipKey);
+        sendJson(res, 200, { ok: true, clip: clipKey, liked: true, likes: Number(row?.c) || 0 }, headers);
+        return true;
+      }
+
+      if (action === 'vote') {
+        const targetKey = safeStr(body.key, 48);
+        const rawVote = body.vote;
+        const vote = rawVote === null ? null : (rawVote === 'up' || rawVote === 'down' ? rawVote : undefined);
+        if (!VOTE_KEY_RE.test(targetKey) || vote === undefined) {
+          sendJson(res, 400, { error: '投票参数无效' }, headers);
+          return true;
+        }
+        let baseLikes = 0;
+        if (targetKey.startsWith('wish:')) {
+          const wishId = Number(targetKey.slice(5));
+          const row = await db.qGet("SELECT likes FROM wall_notes WHERE id = ? AND star_slug = ? AND status = 'approved'", wishId, slug);
+          if (!row) { sendJson(res, 404, { error: '许愿记录不存在' }, headers); return true; }
+          baseLikes = Math.max(0, Number(row.likes) || 0);
+        } else if (targetKey.startsWith('meme:')) {
+          const memeId = Number(targetKey.slice(5));
+          const row = await db.qGet("SELECT id FROM memes WHERE id = ? AND star_slug = ? AND status = 'approved'", memeId, slug);
+          if (!row) { sendJson(res, 404, { error: '梗词条不存在' }, headers); return true; }
+        }
+        if (vote === null) {
+          await db.qRun('DELETE FROM star_votes WHERE star_slug = ? AND target_key = ? AND voter_key = ?', slug, targetKey, voterKey);
+        } else {
+          await db.qRun(
+            `INSERT INTO star_votes (star_slug, target_key, voter_key, vote, updated_at)
+             VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT (star_slug, target_key, voter_key) DO UPDATE SET vote = EXCLUDED.vote, updated_at = EXCLUDED.updated_at`,
+            slug, targetKey, voterKey, vote, nowMs
+          );
+        }
+        invalidateInteractionsCache(slug);
+        const rows = await db.qAll('SELECT vote, COUNT(*)::int AS c FROM star_votes WHERE star_slug = ? AND target_key = ? GROUP BY vote', slug, targetKey);
+        let up = 0, down = 0;
+        for (const r of rows) {
+          if (r.vote === 'up') up = Number(r.c) || 0;
+          else if (r.vote === 'down') down = Number(r.c) || 0;
+        }
+        sendJson(res, 200, { ok: true, key: targetKey, vote, likes: baseLikes + up, dislikes: down }, headers);
+        return true;
+      }
+    }
+
     const ms = pathname.match(/^\/api\/cosmos\/star\/([a-z0-9_-]+)$/i);
     if (ms && req.method === 'GET') {
       recordSiteVisit(req, ip).catch(() => {});
@@ -3418,6 +3749,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         () => buildStarDetail(slug), { hardUntil:liveExpiry });
       const detail = entry?.detail;
       if (!detail) { sendJson(res, 404, { error: 'star not found' }); return true; }
+      if (INTERACTION_STARS.has(slug)) {
+        const interactions = await buildStarInteractions(slug, detail, req);
+        sendJson(res, 200, { ...detail, interactions }, { 'Cache-Control': 'private, no-store' });
+        return true;
+      }
       sendJson(res, 200, detail);
       return true;
     }
@@ -3446,12 +3782,46 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       if (!STAR_BY_SLUG.has(slug)) { sendJson(res, 400, { error: '无效的主播星球' }); return true; }
       if (!nick || nick.length < 1) { sendJson(res, 400, { error: '请填写你的昵称' }); return true; }
       if (!content || content.length < 2) { sendJson(res, 400, { error: '应援留言至少写 2 个字哦' }); return true; }
+      const coreText = content.replace(/[\s\p{P}\p{S}]+/gu, '');
+      const isCheerNumber = /^(?:6{3,16}|23{2,12}|520|521|1314|888|999)$/.test(coreText);
+      const isCheerPhrase = isCheerNumber || /^(?:[哈呵嘿嘻啊呀呜冲牛赞强帅美爱6]{2,16}|(?:加油|冲鸭|好耶|太强了|牛牛){2,6})$/u.test(coreText);
+      if (!coreText || (/^\d+$/.test(coreText) && !isCheerNumber)) {
+        sendJson(res, 400, { error: '请写一句真实的应援内容，不能是纯数字或标点符号哦' });
+        return true;
+      }
+      if (!isCheerPhrase) {
+        // 放行常见笑声/应援字（如 哈哈哈哈哈、66666），仅拦截超长刷屏或无意义字符重复
+        if (/(.)\1{15,}/u.test(content) || /([^哈呵嘿嘻啊呀呜冲牛赞强帅美爱6])\1{7,}/u.test(content)) {
+          sendJson(res, 400, { error: '请不要连续重复刷同一个字或符号哦' });
+          return true;
+        }
+        const coreChars = Array.from(coreText);
+        const nonCheerChars = coreChars.filter((ch) => !/[哈呵嘿嘻啊呀呜冲牛赞强帅美爱6]/u.test(ch));
+        if ((nonCheerChars.length >= 8 && new Set(nonCheerChars).size <= 1) || (coreChars.length >= 16 && new Set(coreChars).size <= 2)) {
+          sendJson(res, 400, { error: '应援内容重复度过高啦，换句真诚的话吧' });
+          return true;
+        }
+      }
       const safeCheck = checkSubmissionSafety([nick, content], { allowUrl: false });
       if (!safeCheck.ok) { sendJson(res, 400, { error: safeCheck.error }); return true; }
+      const nowMs = Date.now();
+      const dupRow = await db.qGet(
+        `SELECT id FROM wall_notes
+         WHERE (star_slug = ? OR ip_hash = ?)
+           AND LOWER(content) = LOWER(?)
+           AND created_at >= ?
+           AND status <> 'rejected'
+         LIMIT 1`,
+        slug, ipHash, content, nowMs - 60 * 1000
+      );
+      if (dupRow) {
+        sendJson(res, 429, { error: '刚刚已经发过同样的应援啦，请 60 秒后再试' });
+        return true;
+      }
       const info = await insertSubmission(db, slug, memberId, 'note', `
         INSERT INTO wall_notes (star_slug, nick, huya_uid, content, pinned, likes, status, ip_hash, member_id, member_verified, created_at)
         VALUES (?, ?, ?, ?, 0, 0, 'approved', ?, ?, ?, ?) RETURNING id
-      `, slug, nick, huyaUid, content, ipHash, memberId, memberVerified, Date.now());
+      `, slug, nick, huyaUid, content, ipHash, memberId, memberVerified, nowMs);
       invalidateHomeCache();
       sendJson(res, 201, { ok: true, id: Number(info.lastInsertRowid), status: 'approved', member_verified: memberVerified, message: '留言已发布，已立刻挂上应援墙！' });
       return true;

@@ -102,7 +102,7 @@
     const keys = JSON.parse(localStorage.getItem(favKey));
     if (Array.isArray(keys)) saved = new Set(keys);
   } catch {}
-  let data = { star: {}, clips: [], notes: [], wallpapers: [], stickers: [], fanart: [], memes: [] };
+  let data = { star: { slug: 'qiaoqiao', name: '乔乔乔大王' }, clips: [], notes: [], wallpapers: [], stickers: [], fanart: [], memes: [] };
   let ready = false,
     route = 'home',
     photoIndex = 0;

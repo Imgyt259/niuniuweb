@@ -52,12 +52,12 @@ window.BangbangPet = (() => {
 
   // ---- 存档：只在这台设备上 ----
   const KEY = dayCycle.petKey;
-  const store = {mode: 'auto', mini: false, unlocked: false, seen: [], full: false, said: {}};
+  const store = {mode: 'auto', mini: true, unlocked: false, seen: [], full: false, said: {}};
   try {
     const old = dayCycle.petState;
     store.unlocked = old.unlocked === true;
     if (Object.hasOwn(names, old.mode) && (old.mode !== 'E' || store.unlocked)) store.mode = old.mode;
-    store.mini = old.mini === true;
+    // 每次打开封面先显示缩略头像，保留桌宠选择和解锁记录。
     store.full = old.full === true;
     if (Array.isArray(old.seen)) store.seen = [...new Set(old.seen)].filter(x => /^[A-D][0-5]$/.test(x));
     if (old.said && typeof old.said === 'object') store.said = old.said;
@@ -164,10 +164,62 @@ window.BangbangPet = (() => {
     timer = setTimeout(() => pose || say ? show() : show(4, {who: store.mode === 'auto' && !guest ? 'C' : selected()}), pose || say ? hold : 60000);
   }
   function fitBubble() {
+    bubble.style.bottom = bubble.style.width = '';
+    bubble.classList.remove('is-snug');
     if (!bubble.textContent || store.mini) return;
     const half = bubble.offsetWidth / 2 + 6;
     bubble.style.left = Math.max(half - pet.offsetLeft, Math.min(pet.offsetWidth / 2, innerWidth - half - pet.offsetLeft)) + 'px';
+    dodge();
   }
+
+  // 手机首屏：气泡往上找一块空地，不压缩略图、按钮和底栏；放不下一行就折成两三行
+  const first = $('#home'), tabs = $('nav');
+  const KEEP = '.timeline button,.credits a,.credits button';
+  const EASE = '.intro h1,.greeting,.bio,.eyebrow,#fullPhoto,.site-links';
+  const overlap = (a, b, gap = 0) => a.left < b.right + gap && a.right > b.left - gap && a.top < b.bottom + gap && a.bottom > b.top - gap;
+  const boxes = query => [...first.querySelectorAll(query)].map(el => el.getBoundingClientRect())
+    .filter(r => r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth);
+  const guarded = () => docked.matches && !first.hidden && !store.mini && !drag && bubble.textContent;
+  function dodge() {
+    if (!guarded()) return;
+    const keep = [...boxes(KEEP), tabs.getBoundingClientRect()], all = [...keep, ...boxes(EASE)];
+    const top = pet.getBoundingClientRect().top, middle = pet.offsetLeft + pet.offsetWidth / 2;
+    // 人脸都在照片上半截，气泡只能落在它下面（靠右，碰不到下巴）
+    const roof = Math.max(64, innerWidth * .64 - scrollY);
+    if (!keep.some(r => overlap(bubble.getBoundingClientRect(), r, 2))) return;
+    let best;
+    bubble.classList.add('is-snug');
+    const natural = bubble.offsetWidth;
+    for (const width of [natural, 150, 128, 112, 96, 90, 80]) {
+      if (width > natural) continue;
+      bubble.style.width = width === natural ? '' : width + 'px';
+      const height = bubble.offsetHeight, center = Math.max(width / 2 + 5, Math.min(middle, innerWidth - width / 2 - 5));
+      for (let up = 4; top - up - height > roof; up += 4) {
+        const box = {left: center - width / 2, right: center + width / 2, top: top - up - height, bottom: top - up};
+        if (keep.some(r => overlap(box, r, 3))) continue;
+        // 宁可高一点，也别盖住名字和简介；越靠近桌宠、行数越少越好
+        const cost = up + height + (all.some(r => overlap(box, r, 2)) ? 1000 : 0);
+        if (!best || cost < best.cost) best = {cost, up, center, width: bubble.style.width};
+      }
+    }
+    if (!best) { bubble.classList.remove('is-snug'); bubble.style.width = ''; return; }
+    bubble.style.width = best.width;
+    bubble.style.left = best.center - pet.offsetLeft + 'px';
+    bubble.style.bottom = `calc(100% + ${best.up}px)`;
+  }
+  // 页面滚动或缩略图横滑时，它们会跑到气泡底下，碰上了再让一次
+  let dodging = 0;
+  const recheck = () => {
+    if (!bubble.textContent || !docked.matches) return;
+    dodging ||= requestAnimationFrame(() => {
+      dodging = 0;
+      if (!guarded()) return;
+      const box = bubble.getBoundingClientRect();
+      if (boxes(KEEP).some(r => overlap(box, r))) fitBubble();
+    });
+  };
+  addEventListener('scroll', recheck, {passive: true});
+  first.querySelector('.timeline').addEventListener('scroll', recheck, {passive: true});
 
   // ================= 自动台词：有冷却，排着说 =================
   let spoke = -Infinity, isLive = false;
@@ -268,7 +320,16 @@ window.BangbangPet = (() => {
     if (b) { panel.close(); show(Number(b.dataset.act)); }
   };
   menu.onclick = () => {
-    if (store.mini) { store.mini = false; save(); show(1); clamp(); return; }
+    if (store.mini) {
+      store.mini = false;
+      save();
+      show(1);
+      clamp();
+      if (!reduced.matches) pet.animate([
+        {opacity:0, transform:'translateY(26px)'}, {opacity:1, transform:'none'}
+      ], {duration:800, easing:'cubic-bezier(.22,1,.36,1)'});
+      return;
+    }
     resetTaps();
     show();
     warmChoices();

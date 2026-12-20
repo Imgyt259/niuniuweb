@@ -1,0 +1,12 @@
+# The repository ignores runtime data/ directories. Ship only the public collections.
+!/data/
+/data/*
+!/data/profile.json
+!/data/career.json
+!/data/highlights.json
+!/data/quotes.json
+!/data/memes.json
+!/data/quiz.json
+
+# Local PR screenshots
+/preview/

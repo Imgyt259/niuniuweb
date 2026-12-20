@@ -26,7 +26,6 @@ window.BangbangHome = (() => {
     const scene = document.documentElement.dataset.scene;
     const {pinned, rest} = sortNotices(Array.isArray(data.star.notices) ? data.star.notices : []);
     return `
-      <p class="m-today rise" aria-live="polite"><span class="m-today-t">邦邦今天</span><span class="m-today-s"></span></p>
       <section class="m-photos">
         ${heading('今日写真', `<p>${scenes[scene].name}的邦邦，先看这几张</p><a class="m-link" href="#/gallery">翻开整本写真集${arrow}</a>`)}
         <div class="m-row">${picks[scene].map(polaroid).join('')}</div>
@@ -56,15 +55,14 @@ window.BangbangHome = (() => {
   let live;
   function today(next = live) {
     live = next;
-    const el = document.querySelector('.m-today-s');
+    const el = document.querySelector('.live-text');
     if (!el) return;
     const on = live?.live_status === 'ON', sec = Number(live?.live_seconds) || 0;
     const chats = (Number(live?.chats) || 0).toLocaleString('zh-CN');
-    const line = live === undefined ? '正在看看开播了没…'
+    const label = on ? '直播中' : '休息中';
+    const html = live === undefined ? '正在看看开播了没…'
       : live === null ? '暂时看不到直播状态，晚点再来看看'
-      : on ? (sec ? `今天已经陪 i邦 <b>${spell(sec)}</b>` : '刚刚开播啦') + `<i> · </i>弹幕 <b>${chats} 条</b>`
-      : '休息中 · 睡醒就播';
-    const html = line + (live && !on && sec ? `<small>今天已经陪过 i邦 ${spell(sec)}</small>` : '');
+      : `<span>${label}</span><span>今日陪伴 <b>${sec ? spell(sec) : on ? '刚刚开播' : '0 分钟'}</b></span><span>弹幕 <b>${chats} 条</b></span>`;
     el.parentNode.classList.toggle('is-live', on);
     if (el.shown !== html) el.innerHTML = el.shown = html;
   }
@@ -72,7 +70,6 @@ window.BangbangHome = (() => {
   // 照片随滚动轻轻错位
   const nativeDrift = CSS.supports('(animation-timeline:view()) and (animation-range:0px 100svh)');
   let queued = 0;
-  const sceneLayer = document.querySelector('#home .scene');
   function drift() {
     queued = 0;
     if (reduced.matches || document.body.classList.contains('inside')) return;
@@ -83,7 +80,6 @@ window.BangbangHome = (() => {
       const box = img.parentNode.getBoundingClientRect();
       if (box.bottom >= -60 && box.top <= h + 60) photos.push([img, (box.top + box.height / 2) / h - .5]);
     }
-    sceneLayer.style.setProperty('--scrolled', Math.min(1, scrollY / h).toFixed(3));
     for (const [img, value] of photos) img.style.setProperty('--drift', value.toFixed(3));
   }
   function queueDrift() {
@@ -109,8 +105,6 @@ window.BangbangHome = (() => {
     view.rest = rest;
 
     enter(view);
-    // 便签在首屏底边露个头，提示下面还有内容，所以不等滚动就入场
-    requestAnimationFrame(() => view.querySelector('.m-today')?.classList.add('is-in'));
     const shots = [...view.querySelectorAll('[data-photo]')];
     const list = shots.map(b => ({title: photos[b.dataset.photo].text, image_url: full(b.dataset.photo)}));
     shots.forEach((b, i) => b.onclick = () => openLightbox(list[i], list));

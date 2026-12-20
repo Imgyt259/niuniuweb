@@ -28,7 +28,7 @@ window.HuashengmiPlay = (() => {
     { id: 'eat', icon: '🍿', name: '干饭小能手', hint: '喂桌宠吃东西看专属吃播特效' },
     { id: 'wipe', icon: '🧻', name: '递纸巾天使', hint: '帮花生米擦一次口水' },
     { id: 'pat', icon: '🖐️', name: '摸头杀大师', hint: '在桌宠头顶来回滑动' },
-    { id: 'oracle', icon: '🎲', name: '干饭灵签师', hint: '摇一支今日干饭与幸运盲盒签' },
+    { id: 'oracle', icon: '✨', name: '桌宠抽卡师', hint: '让桌宠帮你祈愿抽出一张 3D 镭射小卡' },
     { id: 'cheer', icon: '✨', name: '首席打Call王', hint: '点亮应援棒为花生米打 Call' },
     { id: 'drag', icon: '🐾', name: '拎起来逛街', hint: '按住拖着桌宠到处走' }
   ];
@@ -592,14 +592,18 @@ window.HuashengmiPlay = (() => {
     emitWave(1050);
   }
 
-  // ---------- 新增趣味功能 1：今日干饭 / 运势盲盒签 ----------
+  // ---------- 新增趣味功能 1：桌宠祈愿抽小卡（联动原神风全屏流星抽卡特效） ----------
   function rollOracle() {
     if (store.mini) setMini(false);
     if (isEating) return;
     if (isSleeping) clearDeskSleepVisual();
     setPose('oracle', 1300);
-    spawnFx(['🎲', '✨', '🌟', '🍀']);
+    spawnFx(['✨', '🌟', '🎴', '💛']);
     earnBadge('oracle');
+    if (typeof window.HuashengmiStudio?.drawWish === 'function' && window.HuashengmiStudio.drawWish(1)) {
+      say('✨ 3500 祈愿启动！流星划过，帮你召唤一张练舞室小卡～', 4600);
+      return;
+    }
     addXp(5);
     const slip = pick(ORACLES);
     say(slip, 6200);
@@ -993,10 +997,15 @@ window.HuashengmiPlay = (() => {
   ];
 
   let approvedExtraTracks = [];
+  let approvedBiliTracks = [];
   let localUploadedTracks = [];
-  let activeBgmTab = 'vocal'; // 'vocal' | 'noise'
+  let activeBgmTab = 'bili'; // 'bili' | 'vocal' | 'noise'
   let bgmTrackIdx = 0;
   let bgmPlaying = false;
+  let welcomeAudio = null;
+  let welcomePlaying = false;
+  let welcomePlayedOnce = false;
+  let welcomeGestureArmed = false;
   let synthCtx = null;
   let activeNoiseId = null;
   let noiseNodes = null;
@@ -1004,6 +1013,27 @@ window.HuashengmiPlay = (() => {
   function getVocalTracks() {
     const base = Array.isArray(siteConfig.bgm?.tracks) ? siteConfig.bgm.tracks : [];
     return base.concat(approvedExtraTracks, localUploadedTracks);
+  }
+
+  function safeExternalUrl(raw) {
+    try {
+      const u = new URL(String(raw || '').trim());
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+      return u.href;
+    } catch { return ''; }
+  }
+
+  function getBiliTracks() {
+    const base = Array.isArray(siteConfig.bgm?.biliTracks) ? siteConfig.bgm.biliTracks : [];
+    const seen = new Set();
+    const out = [];
+    base.concat(approvedBiliTracks).forEach(item => {
+      const url = safeExternalUrl(item?.url);
+      if (!url || seen.has(url)) return;
+      seen.add(url);
+      out.push(Object.assign({}, item, { url }));
+    });
+    return out;
   }
 
   function ensureAudioCtx() {
@@ -1147,7 +1177,11 @@ window.HuashengmiPlay = (() => {
 
   function syncBgmUI() {
     const vocalTracks = getVocalTracks();
-    const activeCur = vocalTracks[bgmTrackIdx] || { title: '200%', subtitle: '' };
+    const biliTracks = getBiliTracks();
+    const activeCur = vocalTracks[bgmTrackIdx] || {
+      title: welcomePlaying ? (siteConfig.bgm?.welcomeTitle || '\\花生米/ 入站欢迎原声') : '星光留声机 · 亲唱直达',
+      subtitle: '点下方亲唱新标签去 B 站听，或导入本机音频 / 听白噪音'
+    };
 
     const pill = document.getElementById('vinylPill');
     const bigVinyl = document.getElementById('bgmVinylBig');
@@ -1161,11 +1195,12 @@ window.HuashengmiPlay = (() => {
     const nVolRange = document.getElementById('bgmNoiseVolRange');
     const nVolVal = document.getElementById('bgmNoiseVolVal');
 
-    const anySound = bgmPlaying || Boolean(activeNoiseId);
+    const anySound = bgmPlaying || welcomePlaying || Boolean(activeNoiseId);
     pill?.classList.toggle('is-playing', anySound);
     bigVinyl?.classList.toggle('is-playing', anySound);
     if (txt) {
       if (bgmPlaying) txt.textContent = activeCur.title;
+      else if (welcomePlaying) txt.textContent = '📣 欢迎来练舞室';
       else if (activeNoiseId) {
         const np = NOISE_PRESETS.find(x => x.id === activeNoiseId);
         txt.textContent = np ? `${np.icon} ${np.name}` : '治愈白噪音';
@@ -1174,7 +1209,19 @@ window.HuashengmiPlay = (() => {
     if (title) title.textContent = activeCur.title;
     if (sub) {
       const noiseSuffix = activeNoiseId ? (' · 叠加白噪音中 🌿') : '';
-      sub.textContent = (activeCur.subtitle || '柔声伴奏 · 播完自动连播下一首') + noiseSuffix;
+      sub.textContent = (activeCur.subtitle || '点击播放本机歌单或切换治愈白噪音') + noiseSuffix;
+    }
+    const hasLocalTracks = vocalTracks.length > 0;
+    const localControls = document.getElementById('bgmLocalControls');
+    const volRow = document.getElementById('bgmVolRow');
+    const welcomeBtn = document.getElementById('bgmWelcomeBtn');
+    if (localControls) localControls.hidden = !hasLocalTracks;
+    if (volRow) volRow.hidden = !hasLocalTracks;
+    if (welcomeBtn) {
+      welcomeBtn.classList.toggle('is-main', !hasLocalTracks);
+      welcomeBtn.textContent = welcomePlaying
+        ? '🔊 正在播放…'
+        : (hasLocalTracks ? '📣 欢迎词' : '📣 播放欢迎原声');
     }
     if (playBtn) playBtn.textContent = bgmPlaying ? '⏸ 暂停' : '▶ 播放';
     if (loopBtn) {
@@ -1192,10 +1239,39 @@ window.HuashengmiPlay = (() => {
       b.classList.toggle('is-on', active);
       b.setAttribute('aria-pressed', String(active));
     });
+    const pB = document.getElementById('bgmPaneBili');
     const pV = document.getElementById('bgmPaneVocal');
     const pN = document.getElementById('bgmPaneNoise');
+    if (pB) pB.hidden = activeBgmTab !== 'bili';
     if (pV) pV.hidden = activeBgmTab !== 'vocal';
     if (pN) pN.hidden = activeBgmTab !== 'noise';
+
+    // 渲染亲唱 B 站直达歌单（新标签打开，当前页不跳转）
+    const biliEl = document.getElementById('bgmBiliList');
+    if (biliEl) {
+      biliEl.textContent = '';
+      biliTracks.forEach((tr, i) => {
+        const a = document.createElement('a');
+        a.className = 'bgm-track-item bgm-bili-item';
+        a.href = tr.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        const left = document.createElement('span');
+        const s1 = document.createElement('span');
+        s1.textContent = `${i + 1}. ${tr.title}`;
+        left.append(s1);
+        if (tr.artist) {
+          const sm = document.createElement('small');
+          sm.textContent = tr.artist;
+          left.append(sm);
+        }
+        const badge = document.createElement('span');
+        badge.className = 'bgm-bili-badge';
+        badge.textContent = '去 B 站听 ↗';
+        a.append(left, badge);
+        biliEl.append(a);
+      });
+    }
 
     // 渲染亲唱与管理员过审曲目列表
     const listEl = document.getElementById('bgmTrackList');
@@ -1302,6 +1378,93 @@ window.HuashengmiPlay = (() => {
     syncBgmUI();
   }
 
+  let welcomePlaySeq = 0;
+
+  function stopWelcomeVoice() {
+    welcomePlaySeq++;
+    if (welcomeAudio) {
+      try { welcomeAudio.pause(); } catch {}
+      welcomeAudio = null;
+    }
+    if (welcomePlaying) {
+      welcomePlaying = false;
+      syncBgmUI();
+    }
+  }
+
+  function getWelcomeRepeat() {
+    const n = Number(siteConfig.bgm?.welcomeRepeat);
+    return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
+  }
+
+  function armWelcomeGesture() {
+    if (welcomeGestureArmed || welcomePlayedOnce) return;
+    welcomeGestureArmed = true;
+    const onFirstGesture = (e) => {
+      if (e?.target?.closest?.('#bgmWelcomeBtn')) return;
+      welcomeGestureArmed = false;
+      ['click', 'keydown', 'touchend'].forEach(ev => window.removeEventListener(ev, onFirstGesture, true));
+      if (!welcomePlayedOnce && !bgmPlaying && !activeNoiseId) {
+        playWelcomeVoice(true, getWelcomeRepeat());
+      }
+    };
+    ['click', 'keydown', 'touchend'].forEach(ev => window.addEventListener(ev, onFirstGesture, { capture: true, passive: true }));
+  }
+
+  async function playWelcomeVoice(isAutoAttempt = false, repeatTimes = 1) {
+    const src = siteConfig.bgm?.welcomeAudio || '/stars/huashengmi/assets/voice/huashengmi-call.mp3';
+    if (!src) return;
+    if (isAutoAttempt && (welcomePlayedOnce || bgmPlaying || activeNoiseId)) return;
+    stopWelcomeVoice();
+    const seq = ++welcomePlaySeq;
+    let remaining = Math.max(1, Math.floor(Number(repeatTimes) || 1));
+    try {
+      const player = (media && typeof media.player === 'function') ? media.player(src) : new Audio(src);
+      welcomeAudio = player;
+      player.volume = typeof siteConfig.bgm?.welcomeVolume === 'number' ? siteConfig.bgm.welcomeVolume : 0.15;
+      player.onended = () => {
+        if (seq !== welcomePlaySeq || welcomeAudio !== player) return;
+        remaining -= 1;
+        if (remaining > 0 && !bgmPlaying && !activeNoiseId) {
+          try {
+            player.currentTime = 0;
+            const p = player.play();
+            if (p && typeof p.catch === 'function') {
+              p.catch(() => {
+                if (seq !== welcomePlaySeq) return;
+                if (welcomeAudio === player) welcomeAudio = null;
+                welcomePlaying = false;
+                syncBgmUI();
+              });
+            }
+            return;
+          } catch {}
+        }
+        welcomeAudio = null;
+        welcomePlaying = false;
+        syncBgmUI();
+      };
+      await player.play();
+      if (seq !== welcomePlaySeq) {
+        try { player.pause(); } catch {}
+        return;
+      }
+      welcomePlayedOnce = true;
+      welcomePlaying = true;
+      syncBgmUI();
+    } catch (err) {
+      if (seq !== welcomePlaySeq) return;
+      welcomeAudio = null;
+      welcomePlaying = false;
+      if (isAutoAttempt && err?.name === 'NotAllowedError') {
+        armWelcomeGesture();
+      } else if (!isAutoAttempt) {
+        notifyToast('欢迎原声暂时无法播放：' + (err?.name || '未知错误'));
+      }
+      syncBgmUI();
+    }
+  }
+
   let gestureArmed = false;
   function armFirstGestureUnlock() {
     if (gestureArmed) return;
@@ -1328,7 +1491,12 @@ window.HuashengmiPlay = (() => {
       });
     });
 
+    document.getElementById('bgmWelcomeBtn')?.addEventListener('click', () => {
+      playWelcomeVoice(false);
+    });
     document.getElementById('bgmPlayBtn')?.addEventListener('click', () => {
+      welcomePlayedOnce = true;
+      stopWelcomeVoice();
       if (bgmPlaying) stopBgm(true);
       else playBgmTrack(bgmTrackIdx, false, true);
     });
@@ -1439,7 +1607,59 @@ window.HuashengmiPlay = (() => {
       }
     });
 
+    // B站亲唱链接投稿（方式B：提交至 /api/cosmos/submit/clip，管理员在 /admin 点「设精选」审核通过后展示）
+    document.getElementById('bgmBiliSubmitToggle')?.addEventListener('click', () => {
+      const form = document.getElementById('bgmBiliSubmitForm');
+      if (form) form.hidden = !form.hidden;
+    });
+    document.getElementById('bgmBiliSubmitForm')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const form = e.currentTarget;
+      const fd = new FormData(form);
+      const songTitle = String(fd.get('title') || '').trim();
+      const rawUrl = String(fd.get('url') || '').trim();
+      const nick = String(fd.get('author_nick') || '').trim();
+      const cleanUrl = safeExternalUrl(rawUrl);
+      if (!songTitle) { notifyToast('请填写亲唱歌名～'); return; }
+      let isBili = false;
+      try {
+        const host = new URL(cleanUrl).hostname.toLowerCase();
+        isBili = host === 'b23.tv' || host === 'bilibili.com' || host.endsWith('.bilibili.com');
+      } catch {}
+      if (!cleanUrl || !isBili) {
+        notifyToast('请填写有效的 B 站视频链接（bilibili.com 或 b23.tv）');
+        return;
+      }
+      const btn = document.getElementById('bgmBiliSubmitBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/cosmos/submit/clip', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            star_slug: 'huashengmi',
+            title: '[亲唱] ' + songTitle,
+            url: cleanUrl,
+            tags: 'bgm-link',
+            author_nick: nick || '热心米崽'
+          })
+        });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || '提交失败，请稍后重试');
+        form.reset();
+        form.hidden = true;
+        notifyToast('🎤 已提交！经管理员审核通过后即可加入亲唱直达歌单～');
+      } catch (err) {
+        notifyToast(err.message || '提交失败，请稍后重试');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
     syncBgmUI();
+    if (siteConfig.bgm?.welcomeAutoPlay !== false) {
+      playWelcomeVoice(true, getWelcomeRepeat());
+    }
     if (siteConfig.bgm?.autoPlay && !store.bgmMutedByUser && getVocalTracks().length) {
       playBgmTrack(0, true);
     }
@@ -1664,6 +1884,18 @@ window.HuashengmiPlay = (() => {
       const idx = getVocalTracks().findIndex(tr => tr.id === currentId);
       if (idx < 0 && playingTrackId === currentId && bgmAudio) stopBgm();
       bgmTrackIdx = Math.max(0, idx);
+      syncBgmUI();
+    },
+    syncApprovedBiliTracks(list) {
+      if (!Array.isArray(list)) return;
+      approvedBiliTracks = list
+        .filter(c => c && safeExternalUrl(c.url))
+        .map(c => ({
+          id: 'bili-ap-' + c.id,
+          title: String(c.title || '水友补充亲唱').replace(/^\[亲唱(?:投稿)?\]\s*/, '').trim(),
+          artist: `✓ 管理员精选 · @${c.author_nick || '水友分享'}${Number(c.member_verified) === 1 ? ' ✓ 认证' : ''}`,
+          url: safeExternalUrl(c.url)
+        }));
       syncBgmUI();
     },
     onSceneChange(hasDisco) {

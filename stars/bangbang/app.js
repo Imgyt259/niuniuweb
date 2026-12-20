@@ -64,7 +64,6 @@
   function render() {
     syncNav();
     home.hidden = state.route !== 'home';
-    if (!home.hidden) dayCycle.loadPhoto(document.documentElement.dataset.theme);
     document.body.classList.toggle('inside', home.hidden);
     if (state.data) {
       const html = pages[state.route](state.data, ui);
@@ -97,48 +96,58 @@
   const root = document.documentElement;
   const choices = document.querySelectorAll('[data-choice]');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const portraits = [...home.querySelectorAll('.portrait')];
-  let photoFrame, photoRequest = 0;
-  function revealPhoto(key) {
-    const request = ++photoRequest;
-    const next = portraits.find(img => img.classList.contains(key));
-    const reveal = () => {
-      if (request !== photoRequest) return;
-      for (const img of portraits) img.setAttribute('aria-hidden', img !== next);
-    };
-    // 首次直接显示。弱网换景保留上一帧，过期的解码结果不能覆盖最后一次选择。
-    if (home.hidden || next.getAttribute('aria-hidden') === 'false' || !portraits.some(img => img.getAttribute('aria-hidden') === 'false')) {
-      reveal();
-    } else {
-      next.decode().then(reveal, () => {
-        if (request !== photoRequest) return;
-        if (next.naturalWidth) reveal();
-        else if (!next.complete) next.addEventListener('load', reveal, {once:true});
-        else toast('写真加载失败，请稍后再试');
-      });
-    }
-  }
+  let photoFrame;
   function setTheme(key) {
-    if (state.route === 'home' && parseRoute() === 'home') dayCycle.loadPhoto(key, true);
     dayCycle.apply(key);
-    document.querySelector('.greeting').textContent = greetings[key];
-    revealPhoto(key);
+    home.querySelector('.greeting').textContent = greetings[key];
+    const inscription = home.querySelector('.colophon');
+    inscription.querySelector('span').textContent = greetings[key].replace('，', '　');
+    inscription.querySelector('b').textContent = home.querySelector('[data-choice="' + key + '"] span').textContent;
     // 合并同一帧内的多次切换。
     cancelAnimationFrame(photoFrame);
     photoFrame = requestAnimationFrame(() => {
       if (state.data && state.route === 'home') render();
     });
-    // 手机上缩略图是横滑的，把当前景滑到中间
-    const reel = document.querySelector('.reel'), frame = reel.querySelector('[data-choice=' + key + ']');
-    requestAnimationFrame(() => {
-      if (home.hidden || root.dataset.theme !== key || reel.scrollWidth <= reel.clientWidth) return;
-      reel.scrollTo({left: frame.offsetLeft - (reel.clientWidth - frame.offsetWidth) / 2, behavior: reduced.matches ? 'auto' : 'smooth'});
-    });
+    const index = scenes.findIndex(b => b.dataset.choice === key);
+    for (const step of home.querySelectorAll('[data-step-scene]')) {
+      const next = scenes[(index + Number(step.dataset.stepScene) + scenes.length) % scenes.length];
+      step.dataset.target = next.dataset.choice;
+      step.title = next.querySelector('span').textContent;
+    }
   }
+  const scenes = [...home.querySelectorAll('[data-choice]')];
+  function stepScene(direction) {
+    const step = home.querySelector('[data-step-scene="' + direction + '"]');
+    coverPeriod=null;
+    dayCycle.select(step.dataset.target);
+    syncDay();
+  }
+  home.querySelectorAll('[data-step-scene]').forEach(button => {
+    button.addEventListener('click', () => stepScene(button.dataset.stepScene));
+  });
+  let start;
+  home.addEventListener('pointerdown', e => {
+    start = e.isPrimary && e.pointerType === 'touch' && !e.target.closest('a,button') ? e : null;
+  });
+  home.addEventListener('pointercancel', () => { start = null; });
+  home.addEventListener('pointerup', e => {
+    if (!start || start.pointerId !== e.pointerId) return;
+    const dx = e.clientX - start.clientX, dy = e.clientY - start.clientY;
+    start = null;
+    if (Math.abs(dx) > Math.max(52, Math.abs(dy) * 1.6)) stepScene(dx < 0 ? 1 : -1);
+  });
   const clock = document.querySelector('.chapter time');
+  // 海边封面从清晨起笔。只覆盖本次进入，下一时段或手动换景恢复正常联动。
+  let coverPeriod;
+  document.addEventListener('cover-selected',()=>{
+    coverPeriod=dayCycle.resolve(new Date());
+    syncDay();
+  });
   function syncDay() {
     const now = new Date();
-    const key = dayCycle.resolve(now);
+    const period = dayCycle.resolve(now);
+    if(period!==coverPeriod)coverPeriod=null;
+    const key = coverPeriod ? 'summer' : period;
     if (root.dataset.theme !== key || !clock.textContent) setTheme(key);
     const auto = dayCycle.mode === 'auto';
     const stamp = now.toTimeString().slice(0, 5);
@@ -148,11 +157,12 @@
     clock.dateTime = stamp;
     clock.textContent = stamp;
     choices.forEach(button => {
-      button.setAttribute('aria-pressed', button.dataset.choice === dayCycle.mode);
+      button.setAttribute('aria-pressed', button.dataset.choice === (coverPeriod&&!auto ? key : dayCycle.mode));
       button.classList.toggle('current', auto && button.dataset.choice === key);
     });
   }
   choices.forEach(button => button.addEventListener('click', () => {
+    coverPeriod=null;
     const turnOff = button.dataset.choice === 'auto' && dayCycle.mode === 'auto';
     dayCycle.select(turnOff ? root.dataset.theme : button.dataset.choice);
     syncDay();
@@ -203,33 +213,11 @@
     window.scrollTo(0, 0);
     if (state.route === 'home') load();
   });
-  document.querySelector('.scroll-hint').onclick = () =>
-    (document.querySelector('.m-today') || view)?.scrollIntoView({block: 'start', behavior: reduced.matches ? 'auto' : 'smooth'});
-  // 另外三景等访客动了鼠标或手指再取，不和首屏抢网速；一直没动就过会儿再取
-  const triggers = ['pointermove', 'pointerdown', 'keydown'];
-  function rest() {
-    if (home.hidden) return;
-    triggers.forEach(type => removeEventListener(type, rest));
-    clearTimeout(warmup);
-    const pending = Object.keys(greetings).filter(key => key !== root.dataset.theme);
-    const next = () => {
-      if (!pending.length || home.hidden || navigator.connection?.saveData) return;
-      const key = pending.shift();
-      dayCycle.loadPhoto(key);
-      const photo = document.querySelector('.portrait.' + key);
-      photo.decode().catch(() => {}).then(() => {
-        if (window.requestIdleCallback) requestIdleCallback(next, {timeout: 800});
-        else setTimeout(next, 100);
-      });
-    };
-    if (document.readyState === 'complete') next();
-    else addEventListener('load', next, {once:true});
-  }
-  triggers.forEach(type => addEventListener(type, rest, {passive: true}));
-  const warmup = setTimeout(rest, 8000);
+  document.querySelector('.live-strip').onclick = () =>
+    view.scrollIntoView({block: 'start', behavior: reduced.matches ? 'auto' : 'smooth'});
   BangbangWorks.watch(render);
   state.route = parseRoute();
-  dayCycle.firstLoad = load();
+  load();
   // 首页每分钟刷新；别的页面三分钟看一次开播了没，不重画
   let ticks = 0;
   setInterval(() => {
