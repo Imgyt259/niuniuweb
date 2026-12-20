@@ -72,7 +72,7 @@ function playBetelFlash(epoch){
  return new Promise(resolve=>{
   let timeout;const finish=()=>{clearTimeout(timeout);finishBetel=null;if(dialog.open)dialog.close();dialog.dataset.active='false';resolve(epoch===authEpoch)};
   finishBetel=finish;dialog.dataset.active='true';dialog.dataset.reduced=reduced?'true':'false';
-  try{dialog.showModal();$('betelSkip').focus({preventScroll:true});timeout=setTimeout(finish,reduced?850:2750)}catch{finish()}
+  try{dialog.showModal();$('betelSkip').focus({preventScroll:true});timeout=setTimeout(finish,reduced?850:3500)}catch{finish()}
  })
 }
 $('betelSkip').onclick=cancelBetel;

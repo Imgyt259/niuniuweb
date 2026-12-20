@@ -759,51 +759,81 @@ body.exam-page { display:flex; flex-direction:column; min-height:100vh; min-heig
 .beta-dialog{max-width:min(440px,calc(100% - 28px));text-align:left;padding:30px;border:1px solid #ad956c;background:linear-gradient(145deg,#273e36,#192b2a 70%);color:#f5efdf;box-shadow:0 24px 90px #0009,0 0 35px #d8b36f22}
 .beta-dialog h2{color:#f4e4bd;font-size:25px;margin:12px 0 8px}.beta-dialog p{color:#cbd7cc}.beta-emblem{font-size:44px;text-align:center;line-height:1.2;margin:0 0 12px}.beta-emblem span{font:20px serif;color:#c8a66d;vertical-align:middle}.beta-dialog label{display:block;font-weight:600;margin:20px 0 8px;color:#f2e6d3}.beta-input{display:flex;border:1px solid #859888;background:#122420;border-radius:10px;overflow:hidden}.beta-input:focus-within{border-color:#efcf89;box-shadow:0 0 0 3px #efcf8920}.beta-input input{min-width:0;width:100%;color:#fff;background:none;border:0;padding:13px;outline:none;font:inherit}.beta-input button{background:transparent;color:#e7d1a1;border:0;white-space:nowrap;padding:0 12px;cursor:pointer}.beta-dialog .beta-error{min-height:1.4em;color:#ffc1a8;font-size:13px;margin:8px 0}.beta-dialog .submit-dialog-actions{display:flex;gap:10px}.beta-dialog .submit-dialog-actions button{flex:1}
 
-/* Failed-attempt cutscene: the original egg mascot, a perspective volley,
-   and one warm lens bloom (no repeated white flashes). */
-.betel-dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;overflow:hidden;background:#222d27;color:#fff1cc;isolation:isolate;box-sizing:border-box}
-.betel-dialog::backdrop{background:#1f2a24}
+/* Fan-drawn, camera-facing egg portrait. Pinch, present, retract, flick,
+   then an exaggerated perspective strike. Not live-action footage. */
+.betel-dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;overflow:hidden;background:#262f2a;color:#fff0ca;isolation:isolate;box-sizing:border-box}
+.betel-dialog::backdrop{background:#242b29}
 .betel-dialog:not([open]){display:none}
-.betel-stage{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#9b7944 0%,#554e36 28%,#273a33 67%,#142623 100%);perspective:700px}
-.betel-speedlines{position:absolute;inset:-55%;background:repeating-conic-gradient(from 12deg at 50% 50%,transparent 0 10deg,#ecd4a32c 10.8deg 11.2deg,transparent 12deg 22deg);mask-image:radial-gradient(circle,transparent 16%,#000 52%);opacity:.45}
-.betel-copy{position:absolute;z-index:4;top:clamp(35px,8vh,100px);left:12px;right:12px;text-align:center;pointer-events:none;text-shadow:0 3px 16px #121c1a}
-.betel-copy span{font-size:clamp(11px,2vw,15px);letter-spacing:.08em;color:#f3ce94}
-.betel-copy h2{font-size:clamp(39px,8vw,104px);line-height:1.03;margin:8px 0;font-weight:950;letter-spacing:.04em;color:#fff3cf;text-shadow:0 3px 0 #a46a35,0 7px 15px #201c1e}
-.betel-copy p{font-size:clamp(13px,2vw,18px);color:#f7e2b8;margin:8px 0}
-.betel-actor{position:absolute;left:50%;top:56%;width:250px;height:290px;transform:translate(-50%,-50%) scale(clamp(.75,1,1));z-index:2}
-.betel-shadow{position:absolute;left:29px;bottom:-5px;width:195px;height:26px;border-radius:50%;background:#121a18aa;filter:blur(9px)}
-.betel-leg{position:absolute;top:210px;left:76px;height:66px;width:43px;background:linear-gradient(90deg,#201e32,#514a61);border-radius:12px 12px 16px 16px;box-shadow:inset 0 -9px #171c24}
-.betel-leg.right{left:136px;transform:rotate(-7deg)}
-.betel-jacket{position:absolute;top:120px;left:66px;width:125px;height:114px;border-radius:35px 35px 22px 22px;background:linear-gradient(135deg,#52436d,#272b3f 74%);border:3px solid #b79c6e;box-shadow:inset 0 0 0 3px #1c2936,0 9px 20px #10171475}
-.betel-jacket i{position:absolute;left:55%;top:1px;bottom:5px;width:3px;background:#d6bb7c}.betel-jacket b{position:absolute;top:39px;left:17px;font-size:25px;color:#f2d08a}
-.betel-arm{position:absolute;width:48px;height:106px;top:141px;background:linear-gradient(90deg,#252a41,#62537e);border-radius:26px;transform-origin:50% 18%;border:2px solid #ac9266}
-.betel-arm.left{left:45px;transform:rotate(21deg)}.betel-arm.throwing{left:166px;top:130px;transform:rotate(-87deg);z-index:3}
-.betel-arm:after{content:"";position:absolute;bottom:-9px;left:3px;width:39px;height:38px;background:radial-gradient(circle at 35% 30%,#fff5d5,#c58a43);border-radius:50%}
-.betel-prop{position:absolute;z-index:4;bottom:-15px;left:14px;width:25px;height:39px;border-radius:47% 56% 39% 44%;background:linear-gradient(105deg,#342015,#ac7250,#714125,#28190f);box-shadow:inset 0 0 4px #23130f;transform:rotate(-30deg)}
-.betel-stage .betel-head{position:absolute;top:1px;left:65px;width:125px;height:150px;transform:rotate(-8deg);background:radial-gradient(circle at 30% 24%,#fff7d5,#f4cc79 58%,#be8545);border:3px solid #ffe4a0;box-shadow:inset -7px -10px 0 #d7893b44,0 8px 23px #0a1415aa}
-.betel-head i,.betel-head b{height:14px;width:11px;top:47%}
-.betel-head em{bottom:17%;border-bottom:5px solid #56352b;transform:rotate(-7deg)}
-.betel-hair{position:absolute;left:7%;right:5%;top:4%;height:38%;background:linear-gradient(150deg,#483341,#1b202b);clip-path:polygon(0 69%,4% 34%,19% 7%,43% 0%,70% 8%,93% 31%,100% 69%,81% 42%,73% 85%,61% 49%,43% 90%,33% 48%,19% 84%);z-index:2}
-.betel-headphones{position:absolute;inset:1% -7% 22%;border:7px solid #332b46;border-bottom:0;border-radius:52% 52% 22% 22%;transform:rotate(-3deg)}.betel-headphones:before,.betel-headphones:after{content:"";position:absolute;top:52%;width:18px;height:43px;border-radius:8px;border:2px solid #d5bf88;background:#39304c;left:-12px}.betel-headphones:after{left:auto;right:-12px}
+.betel-stage{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#969087 0%,#625e58 43%,#292e2d 100%);perspective:900px}
+.betel-room{position:absolute;inset:0;overflow:hidden;opacity:.8;background:linear-gradient(90deg,transparent 0 35%,#d7c3ae18 35% 35.3%,transparent 35.3% 65%,#151c2040 65.2%)}
+.betel-room-panel{position:absolute;inset:-3% 0 0 72%;border-left:5px solid #3e2924;background:linear-gradient(110deg,#4a4642,#343b38);box-shadow:-3px 0 14px #352d27a0}
+.betel-room-light{position:absolute;width:5px;top:0;bottom:20%;left:67%;background:#c17b52;box-shadow:0 0 14px #cf8a65;opacity:.6}
+.betel-speedlines{position:absolute;inset:-55%;background:repeating-conic-gradient(from 12deg at 50% 50%,transparent 0 10deg,#f1e1bf77 10.8deg 11.2deg,transparent 12deg 22deg);mask-image:radial-gradient(circle,transparent 13%,#000 52%);opacity:0;z-index:4;pointer-events:none}
+.betel-copy{position:absolute;z-index:4;top:clamp(18px,5vh,64px);left:12px;right:12px;text-align:center;pointer-events:none;text-shadow:0 3px 16px #1c201c}
+.betel-copy span{font-size:clamp(11px,2vw,15px);letter-spacing:.06em;color:#f4d9a9}
+.betel-copy h2{font-size:clamp(32px,6vw,76px);line-height:1.02;margin:6px 0;font-weight:950;letter-spacing:.04em;color:#fff3d7;text-shadow:0 3px 0 #805b39,0 7px 16px #141c1d}
+.betel-copy p{font-size:clamp(12px,2vw,17px);color:#fae2bb;margin:7px 0}
+.betel-actor{position:absolute;left:50%;bottom:-8%;width:min(94vw,640px,85vh);aspect-ratio:1/1.02;transform-origin:50% 65%;transform:translateX(-50%);z-index:2}
+.betel-chair{position:absolute;left:23%;top:0;width:57%;height:99%;border-radius:26% 29% 12% 13%/16% 15% 9% 9%;background:linear-gradient(120deg,#eee9e1 0%,#c1bcb5 60%,#8d8983);border:2px solid #b7b6b0;box-shadow:0 10px 40px #181c1b88,inset 13px 0 18px #f6f1e3aa,inset -9px -6px 12px #514d4c66}
+.betel-chair:before,.betel-chair:after{content:"";position:absolute;top:12%;width:16%;height:32%;background:#383e40;border-radius:30%;left:8%;transform:rotate(10deg)}.betel-chair:after{left:auto;right:8%;transform:rotate(-10deg)}
+.betel-chair i,.betel-chair b{position:absolute;top:7%;left:35%;width:10%;height:10%;background:#a8a5a0;border-radius:50%;transform:rotate(-21deg)}.betel-chair b{left:49%;top:4%;width:13%;height:13%;background:#66696a}
+.betel-torso{position:absolute;left:17%;top:50%;width:77%;height:58%;border-radius:38% 37% 8% 8%/27% 28% 8% 8%;background:linear-gradient(130deg,#3b3e43 0%,#1d2025 52%,#131719 100%);border:2px solid #14171b;box-shadow:inset 8px 5px 12px #ffffff12,0 16px 22px #13191577}
+.betel-torso:before{content:"";position:absolute;left:30%;top:0;width:37%;height:14%;border-radius:0 0 50% 50%;background:#121619;border:2px solid #46464b}
+.betel-torso i{position:absolute;left:17%;top:31%;width:27%;height:45%;border-left:2px solid #ffffff10;transform:rotate(-12deg)}.betel-torso b{position:absolute;right:18%;top:35%;font-size:clamp(16px,3.4vw,38px);font-weight:800;color:#b3aa97;opacity:.72}
+.betel-neck{position:absolute;left:43%;top:43%;width:24%;height:15%;border-radius:20% 20% 44% 44%;background:linear-gradient(100deg,#f2bfa0,#d29174);box-shadow:inset 0 11px 18px #80503960;transform:rotate(-6deg)}
+.betel-face{position:absolute;left:32%;top:8%;width:45%;height:47%;border-radius:47% 48% 42% 43%/36% 39% 52% 51%;background:radial-gradient(ellipse at 30% 25%,#ffebc8 0%,#f1bd98 45%,#d28f70 90%);box-shadow:inset -8px -7px 13px #9c564c55,inset 5px 5px 8px #fff2ce55,0 7px 17px #34302b55;transform:rotate(-5deg);border:2px solid #cf9776}
+.betel-ear{position:absolute;top:46%;left:-8%;width:13%;height:22%;background:radial-gradient(ellipse at 60% 50%,#cd8c72,#f2bb9c 70%);border-radius:50%;z-index:-1;border:1px solid #d49b82}.betel-ear.right{left:auto;right:-8%;transform:scaleX(-1)}
+.betel-hair{position:absolute;top:-8%;left:-4%;width:108%;height:47%;border-radius:46% 50% 32% 23%/41% 40% 50% 43%;background:repeating-linear-gradient(125deg,#282321 0 2px,#332b27 4px 5px,#22201f 8px 11px);clip-path:polygon(0 63%,2% 32%,14% 12%,31% 2%,58% 0%,82% 9%,95% 32%,100% 69%,94% 89%,87% 50%,67% 33%,54% 41%,31% 42%,15% 56%,9% 97%);z-index:2}
+.betel-fringe{position:absolute;top:16%;left:5%;width:89%;height:18%;background:linear-gradient(135deg,#3d302a,#181b1d);clip-path:polygon(0 0,100% 0,98% 55%,88% 18%,75% 70%,70% 20%,55% 55%,41% 27%,31% 73%,20% 42%,11% 85%);z-index:3}
+.betel-brow{position:absolute;left:14%;top:39%;width:26%;height:4%;background:#49382e;border-radius:70%;transform:rotate(-8deg)}.betel-brow.right{left:auto;right:12%;transform:rotate(8deg)}
+.betel-eye{position:absolute;left:26%;top:47%;width:6.4%;height:8%;border-radius:50%;background:#241c1b;box-shadow:inset 1px 1px #fff2dd}.betel-eye.right{left:auto;right:25%}
+.betel-glasses{position:absolute;top:41%;left:7%;width:87%;height:21%;z-index:4;transform:rotate(1deg)}
+.betel-glasses:before{content:"";position:absolute;top:35%;left:43%;width:15%;height:11%;background:#252528;border-radius:4px}
+.betel-glasses i,.betel-glasses b{position:absolute;top:0;left:0;width:44%;height:94%;border:clamp(2px,.7vw,6px) solid #25272b;border-radius:25% 23% 34% 33%;background:linear-gradient(150deg,#fff8e346 8%,transparent 29% 60%,#c4dfef28 80%);box-shadow:0 2px 0 #fff4d43a;box-sizing:border-box}
+.betel-glasses b{left:auto;right:0}
+.betel-nose{position:absolute;top:58%;left:46%;width:12%;height:11%;border-radius:60%;border-bottom:2px solid #b47659;background:linear-gradient(90deg,transparent,#e8a681,transparent)}
+.betel-mouth{position:absolute;top:77%;left:34%;width:36%;height:6%;border-bottom:3px solid #75443b;border-radius:50%;transform:rotate(-3deg)}
+.betel-reach-sleeve{position:absolute;left:11%;top:66%;width:31%;height:43%;background:linear-gradient(95deg,#1a1e23,#424448);border-radius:27% 25% 17% 21%;transform:rotate(-33deg);transform-origin:70% 90%;box-shadow:inset 4px 0 0 #494a4d;z-index:4}
+.betel-pinch{position:absolute;left:5%;top:37%;width:38%;height:45%;z-index:5;transform-origin:75% 82%;transform:rotate(-12deg) scale(1.12);filter:drop-shadow(0 8px 7px #4b302e55)}
+.betel-palm{position:absolute;left:16%;top:47%;width:58%;height:60%;border-radius:43% 47% 30% 32%;background:linear-gradient(125deg,#ffe8ce,#efbda7 59%,#d9957d);border:1px solid #cb927e;transform:rotate(-17deg)}
+.betel-palm i,.betel-palm b{position:absolute;left:20%;top:23%;width:56%;height:38%;border-radius:50%;border-top:2px solid #c78f7b77;transform:rotate(26deg)}.betel-palm b{left:37%;top:44%;width:37%;transform:rotate(-28deg)}
+.betel-finger{position:absolute;border:1px solid #d49d88;border-radius:47% 48% 31% 32%;background:linear-gradient(100deg,#fef0d8,#f7cfb5 58%,#d89c83);box-shadow:inset -2px -2px 4px #b8755f33}
+.finger-index{left:22%;top:7%;width:23%;height:65%;transform:rotate(35deg);transform-origin:50% 84%;z-index:1}
+.finger-index:before,.finger-thumb:before{content:"";position:absolute;left:18%;top:6%;width:58%;height:22%;border-radius:44%;background:#ffe9dc;box-shadow:0 -1px 0 #c69181}
+.finger-middle{left:7%;top:40%;width:24%;height:43%;transform:rotate(-38deg);z-index:2}
+.finger-ring{left:14%;top:54%;width:24%;height:34%;transform:rotate(-42deg);z-index:2}
+.finger-thumb{left:44%;top:29%;width:27%;height:61%;transform:rotate(48deg);transform-origin:50% 80%;z-index:4}
+.betel-prop,.betel-projectile{border-radius:48% 51% 44% 48%/20% 23% 74% 73%;background:repeating-linear-gradient(78deg,transparent 0 3px,#341b124d 4px,#d39f7950 5px,transparent 8px),radial-gradient(ellipse at 28% 21%,#c58b65 0%,#9b5a38 24%,#69351e 61%,#311911 100%);box-shadow:inset 3px 3px 8px #efbd8e55,inset -5px -5px 12px #24120eb0,0 4px 9px #35241c77}
+.betel-prop{position:absolute;left:51%;top:-24%;width:15%;height:54%;z-index:3;transform:rotate(15deg);clip-path:polygon(50% 0,72% 8%,88% 23%,100% 49%,83% 80%,64% 99%,36% 94%,13% 69%,1% 41%,20% 15%)}
+.betel-prop i,.betel-projectile i{position:absolute;inset:7% 23% 8%;border-radius:44%;border-left:3px solid #d6a27278;border-right:2px solid #3c1e12ac;transform:rotate(-6deg)}
 .betel-projectiles{position:absolute;inset:0;z-index:6;pointer-events:none}
-.betel-projectile{position:absolute;left:50%;top:53%;width:clamp(43px,8vw,94px);aspect-ratio:.59;opacity:0;transform-origin:center;transform:translate(-50%,-50%) scale(.1);border-radius:46% 54% 42% 49%/35% 39% 64% 60%;background:repeating-linear-gradient(82deg,#0000 0 3px,#2b130e55 5px,#e4a16535 6px,transparent 8px),radial-gradient(ellipse at 31% 19%,#d39760 0,#9c603b 27%,#5e341d 60%,#28170f 100%);box-shadow:inset 5px 4px 10px #f5c58d60,inset -12px -10px 20px #21120dba,0 8px 16px #1d110e99}
-.betel-projectile i{position:absolute;inset:10% 25% 7%;border-radius:45%;border-left:3px solid #d9a4717a;border-right:2px solid #3d1b11aa;transform:rotate(-7deg)}
-.betel-splash{position:absolute;inset:0;z-index:7;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#90603eaa 0%,#503422d0 70%,#251913ee 100%)}
-.betel-impact{position:absolute;inset:0;z-index:8;pointer-events:none;background:radial-gradient(ellipse at center,#f9c7799c,transparent 78%);opacity:0}
+.betel-projectile{position:absolute;left:calc(50% - min(18vw,105px));top:51%;width:clamp(40px,7vw,86px);aspect-ratio:.39;opacity:0;transform-origin:center;transform:translate(-50%,-50%) scale(.2);clip-path:polygon(50% 0,72% 8%,88% 23%,100% 49%,83% 80%,64% 99%,36% 94%,13% 69%,1% 41%,20% 15%)}
+.betel-splash{position:absolute;inset:0;z-index:7;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#90603e90 0%,#503422d0 70%,#251913db 100%)}
+.betel-impact{position:absolute;inset:0;z-index:8;pointer-events:none;background:radial-gradient(ellipse at center,#f9c7799c,transparent 80%);opacity:0}
 .betel-skip{position:absolute;z-index:10;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));background:#1d302de8;color:#fff2d2;border:1px solid #ceb67f;border-radius:999px;padding:12px 19px;font:inherit;font-weight:700;cursor:pointer}
 .betel-skip:focus-visible{outline:3px solid #f2ce87;outline-offset:4px}
-.betel-dialog[data-active=true] .betel-actor{animation:betel-windup 1.35s ease-in-out both}
-.betel-dialog[data-active=true] .betel-arm.throwing{animation:betel-throw .86s ease-in-out .08s 2}
-.betel-dialog[data-active=true] .betel-prop{animation:betel-release .9s both}
-.betel-dialog[data-active=true] .betel-projectile{animation:betel-fly 1.19s cubic-bezier(.38,.05,.75,.65) var(--delay) both}
-.betel-dialog[data-active=true] .betel-splash{animation:betel-veil 1s ease-out 1.52s both}
-.betel-dialog[data-active=true] .betel-impact{animation:betel-bloom .85s ease-out 1.79s both}
-@keyframes betel-windup{0%{transform:translate(-50%,-50%) scale(.82)}34%{transform:translate(-50%,-50%) rotate(-8deg) scale(.99)}70%{transform:translate(-50%,-50%) rotate(8deg) scale(1.03)}100%{transform:translate(-50%,-50%) scale(1)}}
-@keyframes betel-throw{0%,15%{transform:rotate(-140deg)}42%{transform:rotate(-65deg) scale(1.1)}68%{transform:rotate(-32deg)}100%{transform:rotate(-115deg)}}
-@keyframes betel-release{0%,35%{opacity:1}38%,100%{opacity:0}}
-@keyframes betel-fly{0%{opacity:0;transform:translate(-50%,-50%) scale(.12) rotate(0)}13%{opacity:1}62%{opacity:1;transform:translate(calc(-50% + var(--tx)*.55),calc(-50% + var(--ty)*.55)) scale(1.9) rotate(var(--spin))}100%{opacity:1;transform:translate(calc(-50% + var(--tx)),calc(-50% + var(--ty))) scale(8.8) rotate(calc(var(--spin) + 100deg))}}
+.betel-dialog[data-active=true] .betel-actor{animation:betel-camera-lean 1.9s ease-in-out both}
+.betel-dialog[data-active=true] .betel-pinch{animation:betel-show-and-flick 1.63s cubic-bezier(.25,.65,.44,1) both}
+.betel-dialog[data-active=true] .betel-reach-sleeve{animation:betel-sleeve-flick 1.63s ease-in-out both}
+.betel-dialog[data-active=true] .finger-index{animation:betel-index-flick 1.63s ease-in-out both}
+.betel-dialog[data-active=true] .finger-thumb{animation:betel-thumb-flick 1.63s ease-in-out both}
+.betel-dialog[data-active=true] .betel-prop{animation:betel-release 1.63s linear both}
+.betel-dialog[data-active=true] .betel-projectile{animation:betel-fly 1.02s cubic-bezier(.38,.05,.75,.65) var(--delay) both}
+.betel-dialog[data-active=true] .betel-hero-shot{animation:betel-hero-fly .83s cubic-bezier(.2,.48,.67,.97) var(--delay) both}
+.betel-dialog[data-active=true] .betel-speedlines{animation:betel-rush 1.65s ease-out 1.20s both}
+.betel-dialog[data-active=true] .betel-splash{animation:betel-veil .69s ease-out 2.65s both}
+.betel-dialog[data-active=true] .betel-impact{animation:betel-bloom .66s ease-out 2.79s both}
+@keyframes betel-camera-lean{0%,24%{transform:translateX(-50%) rotate(-1deg)}50%{transform:translateX(-49%) rotate(4deg) scale(.97)}68%{transform:translateX(-50%) rotate(-3deg) scale(1.05)}100%{transform:translateX(-50%)}}
+@keyframes betel-show-and-flick{0%{transform:translate(-6%,9%) rotate(-16deg) scale(.93)}15%,46%{transform:translate(4%,-10%) rotate(-11deg) scale(1.2)}66%{transform:translate(3%,13%) rotate(18deg) scale(.82)}81%{transform:translate(25%,-6%) rotate(-28deg) scale(1.46)}100%{transform:translate(-14%,18%) rotate(-28deg) scale(.95)}}
+@keyframes betel-sleeve-flick{0%,46%{transform:rotate(-33deg)}66%{transform:rotate(-15deg)}81%{transform:rotate(-49deg) scaleY(1.13)}100%{transform:rotate(-30deg)}}
+@keyframes betel-index-flick{0%,65%{transform:rotate(35deg)}80%{transform:rotate(5deg)}100%{transform:rotate(-12deg)}}
+@keyframes betel-thumb-flick{0%,65%{transform:rotate(48deg)}80%{transform:rotate(89deg)}100%{transform:rotate(65deg)}}
+@keyframes betel-release{0%,76%{opacity:1}77%,100%{opacity:0}}
+@keyframes betel-hero-fly{0%{opacity:0;transform:translate(-50%,-50%) scale(.42) rotate(15deg)}3%{opacity:1}62%{opacity:1;transform:translate(calc(-50% + 10vw),-50%) scale(2.6) rotate(65deg)}88%,100%{opacity:1;transform:translate(calc(-50% + min(18vw,105px)),-50%) scale(11.5) rotate(112deg)}}
+@keyframes betel-fly{0%{opacity:0;transform:translate(-50%,-50%) scale(.12)}13%{opacity:1}62%{opacity:1;transform:translate(calc(-50% + var(--tx)*.55),calc(-50% + var(--ty)*.55)) scale(1.9) rotate(var(--spin))}100%{opacity:1;transform:translate(calc(-50% + var(--tx)),calc(-50% + var(--ty))) scale(8.8) rotate(calc(var(--spin) + 100deg))}}
+@keyframes betel-rush{0%,100%{opacity:0}24%{opacity:.65}65%{opacity:.35}}
 @keyframes betel-veil{0%{opacity:0}100%{opacity:.82}}
 @keyframes betel-bloom{0%,100%{opacity:0}45%{opacity:.37}}
-@media(max-height:550px){.betel-actor{top:63%;scale:.73}.betel-copy{top:14px}.betel-copy h2{font-size:38px}}
-@media(max-width:600px){.betel-actor{scale:.84}.betel-copy{top:12vh}.betel-projectile{width:80px}}
-@media(prefers-reduced-motion:reduce){.betel-dialog[data-active=true] .betel-stage *{animation:none!important}.betel-dialog[data-active=true] .betel-splash,.betel-dialog[data-active=true] .betel-impact,.betel-dialog[data-active=true] .betel-projectile{display:none}.betel-dialog[data-active=true] .betel-speedlines{opacity:.2}}
+@media(max-height:550px){.betel-actor{width:min(75vw,92vh);bottom:-12%}.betel-copy{top:12px}.betel-copy h2{font-size:32px}}
+@media(max-width:600px) and (min-height:551px){.betel-actor{bottom:8%;width:min(100vw,82vh)}.betel-copy{top:12vh}.betel-projectile{width:64px}}
+@media(prefers-reduced-motion:reduce){.betel-dialog[data-active=true] .betel-stage *{animation:none!important}.betel-dialog[data-active=true] .betel-splash,.betel-dialog[data-active=true] .betel-impact,.betel-dialog[data-active=true] .betel-projectile{display:none}.betel-dialog[data-active=true] .betel-speedlines{opacity:0}.betel-pinch{transform:rotate(-11deg) scale(1.2)}}

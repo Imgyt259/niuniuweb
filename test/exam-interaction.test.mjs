@@ -92,3 +92,10 @@ test('减少动态效果自动降级，已完成的考试不会重复触发闪�
   await pending;assert.equal(f.get('examResult').hidden,false);
  }
 });
+test('参考动作新版演出 3.5 秒后自动揭晓成绩，不需手动跳过',async()=>{
+ const f=fixture(new Map(),false,false,false);await flush();f.level.onclick();await f.verify();
+ for(let i=0;i<10;i++){f.jump(i);f.choose('A')}
+ await f.get('submitExam').onclick();const pending=f.get('confirmSubmit').onclick();await flush();f.runTimers(1850);await flush();
+ assert.equal(f.get('betelDialog').open,true);assert.equal(f.get('examResult').hidden,true);
+ f.runTimers(3500);await pending;assert.equal(f.get('betelDialog').open,false);assert.equal(f.get('examResult').hidden,false);
+});
