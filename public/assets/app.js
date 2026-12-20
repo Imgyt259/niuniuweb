@@ -880,7 +880,7 @@
       // search
       h += '<div class="fsec fsec-search"><div class="fsec-head"><span class="fsec-k">搜索</span><span class="fsec-en mono">SEARCH</span></div>';
       h += '<div class="fsearch">' + IC.search +
-        '<input id="filterQ" type="search" autocomplete="off" spellcheck="false" placeholder="筛选主播、房间号或分类" aria-label="筛选主播" value="' + esc(state.q) + '">' +
+        '<input id="filterQ" type="search" autocomplete="off" spellcheck="false" placeholder="主播 / 房间号 / 分类" aria-label="筛选主播" value="' + esc(state.q) + '">' +
         '<button type="button" class="fclear" data-action="clear-q" aria-label="清除搜索"' + (state.q ? '' : ' hidden') + '>' + IC.x + '</button>' +
         '</div></div>';
     } else {
@@ -989,7 +989,8 @@
       viewEl.innerHTML =
         '<div id="errHost"></div>' +
         '<div class="page-head"><div class="ph-left">' +
-          '<h1 class="ph-title">数据总览</h1>' +
+          '<div class="ph-eyebrow mono"><i class="rail-sq" aria-hidden="true"></i>OVERVIEW</div>' +
+          '<h1 class="ph-title">总览</h1>' +
         '</div><div class="ph-meta mono" id="phMeta">' + esc(pageHeadMeta()) + '</div></div>' +
         '<div id="railHost">' + filterRailHTML('overview') + '</div>' +
         '<div id="covHost"></div>' +
@@ -1012,6 +1013,7 @@
       viewEl.innerHTML =
         '<div id="errHost"></div>' +
         '<div class="page-head"><div class="ph-left">' +
+          '<div class="ph-eyebrow mono"><i class="rail-sq" aria-hidden="true"></i>HIGHLIGHTS</div>' +
           '<h1 class="ph-title">高光名场面雷达</h1>' +
         '</div><div class="ph-meta mono">自动捕获 10 房弹幕密度尖峰 · Top 3 热词 · 一键回放前后 1 分钟</div></div>' +
         '<div id="railHost">' + highlightsRailHTML() + '</div>' +
@@ -1022,6 +1024,7 @@
       viewEl.innerHTML =
         '<div id="errHost"></div>' +
         '<div class="page-head"><div class="ph-left">' +
+          '<div class="ph-eyebrow mono"><i class="rail-sq" aria-hidden="true"></i>ARENA & SCHEDULE</div>' +
           '<h1 class="ph-title">对决与作息</h1>' +
         '</div><div class="ph-meta mono">双主播同周期 PK · 共同水友重合度 · 10×24 昼夜作息矩阵</div></div>' +
         '<div id="railHost">' + arenaRailHTML() + '</div>' +
@@ -1032,6 +1035,7 @@
       viewEl.innerHTML =
         '<div id="errHost"></div>' +
         '<div class="page-head"><div class="ph-left">' +
+          '<div class="ph-eyebrow mono"><i class="rail-sq" aria-hidden="true"></i>LUCK & PATRONS</div>' +
           '<h1 class="ph-title">牛牛欧非榜</h1>' +
         '</div><div class="ph-meta mono">总投入 · 总开出 · 欧非差额 · 盲盒爆率</div></div>' +
         giftersSearchHeroHTML() +
@@ -1061,8 +1065,9 @@
       viewEl.innerHTML =
         '<div id="errHost"></div>' +
         '<div class="page-head"><div class="ph-left">' +
+          '<div class="ph-eyebrow mono"><i class="rail-sq" aria-hidden="true"></i>PERSONAL LEDGER & PRIVACY</div>' +
           '<h1 class="ph-title">我的数据账本与隐私中心</h1>' +
-        '</div><div class="ph-meta mono">无需手机号 · 虎牙弹幕暗号认证 · 自主管理隐私</div></div>' +
+        '</div><div class="ph-meta mono">零手机号 · 虎牙弹幕 6 位口令认证 · 自主控制公开开关</div></div>' +
         '<div id="content"></div>' +
         footerHTML();
     } else {
@@ -1070,8 +1075,9 @@
       viewEl.innerHTML =
         '<div id="errHost"></div>' +
         '<div class="page-head"><div class="ph-left">' +
-          '<h1 class="ph-title">每日晚报</h1>' +
-        '</div><div class="ph-meta mono">10 位主播的每日战况 · 可回看历史期号并保存长图</div></div>' +
+          '<div class="ph-eyebrow mono"><i class="rail-sq" aria-hidden="true"></i>DAILY DIGEST</div>' +
+          '<h1 class="ph-title">牛牛每日晚报</h1>' +
+        '</div><div class="ph-meta mono">10 人小宇宙日结头版 · 永久留存历史期号 · 一键导出高清 PNG 战报图</div></div>' +
         '<div id="content"></div>' +
         footerHTML();
     }
@@ -1227,7 +1233,7 @@
     var staffSub = revHidden ? ('热度占比 ' + pStaff.toFixed(1) + '% · 直播中 ' + staff.live + '/' + staff.n) : ('弹幕 ' + fmtInt(staff.chats) + ' · 直播中 ' + staff.live + '/' + staff.n);
     return '<section class="card duel-card" aria-label="老板与员工实时' + (revHidden ? '热度' : '贡献') + '对决">' +
       '<div class="duel-top">' +
-        '<div class="eyebrow"><span class="eyebrow-idx">[PK]</span><span class="eyebrow-zh">' + (revHidden ? '谁在扛热度？' : '谁在养公司？') + '</span><span class="eyebrow-en">BOSS VS STAFF</span></div><span class="duel-scope">全站 · 老板与员工</span>' +
+        '<div class="eyebrow"><span class="eyebrow-idx">[PK]</span><span class="eyebrow-zh">' + (revHidden ? '今天谁在扛热度？' : '今天谁在养公司？') + '</span><span class="eyebrow-en">BOSS VS STAFF</span></div><span class="duel-scope">全站 · 老板与员工</span>' +
         '<span class="duel-quote">' + esc(quote) + '</span>' +
       '</div>' +
       '<div class="duel-bar" aria-hidden="true">' +
@@ -1427,15 +1433,15 @@
     var topRoom = rooms.length && (revHidden ? num(rooms[0].chats) > 0 : num(rooms[0].revenue) > 0) ? rooms[0] : null;
     var defaultTip = topRoom
       ? (revHidden
-          ? ('首位 · ' + topRoom.nick + ' · 弹幕 ' + fmtInt(topRoom.chats) + ' 条 · ' + shareLabel(topRoom) + pctText(topRoom.share_pct != null ? num(topRoom.share_pct) / 100 : (t.chats > 0 ? num(topRoom.chats) / t.chats : 0)))
-          : ('首位 · ' + topRoom.nick + ' · ¥' + money(topRoom.revenue) + ' · ' + shareLabel(topRoom) + pctText(num(topRoom.revenue) / t.revenue)))
+          ? ('TOP 1 · ' + topRoom.nick + ' · 弹幕 ' + fmtInt(topRoom.chats) + ' 条 · ' + shareLabel(topRoom) + pctText(topRoom.share_pct != null ? num(topRoom.share_pct) / 100 : (t.chats > 0 ? num(topRoom.chats) / t.chats : 0)))
+          : ('TOP 1 · ' + topRoom.nick + ' · ¥' + money(topRoom.revenue) + ' · ' + shareLabel(topRoom) + pctText(num(topRoom.revenue) / t.revenue)))
       : (revHidden ? '— 暂无弹幕' : '— 暂无流水');
     var telSub = revHidden
       ? (filtered ? ('筛选后 ' + n + ' 位 · 按弹幕热度降序') : (totalRooms + ' 位 · 按弹幕热度降序'))
       : (filtered ? ('筛选后 ' + n + ' 位 · 按流水降序') : (totalRooms + ' 位 · 按流水降序'));
 
     return '<section class="card telemetry">' +
-        '<div class="tel-head"><h2 class="tel-k">' + (revHidden ? '主播弹幕热度占比' : '主播流水占比') + '</h2><span class="tel-sub mono">' + esc(telSub) + '</span></div>' +
+        '<div class="tel-head"><h2 class="tel-k">' + (revHidden ? 'HEAT SHARE · 主播弹幕热度占比' : 'ROOM SHARE · 主播流水占比') + '</h2><span class="tel-sub mono">' + esc(telSub) + '</span></div>' +
         '<div class="tel-strip" role="group" aria-label="主播占比，点击进入主播详情">' + strip + '</div>' +
         '<div class="tel-readout mono" id="telReadout" data-default="' + esc(defaultTip) + '">' + esc(defaultTip) + '</div>' +
       '</section>';
@@ -1557,7 +1563,7 @@
     }).join('');
     return '<section class="section" aria-labelledby="rkTitle">' +
       '<div class="sec-head">' +
-        '<div class="sec-left"><h2 id="rkTitle">' + (mode === 'gifters' ? '全宇宙大哥榜' : '主播排行') + '</h2><span class="sec-en mono">' + (mode === 'gifters' ? 'UNIVERSE GIFTERS' : 'ROOM RANKING') + '</span></div>' +
+        '<div class="sec-left"><span class="sec-idx mono">[06]</span><h2 id="rkTitle">' + (mode === 'gifters' ? '全宇宙大哥榜' : '主播排行') + '</h2><span class="sec-en mono">' + (mode === 'gifters' ? 'UNIVERSE GIFTERS' : 'ROOM RANKING') + '</span></div>' +
         '<div class="rk-head-right"><div class="rk-modes" role="group" aria-label="视图切换">' + modeBtns + '</div><div class="sec-meta mono">' + esc(meta) + '</div></div>' +
       '</div>' +
       '<div class="card rk-card">' + cardBody + '</div>' +
@@ -1616,7 +1622,7 @@
       }
       var valCls = 'm-val mono' + (m.long ? ' is-long' : '') + (m.isText ? ' is-text' : '');
       return '<article class="card metric">' +
-        '<div class="m-top"><span class="m-label">' + m.label + '</span><span class="m-g">' + gHtml + '</span></div>' +
+        '<div class="m-top"><span class="m-label"><span class="m-idx mono">' + m.idx + '</span>' + m.label + '</span><span class="m-g">' + gHtml + '</span></div>' +
         '<div class="' + valCls + '">' + m.val + '</div>' +
         '<div class="m-cap">' + esc(m.cap) + '</div>' +
       '</article>';
@@ -1629,12 +1635,12 @@
     }
     var rhRight = revHidden
       ? ('<div class="rh-rev">' +
-          '<div class="rh-rev-k mono"><span class="zh">' + esc(label) + ' · 弹幕热度</span></div>' +
+          '<div class="rh-rev-k mono"><span class="zh">' + esc(label) + ' · 弹幕热度</span><span>CHAT HEAT</span></div>' +
           '<div class="rh-rev-num mono' + numCls + '"><span>' + esc(ms) + '</span><span class="cur" style="font-size:.38em;margin-left:4px">条</span></div>' +
           '<div class="rh-growth"><span>较上期</span>' + growthHTML(g.chats, false) + rhChatPrev + '</div>' +
         '</div>')
       : ('<div class="rh-rev">' +
-          '<div class="rh-rev-k mono"><span class="zh">' + esc(label) + ' · 营收</span></div>' +
+          '<div class="rh-rev-k mono"><span class="zh">' + esc(label) + ' · 营收</span><span>REVENUE</span></div>' +
           '<div class="rh-rev-num mono' + numCls + '"><span class="cur">¥</span><span>' + esc(ms) + '</span></div>' +
           '<div class="rh-growth"><span>较上期</span>' + growthHTML(g.revenue, false) + rhPrev + '</div>' +
           rhBasis +
@@ -1706,7 +1712,7 @@
     }
     return '<section class="section" aria-labelledby="trendTitle">' +
       '<div class="sec-head">' +
-        '<div class="sec-left"><h2 id="trendTitle">分时趋势</h2><span class="sec-en mono">TREND</span></div>' +
+        '<div class="sec-left"><span class="sec-idx mono">[01]</span><h2 id="trendTitle">分时趋势</h2><span class="sec-en mono">TREND</span></div>' +
         '<div class="sec-meta mono">' + esc(meta) + '</div>' +
       '</div>' +
       '<div class="card trend-card">' +
@@ -1715,7 +1721,7 @@
             (revHidden ? '' : ('<span class="lg"><i class="sw sw-rev" aria-hidden="true"></i>流水<span class="lg-max mono">峰值 ¥' + money(maxRev) + '</span></span>')) +
             '<span class="lg"><i class="sw sw-chat" aria-hidden="true"></i>弹幕<span class="lg-max mono">峰值 ' + fmtInt(maxChat) + '</span></span>' +
           '</div>' +
-          '<span class="trend-note mono">' + (revHidden ? '按弹幕峰值归一' : '各自按峰值归一') + '</span>' +
+          '<span class="trend-note mono">' + (revHidden ? 'CHAT VOLUME · 弹幕热度曲线' : 'DUAL AXIS · 各自按峰值归一') + '</span>' +
         '</div>' +
         body +
       '</div>' +
@@ -1730,7 +1736,7 @@
     }).join('');
     return '<section class="section" aria-labelledby="rankTitle">' +
       '<div class="sec-head">' +
-        '<div class="sec-left"><h2 id="rankTitle">榜单与动态</h2><span class="sec-en mono">RANKINGS</span></div>' +
+        '<div class="sec-left"><span class="sec-idx mono">[02]</span><h2 id="rankTitle">榜单与动态</h2><span class="sec-en mono">RANKINGS</span></div>' +
         '<div class="sec-meta mono">' + esc(d.range ? d.range.label : '') + ' · 区间统计</div>' +
       '</div>' +
       '<div class="card rank-card">' +
@@ -2927,7 +2933,7 @@
       body = overlapHTML + rowsHTML + chartHTML;
     }
     return '<section class="section" aria-labelledby="pkTitle" style="margin-top:16px">' +
-      '<div class="sec-head"><div class="sec-left"><h2 id="pkTitle">双主播同周期 PK</h2><span class="sec-en mono">HEAD-TO-HEAD PK</span></div></div>' +
+      '<div class="sec-head"><div class="sec-left"><span class="sec-idx mono">[01]</span><h2 id="pkTitle">双主播同周期 PK</h2><span class="sec-en mono">HEAD-TO-HEAD PK</span></div></div>' +
       '<div class="card pk-card">' + headerControls + body + '</div>' +
     '</section>';
   }
@@ -2964,7 +2970,7 @@
     var startHint = (AT.data && AT.data.collection_started_at) ? ('自 ' + fmtYMD(new Date(AT.data.collection_started_at)) + ' 起 · 北京时间 00–23 时') : '北京时间 00–23 时';
     return '<section class="section" aria-labelledby="mtxTitle">' +
       '<div class="sec-head">' +
-        '<div class="sec-left"><h2 id="mtxTitle">24 小时作息与勤奋榜</h2><span class="sec-en mono">CIRCADIAN MATRIX</span></div>' +
+        '<div class="sec-left"><span class="sec-idx mono">[02]</span><h2 id="mtxTitle">10 人 24 小时昼夜作息矩阵 & 勤奋榜</h2><span class="sec-en mono">CIRCADIAN MATRIX</span></div>' +
         '<div class="sec-meta mono">' + esc(startHint) + '</div>' +
       '</div>' +
       '<div class="card mtx-card"><div class="att-leg matrix-legend"><span>累计开播时间</span><span>少</span><i class="att-sw att-l0"></i><i class="att-sw att-l1"></i><i class="att-sw att-l2"></i><i class="att-sw att-l3"></i><i class="att-sw att-l4"></i><span>多</span></div>' + body + '</div>' +
@@ -3501,12 +3507,12 @@
     var C = state.consumers;
     return '<section class="cs-hero-search" aria-label="查询个人欧非战绩">' +
       '<div class="cs-hero-head">' +
-        '<div class="cs-hero-title"><i class="rail-sq" aria-hidden="true"></i><span>查询水友战绩</span></div>' +
+        '<div class="cs-hero-title"><i class="rail-sq" aria-hidden="true"></i><span>查一查自己或大哥的欧非战绩</span></div>' +
         '<span class="cs-hero-hint mono">支持虎牙昵称模糊搜或精确 UID · 实时核算投入 / 开出 / 爆率</span>' +
       '</div>' +
       '<div class="cs-hero-bar">' +
         '<span class="cs-hero-ic" aria-hidden="true">' + IC.search + '</span>' +
-        '<input id="csSearchQ" class="cs-hero-inp" type="search" autocomplete="off" spellcheck="false" placeholder="虎牙昵称或 UID" aria-label="搜索虎牙昵称或 UID" value="' + esc(C.q) + '">' +
+        '<input id="csSearchQ" class="cs-hero-inp" type="search" autocomplete="off" spellcheck="false" placeholder="输入你的虎牙昵称或 UID，马上查投入了多少、开出了多少…" aria-label="搜索虎牙昵称或 UID" value="' + esc(C.q) + '">' +
         '<button type="button" class="cs-hero-clear" data-action="cs-clear-q" aria-label="清除搜索"' + (C.q ? '' : ' hidden') + '>' + IC.x + '</button>' +
         '<button type="button" class="cs-hero-btn" data-action="cs-submit-q">查欧非</button>' +
       '</div>' +
@@ -3689,7 +3695,7 @@
         var rmChips = (u.rooms || []).map(function (rm) {
           return '<span class="uf-rm">' + esc(rm.nick) + (!revHidden && rm.spend != null ? (' ¥' + money(rm.spend)) : '') + '</span>';
         }).join('');
-        var roiBadge = (!revHidden || isSelf) && u.roi_pct != null ? '<span class="cs-roi">回报率 ' + num(u.roi_pct).toFixed(1) + '%</span>' : '';
+        var roiBadge = u.roi_pct != null ? '<span class="cs-roi">回报率 ' + num(u.roi_pct).toFixed(1) + '%</span>' : '';
         var selfTag = isSelf ? '<span class="self-tag">我自己</span>' : '';
         var metricsHTML;
         if (revHidden && !isSelf) {
@@ -4560,7 +4566,7 @@
         }
         if (j.status === 'expired') {
           stopMeBindTimers();
-          B.msg = '口令已过期，请点击重新生成认证暗号。';
+          B.msg = '口令已过期，请点击重新生成 6 位认证口令。';
           B.msgTone = 'warn';
           if (state.route.name === 'me') renderMeContent();
           return;

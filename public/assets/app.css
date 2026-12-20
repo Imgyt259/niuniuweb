@@ -22,7 +22,8 @@ button:active:not(:disabled){transform:translateY(1px)}
 :where(button,a,input,select){-webkit-tap-highlight-color:transparent}
 :where(button,a,input,select):focus-visible{outline-offset:3px}
 :where(button,a,input,select):disabled{cursor:default}
-.data-center :is(.eyebrow-idx,.eyebrow-en,.sec-idx,.sec-en,.rail-lead,.fsec-en,.rp-en,.scope-tag){display:none}
+.data-center :is(.eyebrow-idx,.eyebrow-en,.sec-idx,.sec-en,.rail-lead,.fsec-en,.rp-en,.scope-tag,.m-idx,.ph-eyebrow){font-size:10px; font-weight:500; color:var(--muted); letter-spacing:.02em}
+.data-center .sec-left,.data-center .rh-rev-k{flex-wrap:wrap}
 .data-center .nnm-trigger{box-shadow:none; height:36px; border-radius:var(--radius-sm); color:var(--accent-text); background:var(--accent-soft); border:0}
 .data-center .nnm-card,.data-center .nnm-menu{border:0; border-radius:var(--radius); padding:var(--inset); box-shadow:0 20px 60px #1d1d1f26}
 .data-center .nnm-menu{padding:10px; max-width:calc(100vw - 32px); max-height:75vh; overflow:auto}
@@ -1375,7 +1376,7 @@ a:hover > .ni-ico-d, button:hover > .ni-ico-d, a:hover .ni-ico-d { transform: tr
   .stat{grid-column:span 2; grid-row:2; margin-top:20px}
   .bento .stat-a{border-left:0}
 }
-@media (max-width:1079px){
+@media (max-width:1159px){
   .topbar-in{flex-wrap:wrap; padding-block:10px; height:auto}
   .topnav{order:3; width:100%}
   .tn-link{flex:1 1 0}
