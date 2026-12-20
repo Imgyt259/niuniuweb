@@ -163,6 +163,7 @@
     flight={photo,up,down,pull:0,elapsed:0,duration};
     if(direct)box.dataset.prepare='1';
     setState('seeking');
+    document.dispatchEvent(new Event('hall-enter'));
   }
   function bind(el){
     el.onpointerdown=e=>{
