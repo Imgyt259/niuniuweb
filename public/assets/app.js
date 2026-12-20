@@ -196,7 +196,12 @@
   function verifiedDotHTML(verified) {
     return verified ? '<span class="verified-dot" title="已绑定虎牙认证" aria-label="已认证">✓</span>' : '';
   }
-  function avatarHTML(url, name, sizeCls, isAnon) {
+  function cosmeticClass(items,category){
+    var row=(Array.isArray(items)?items:[]).find(function(x){return x.category===category && (category==='frame'?/^frame-(golden-orbit|nebula|supernova|egg|bull|dual)$/:/^nick-(egg|bull|rose|dual|gold)$/).test(x.item_id)});
+    return row?' nnc-'+row.item_id:'';
+  }
+  function avatarHTML(url, name, sizeCls, isAnon, cosmetics) {
+    if(!isAnon)sizeCls+=cosmeticClass(cosmetics,'frame');
     if (isAnon) {
       return '<span class="av ' + sizeCls + ' is-fb is-anon" aria-hidden="true"><svg width="56%" height="56%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.2-4 4.2-6 8-6s6.8 2 8 6"/></svg></span>';
     }
@@ -209,10 +214,10 @@
       : 'loading="lazy" decoding="async"';
     return '<span class="av ' + sizeCls + '"><span class="av-fb" aria-hidden="true">' + ch + '</span><img src="' + esc(safe) + '" alt="" referrerpolicy="no-referrer" ' + loadAttr + ' onload="if(this.previousSibling)this.previousSibling.style.visibility=\'hidden\'" onerror="this.parentNode.classList.add(\'is-fb\');this.remove()"></span>';
   }
-  function userCellHTML(uid, nick, avatar, roomScope, clickable, verified, isAnon) {
+  function userCellHTML(uid, nick, avatar, roomScope, clickable, verified, isAnon, cosmetics) {
     var label = nick || '神秘水友';
     var canClick = Boolean(uid) && clickable !== false;
-    var inner = avatarHTML(avatar, label, 'av-28', !!isAnon) + '<span class="u-nick" title="' + esc(label) + '">' + esc(label) + verifiedDotHTML(verified) + '</span>';
+    var inner = avatarHTML(avatar, label, 'av-28', !!isAnon, cosmetics) + '<span class="u-nick'+cosmeticClass(cosmetics,'nickname')+'" title="' + esc(label) + '">' + esc(label) + verifiedDotHTML(verified) + '</span>';
     if (!canClick) return '<div class="u-cell">' + inner + '</div>';
     var roomAttr = roomScope ? (' data-room="' + esc(roomScope) + '"') : '';
     return '<button type="button" class="u-btn" data-action="view-user" data-uid="' + esc(uid) + '" data-nick="' + esc(label) + '" data-avatar="' + esc(safeAvatar(avatar)) + '"' + roomAttr + ' aria-label="查看 ' + esc(label) + ' 的明细">' + inner + '</button>';
@@ -1301,7 +1306,7 @@
       }).join('');
       return '<tr>' +
         '<td class="c-idx"><span class="t-idx' + rankCls + '">' + pad2(i + 1) + '</span></td>' +
-        '<td>' + userCellHTML(u.uid, u.nick, u.avatar, '') + (rChips ? '<div class="uf-rooms">' + rChips + '</div>' : '') + '</td>' +
+        '<td>' + userCellHTML(u.uid, u.nick, u.avatar, '',u.clickable,u.verified,u.anonymous,u.cosmetics) + (rChips ? '<div class="uf-rooms">' + rChips + '</div>' : '') + '</td>' +
         '<td class="ta-r">' + amt + '</td>' +
         '<td class="ta-r"><span class="cnt">' + fmtInt(u.count) + ' 次</span></td>' +
         '<td class="ta-r c-act"><button type="button" class="btn-xs" data-action="view-user" data-uid="' + esc(u.uid) + '" data-nick="' + esc(u.nick || '') + '" data-avatar="' + esc(safeAvatar(u.avatar)) + '" data-room="">查看</button></td>' +
@@ -1747,7 +1752,7 @@
         var rows = S.items.map(function (c) {
           return '<tr>' +
             '<td><span class="t-time">' + esc(fmtMDHM(c.ts)) + '</span></td>' +
-            '<td>' + userCellHTML(c.uid, c.nick, c.avatar, roomId, c.clickable, c.verified, c.anonymous) + '</td>' +
+            '<td>' + userCellHTML(c.uid, c.nick, c.avatar, roomId, c.clickable, c.verified, c.anonymous, c.cosmetics) + '</td>' +
             '<td><span class="chat-content">' + highlightHTML(c.content || '', q.trim()) + '</span></td>' +
           '</tr>';
         }).join('');
@@ -1778,7 +1783,7 @@
             : '';
           return '<tr>' +
             '<td class="c-idx"><span class="t-idx">' + pad2(i + 1) + '</span></td>' +
-            '<td>' + userCellHTML(u.uid, u.nick, u.avatar, roomId, u.clickable, u.verified, u.anonymous) + '</td>' +
+            '<td>' + userCellHTML(u.uid, u.nick, u.avatar, roomId, u.clickable, u.verified, u.anonymous, u.cosmetics) + '</td>' +
             (revHidden ? ('<td class="ta-r"><span class="cnt">' + fmtInt(u.gift_count || 0) + ' 次</span></td>') : ('<td class="ta-r">' + amt + '</td>')) +
             '<td class="ta-r"><span class="cnt">' + fmtInt(u.chat_count) + ' 条</span></td>' +
             '<td class="ta-r c-act">' + actCell + '</td>' +
@@ -1905,7 +1910,7 @@
         var amt = num(u.amount) > 0 ? '<span class="amt mono">¥' + money(u.amount) + '</span>' : '<span class="free">免费</span>';
         return '<tr>' +
           '<td class="c-idx"><span class="t-idx' + rankCls + '">' + pad2(i + 1) + '</span></td>' +
-          '<td>' + userCellHTML(u.uid, u.nick, u.avatar, curRoom, u.clickable, u.verified, u.anonymous) + '</td>' +
+          '<td>' + userCellHTML(u.uid, u.nick, u.avatar, curRoom, u.clickable, u.verified, u.anonymous, u.cosmetics) + '</td>' +
           (revHidden ? '' : ('<td class="ta-r">' + amt + '</td>')) +
           '<td class="ta-r"><span class="cnt">' + fmtInt(u.count) + ' 次</span></td>' +
           '<td class="ta-r c-act">' + actCell + '</td>' +
@@ -1927,7 +1932,7 @@
           : '<span class="muted-sm">—</span>';
         return '<tr>' +
           '<td class="c-idx"><span class="t-idx' + rankCls + '">' + pad2(i + 1) + '</span></td>' +
-          '<td>' + userCellHTML(u.uid, u.nick, u.avatar, curRoom, u.clickable, u.verified, u.anonymous) + '</td>' +
+          '<td>' + userCellHTML(u.uid, u.nick, u.avatar, curRoom, u.clickable, u.verified, u.anonymous, u.cosmetics) + '</td>' +
           '<td class="ta-r"><span class="cnt">' + fmtInt(u.count) + ' 条</span></td>' +
           '<td class="ta-r c-act">' + actCell2 + '</td>' +
         '</tr>';
@@ -1951,7 +1956,7 @@
           : '<span class="free">免费</span>';
         return '<tr>' +
           '<td><span class="t-time">' + esc(tTxt) + '</span></td>' +
-          '<td>' + userCellHTML(gft.uid, gft.nick, gft.avatar, curRoom, gft.clickable, gft.verified, gft.anonymous) + '</td>' +
+          '<td>' + userCellHTML(gft.uid, gft.nick, gft.avatar, curRoom, gft.clickable, gft.verified, gft.anonymous, gft.cosmetics) + '</td>' +
           '<td><span class="gift-cell" title="' + esc((gft.item_name || '礼物') + ' ×' + fmtInt(gft.count)) + '">' + esc(gft.item_name || '礼物') + '<span class="x">×' + fmtInt(gft.count) + '</span>' + kindTag + '</span></td>' +
           (revHidden ? '' : ('<td class="ta-r">' + amt + '</td>')) +
         '</tr>';
@@ -1967,7 +1972,7 @@
       var tTxt = single ? fmtClock(c.ts) : fmtMDHM(c.ts);
       return '<tr>' +
         '<td><span class="t-time">' + esc(tTxt) + '</span></td>' +
-        '<td>' + userCellHTML(c.uid, c.nick, c.avatar, curRoom, c.clickable, c.verified, c.anonymous) + '</td>' +
+        '<td>' + userCellHTML(c.uid, c.nick, c.avatar, curRoom, c.clickable, c.verified, c.anonymous, c.cosmetics) + '</td>' +
         '<td><span class="chat-content">' + esc(c.content || '') + '</span></td>' +
       '</tr>';
     }).join('');
@@ -3049,20 +3054,20 @@
       var gifterClickable = gifterTop && gifterTop.uid && gifterTop.clickable !== false;
       var gifterNameHTML = gifterTop
         ? (gifterClickable
-            ? ('<button type="button" class="link-btn dg-aw-name" data-action="view-user" data-uid="' + esc(gifterTop.uid) + '" data-nick="' + esc(gifterTop.nick) + '" data-avatar="' + esc(safeAvatar(gifterTop.avatar)) + '">' + esc(gifterTop.nick) + verifiedDotHTML(gifterTop.verified) + '</button>')
+            ? ('<button type="button" class="link-btn dg-aw-name" data-action="view-user" data-uid="' + esc(gifterTop.uid) + '" data-nick="' + esc(gifterTop.nick) + '" data-avatar="' + esc(safeAvatar(gifterTop.avatar)) + '">' + '<span class="'+cosmeticClass(gifterTop.cosmetics,'nickname')+'">'+esc(gifterTop.nick)+'</span>' + verifiedDotHTML(gifterTop.verified) + '</button>')
             : ('<span class="dg-aw-name">' + esc(gifterTop.nick || '神秘水友') + verifiedDotHTML(gifterTop.verified) + '</span>'))
         : '';
       var aw3 = '<div class="dg-aw"><div class="dg-aw-top"><span class="dg-aw-idx">' + (revHidden ? '03 · 今日送礼王' : '03 · 榜一大哥') + '</span><span class="dg-aw-badge is-hot">TOP GIFTER</span></div>' +
-        (gifterTop ? ('<div class="dg-aw-who">' + avatarHTML(gifterTop.avatar, gifterTop.nick, 'av-36', !!gifterTop.anonymous) + gifterNameHTML + '</div><div class="dg-aw-val">' + (revHidden ? (fmtInt(gifterTop.count || 0) + ' 次') : ('¥' + money(gifterTop.amount))) + '</div><div class="dg-aw-sub">' + (gifterTop.count ? ('全站共送礼 ' + fmtInt(gifterTop.count) + ' 次') : '历史汇总归档记录') + '</div>') : '<div class="dg-aw-sub">当日暂无打赏</div>') + '</div>';
+        (gifterTop ? ('<div class="dg-aw-who">' + avatarHTML(gifterTop.avatar, gifterTop.nick, 'av-36', !!gifterTop.anonymous,gifterTop.cosmetics) + gifterNameHTML + '</div><div class="dg-aw-val">' + (revHidden ? (fmtInt(gifterTop.count || 0) + ' 次') : ('¥' + money(gifterTop.amount))) + '</div><div class="dg-aw-sub">' + (gifterTop.count ? ('全站共送礼 ' + fmtInt(gifterTop.count) + ' 次') : '历史汇总归档记录') + '</div>') : '<div class="dg-aw-sub">当日暂无打赏</div>') + '</div>';
 
       var chatterClickable = chatterTop && chatterTop.uid && chatterTop.clickable !== false;
       var chatterNameHTML = chatterTop
         ? (chatterClickable
-            ? ('<button type="button" class="link-btn dg-aw-name" data-action="view-user" data-uid="' + esc(chatterTop.uid) + '" data-nick="' + esc(chatterTop.nick) + '" data-avatar="' + esc(safeAvatar(chatterTop.avatar)) + '">' + esc(chatterTop.nick) + verifiedDotHTML(chatterTop.verified) + '</button>')
+            ? ('<button type="button" class="link-btn dg-aw-name" data-action="view-user" data-uid="' + esc(chatterTop.uid) + '" data-nick="' + esc(chatterTop.nick) + '" data-avatar="' + esc(safeAvatar(chatterTop.avatar)) + '">' + '<span class="'+cosmeticClass(chatterTop.cosmetics,'nickname')+'">'+esc(chatterTop.nick)+'</span>' + verifiedDotHTML(chatterTop.verified) + '</button>')
             : ('<span class="dg-aw-name">' + esc(chatterTop.nick || '神秘水友') + verifiedDotHTML(chatterTop.verified) + '</span>'))
         : '';
       var aw4 = '<div class="dg-aw"><div class="dg-aw-top"><span class="dg-aw-idx">04 · 全站话痨王</span><span class="dg-aw-badge">TOP CHATTER</span></div>' +
-        (chatterTop ? ('<div class="dg-aw-who">' + avatarHTML(chatterTop.avatar, chatterTop.nick, 'av-36', !!chatterTop.anonymous) + chatterNameHTML + '</div><div class="dg-aw-val">' + fmtInt(chatterTop.chats) + ' 条</div><div class="dg-aw-sub">主战场：' + esc(chatterTop.top_room_nick || '全宇宙') + '</div>') : '<div class="dg-aw-sub">' + (d.source === 'rollup' ? '归档摘要不含明细话痨榜' : '暂无弹幕记录') + '</div>') + '</div>';
+        (chatterTop ? ('<div class="dg-aw-who">' + avatarHTML(chatterTop.avatar, chatterTop.nick, 'av-36', !!chatterTop.anonymous,chatterTop.cosmetics) + chatterNameHTML + '</div><div class="dg-aw-val">' + fmtInt(chatterTop.chats) + ' 条</div><div class="dg-aw-sub">主战场：' + esc(chatterTop.top_room_nick || '全宇宙') + '</div>') : '<div class="dg-aw-sub">' + (d.source === 'rollup' ? '归档摘要不含明细话痨榜' : '暂无弹幕记录') + '</div>') + '</div>';
 
       var aw5 = '<div class="dg-aw"><div class="dg-aw-top"><span class="dg-aw-idx">' + (revHidden ? '05 · 高光礼物' : '05 · 最大单笔豪礼') + '</span><span class="dg-aw-badge">BIGGEST DROP</span></div>' +
         (giftTop ? ((revHidden ? '' : ('<div class="dg-aw-val">¥' + money(giftTop.amount) + '</div>')) + '<div class="dg-aw-name" style="font-size:' + (revHidden ? '17px;font-weight:700;margin:4px 0' : '13.5px') + '">' + esc(giftTop.item_name) + ' ×' + fmtInt(giftTop.count) + '</div><div class="dg-aw-sub">' + esc(giftTop.nick || '神秘水友') + ' 投喂给 ' + esc(giftTop.room_nick) + '（' + esc(fmtClock(giftTop.ts)) + '）</div>') : '<div class="dg-aw-sub">' + (d.source === 'rollup' ? '归档摘要不含单笔明细' : '当日暂无付费礼物') + '</div>') + '</div>';
@@ -3658,9 +3663,9 @@
         var cardInner =
           '<div class="cs-card-top">' +
             '<span class="cs-rank' + rkCls + '">' + pad2(rk) + '</span>' +
-            avatarHTML(u.avatar, u.nick, 'av-44', !!u.anonymous) +
+            avatarHTML(u.avatar, u.nick, 'av-44', !!u.anonymous,u.cosmetics) +
             '<div class="cs-who">' +
-              '<div class="cs-nick" title="' + esc(u.nick) + '">' + esc(u.nick) + verifiedDotHTML(u.verified) + selfTag + '</div>' +
+              '<div class="cs-nick'+cosmeticClass(u.cosmetics,'nickname')+'" title="' + esc(u.nick) + '">' + esc(u.nick) + verifiedDotHTML(u.verified) + selfTag + '</div>' +
               (rmChips ? '<div class="uf-rooms">' + rmChips + '</div>' : '') +
             '</div>' +
             roiBadge +
@@ -3782,9 +3787,9 @@
     var pnlSub = num(S.pnl) > 0.004 ? '盲盒净赚 · 欧皇' : (num(S.pnl) < -0.004 ? '盲盒净亏 · 非酋' : '直刷持平');
     var headCard = '<section class="card cd-head">' +
       '<div class="cd-who">' +
-        avatarHTML(d.avatar, d.nick, 'av-64') +
+        avatarHTML(d.avatar, d.nick, 'av-64',false,d.cosmetics) +
         '<div class="cd-id">' +
-          '<h1 class="cd-nick">' + esc(d.nick || d.uid) + '</h1>' +
+          '<h1 class="cd-nick'+cosmeticClass(d.cosmetics,'nickname')+'">' + esc(d.nick || d.uid) + '</h1>' +
           '<div class="cd-sub">UID ' + esc(d.uid_masked || d.uid) + ' · ' + esc(d.range ? d.range.label : '') + ' · 投喂 ' + fmtInt(S.room_count) + ' 位主播' + (S.roi_pct != null ? (' · 综合爆率 ' + num(S.roi_pct).toFixed(1) + '%') : '') + '</div>' +
           tagsHTML +
         '</div>' +
@@ -4171,8 +4176,8 @@
     }
     modalRoot.innerHTML = '<div class="overlay" data-overlay="modal"><div class="um" role="dialog" aria-modal="true" aria-labelledby="umTitle">' +
       '<div class="um-head">' +
-        avatarHTML(avatar, nick, 'av-44') +
-        '<div class="um-id"><h2 class="um-nick" id="umTitle">' + esc(nick || '用户') + '</h2><div class="um-sub">' + esc(sub) + '</div></div>' +
+        avatarHTML(avatar, nick, 'av-44',false,d&&d.cosmetics) +
+        '<div class="um-id"><h2 class="um-nick'+cosmeticClass(d&&d.cosmetics,'nickname')+'" id="umTitle">' + esc(nick || '用户') + '</h2><div class="um-sub">' + esc(sub) + '</div></div>' +
         '<div class="um-actions">' +
           '<a class="btn btn-ghost btn-xs" href="#/gifter/' + encodeURIComponent(m.uid) + '" title="查看完整总投入、总开出与盲盒爆率账本">欧非账本</a>' +
           '<button type="button" class="icon-btn" data-action="modal-retry" title="刷新该用户数据" aria-label="刷新">' + IC.refresh + '</button>' +
@@ -4307,7 +4312,7 @@
 
     modalRoot.innerHTML = '<div class="overlay" data-overlay="chat-modal"><div class="um" role="dialog" aria-modal="true" aria-labelledby="cmTitle">' +
       '<div class="um-head">' +
-        '<div class="um-id"><h2 class="um-nick" id="cmTitle">全站弹幕检索</h2><div class="um-sub">' + esc(historyWindowHint()) + ' · 点用户名可看 TA 的全部记录</div></div>' +
+        '<div class="um-id"><h2 class="um-nick'+cosmeticClass(d&&d.cosmetics,'nickname')+'" id="cmTitle">全站弹幕检索</h2><div class="um-sub">' + esc(historyWindowHint()) + ' · 点用户名可看 TA 的全部记录</div></div>' +
         '<button type="button" class="icon-btn um-close" data-action="close-chat-modal" aria-label="关闭">' + IC.x + '</button>' +
       '</div>' +
       '<div class="um-toolbar">' +
@@ -4689,9 +4694,9 @@
     var heroHTML =
       '<section class="card me-hero">' +
         '<div class="me-hero-who">' +
-          avatarHTML(member.huya_avatar, member.huya_nick || member.username, 'av-64') +
+          avatarHTML(member.huya_avatar, member.huya_nick || member.username, 'av-64',false,member.cosmetics) +
           '<div class="me-hero-id">' +
-            '<div class="me-hero-name">' + esc(member.huya_nick || member.username) + verifiedDotHTML(true) + '</div>' +
+            '<div class="me-hero-name'+cosmeticClass(member.cosmetics,'nickname')+'">' + esc(member.huya_nick || member.username) + verifiedDotHTML(true) + '</div>' +
             '<div class="me-hero-sub mono">虎牙 UID ' + esc(member.huya_uid) + ' · 账号 ' + esc(member.username) + ' · 绑定于 ' + esc(boundDate) + '</div>' +
           '</div>' +
         '</div>' +

@@ -1059,7 +1059,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   async function getMemberPrivacyMap() {
     return privacyCache.get('members', PRIVACY_CACHE_TTL_MS, async () => {
       const rows = await db.qAll(
-        `SELECT id, username, display_name, huya_uid, huya_nick, huya_avatar, leaderboard_visibility, profile_public
+        `SELECT id, username, display_name, huya_uid, huya_nick, huya_avatar, leaderboard_visibility, profile_public,
+         COALESCE((SELECT json_agg(json_build_object('item_id',c.item_id,'category',c.category)) FROM member_cosmetics c WHERE c.member_id=member_users.id AND c.equipped=1), '[]'::json) AS cosmetics
          FROM member_users
          WHERE huya_uid IS NOT NULL AND disabled = 0`
       );
@@ -1078,6 +1079,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
             ? String(r.leaderboard_visibility)
             : 'anonymous',
           profile_public: Number(r.profile_public) === 1,
+          cosmetics: Array.isArray(r.cosmetics) ? r.cosmetics : [],
         });
       }
       return map;
@@ -1110,7 +1112,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   function invalidatePrivacyState(opts = {}) {
     if (opts.displayUid) {
       privacyCache.delete('members');
-      homeCache.clear(); // Public pulse contains projected nicknames.
+      invalidateHomeCache(); // Public pulse and support notes contain projected cosmetics.
     } else {
       privacyCache.clear();
       if (opts.clearHome) invalidateHomeCache();
@@ -1392,7 +1394,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         ORDER BY created_at DESC LIMIT 9
       `),
       db.qAll(`
-        SELECT id, star_slug, nick, content, pinned, likes, member_verified, created_at
+        SELECT id, star_slug, nick, content, pinned, likes, member_verified, created_at, COALESCE((SELECT json_agg(json_build_object('item_id',c.item_id,'category',c.category))
+            FROM member_cosmetics c JOIN member_users u ON u.id=c.member_id
+            WHERE c.member_id=wall_notes.member_id AND c.equipped=1 AND u.disabled=0
+              AND wall_notes.member_verified=1 AND u.profile_public=1 AND u.leaderboard_visibility='public'), '[]'::json) AS cosmetics
         FROM wall_notes WHERE status = 'approved'
         ORDER BY pinned DESC, created_at DESC LIMIT 12
       `),
@@ -1584,7 +1589,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         ORDER BY created_at DESC LIMIT 120
       `, cleanSlug),
       db.qAll(`
-        SELECT id, nick, content, pinned, likes, member_verified, created_at
+        SELECT id, nick, content, pinned, likes, member_verified, created_at, COALESCE((SELECT json_agg(json_build_object('item_id',c.item_id,'category',c.category))
+            FROM member_cosmetics c JOIN member_users u ON u.id=c.member_id
+            WHERE c.member_id=wall_notes.member_id AND c.equipped=1 AND u.disabled=0
+              AND wall_notes.member_verified=1 AND u.profile_public=1 AND u.leaderboard_visibility='public'), '[]'::json) AS cosmetics
         FROM wall_notes WHERE star_slug = ? AND status = 'approved'
         ORDER BY pinned DESC, created_at DESC LIMIT 100
       `, cleanSlug),
@@ -2782,6 +2790,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         return { ok: true, item_id: item.id, category: item.category };
       });
       if (result.error) { sendJson(res, result.status, result); return true; }
+      invalidatePrivacyState({clearHome:true});
       sendJson(res, 200, result);
       return true;
     }
