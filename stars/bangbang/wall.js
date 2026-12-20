@@ -2,6 +2,8 @@
 window.BangbangWall = (() => {
   const {esc, arrow, heading, enter, monthDay} = BangbangPages;
   const LIMIT = 120, LIKED = 'bangbang.likedNotes';
+  // 接口一次给最多 100 条，排序和翻页都在这些里做
+  const PAGE = 20, orders = {latest: '最新', hot: '最热'};
 
   // 只记在这台设备上，防止手滑连点；存不了（隐私模式）也不影响使用
   const liked = new Set((() => {
@@ -46,13 +48,19 @@ window.BangbangWall = (() => {
 
   function wall() {
     return `<section class="w-wall">${heading('应援墙', `<p>想说的话，夹在这里</p><a class="m-link" href="#/submit">投稿切片和写真${arrow}</a>`)}
+      <div class="a-pills w-sort" role="group" aria-label="便签排序">${Object.entries(orders).map(([key, name]) =>
+        `<button type="button" class="a-pill" data-sort="${key}">${name}</button>`).join('')}</div>
       <div class="w-line"><svg class="w-rope" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 2Q50 54 100 2"/><path d="M0 2Q50 54 100 2"/></svg>
-        <div class="w-cols"><div class="w-col">${form}</div></div></div></section>`;
+        <div class="w-cols"><div class="w-col">${form}</div></div></div>
+      <p class="w-tail"><button type="button" class="a-btn w-more" hidden>加载更多</button></p></section>`;
   }
 
   // ---- 瀑布流：一列一串，新便签总是接在最短的那一串下面 ----
   const columns = () => innerWidth >= 1280 ? 4 : innerWidth >= 960 ? 3 : innerWidth >= 600 ? 2 : 1;
-  let notes = [], cols = 0;
+  let notes = [], cols = 0, order = 'latest', shown = PAGE;
+  // 置顶一直在最前面；最热按喜欢数排，一样多就新的在前
+  const sorted = () => [...notes].sort((a, b) => b.pinned - a.pinned
+    || (order === 'hot' ? (Number(b.likes) || 0) - (Number(a.likes) || 0) : 0) || b.created_at - a.created_at);
   const seen = new Set();
   function hang(box) {
     cols = columns();
@@ -67,8 +75,12 @@ window.BangbangWall = (() => {
       col.style.setProperty('--sag', (104 * x * (1 - x)).toFixed(1) + 'px');
       col.style.setProperty('--i', i);
     });
+    put(box, sorted().slice(0, shown));
+  }
+  // 接着往下夹，已经在墙上的不动
+  function put(box, list) {
     const tall = [...box.children].map(c => c.offsetHeight);
-    notes.forEach(n => {
+    list.forEach(n => {
       // 差得不多就从左往右排，置顶和最新的才会在最前面
       const low = Math.min(...tall) + 48, i = tall.findIndex(h => h <= low), col = box.children[i];
       col.insertAdjacentHTML('beforeend', card(n));
@@ -77,6 +89,25 @@ window.BangbangWall = (() => {
       tall[i] = col.offsetHeight;
     });
     enter(box);
+    const wall = box.closest('.w-wall');
+    wall.querySelector('.w-more').hidden = shown >= notes.length;
+    wall.querySelectorAll('[data-sort]').forEach(b => {
+      b.classList.toggle('is-on', b.dataset.sort === order);
+      b.setAttribute('aria-pressed', b.dataset.sort === order);
+    });
+  }
+  function sortBy(key, box) {
+    order = key;
+    shown = PAGE;
+    hang(box);
+  }
+  function more(box, button) {
+    const next = sorted().slice(shown, shown + PAGE);
+    shown += PAGE;
+    const focused = button.matches(':focus-visible');
+    put(box, next);
+    // 按钮没了，键盘焦点落到新加的第一张上
+    if (button.hidden && focused && next[0]) box.querySelector(`[data-like="${Number(next[0].id)}"]`)?.focus({preventScroll: true});
   }
 
   // ---- 写便签 ----
@@ -111,6 +142,8 @@ window.BangbangWall = (() => {
     form.addEventListener('reset', () => setTimeout(() => {
       check();
       toggle(false);
+      // 刚贴的在「最新」最前面，切回去让人看得到
+      if (order !== 'latest') sortBy('latest', box);
       BangbangPet.cheer('贴上啦！邦邦会看到的');
     }));
   }
@@ -157,6 +190,8 @@ window.BangbangWall = (() => {
     view.innerHTML = html;
     const box = view.querySelector('.w-cols');
     seen.clear();
+    order = 'latest';
+    shown = PAGE;
     hang(box);
     enter(view);
     setupForm(box);
@@ -164,6 +199,12 @@ window.BangbangWall = (() => {
       const button = event.target.closest('[data-like]');
       if (button) like(button, toast);
     });
+    view.querySelector('.w-sort').addEventListener('click', event => {
+      const key = event.target.closest('[data-sort]')?.dataset.sort;
+      if (key && key !== order) sortBy(key, box);
+    });
+    const button = view.querySelector('.w-more');
+    button.onclick = () => more(box, button);
     box.addEventListener('animationend', event => event.target.closest?.('.w-like')?.classList.remove('is-pop'));
   }
   addEventListener('resize', () => {

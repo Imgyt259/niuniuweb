@@ -111,7 +111,7 @@ window.BangbangWorks = (() => {
   };
   const field = (id, label, input, tip = '') => `<div class="s-field"><label for="${id}">${label}${tip ? ` <small>${tip}</small>` : ''}</label>${input}</div>`;
   const signed = field('sNick', '你的署名', '<input id="sNick" name="author_nick" maxlength="24" autocomplete="nickname">', '可不填');
-  const file = (need, text) => `<div class="s-field"><label for="sFile">${text} <small>${need ? '' : '可不填，'}PNG、JPG、WebP、GIF，8MB 以内</small></label>
+  const file = (need, text) => `<div class="s-field"><label for="sFile">${text} <small>${need ? '' : '可不填，'}PNG、JPG、WebP 8MB 以内，GIF 3MB 以内</small></label>
     <div class="s-file"><img alt="" hidden><span>点这里选图，或者拖进来</span><input id="sFile" name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"${need ? ' required' : ''} aria-describedby="sHint"></div></div>`;
   const forms = {
     clip: field('sUrl', '视频链接', '<input id="sUrl" name="url" type="url" required inputmode="url" placeholder="https://">', 'B站、抖音、虎牙都可以')
@@ -157,7 +157,8 @@ window.BangbangWorks = (() => {
       hint.textContent = '';
       const f = pick.files[0];
       if (!f) return;
-      const bad = !/^image\/(png|jpeg|webp|gif)$/.test(f.type) ? '这个文件不是支持的图片格式' : f.size > 8 * 1024 * 1024 ? '图片超过 8MB 了，换一张小一点的' : '';
+      const bad = !/^image\/(png|jpeg|webp|gif)$/.test(f.type) ? '这个文件不是支持的图片格式' : f.type === 'image/gif' && f.size > 3 * 1024 * 1024 ? '动图超过 3MB 了，换一张小一点的'
+        : f.size > 8 * 1024 * 1024 ? '图片超过 8MB 了，换一张小一点的' : '';
       if (bad) { hint.textContent = bad; pick.value = ''; return; }
       const reader = new FileReader();
       reader.onload = () => { if (pick.files[0] === f) { pic.src = reader.result; pic.hidden = false; tip.textContent = f.name; } };

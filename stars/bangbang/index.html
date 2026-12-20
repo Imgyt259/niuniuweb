@@ -4,7 +4,19 @@
   <meta charset="utf-8">
   <meta name="theme-color" content="#090a0b">
   <script>
-    if (/^(#\/?(home)?)?$/.test(location.hash)) document.documentElement.setAttribute('data-arriving','');
+    // 大厅每位访客只自动出现一次，看过就直接进首页
+    let metHall = false;
+    try { metHall = localStorage.getItem('bangbang.hall') === '1'; } catch {}
+    if (!metHall && /^(#\/?(home)?)?$/.test(location.hash)) {
+      document.documentElement.setAttribute('data-arriving','');
+      // 大厅的图只在大厅要打开时预载
+      for (const name of navigator.connection?.saveData ? ['hero-summer-640.webp'] : ['hero-summer-640.webp','wings.webp','thorax.webp','prism.webp','darkroom.png','wash.webp']) {
+        const link = document.createElement('link');
+        link.rel = 'preload'; link.as = 'image'; link.href = '/stars/bangbang/assets/' + name;
+        if (name.startsWith('hero')) link.fetchPriority = 'high';
+        document.head.append(link);
+      }
+    }
   </script>
   <style>
     html[data-arriving]{background:#090a0b;color-scheme:dark;overflow:hidden}
@@ -16,9 +28,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%2785%27 font-size=%2780%27%3E🐼%3C/text%3E%3C/svg%3E">
   <title>邦邦 · 蝶境</title>
-  <meta name="description" content="牛牛传媒主播邦邦的一日四景，主玩无畏契约和户外。来逛名场面切片、高清壁纸库与粉丝留言墙。">
+  <meta name="description" content="牛牛传媒主播邦邦的蝶境，主玩无畏契约和户外。来逛名场面切片、高清壁纸库与粉丝留言墙。">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="邦邦 · 一日四景">
+  <meta property="og:title" content="邦邦 · 蝶境">
   <meta property="og:description" content="清晨草帽、正午海鸥、黄昏鸡蛋花、深夜细雨。来看看邦邦，也留张便签。">
   <meta property="og:url" content="https://nncm.top/star/bangbang">
   <meta property="og:image" content="https://nncm.top/stars/bangbang/assets/og-bangbang.webp">
@@ -28,43 +40,37 @@
   <!-- 首屏绘制不等内页 CSS，下载与首屏并行。 -->
   <!-- preload:styles -->
   <link rel="preload" as="style" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
-  <link rel="preload" as="style" href="/stars/bangbang/scenes.css?v=v2c">
+  <link rel="preload" as="style" href="/stars/bangbang/scenes.css?v=v3a">
   <link rel="preload" as="style" href="/stars/bangbang/style.css?v=perf04">
-  <link rel="preload" as="style" href="/stars/bangbang/pet.css?v=v2c">
+  <link rel="preload" as="style" href="/stars/bangbang/pet.css?v=v3a">
   <link rel="preload" as="style" href="/stars/bangbang/pages.css?v=20261219r33">
   <link rel="preload" as="style" href="/stars/bangbang/journal.css?v=dream1">
   <link rel="preload" as="style" href="/stars/bangbang/archive.css?v=20261219r33">
-  <link rel="preload" as="style" href="/stars/bangbang/wall.css?v=20261219r33">
+  <link rel="preload" as="style" href="/stars/bangbang/wall.css?v=v3a">
   <link rel="preload" as="style" href="/stars/bangbang/works.css?v=20261219r33">
-  <link rel="preload" as="style" href="/stars/bangbang/cover.css?v=drift6">
+  <link rel="preload" as="style" href="/stars/bangbang/cover.css?v=v3a">
   <link rel="preload" as="style" href="/stars/bangbang/ink.css?v=drift6">
-  <link rel="preload" as="style" href="/stars/bangbang/flight.css?v=flight10">
+  <link rel="preload" as="style" href="/stars/bangbang/flight.css?v=v3a">
   <!-- /preload:styles -->
-  <link rel="preload" as="image" fetchpriority="high" href="/stars/bangbang/assets/hero-summer-640.webp">
 
-  <link rel="preload" as="image" href="/stars/bangbang/assets/wings.webp">
-  <link rel="preload" as="image" href="/stars/bangbang/assets/thorax.webp">
-  <link rel="preload" as="image" href="/stars/bangbang/assets/prism.webp">
-  <link rel="preload" as="image" href="/stars/bangbang/assets/darkroom.png">
-  <script defer src="/stars/bangbang/day.js?v=flight10"></script>
-  <link rel="preload" href="/stars/bangbang/fonts/bang-serif.woff2?v=6" as="font" type="font/woff2" crossorigin>
+  <script defer src="/stars/bangbang/day.js?v=v3a"></script>
+  <link rel="preload" href="/stars/bangbang/fonts/bang-serif.woff2?v=7" as="font" type="font/woff2" crossorigin>
 
-  <script defer src="/stars/bangbang/overture.js?v=flight10"></script>
+  <script defer src="/stars/bangbang/overture.js?v=v3a"></script>
   <script defer src="/stars/bangbang/christmas.js?v=dream1"></script>
-  <script defer src="/stars/bangbang/pet.js?v=dream1"></script>
+  <script defer src="/stars/bangbang/pet.js?v=v3a"></script>
   <script defer src="/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
-  <script defer src="/stars/bangbang/pages.js?v=20261219r33"></script>
-  <script defer src="/stars/bangbang/photos.js?v=drift6"></script>
+  <script defer src="/stars/bangbang/pages.js?v=v3a"></script>
+  <script defer src="/stars/bangbang/photos.js?v=v3a"></script>
   <script defer src="/stars/bangbang/home.js?v=dream1"></script>
   <script defer src="/stars/bangbang/archive.js?v=20261219r33"></script>
-  <script defer src="/stars/bangbang/wall.js?v=20261219r35"></script>
+  <script defer src="/stars/bangbang/wall.js?v=v3a"></script>
   <script defer src="/stars/bangbang/lightbox.js?v=20261219r34"></script>
-  <script defer src="/stars/bangbang/works.js?v=20261219r33"></script>
-  <script defer src="/stars/bangbang/app.js?v=drift6"></script>
+  <script defer src="/stars/bangbang/works.js?v=v3a"></script>
+  <script defer src="/stars/bangbang/app.js?v=v3a"></script>
   <script defer src="/stars/bangbang/effects.js?v=drift9"></script>
   <script defer src="/stars/bangbang/ambience.js?v=drift6"></script>
-  <script defer src="/stars/bangbang/flight.js?v=drift9"></script>
-  <link rel="preload" as="image" href="/stars/bangbang/assets/wash.webp">
+  <script defer src="/stars/bangbang/flight.js?v=v3a"></script>
   <style id="first-textures">
 #overture{
   --wings:url(data:image/webp;base64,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);
@@ -101,7 +107,15 @@ body:has(#overture[open]) :is(header,main) *{animation-play-state:paused!importa
 
 .morpho .plume{position:absolute;inset:-65% -25% -20%;background:var(--plume,url(/stars/bangbang/assets/plume.png)) center/100% 100% no-repeat;pointer-events:none}
 .hall-status{position:absolute;top:0;left:0;right:0;padding:env(safe-area-inset-top) 2.3vw 0;height:clamp(52px,7.4svh,80px);border-bottom:1px solid #ffffff14;display:flex;align-items:center;gap:16px;z-index:4}
-#overture .wordmark{font:400 clamp(15px,1.2vw,23px) "Times New Roman",serif;letter-spacing:.13em;margin-right:auto;min-height:44px}
+/* 和页眉的熊猫 Logo 同样大小、同样位置 */
+#overture .wordmark{position:absolute;left:6vw;top:42px;transform:translateY(-50%);display:flex;align-items:center;gap:10px;min-height:44px;font:bold italic 27px Georgia}
+#overture .wordmark svg{width:36px}
+#overture .wordmark g{fill:#090a0b}
+#hall-audio{margin-left:auto}
+@media(max-width:1050px){#overture .wordmark{left:4vw;font-size:21px}}
+@media(max-width:860px){#overture .wordmark{top:30px}}
+@media(max-width:680px){#overture .wordmark{left:5vw;font-size:19px;gap:5px}#overture .wordmark svg{width:28px}}
+@media(max-width:360px){#overture .wordmark{left:3vw;font-size:14px}#overture .wordmark svg{width:22px}}
 .hall-status time{font:13px system-ui;letter-spacing:.11em;font-variant-numeric:tabular-nums}
 #hall-audio{width:44px;height:44px;display:flex;align-items:center;justify-content:center;gap:3px}
 #hall-audio i{background:currentColor;width:1.5px;height:15px}
@@ -129,10 +143,6 @@ body:has(#overture[open]) :is(header,main) *{animation-play-state:paused!importa
 #overture .bloom{z-index:10;opacity:0}
 #afterglow{position:fixed;z-index:10000;opacity:0}
 .contact-ring{position:absolute;z-index:11;border:1px solid white;border-radius:50%;width:120px;height:120px;margin:-60px;pointer-events:none}
-.brand .back-mark{display:none}
-body.inside header .brand{font-size:0;gap:0;min-width:44px;height:44px;display:flex}
-body.inside header .brand svg{display:none}
-body.inside header .brand svg.back-mark{display:block;width:32px;height:32px}
 #flight-live{background:#fff9ed;color:#2c2220;border:0;border-radius:0;width:min(465px,92vw);padding:55px 20px;text-align:center}
 #flight-live::backdrop{background:#f2e4d8}
 #flight-live button{position:fixed;left:4vw;top:3svh;width:44px;height:44px;color:#30231d}
@@ -160,9 +170,6 @@ body.inside header .brand svg.back-mark{display:block;width:32px;height:32px}
 #overture .tossed.dissolve{mask-image:radial-gradient(ellipse closest-side,#000 80%,transparent 155%)}
 .contact-ring{top:0;left:0}
 #overture .morpho[data-motion=seeking]{z-index:1}
-@media(min-width:768px){
-  #overture .wordmark::after{content:"00    /    INTERACTIVE LOBBY";white-space:pre;font:9px system-ui;letter-spacing:.08em;vertical-align:middle;opacity:.5;margin-left:16px}
-}
 .darkroom p::after{display:block;content:"";width:28px;margin:10px auto 0;border-top:1px solid #ffffff88}
 .darkroom p small{display:block;margin-top:3px;font:9px system-ui;letter-spacing:.08em;opacity:.7}
 .darkroom p{transition:opacity .45s}
@@ -185,9 +192,7 @@ body.inside header .brand svg.back-mark{display:block;width:32px;height:32px}
 #overture .darkroom p{font:12px var(--serif);opacity:.57;margin:1.75svh 0 0}
 #overture .darkroom p::after,#overture .darkroom p small,.darkroom:has(.empty) p{display:none}
 #overture:not([data-state=idle]) .darkroom p{display:block;opacity:0}
-#overture .wordmark::after{display:none}
 #overture .hall-status{border:0;height:clamp(58px,9.5svh,90px)}
-#overture .wordmark{font-size:clamp(16px,1.45vw,27px)}
 #overture{background:radial-gradient(ellipse at 26% 32%,#163448,#0d1b25 20%,transparent 49%),radial-gradient(ellipse at 58% 53%,#261f18,transparent 38%),#090a0b}
 @media(max-width:767px){
  #overture{--tile:min(20.9vw,13svh)}
@@ -246,7 +251,7 @@ body:has(#overture:is([data-prepare="1"],[data-prepare="2"])) #home .atmosphere{
     <div class="dust" aria-hidden="true"></div>
     <div class="sky" aria-hidden="true"></div>
     <div class="hall-status">
-      <button class="wordmark" aria-label="邦邦 · 一日四景与更多功能" title="一日四景与更多功能">BANGBANG</button>
+      <button class="wordmark" aria-label="直接进入邦邦首页" title="直接进入首页"><svg viewBox="0 0 44 40" aria-hidden="true" fill="currentColor"><circle cx="8" cy="9" r="8"/><circle cx="36" cy="9" r="8"/><ellipse cx="22" cy="22" rx="20" ry="17"/><g fill="#15222e"><ellipse cx="13" cy="21" rx="5" ry="7" transform="rotate(35 13 21)"/><ellipse cx="31" cy="21" rx="5" ry="7" transform="rotate(-35 31 21)"/><path d="M18 27Q22 25 26 27Q22 34 18 27"/></g><circle cx="15" cy="20" r="1.6"/><circle cx="29" cy="20" r="1.6"/></svg> Bangbang</button>
       <button id="hall-audio" aria-label="开启环境音" aria-pressed="false"><i></i><i></i><i></i><i></i><i></i></button>
       <time></time>
     </div>
@@ -454,7 +459,7 @@ Luna.corner=({x,y,width,height,scale=1,tilt=-.18})=>{
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const events=new AbortController();
   const options={signal:events.signal};
-  let previous=0,frame=0,pending;
+  let previous=0,frame=0,pending,waiting;
   function layout(){
     if(!hall.open)return;
     const slot=hall.querySelector('.featured .slot');
@@ -498,14 +503,25 @@ Luna.corner=({x,y,width,height,scale=1,tilt=-.18})=>{
   layout();
   restart();
   root.removeAttribute('data-arriving');
+  // 大厅脚本没下下来或太久没接手时，直接放行，不把访客关在大厅里。
+  function bail(){
+    if(!Luna.first)return;
+    const page=Luna.first.finish()?.dataset.page;
+    delete Luna.first;
+    hall.close();
+    if(page&&!/home|live/.test(page))location.hash='/'+page;
+  }
+  addEventListener('error',e=>{if(/\/overture\.js/.test(e.target.src))bail()},{capture:true,signal:events.signal});
+  waiting=setTimeout(bail,12000);
   Luna.first={swarm,beacon,finish(){
+    clearTimeout(waiting);
     cancelAnimationFrame(frame);
     events.abort();
     pending?.removeAttribute('aria-busy');
     return pending;
   }};
   // 高清纹理逐张解码，不阻塞首帧，也不重建蝶群。
-  for(const file of ['wings.webp','prism.webp','thorax.webp','stardust.webp','halo.png','plume.png','darkroom.png']){
+  if(!navigator.connection?.saveData)for(const file of ['wings.webp','prism.webp','thorax.webp','stardust.webp','halo.png','plume.png','darkroom.png']){
     const img=new Image();
     img.src='/stars/bangbang/assets/'+file;
     img.decode().then(()=>{
@@ -516,21 +532,21 @@ Luna.corner=({x,y,width,height,scale=1,tilt=-.18})=>{
 
 </script>
   <link rel="stylesheet" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
-  <link rel="stylesheet" href="/stars/bangbang/scenes.css?v=v2c">
+  <link rel="stylesheet" href="/stars/bangbang/scenes.css?v=v3a">
   <link rel="stylesheet" href="/stars/bangbang/style.css?v=perf04">
-  <link rel="stylesheet" href="/stars/bangbang/pet.css?v=v2c">
+  <link rel="stylesheet" href="/stars/bangbang/pet.css?v=v3a">
   <link rel="stylesheet" href="/stars/bangbang/pages.css?v=20261219r33">
   <link rel="stylesheet" href="/stars/bangbang/journal.css?v=dream1">
   <link rel="stylesheet" href="/stars/bangbang/archive.css?v=20261219r33">
-  <link rel="stylesheet" href="/stars/bangbang/wall.css?v=20261219r33">
+  <link rel="stylesheet" href="/stars/bangbang/wall.css?v=v3a">
   <link rel="stylesheet" href="/stars/bangbang/works.css?v=20261219r33">
-  <link rel="stylesheet" href="/stars/bangbang/cover.css?v=drift6">
+  <link rel="stylesheet" href="/stars/bangbang/cover.css?v=v3a">
   <link rel="stylesheet" href="/stars/bangbang/ink.css?v=drift6">
-  <link rel="stylesheet" href="/stars/bangbang/flight.css?v=flight10">
+  <link rel="stylesheet" href="/stars/bangbang/flight.css?v=v3a">
 
   <dialog id="flight-live" aria-labelledby="flight-room">
     <form method="dialog"><button aria-label="返回蝶境"><svg><use href="#butterfly-mark"/></svg></button></form>
-    <img src="/stars/bangbang/assets/photo-camera-640.webp" alt="">
+    <img src="/stars/bangbang/assets/photo-camera-640.webp" loading="lazy" decoding="async" alt="">
     <h2 id="flight-room">邦邦</h2>
     <p>虎牙 31460373</p>
     <div aria-live="polite"></div>
@@ -543,7 +559,7 @@ Luna.corner=({x,y,width,height,scale=1,tilt=-.18})=>{
     <button type="button" id="tree-pin" aria-pressed="false">常驻</button>
   </dialog>
   <header>
-    <a class="brand" href="#/home" aria-label="返回蝶境"><svg class="back-mark"><use href="#butterfly-mark"/></svg><svg viewBox="0 0 44 40" aria-hidden="true" fill="currentColor"><circle cx="8" cy="9" r="8"/><circle cx="36" cy="9" r="8"/><ellipse cx="22" cy="22" rx="20" ry="17"/><g fill="#15222e"><ellipse cx="13" cy="21" rx="5" ry="7" transform="rotate(35 13 21)"/><ellipse cx="31" cy="21" rx="5" ry="7" transform="rotate(-35 31 21)"/><path d="M18 27Q22 25 26 27Q22 34 18 27"/></g><circle cx="15" cy="20" r="1.6"/><circle cx="29" cy="20" r="1.6"/></svg> Bangbang</a>
+    <a class="brand" href="#/home" aria-label="邦邦首页"><svg viewBox="0 0 44 40" aria-hidden="true" fill="currentColor"><circle cx="8" cy="9" r="8"/><circle cx="36" cy="9" r="8"/><ellipse cx="22" cy="22" rx="20" ry="17"/><g fill="#15222e"><ellipse cx="13" cy="21" rx="5" ry="7" transform="rotate(35 13 21)"/><ellipse cx="31" cy="21" rx="5" ry="7" transform="rotate(-35 31 21)"/><path d="M18 27Q22 25 26 27Q22 34 18 27"/></g><circle cx="15" cy="20" r="1.6"/><circle cx="29" cy="20" r="1.6"/></svg> Bangbang</a>
     <div class="site-links"><a href="/"><svg class="ni-ico ni-ico-l" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 8H3.5"/><path d="M7.5 4L3.5 8l4 4"/></svg><span>牛牛宇宙</span></a><a href="/data#/room/31460373"><span>直播数据</span><svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a></div>
     <nav aria-label="站内导航">
       <a href="#/home" data-route="home"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z"/></svg>首页</a><a href="#/archive" data-route="archive"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2"/><circle cx="12" cy="10" r="2.8"/><path d="M7.5 17.5c1-3 8-3 9 0"/></svg><span>认识<i>邦邦</i></span></a>
@@ -600,7 +616,7 @@ Luna.corner=({x,y,width,height,scale=1,tilt=-.18})=>{
           <use href="#coast" stroke-width="1.7" style="filter:blur(1px)"/>
         </svg>
         <button id="scene-print" aria-label="查看当景写真"></button>
-        <button id="return-flight" type="button">返回蝶境</button>
+        <button id="return-flight" type="button">回到蝶境</button>
       </div>
       <div class="colophon"><span></span><b></b></div>
 
@@ -655,6 +671,7 @@ Luna.corner=({x,y,width,height,scale=1,tilt=-.18})=>{
   <aside id="companion" class="mini" aria-label="邦邦桌宠">
     <button class="pet-actor" aria-label="和邦邦互动，可拖动" title="摸摸头，或拖动我"><span class="pet-art"></span></button>
     <div class="pet-keys"><button class="pet-menu" type="button" aria-haspopup="dialog" aria-label="切换桌宠与动作"><span></span></button><button class="pet-fold" type="button" aria-label="收起桌宠"></button></div>
+    <a class="pet-live" href="https://www.huya.com/31460373" target="_blank" rel="noopener noreferrer" aria-label="邦邦正在直播，去直播间">LIVE</a>
     <span role="status"><a class="pet-line"></a></span>
   </aside>
   <dialog id="petPanel" aria-labelledby="petTitle">

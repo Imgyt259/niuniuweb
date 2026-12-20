@@ -21,8 +21,8 @@
 
   const openLightbox = BangbangLightbox.open;
   document.getElementById("fullPhoto").onclick = () => {
-    const photo = document.querySelector('.portrait.' + document.documentElement.dataset.theme);
-    openLightbox({title: photo.alt, image_url: photo.dataset.full});
+    // 首屏显示哪张就打开哪张
+    document.getElementById('scene-print').click();
   };
   // 公共模块只给出点中的那一张，这里补上同一组的其它张，好左右翻
   function openWork(item) {

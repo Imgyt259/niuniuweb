@@ -44,6 +44,10 @@
 .mini .pet-menu:hover{background-color:var(--card-edge)}
 .mini .pet-menu span{display:none}
 .mini.is-live .pet-menu{animation:breathe 2.4s ease-in-out infinite}
+/* 开播时小头像上的角标，点它去直播间；点头像仍是展开桌宠 */
+.pet-live{display:none;position:absolute;z-index:1;top:-9px;left:50%;translate:-50%;padding:2px 7px;border:1px solid var(--gold);border-radius:9px;background:var(--live);color:var(--live-ink);font:700 10px/1.3 var(--sans);letter-spacing:.08em}
+.pet-live::after{content:"";position:absolute;inset:-8px -14px -3px}
+.mini.is-live .pet-live{display:block}
 
 /* 手机首屏空地小，气泡收紧一点 */
 .pet-line.is-snug,.pet-line.is-snug[href]{padding:6px 8px;font-size:13px;border-radius:15px;word-break:keep-all;overflow-wrap:anywhere}

@@ -29,11 +29,9 @@ body:not(.inside):not(.past) header .chapter [aria-pressed=true] i{background:va
   body:not(.inside):not(.past) header nav{color:var(--nav-ink);--accent:var(--nav-ink)}
   body:not(.inside):not(.past) header nav a{opacity:1}
 }
-body:not(.inside):not(.past) header .brand{
-  font:normal clamp(16px,1.6vw,28px) 'Times New Roman',serif;
-  letter-spacing:.12em;text-transform:uppercase
-}
-body:not(.inside):not(.past) header .brand svg{display:none}
+/* 熊猫 Logo 全站同一个位置：左边和内页的 --pad 对齐 */
+@media(max-width:1023px){body:not(.inside):not(.past) header .brand{margin-left:calc(var(--pad) - 4vw)}}
+@media(min-width:1024px) and (max-width:1050px){body:not(.inside):not(.past) header .brand{margin-left:-2vw}}
 body:not(.inside):not(.past) header :is(.site-links,#ambience,.tree-player){
   background:none;border:0;box-shadow:none;color:inherit;border-radius:0
 }
@@ -122,6 +120,13 @@ body:not(.inside) :is(header,header *,#home *)::after{
 .live-text>span+span{padding-left:12px;border-left:1px solid #fff5}
 .waveform{display:none;align-items:center;gap:2px}
 .is-live .waveform{display:flex}
+/* 开播时：金边牌子加一颗红点 */
+.is-live .live-text>span:first-child{display:flex;align-items:center;gap:7px;padding:4px 10px 4px 9px;border:1px solid var(--gold);background:color-mix(in srgb,var(--room) 72%,transparent);color:var(--on-photo);font-weight:600;letter-spacing:.12em;white-space:nowrap}
+.is-live .live-text>span:first-child::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--live);animation:on-air 1.3s ease-in-out infinite alternate}
+@keyframes on-air{to{opacity:.6}}
+#home .is-live .live-text>span:nth-child(2){padding-left:0;border-left:0}
+#home .is-live .waveform::before{display:none}
+@media(max-width:370px){#home .is-live .waveform{display:none}}
 .waveform::before{content:"";width:6px;height:6px;background:#c6eadc;border-radius:50%;margin-right:7px;animation:pulse-live 2.6s ease-in-out infinite alternate}
 .waveform i{width:1px;height:14px;background:currentColor;animation:voice .85s var(--ease-cover) infinite alternate}
 .waveform i:nth-child(even){height:8px;animation-delay:-.45s}

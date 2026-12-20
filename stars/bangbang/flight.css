@@ -32,7 +32,15 @@ body:has(#overture[open]) :is(header,main) *{animation-play-state:paused!importa
 
 .morpho .plume{position:absolute;inset:-65% -25% -20%;background:var(--plume,url(assets/plume.png)) center/100% 100% no-repeat;pointer-events:none}
 .hall-status{position:absolute;top:0;left:0;right:0;padding:env(safe-area-inset-top) 2.3vw 0;height:clamp(52px,7.4svh,80px);border-bottom:1px solid #ffffff14;display:flex;align-items:center;gap:16px;z-index:4}
-#overture .wordmark{font:400 clamp(15px,1.2vw,23px) "Times New Roman",serif;letter-spacing:.13em;margin-right:auto;min-height:44px}
+/* 和页眉的熊猫 Logo 同样大小、同样位置 */
+#overture .wordmark{position:absolute;left:6vw;top:42px;transform:translateY(-50%);display:flex;align-items:center;gap:10px;min-height:44px;font:bold italic 27px Georgia}
+#overture .wordmark svg{width:36px}
+#overture .wordmark g{fill:#090a0b}
+#hall-audio{margin-left:auto}
+@media(max-width:1050px){#overture .wordmark{left:4vw;font-size:21px}}
+@media(max-width:860px){#overture .wordmark{top:30px}}
+@media(max-width:680px){#overture .wordmark{left:5vw;font-size:19px;gap:5px}#overture .wordmark svg{width:28px}}
+@media(max-width:360px){#overture .wordmark{left:3vw;font-size:14px}#overture .wordmark svg{width:22px}}
 .hall-status time{font:13px system-ui;letter-spacing:.11em;font-variant-numeric:tabular-nums}
 #hall-audio{width:44px;height:44px;display:flex;align-items:center;justify-content:center;gap:3px}
 #hall-audio i{background:currentColor;width:1.5px;height:15px}
@@ -60,10 +68,6 @@ body:has(#overture[open]) :is(header,main) *{animation-play-state:paused!importa
 #overture .bloom{z-index:10;opacity:0}
 #afterglow{position:fixed;z-index:10000;opacity:0}
 .contact-ring{position:absolute;z-index:11;border:1px solid white;border-radius:50%;width:120px;height:120px;margin:-60px;pointer-events:none}
-.brand .back-mark{display:none}
-body.inside header .brand{font-size:0;gap:0;min-width:44px;height:44px;display:flex}
-body.inside header .brand svg{display:none}
-body.inside header .brand svg.back-mark{display:block;width:32px;height:32px}
 #flight-live{background:#fff9ed;color:#2c2220;border:0;border-radius:0;width:min(465px,92vw);padding:55px 20px;text-align:center}
 #flight-live::backdrop{background:#f2e4d8}
 #flight-live button{position:fixed;left:4vw;top:3svh;width:44px;height:44px;color:#30231d}
@@ -91,9 +95,6 @@ body.inside header .brand svg.back-mark{display:block;width:32px;height:32px}
 #overture .tossed.dissolve{mask-image:radial-gradient(ellipse closest-side,#000 80%,transparent 155%)}
 .contact-ring{top:0;left:0}
 #overture .morpho[data-motion=seeking]{z-index:1}
-@media(min-width:768px){
-  #overture .wordmark::after{content:"00    /    INTERACTIVE LOBBY";white-space:pre;font:9px system-ui;letter-spacing:.08em;vertical-align:middle;opacity:.5;margin-left:16px}
-}
 .darkroom p::after{display:block;content:"";width:28px;margin:10px auto 0;border-top:1px solid #ffffff88}
 .darkroom p small{display:block;margin-top:3px;font:9px system-ui;letter-spacing:.08em;opacity:.7}
 .darkroom p{transition:opacity .45s}
@@ -116,9 +117,7 @@ body.inside header .brand svg.back-mark{display:block;width:32px;height:32px}
 #overture .darkroom p{font:12px var(--serif);opacity:.57;margin:1.75svh 0 0}
 #overture .darkroom p::after,#overture .darkroom p small,.darkroom:has(.empty) p{display:none}
 #overture:not([data-state=idle]) .darkroom p{display:block;opacity:0}
-#overture .wordmark::after{display:none}
 #overture .hall-status{border:0;height:clamp(58px,9.5svh,90px)}
-#overture .wordmark{font-size:clamp(16px,1.45vw,27px)}
 #overture{background:radial-gradient(ellipse at 26% 32%,#163448,#0d1b25 20%,transparent 49%),radial-gradient(ellipse at 58% 53%,#261f18,transparent 38%),#090a0b}
 @media(max-width:767px){
  #overture{--tile:min(20.9vw,13svh)}
@@ -194,6 +193,9 @@ body.inside #ambience,body.inside header summary{background:none;box-shadow:none
 body.inside main{padding-top:80px}
 body.inside #bbView{margin-top:0}
 body:not(.inside) main,body footer{background:#0b1015}
+/* 首页正文和页脚之间也是暗房底色，不露出旧手账的点点纸 */
+html,body:not(.inside){background:var(--room)}
+body:not(.inside)::before{display:none}
 #bbView .m-scribble,#bbView .m-orn,#bbView .w-rope,#bbView .g-top svg,#bbView .s-kind svg{display:none}
 #bbView :is(.a-card,.a-face,.a-trait,.a-grow,.a-danmu span,.w-col,.w-note,.g-shot,.c-clip,.g-more,.s-kind,.s-form,.m-shot,.m-letter,.m-first-pic,.m-sticky)::before,
 #bbView :is(.m-letter,.a-danmu span,.w-note)::after{display:none}
