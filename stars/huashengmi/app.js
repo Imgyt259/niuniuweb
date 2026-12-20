@@ -46,6 +46,8 @@
     clipLimit: 12,
     tvChannel: 0,
     galFilter: 'all',
+    galSort: 'hot',
+    wallSort: 'hot',
     memeQ: '',
     memeCat: 'all',
     submitKind: 'clip',
@@ -841,16 +843,39 @@
     '</div>';
   }
 
+  function itemTime(item) {
+    const raw = item?.created_at;
+    if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+    if (typeof raw === 'string' && raw.trim()) {
+      const num = Number(raw);
+      if (Number.isFinite(num)) return num;
+      const parsed = Date.parse(raw);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    return 0;
+  }
+
+  function itemIdNum(item) {
+    const n = Number(item?.id);
+    return Number.isFinite(n) ? n : 0;
+  }
+
   function renderGalleryPage(d) {
     const all = d.wallpapers.concat(d.fanart);
     const rarityMap = studio?.computeGalleryRarityMap?.(all) || new Map();
     const gf = ui.galFilter || 'all';
+    const galSort = ui.galSort === 'latest' ? 'latest' : 'hot';
     const list = all.filter(g => {
       if (gf === 'desktop') return g.kind === 'wallpaper' && g.aspect !== 'mobile';
       if (gf === 'mobile') return g.kind === 'wallpaper' && g.aspect === 'mobile';
       if (gf === 'fanart') return g.kind === 'fanart';
       return true;
     });
+    if (galSort === 'latest') {
+      list.sort((a, b) => (itemTime(b) - itemTime(a)) || (itemIdNum(b) - itemIdNum(a)));
+    } else {
+      list.sort((a, b) => ((Number(b.likes) || 0) - (Number(a.likes) || 0)) || (itemTime(b) - itemTime(a)) || (itemIdNum(b) - itemIdNum(a)));
+    }
     const tabs = [['all', '全部 (' + all.length + ')'], ['desktop', '横屏壁纸'], ['mobile', '竖屏写真'], ['fanart', '粉丝二创 (' + (d.fanart ? d.fanart.length : 0) + ')']];
     const rots = ['-2.1deg', '1.4deg', '-1.2deg', '2deg', '-0.8deg', '1.6deg'];
 
@@ -860,8 +885,14 @@
         '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pg-btn is-solid" data-open-diy>📸 导入本地照片 DIY 拍立得</button><button type="button" class="pg-btn" data-open-cards>✨ 抽拍立得联动小卡</button><a class="pg-btn" href="#/submit?kind=gallery">+ 投稿美图 / 二创</a></div>' +
       '</div>' +
       '<div class="polaroid-rule-banner">✨ <b>拍立得点赞决定 3D 小卡稀有度</b>：给喜欢的照片点赞，点赞越多越稀有（≥10赞或人气榜首 ≥3赞 晋升 <b>🌟 UR 金光卡</b> · ≥3赞或人气前列晋升 <b>💜 SSR 紫光卡</b>），站内卡通毛绒卡为普通 R/SR 档！</div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-        tabs.map(t => '<button type="button" class="lex-pill' + (gf === t[0] ? ' is-on' : '') + '" data-sm-gfilt="' + t[0] + '">' + t[1] + '</button>').join('') +
+      '<div class="hm-clips-toolbar">' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          tabs.map(t => '<button type="button" class="lex-pill' + (gf === t[0] ? ' is-on' : '') + '" data-sm-gfilt="' + t[0] + '">' + t[1] + '</button>').join('') +
+        '</div>' +
+        '<div class="hm-sort-group" role="group" aria-label="拍立得排序">' +
+          '<button type="button" class="hm-sort-btn' + (galSort === 'hot' ? ' is-on' : '') + '" data-hm-gsort="hot" aria-pressed="' + (galSort === 'hot') + '">最热点赞 🔥</button>' +
+          '<button type="button" class="hm-sort-btn' + (galSort === 'latest' ? ' is-on' : '') + '" data-hm-gsort="latest" aria-pressed="' + (galSort === 'latest') + '">最新上架</button>' +
+        '</div>' +
       '</div>' +
       '<div class="corkboard">' +
         (list.length ? '<div class="polaroid-grid">' + list.map((g, idx) => {
@@ -881,6 +912,45 @@
     '</div>';
   }
 
+  function wallColCount() {
+    const w = window.innerWidth || 1280;
+    if (w <= 600) return 1;
+    if (w <= 900) return 2;
+    return 3;
+  }
+
+  function renderLetterCard(n, idx) {
+    return '<article class="letter-card letter-tint-' + (idx % 3) + '">' +
+      (n.pinned ? '<div class="letter-pin">📌 邮局置顶来信</div>' : '') +
+      '<div class="letter-txt">' + esc(n.content) + '</div>' +
+      '<div class="letter-foot">' +
+        '<span>@' + esc(n.nick) + verifiedBadge(n.member_verified, '✓ 虎牙认证') + '</span>' +
+        '<button type="button" class="paw-like" data-hm-wlike="' + esc(n.id) + '"' + (visitLikedNotes.has(String(n.id)) ? ' disabled' : '') + '>🐾 ' + Number(n.likes || 0).toLocaleString('zh-CN') + '</button>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function renderWallLettersSection(d) {
+    const wallSort = ui.wallSort === 'latest' ? 'latest' : 'hot';
+    const notes = (Array.isArray(d.notes) ? d.notes : []).filter(n => !isInternalNote(n)).slice();
+    if (wallSort === 'latest') {
+      notes.sort((a, b) => ((Number(b.pinned) || 0) - (Number(a.pinned) || 0)) || (itemTime(b) - itemTime(a)) || (itemIdNum(b) - itemIdNum(a)));
+    } else {
+      notes.sort((a, b) => ((Number(b.pinned) || 0) - (Number(a.pinned) || 0)) || ((Number(b.likes) || 0) - (Number(a.likes) || 0)) || (itemTime(b) - itemTime(a)) || (itemIdNum(b) - itemIdNum(a)));
+    }
+    const colCount = wallColCount();
+    const cols = Array.from({ length: colCount }, () => []);
+    notes.forEach((n, idx) => cols[idx % colCount].push(renderLetterCard(n, idx)));
+    return '<div class="hm-clips-toolbar hm-wall-toolbar">' +
+        '<span class="pg-meta">共 ' + notes.length + ' 封米崽来信 · ' + (wallSort === 'hot' ? '按点赞数由高到低排列' : '按寄出时间由新到旧排列') + '</span>' +
+        '<div class="hm-sort-group" role="group" aria-label="来信排序">' +
+          '<button type="button" class="hm-sort-btn' + (wallSort === 'hot' ? ' is-on' : '') + '" data-hm-wsort="hot" aria-pressed="' + (wallSort === 'hot') + '">最热点赞 🔥</button>' +
+          '<button type="button" class="hm-sort-btn' + (wallSort === 'latest' ? ' is-on' : '') + '" data-hm-wsort="latest" aria-pressed="' + (wallSort === 'latest') + '">最新来信</button>' +
+        '</div>' +
+      '</div>' +
+      (notes.length ? '<div class="post-letters" data-cols="' + colCount + '">' + cols.map(items => '<div class="post-letters-col">' + items.join('') + '</div>').join('') + '</div>' : '<div class="plush-empty"><img src="/stars/huashengmi/assets/pet-puppy.webp" alt=""><h3>米崽来信邮局等你寄出第一封信</h3></div>');
+  }
+
   function renderWallPage(d) {
     const notes = (Array.isArray(d.notes) ? d.notes : []).filter(n => !isInternalNote(n));
     return '<div class="pg-wrap">' +
@@ -898,16 +968,7 @@
         '</div>' +
       '</form>' +
 
-      (notes.length ? '<div class="post-letters">' + notes.map(n =>
-        '<article class="letter-card">' +
-          (n.pinned ? '<div class="letter-pin">📌 邮局置顶来信</div>' : '') +
-          '<div class="letter-txt">' + esc(n.content) + '</div>' +
-          '<div class="letter-foot">' +
-            '<span>@' + esc(n.nick) + verifiedBadge(n.member_verified, '✓ 虎牙认证') + '</span>' +
-            '<button type="button" class="paw-like" data-hm-wlike="' + esc(n.id) + '"' + (visitLikedNotes.has(String(n.id)) ? ' disabled' : '') + '>🐾 ' + Number(n.likes || 0).toLocaleString('zh-CN') + '</button>' +
-          '</div>' +
-        '</article>'
-      ).join('') + '</div>' : '<div class="plush-empty"><img src="/stars/huashengmi/assets/pet-puppy.webp" alt=""><h3>米崽来信邮局等你寄出第一封信</h3></div>') +
+      '<div id="hmWallLettersHost" class="hm-wall-letters-host">' + renderWallLettersSection(d) + '</div>' +
     '</div>';
   }
 
@@ -1117,6 +1178,16 @@
     }
     const sortBtn = event.target.closest('[data-hm-csort]');
     if (sortBtn) { ui.clipSort = sortBtn.dataset.hmCsort === 'hot' ? 'hot' : 'latest'; ui.clipLimit = 12; render(); return; }
+    const galSortBtn = event.target.closest('[data-hm-gsort]');
+    if (galSortBtn) { ui.galSort = galSortBtn.dataset.hmGsort === 'latest' ? 'latest' : 'hot'; render(); return; }
+    const wallSortBtn = event.target.closest('[data-hm-wsort]');
+    if (wallSortBtn) {
+      ui.wallSort = wallSortBtn.dataset.hmWsort === 'latest' ? 'latest' : 'hot';
+      const host = document.getElementById('hmWallLettersHost');
+      if (host && data) host.innerHTML = renderWallLettersSection(data);
+      else render();
+      return;
+    }
     if (event.target.closest('[data-hm-cmore]')) { ui.clipLimit += 12; render(); return; }
     if (event.target.closest('[data-hm-cless]')) { ui.clipLimit = 12; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (event.target.closest('[data-sm-cplat]')) { ui.clipLimit = 12; }
@@ -1156,10 +1227,15 @@
       } else if (isFb) {
         renderFeedbackList();
       } else {
-        const current = view.querySelector('[data-hm-wlike="' + id + '"]');
-        if (current) {
-          current.textContent = '🐾 ' + count.toLocaleString('zh-CN');
-          current.disabled = true;
+        const host = route === 'wall' ? document.getElementById('hmWallLettersHost') : null;
+        if (host) {
+          host.innerHTML = renderWallLettersSection(data);
+        } else {
+          const current = view.querySelector('[data-hm-wlike="' + id + '"]');
+          if (current) {
+            current.textContent = '🐾 ' + count.toLocaleString('zh-CN');
+            current.disabled = true;
+          }
         }
       }
       toast('点赞成功，当前 ' + count + ' 赞');
@@ -1245,6 +1321,17 @@
     }
   }
   view.addEventListener('submit', submitForm);
+
+  let lastWallCols = wallColCount();
+  window.addEventListener('resize', () => {
+    const nextCols = wallColCount();
+    if (nextCols === lastWallCols) return;
+    lastWallCols = nextCols;
+    if (route === 'wall' && data) {
+      const host = document.getElementById('hmWallLettersHost');
+      if (host) host.innerHTML = renderWallLettersSection(data);
+    }
+  });
 
   view.addEventListener('input', event => {
     if (event.target && event.target.id === 'hmMemeSearch' && data) {

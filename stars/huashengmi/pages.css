@@ -223,13 +223,18 @@
 .post-form-grid { display: grid; gap: 12px; margin-top: 10px; }
 .post-inp, .post-ta { width: 100%; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--line); background: #fff; color: var(--cocoa); font: inherit; font-size: 14.5px; }
 .post-ta { min-height: 92px; resize: vertical; }
-.post-letters { columns: 3 260px; column-gap: 16px; }
+.hm-wall-letters-host { display: grid; gap: 14px; }
+.hm-wall-toolbar .pg-meta { color: #fff8ee; text-shadow: 0 2px 12px rgba(24, 10, 4, .55); }
+.post-letters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.post-letters[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.post-letters[data-cols="1"] { grid-template-columns: minmax(0, 1fr); }
+.post-letters-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .letter-card {
-  break-inside: avoid; margin-bottom: 16px; padding: 18px; border-radius: 20px;
+  padding: 18px; border-radius: 20px;
   background: rgba(255, 252, 240, 0.94); color: #472512; border: 1.5px solid rgba(255,255,255,.8); box-shadow: var(--card-shadow);
 }
-.letter-card:nth-child(3n+2) { background: rgba(255, 243, 247, 0.94); }
-.letter-card:nth-child(3n+3) { background: rgba(239, 248, 255, 0.94); }
+.letter-card.letter-tint-1 { background: rgba(255, 243, 247, 0.94); }
+.letter-card.letter-tint-2 { background: rgba(239, 248, 255, 0.94); }
 .letter-pin { font-size: 11.5px; font-weight: 850; color: #a33857; margin-bottom: 6px; }
 .letter-txt { font-size: 14.5px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
 .letter-foot { margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(130,95,65,.25); display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; }
