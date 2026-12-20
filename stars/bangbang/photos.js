@@ -5,6 +5,10 @@ window.BangbangPhotos = (() => {
   // 每景三张，先用自己分组的照片。黄昏和深夜不够，就从本景主图里裁一张特写，点开看完整主图；
   // 只有「拍完照再吃蛋糕」会同时出现在黄昏和深夜。at 是取景位置
   const photos = {
+    lawn:{text:'午后的草坪'},candle:{text:'窗边烛光',ratio:1.352},shore:{text:'逆光的海风'},
+    laugh:{text:'忍不住笑了'},fields:{text:'窗外的麦田'},letter:{text:'等一条消息'},
+    camera:{text:'镜头里的夜晚'},frost:{text:'雪地里的墨镜'},snow:{text:'白帽与雪松'},
+    lake:{text:'湖边的风',ratio:1.481},velvet:{text:'黑裙与暖灯',ratio:1.34},
     'xmas-dress': {text:'圣诞红裙', at:'50% 34%', hero:'hero-christmas', small:'hero-christmas-640.webp', ratio:1.334},
     'xmas-hat': {text:'圣诞快乐，i邦', at:'50% 28%', hero:'christmas-hat', small:'christmas-hat-640.webp', ratio:1.333},
     'dawn-1': {text: '白T恤和小红帽', at: '50% 30%'},
@@ -22,7 +26,7 @@ window.BangbangPhotos = (() => {
     'night-hero': {text: '桌上点着小蜡烛', at: '50% 50%', ratio: 1.347, small: 'closeup-night.webp', hero: 'hero-night'}
   };
   const picks = {
-    christmas: ['xmas-dress', 'xmas-hat'],
+    christmas: ['xmas-dress', 'xmas-hat','snow','frost'],
     dawn: ['dawn-1', 'dawn-2', 'dawn-3'], noon: ['noon-1', 'noon-2', 'noon-3'],
     dusk: ['dusk-2', 'dusk-hero', 'dusk-1'], night: ['night-1', 'night-hero', 'dusk-1']
   };
@@ -36,9 +40,9 @@ window.BangbangPhotos = (() => {
   };
   // 写真集每组的照片，主图排第一；ratio 是高除以宽，用来排瀑布流
   const groups = {
-    christmas: ['xmas-dress', 'xmas-hat'],
-    dawn: ['dawn-hero', 'dawn-1', 'dawn-2', 'dawn-3'], noon: ['noon-hero', 'noon-1', 'noon-2', 'noon-3'],
-    dusk: ['dusk-hero', 'dusk-2', 'dusk-1'], night: ['night-hero', 'night-1']
+    christmas: ['xmas-dress', 'xmas-hat','snow','frost'],
+    dawn: ['lake','dawn-hero', 'dawn-1', 'dawn-2', 'dawn-3'], noon: ['lawn','fields','noon-hero', 'noon-1', 'noon-2', 'noon-3'],
+    dusk: ['shore','dusk-hero', 'dusk-2', 'dusk-1','letter'], night: ['camera','laugh','velvet','candle','night-hero', 'night-1']
   };
 
   // 四景各一个小装饰，按 data-scene 显示
