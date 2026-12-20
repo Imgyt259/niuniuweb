@@ -239,3 +239,5 @@
 
 .exam-brand b,.exam-brand i,.exam-kicker,.level-number,.result-kicker{font-size:12px;font-weight:500;color:var(--muted)}
 .exam-brand{flex-wrap:wrap;gap:6px}.exam-kicker,.result-kicker{display:block;margin-bottom:4px}.level-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+
+@media (max-width:780px) { .exam-brand { flex:1 1 0; min-width:0; } .exam-topbar #memberNavSlot { flex:none; margin-left:auto; } }
