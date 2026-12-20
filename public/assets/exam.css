@@ -21,3 +21,44 @@
 @media(max-width:900px){.exam-level-grid{grid-template-columns:repeat(2,1fr)}.rules-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:700px){.exam-topbar{height:60px;padding:0 15px}.exam-topbar nav{display:none}.exam-brand{font-size:12px}.exam-brand img{width:26px;height:26px}.exam-shell{padding:18px 14px 48px}.exam-hero{min-height:195px;padding:25px 23px;border-radius:18px}.exam-hero h1{font-size:29px}.exam-hero p{max-width:270px;font-size:11px;line-height:1.7}.exam-hero-meta{gap:8px 13px;font-size:9px}.exam-seal{width:80px;height:80px;margin-right:0;flex-shrink:0}.exam-seal span{font-size:36px}.exam-seal small{font-size:6px}.exam-account-strip{margin:14px 0 25px;padding:12px 14px;gap:15px}.exam-account-strip>a{font-size:10px}.section-heading h2,.history-head h2{font-size:19px}.question-pool{font-size:9px;padding:6px 9px}.exam-level-grid{gap:9px}.level-card{padding:15px 13px}.level-card h3{font-size:14px}.level-spec{font-size:9px;flex-direction:column;gap:5px}.level-cert{font-size:8px}.level-start{font-size:10px;padding:10px}.exam-rules{padding:16px}.rules-grid{gap:10px}.rules-grid span{font-size:9px}.history-list{padding:0 13px}.history-row{grid-template-columns:1.1fr .6fr .6fr;gap:8px}.history-date{display:none}.question-card{padding:22px 17px;border-radius:17px}.question-card h2{font-size:18px;margin:20px 0 16px}.question-options{grid-template-columns:1fr;gap:8px}.question-option{min-height:50px;padding:10px}.question-footer{gap:7px;flex-wrap:wrap}.question-footer>span{order:3;width:100%;text-align:center}.question-footer button{padding:11px 13px}.play-toolbar{gap:10px;font-size:11px}.play-time-note{font-size:9px}.result-hero{padding:24px 15px;min-height:255px}.result-score{font-size:46px}.result-stats{gap:7px}.result-stats article{padding:13px 8px}.result-stats strong{font-size:21px}.exam-panel{padding:18px 15px}.person-stats{grid-template-columns:1fr}.review-detail{padding-left:5px}.exam-footer{padding:0 15px 22px;flex-wrap:wrap}.exam-footer span:nth-child(2){order:3;width:100%}}
 @media(max-width:380px){.exam-seal{display:none}.level-card h3{font-size:13px}.level-top{align-items:flex-start}.level-stamp{font-size:8px}}
+
+/* 认证考试体验升级 */
+.exam-hero{background:radial-gradient(ellipse at 82% 22%,rgba(220,184,125,.27),transparent 27%),radial-gradient(ellipse at 10% 100%,rgba(114,142,155,.18),transparent 34%),linear-gradient(118deg,#172536 0%,#2c3c50 56%,#66533a 100%)}
+.exam-hero h1{letter-spacing:.045em;text-shadow:0 5px 22px rgba(0,0,0,.18)}
+.exam-level-grid{gap:15px}
+.level-card{transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
+.level-card:hover{transform:translateY(-4px);box-shadow:0 16px 34px rgba(28,32,38,.09);border-color:rgba(184,137,72,.32)}
+.level-card.is-locked{opacity:.58;background:#f8f7f4}
+.level-card.is-locked .level-start{background:#e6e3dc;color:#858780;cursor:not-allowed}
+.level-start:focus-visible,.question-option:focus-visible,.exam-primary:focus-visible,.exam-secondary:focus-visible,.exam-submit:focus-visible{outline:3px solid rgba(184,137,72,.35);outline-offset:3px}
+.question-card{border-radius:23px;box-shadow:0 20px 55px rgba(35,42,51,.07)}
+.question-options{gap:13px}
+.question-option{min-height:68px;border-radius:14px;font-size:13px;padding:14px 16px}
+.question-option.selected{background:linear-gradient(110deg,#f7f0e4,#fffaf2)}
+.question-footer{margin-top:28px}
+.question-navigator{max-width:820px;margin:12px auto 0;padding:15px 18px;background:#fff;border:1px solid var(--ex-line);border-radius:16px;display:flex;flex-wrap:wrap;gap:7px}
+.question-jump{width:31px;height:31px;border-radius:9px;border:1px solid #e8e5de;background:#faf9f6;color:#8a8d89;font-size:10px;font-weight:800;cursor:pointer}
+.question-jump.done{background:#edf3ed;border-color:#c8dacb;color:#4d8058}
+.question-jump.current{background:#29394d;border-color:#29394d;color:#fff;box-shadow:0 3px 10px rgba(39,52,71,.2)}
+.personality-copy{font-size:13px;line-height:1.95;color:#535e65}
+.person-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.person-stat{padding:14px 15px;background:linear-gradient(135deg,#f8f5ef,#f1eee7);border:1px solid #eee8dc}
+.person-stat strong{font-size:12px;margin-bottom:7px}
+.person-stat small{display:block;font-size:10px}
+.person-stat i{display:block;height:5px;border-radius:8px;background:linear-gradient(90deg,#b88948 var(--stat-value),#e5e1d8 var(--stat-value));margin-top:10px}
+.topic-stats{margin-top:18px;padding-top:16px;border-top:1px solid #efede7}
+.topic-stats-title{font-size:11px;font-weight:800;margin-bottom:12px;color:#505a61}
+.topic-row{display:grid;grid-template-columns:145px 1fr 42px;align-items:center;gap:12px;margin:10px 0;font-size:10px;color:#737b7d}
+.topic-row>div{height:7px;border-radius:9px;background:#eeeae2;overflow:hidden}
+.topic-row>div i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#9eaf9c,#c39a60)}
+.topic-row b{text-align:right;color:#9a7441}
+.persona-card-actions{display:flex;justify-content:flex-end;margin-top:15px}
+.personality-modal-card{border:1px solid rgba(184,137,72,.22);box-shadow:0 28px 90px rgba(0,0,0,.3);background:radial-gradient(circle at 50% 0%,#fffaf0,#fff 48%)}
+.persona-orbit{box-shadow:0 0 0 8px rgba(184,137,72,.08),0 0 0 16px rgba(184,137,72,.04)}
+.personality-modal-card h2{font-size:25px;line-height:1.4}
+.result-hero{background:radial-gradient(ellipse at 50% 0%,rgba(211,180,126,.17),transparent 48%),linear-gradient(125deg,#1e2b3c,#46566a)}
+.result-hero.perfect{background:radial-gradient(circle at 50% 25%,rgba(226,191,125,.3),transparent 34%),linear-gradient(125deg,#4b3a28,#8c6a3a)}
+.exam-panel{box-shadow:0 8px 28px rgba(30,38,48,.025)}
+.review-item[open]{background:#fbfaf7;margin:0 -10px;padding:13px 10px;border-radius:10px}
+@media(max-width:700px){.question-option{min-height:56px;font-size:12px}.question-navigator{padding:12px;gap:6px}.question-jump{width:29px;height:29px}.person-stats{grid-template-columns:1fr}.topic-row{grid-template-columns:105px 1fr 36px;gap:8px}.persona-card-actions button{width:100%}}
+@media(prefers-reduced-motion:reduce){.level-card,.question-option,.progress-track i{transition:none}}
