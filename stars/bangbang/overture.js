@@ -10,6 +10,12 @@
   const live=document.querySelector('#flight-live'),stats=document.querySelector('.live-text');
   const ease='cubic-bezier(.22,1,.36,1)';
   const slides=Array.from(box.querySelectorAll('.slide'));
+  // 圣诞两天中央换成圣诞照片，展开后正好接上圣诞景。
+  if(dayCycle.festive(new Date())){
+    slides[0].dataset.file='hero-christmas-640.webp';
+    slides[0].dataset.color='#efcdbc';
+    slides[0].querySelector('img').style.objectPosition='50% 34%';
+  }
   Luna.routes=slides.map(el=>[el.getAttribute('aria-label'),el.dataset.page,el.dataset.file,
     el.querySelector('img').style.objectPosition,el.dataset.color]);
   const beacon=initial?.beacon||Luna.prism();
@@ -77,7 +83,7 @@
     if(box.open||document.querySelector('dialog[open]'))return;
     // 交换只属于本次镜头，返回时按原始顺序复位，复用已加载的图。
     panel.querySelector('p').textContent='轻点中央照片进入主页，或选择下方一幕';
-    box.showModal();box.focus();layout();
+    box.showModal();box.focus();layout();sharpen();dayCycle.hall.meet();
 
     if(!reduced.matches){
       const initial=document.documentElement.hasAttribute('data-arriving');
@@ -144,7 +150,7 @@
     if(reduced.matches){transition();return}
     const up=carrier(photo,-1),down=old?carrier(old,1,up.b):null;
     const full=new Image();flightImage=full;
-    full.src='/stars/bangbang/assets/'+el.dataset.file.replace('-640.webp','.webp');
+    full.src=dayCycle.large(el.dataset.file.replace('-640.webp',''));
     full.decode().catch(()=>{});
     if(old){
       const trace=Luna.trace(photo.start,stage);
@@ -187,14 +193,22 @@
     el.onclick=e=>{if((e.detail===0||reduced.matches)&&state()==='idle')exchange(el)};
   }
   // 先保留 HTML 中的原照预览，网络慢或请求失败也不显示空相纸。
-  for(const el of slides){
-    const img=el.querySelector('img');
-    bind(el);
-    const sharp=new Image();
-    sharp.fetchPriority=el.dataset.page==='home'?'high':'auto';
-    sharp.src='/stars/bangbang/assets/'+el.dataset.file;
-    sharp.decode().then(()=>{img.src=sharp.src}).catch(()=>{});
+  // 打开大厅时才取清晰图；省流时只取中央那张。
+  let sharpened=false;
+  function sharpen(){
+    if(sharpened)return;
+    sharpened=true;
+    for(const el of slides){
+      const main=el.dataset.page==='home';
+      if(dayCycle.thrifty&&!main)continue;
+      const img=el.querySelector('img'),sharp=new Image();
+      sharp.fetchPriority=main?'high':'auto';
+      sharp.src='/stars/bangbang/assets/'+el.dataset.file;
+      sharp.decode().then(()=>{img.src=sharp.src}).catch(()=>{});
+    }
   }
+  slides.forEach(bind);
+  if(box.open)sharpen();
 
   // 先靠近照片，再夹住上缘。两条弧线朝相反方向错开，倾角滞后于位移。
   const smooth=t=>t*t*(3-2*t);

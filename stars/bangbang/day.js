@@ -12,9 +12,10 @@ const dayCycle = (() => {
 
   if (new URLSearchParams(location.search).get('theme') === 'christmas') mode = 'christmas';
 
+  const festive = now => now.getMonth() === 11 && [24, 25].includes(now.getDate());
   function resolve(now) {
     if (mode !== 'auto') return mode;
-    if (now.getMonth() === 11 && [24, 25].includes(now.getDate())) return 'christmas';
+    if (festive(now)) return 'christmas';
     const hour = now.getHours();
     if (hour < 5 || hour >= 22) return 'night';
     if (hour < 11) return 'summer';
@@ -30,6 +31,29 @@ const dayCycle = (() => {
 
   const initial = resolve(new Date());
   apply(initial);
+  // 手机照片最多一屏宽，960 的图已经够清楚；开了省流也用它。看大图仍是原图
+  const thrifty = navigator.connection?.saveData === true;
+  const lean = thrifty || matchMedia('(max-width:680px)').matches;
+  const large = name => '/stars/bangbang/assets/' + name + (lean ? '-960.webp' : name === 'hero-christmas' ? '.jpg' : '.webp');
+  // 首屏大照片
+  const covers = {summer: 'hero-summer', sea: 'photo-noon-1', sunset: 'hero-sunset', night: 'photo-night-1', christmas: 'hero-christmas'};
+  if (/^(#\/?(home)?)?$/.test(location.hash)) {
+    if (!document.getElementById('overture').open) fetchCover(covers[initial], 'high');
+    // 从大厅进首页平时是清晨那张，圣诞两天是圣诞那张；等大厅自己的图下完再取
+    else if (!thrifty) addEventListener('load', () => fetchCover(covers[festive(new Date()) ? 'christmas' : 'summer'], 'low'), {once: true});
+  }
+  function fetchCover(name, priority) {
+    const img = new Image();
+    img.fetchPriority = priority;
+    img.src = large(name);
+  }
+  // 大厅看过没有，只记在这台设备上
+  const hallKey = 'bangbang.hall';
+  const hall = {
+    get met() { try { return localStorage.getItem(hallKey) === '1'; } catch { return false; } },
+    meet() { try { localStorage.setItem(hallKey, '1'); } catch {} }
+  };
+  if (document.getElementById('overture').open) hall.meet();
   const dust = new Image();
   function warmChristmas() {
     if (!dust.src) dust.src = '/stars/bangbang/assets/christmas-dust.webp?v=12';
@@ -50,8 +74,8 @@ const dayCycle = (() => {
   firstPet.fetchPriority = matchMedia('(max-width:680px)').matches ? 'low' : 'high';
   firstPet.src = petSource(chosen ? petState.mode : pets[initial], true);
   return {
-    dust, warmChristmas, pets, petKey, petState, firstPet, petSource,
-    resolve,
+    hall, thrifty, large, covers, dust, warmChristmas, pets, petKey, petState, firstPet, petSource,
+    resolve, festive,
     apply,
     get mode() { return mode; },
     select(value) {

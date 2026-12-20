@@ -175,7 +175,7 @@ window.BangbangPet = (() => {
   // 手机首屏：气泡往上找一块空地，不压缩略图、按钮和底栏；放不下一行就折成两三行
   const first = $('#home'), tabs = $('nav');
   const KEEP = '.timeline button,.credits a,.credits button';
-  const EASE = '.intro h1,.greeting,.bio,.eyebrow,#fullPhoto,.site-links';
+  const EASE = '.masthead,.cover-copy p,.live-text,#return-flight,.site-links';
   const overlap = (a, b, gap = 0) => a.left < b.right + gap && a.right > b.left - gap && a.top < b.bottom + gap && a.bottom > b.top - gap;
   const boxes = query => [...first.querySelectorAll(query)].map(el => el.getBoundingClientRect())
     .filter(r => r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth);

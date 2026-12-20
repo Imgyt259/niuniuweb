@@ -67,3 +67,19 @@
 
 @media(max-width:899px){.w-cols{gap:0 28px}}
 @media(max-width:599px){.w-line{margin-top:40px}.w-note{margin-bottom:50px}.w-open{min-height:170px}}
+
+/* ---- 排序和加载更多 ---- */
+.w-sort{margin-bottom:26px}
+.w-wall .w-sort+.w-line{margin-top:0}
+.w-tail{margin:6px 0 0;text-align:center}
+#bbView .w-more{min-width:168px;border:1px solid var(--accent);background:none;color:var(--accent);font-weight:500;letter-spacing:.1em}
+#bbView .w-more:hover{background:var(--accent-soft);transform:none}
+#bbView .w-more[hidden]{display:none}
+/* 手机上顶图收矮，一进来就能看到「写一张便签」 */
+@media(max-width:860px){
+ #bbView .w-wall .chapter-art{height:clamp(210px,33svh,300px);margin-bottom:16px}
+ /* 顶图矮了，蝴蝶沿着边缘往上挪，不压标题 */
+ #bbView .w-wall .exposed :is(.flare,.resting){left:13%;top:24%}
+ #bbView .w-wall .exposed .resting{width:16vw}
+ .w-sort{margin-bottom:16px}
+}

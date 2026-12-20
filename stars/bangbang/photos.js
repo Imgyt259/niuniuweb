@@ -2,7 +2,7 @@
 window.BangbangPhotos = (() => {
   const dir = '/stars/bangbang/assets/';
 
-  // 每景三张，先用自己分组的照片。黄昏和深夜不够，就从本景主图里裁一张特写，点开看完整主图；
+  // 每景三张，先用自己分组的照片。人物太小或照片不够时裁一张特写当缩略图，点开看完整的那张；
   // 只有「拍完照再吃蛋糕」会同时出现在黄昏和深夜。at 是取景位置
   const photos = {
     lawn:{text:'午后的草坪'},candle:{text:'窗边烛光',ratio:1.352},shore:{text:'逆光的海风'},
@@ -13,7 +13,7 @@ window.BangbangPhotos = (() => {
     'xmas-hat': {text:'圣诞快乐，i邦', at:'50% 28%', hero:'christmas-hat', small:'christmas-hat-640.webp', ratio:1.333},
     'dawn-1': {text: '白T恤和小红帽', at: '50% 30%'},
     'dawn-2': {text: '窗边晒太阳', at: '50% 45%'},
-    'dawn-3': {text: '木屋檐下的风', at: '50% 62%'},
+    'dawn-3': {text: '木屋檐下的风', at: '50% 50%', small: 'closeup-dawn.webp'},
     'noon-1': {text: '和墨镜狗狗看海鸥', at: '50% 60%'},
     'noon-2': {text: '绣球花开了', at: '54% 50%', ratio: .563},
     'noon-3': {text: '草帽配碎花裙', at: '50% 55%'},

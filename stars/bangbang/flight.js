@@ -3,11 +3,14 @@
   const {photos}=BangbangPhotos;
   const print=document.querySelector('#scene-print');
   const selected=()=>({dawn:'dawn-hero',noon:'noon-1',dusk:'dusk-hero',night:'night-1',christmas:'xmas-dress'})[document.documentElement.dataset.scene];
+  let shown;
   function update(){
     const key=selected();
+    if(key===shown)return;
+    shown=key;
     const img=new Image();
     img.alt=photos[key].text;
-    img.src=BangbangPhotos.full(key);
+    img.src=dayCycle.large(dayCycle.covers[document.documentElement.dataset.theme]);
     img.style.objectPosition=photos[key].at;
     const old=print.firstElementChild;
     print.append(img);
@@ -21,15 +24,21 @@
       setTimeout(()=>{while(img.previousElementSibling)img.previousElementSibling.remove()},960);
     });
   }
-  new MutationObserver(update).observe(document.documentElement,{attributeFilter:['data-scene']});
-  update();
+  new MutationObserver(()=>{if(shown)update()}).observe(document.documentElement,{attributeFilter:['data-scene']});
+  // 大厅还开着就先不取，选好去哪再取，免得换景后白下一张
+  const hall=document.querySelector('#overture');
+  if(hall.open){
+    document.addEventListener('cover-selected',update,{once:true});
+    hall.addEventListener('close',update,{once:true});
+  }else update();
   print.onclick=()=>{
     const key=selected();
     BangbangLightbox.open({title:photos[key].text,image_url:BangbangPhotos.full(key)});
   };
   document.querySelector('#return-flight').onclick=()=>Luna.enter();
   addEventListener('hashchange',()=>{
-    if(!document.querySelector('#home').hidden)Luna.enter();
+    // 从内页进来、还没见过大厅的访客，第一次回首页时看一次
+    if(!document.querySelector('#home').hidden&&!dayCycle.hall.met)Luna.enter();
   });
 })();
 
@@ -62,11 +71,12 @@
   document.querySelector('.flight-space').append(glint);
   const lines={archive:'我是邦邦，睡醒就播。',gallery:'从清晨的海风，到深夜的灯火。',clips:'那一秒，你也在吗？',wall:'留一句话，等她看见。',submit:'把你记得的那一刻，留给大家。'};
   function develop(){
+    if(!Luna.routes)return;
     const head=view.querySelector(':scope > :first-child > .m-head');
     if(!head||!document.body.classList.contains('inside')||head.contains(plate))return;
     const key=document.querySelector('nav [data-route].is-on')?.dataset.route||location.hash.split('/')[1]?.split('?')[0];
     const route=Luna.routes.find(r=>r[1]===key)||Luna.routes[1];
-    picture.src='/stars/bangbang/assets/'+route[2].replace('-640.webp','.webp');
+    picture.src=dayCycle.large(route[2].replace('-640.webp',''));
     picture.style.objectPosition=route[3];
     document.body.style.setProperty('--tint',route[4]);
     head.classList.add('chapter-art');
