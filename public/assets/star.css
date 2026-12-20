@@ -398,3 +398,11 @@ a:hover > .ni-ico-d, button:hover > .ni-ico-d, a:hover .ni-ico-d { transform: tr
 .nnc-nick-egg{--nnc-nick:linear-gradient(95deg,#6741a0,#9e7838)}.nnc-nick-bull{--nnc-nick:linear-gradient(95deg,#126347,#328672)}.nnc-nick-rose{--nnc-nick:linear-gradient(95deg,#a43176,#5365c1)}.nnc-nick-dual{--nnc-nick:linear-gradient(95deg,#8c6428,#7349af,#167c63)}.nnc-nick-gold{--nnc-nick:linear-gradient(95deg,#795017,#a57925,#6d5019)}
 [class*="nnc-nick-"]{color:#715291;background:var(--nnc-nick);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:800}
 .nnc-wall-avatar{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;margin:0 7px 0 4px;background:#f7f0e6;color:#533d6f;font-size:11px;font-weight:800;vertical-align:middle}.nnc-wall-nick{vertical-align:middle}
+
+/* Layered metallic frames, readable animated ink, and reduced motion. */
+.nnc-frame-egg-crown{--nnc-ring:#8d4ac6;--nnc-glow:#f9d67c}.nnc-frame-bull-crown{--nnc-ring:#197955;--nnc-glow:#e6ca78}
+[class*="nnc-frame-"]{box-shadow:0 0 0 1px #fff9d8,0 0 0 3px var(--nnc-ring),0 0 0 4px var(--nnc-glow),0 0 0 5px var(--nnc-ring),0 0 10px var(--nnc-glow)!important}
+.nnc-nick-aurora{--nnc-nick:linear-gradient(105deg,#8a5417,#793f9a,#11795f,#8a5417)}
+.nnc-nick-dual,.nnc-nick-aurora,.nnc-nick-gold{background-size:230% 100%;animation:nnc-ink-shimmer 5s ease-in-out infinite}
+@keyframes nnc-ink-shimmer{0%,100%{background-position:0 50%}50%{background-position:100% 50%}}
+@media(prefers-reduced-motion:reduce){.nnc-nick-dual,.nnc-nick-aurora,.nnc-nick-gold{animation:none}}

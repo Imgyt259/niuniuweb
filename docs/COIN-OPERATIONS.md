@@ -66,3 +66,9 @@
 ## 尚未完成
 
 本次代码提交不代表 Railway/PostgreSQL 已创建或部署。真实线上验收仍需要 Railway 服务域名、数据库环境变量和 Vercel 同源 API 代理配置。
+
+### 考试中心内测配置
+
+1. 在部署环境（Docker Compose 的私有 .env 文件）设置 NNCM_EXAM_BETA_PASSWORD 为测试群约定的密码。未配置时考试入口拒绝访问。
+2. 将私下交付的新版题库 JSON 放到 `${DATA_DIR}/exam-private/exam-bank.json`（容器内 /data/exam-private/exam-bank.json），确保服务进程可读，不得放入 public、uploads 或 Git 仓库。非 Compose 部署使用 NNCM_EXAM_BANK_PATH 指定应用根目录之外的绝对路径。
+3. 重启服务。开始/继续考试与历史错题回顾均须验证密码，答题过程中无需重复输入。内测仅防止未获知共享密码的用户直接获取试题，不保证防止已获授权用户转发截图。旧版本公开 Git 历史不受此措施影响。
