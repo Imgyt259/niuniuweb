@@ -366,3 +366,10 @@ dialog img,dialog video { margin:15px auto; max-height:67vh; object-fit:contain 
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { transition:none!important }
 }
+
+/* Reserve space for the chapter while the module and collections load. */
+#view:not([data-page]) { min-height:100vh }
+#view [data-defer]::after,
+#view [data-defer] .flip::before,
+#view [data-defer] a::before,
+#view .thumb:has(img[data-src]) { background-image:none }

@@ -774,25 +774,7 @@ body.exam-page { display:flex; flex-direction:column; min-height:100vh; min-heig
 .betel-copy h2{font-size:clamp(32px,6vw,76px);line-height:1.02;margin:6px 0;font-weight:950;letter-spacing:.04em;color:#fff3d7;text-shadow:0 3px 0 #805b39,0 7px 16px #141c1d}
 .betel-copy p{font-size:clamp(12px,2vw,17px);color:#fae2bb;margin:7px 0}
 .betel-actor{position:absolute;left:50%;bottom:-8%;width:min(94vw,640px,85vh);aspect-ratio:1/1.02;transform-origin:50% 65%;transform:translateX(-50%);z-index:2}
-.betel-chair{position:absolute;left:23%;top:0;width:57%;height:99%;border-radius:26% 29% 12% 13%/16% 15% 9% 9%;background:linear-gradient(120deg,#eee9e1 0%,#c1bcb5 60%,#8d8983);border:2px solid #b7b6b0;box-shadow:0 10px 40px #181c1b88,inset 13px 0 18px #f6f1e3aa,inset -9px -6px 12px #514d4c66}
-.betel-chair:before,.betel-chair:after{content:"";position:absolute;top:12%;width:16%;height:32%;background:#383e40;border-radius:30%;left:8%;transform:rotate(10deg)}.betel-chair:after{left:auto;right:8%;transform:rotate(-10deg)}
-.betel-chair i,.betel-chair b{position:absolute;top:7%;left:35%;width:10%;height:10%;background:#a8a5a0;border-radius:50%;transform:rotate(-21deg)}.betel-chair b{left:49%;top:4%;width:13%;height:13%;background:#66696a}
-.betel-torso{position:absolute;left:17%;top:50%;width:77%;height:58%;border-radius:38% 37% 8% 8%/27% 28% 8% 8%;background:linear-gradient(130deg,#3b3e43 0%,#1d2025 52%,#131719 100%);border:2px solid #14171b;box-shadow:inset 8px 5px 12px #ffffff12,0 16px 22px #13191577}
-.betel-torso:before{content:"";position:absolute;left:30%;top:0;width:37%;height:14%;border-radius:0 0 50% 50%;background:#121619;border:2px solid #46464b}
-.betel-torso i{position:absolute;left:17%;top:31%;width:27%;height:45%;border-left:2px solid #ffffff10;transform:rotate(-12deg)}.betel-torso b{position:absolute;right:18%;top:35%;font-size:clamp(16px,3.4vw,38px);font-weight:800;color:#b3aa97;opacity:.72}
-.betel-neck{position:absolute;left:43%;top:43%;width:24%;height:15%;border-radius:20% 20% 44% 44%;background:linear-gradient(100deg,#f2bfa0,#d29174);box-shadow:inset 0 11px 18px #80503960;transform:rotate(-6deg)}
-.betel-face{position:absolute;left:32%;top:8%;width:45%;height:47%;border-radius:47% 48% 42% 43%/36% 39% 52% 51%;background:radial-gradient(ellipse at 30% 25%,#ffebc8 0%,#f1bd98 45%,#d28f70 90%);box-shadow:inset -8px -7px 13px #9c564c55,inset 5px 5px 8px #fff2ce55,0 7px 17px #34302b55;transform:rotate(-5deg);border:2px solid #cf9776}
-.betel-ear{position:absolute;top:46%;left:-8%;width:13%;height:22%;background:radial-gradient(ellipse at 60% 50%,#cd8c72,#f2bb9c 70%);border-radius:50%;z-index:-1;border:1px solid #d49b82}.betel-ear.right{left:auto;right:-8%;transform:scaleX(-1)}
-.betel-hair{position:absolute;top:-8%;left:-4%;width:108%;height:47%;border-radius:46% 50% 32% 23%/41% 40% 50% 43%;background:repeating-linear-gradient(125deg,#282321 0 2px,#332b27 4px 5px,#22201f 8px 11px);clip-path:polygon(0 63%,2% 32%,14% 12%,31% 2%,58% 0%,82% 9%,95% 32%,100% 69%,94% 89%,87% 50%,67% 33%,54% 41%,31% 42%,15% 56%,9% 97%);z-index:2}
-.betel-fringe{position:absolute;top:16%;left:5%;width:89%;height:18%;background:linear-gradient(135deg,#3d302a,#181b1d);clip-path:polygon(0 0,100% 0,98% 55%,88% 18%,75% 70%,70% 20%,55% 55%,41% 27%,31% 73%,20% 42%,11% 85%);z-index:3}
-.betel-brow{position:absolute;left:14%;top:39%;width:26%;height:4%;background:#49382e;border-radius:70%;transform:rotate(-8deg)}.betel-brow.right{left:auto;right:12%;transform:rotate(8deg)}
-.betel-eye{position:absolute;left:26%;top:47%;width:6.4%;height:8%;border-radius:50%;background:#241c1b;box-shadow:inset 1px 1px #fff2dd}.betel-eye.right{left:auto;right:25%}
-.betel-glasses{position:absolute;top:41%;left:7%;width:87%;height:21%;z-index:4;transform:rotate(1deg)}
-.betel-glasses:before{content:"";position:absolute;top:35%;left:43%;width:15%;height:11%;background:#252528;border-radius:4px}
-.betel-glasses i,.betel-glasses b{position:absolute;top:0;left:0;width:44%;height:94%;border:clamp(2px,.7vw,6px) solid #25272b;border-radius:25% 23% 34% 33%;background:linear-gradient(150deg,#fff8e346 8%,transparent 29% 60%,#c4dfef28 80%);box-shadow:0 2px 0 #fff4d43a;box-sizing:border-box}
-.betel-glasses b{left:auto;right:0}
-.betel-nose{position:absolute;top:58%;left:46%;width:12%;height:11%;border-radius:60%;border-bottom:2px solid #b47659;background:linear-gradient(90deg,transparent,#e8a681,transparent)}
-.betel-mouth{position:absolute;top:77%;left:34%;width:36%;height:6%;border-bottom:3px solid #75443b;border-radius:50%;transform:rotate(-3deg)}
+.betel-portrait{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 16px 24px #18221c60);pointer-events:none}
 .betel-reach-sleeve{position:absolute;left:11%;top:66%;width:31%;height:43%;background:linear-gradient(95deg,#1a1e23,#424448);border-radius:27% 25% 17% 21%;transform:rotate(-33deg);transform-origin:70% 90%;box-shadow:inset 4px 0 0 #494a4d;z-index:4}
 .betel-pinch{position:absolute;left:5%;top:37%;width:38%;height:45%;z-index:5;transform-origin:75% 82%;transform:rotate(-12deg) scale(1.12);filter:drop-shadow(0 8px 7px #4b302e55)}
 .betel-palm{position:absolute;left:16%;top:47%;width:58%;height:60%;border-radius:43% 47% 30% 32%;background:linear-gradient(125deg,#ffe8ce,#efbda7 59%,#d9957d);border:1px solid #cb927e;transform:rotate(-17deg)}
@@ -863,3 +845,21 @@ body.exam-page { display:flex; flex-direction:column; min-height:100vh; min-heig
 @keyframes betel-fleck{0%{opacity:0;transform:translate(-50%,-50%) scale(.15)}18%{opacity:.86}64%{opacity:.82;transform:translate(calc(-50% + var(--fx)),calc(-50% + var(--fy))) rotate(var(--rot)) scale(1.35)}100%{opacity:.37;transform:translate(calc(-50% + var(--fx)),calc(-50% + var(--fy) + 2vh)) rotate(var(--rot)) scale(1.35)}}
 @keyframes betel-impact-rush{0%{opacity:0;transform:scale(.84)}37%{opacity:.72;transform:scale(1.06)}60%{opacity:.36;transform:scale(1.15)}100%{opacity:0;transform:scale(1.2)}}
 @media(prefers-reduced-motion:reduce){.betel-dialog[data-active=true] .betel-stage,.betel-dialog[data-active=true] .betel-stage *{animation:none!important}.betel-hit-ring,.betel-lens-flecks{display:none}}
+
+/* Portrait art is a single original illustrated cutout, independently animated
+   from the foreground hand and prop. The one-shot flash is warm, not a strobe. */
+.betel-actor{width:min(98vw,700px,78vh);bottom:-10%}
+.betel-reach-sleeve{left:13%;top:69%;width:25%;height:39%;background:linear-gradient(110deg,#efb48f 4%,#f6c7a2 45%,#b8784f 86%);border-radius:37% 38% 22% 20%;border:1px solid #bc855d;box-shadow:inset 5px 2px #ffd8b03a;z-index:4}
+.betel-pinch{left:7%;top:39%;width:34%;height:42%;filter:drop-shadow(0 8px 7px #4b302e70)}
+.betel-finger{background:linear-gradient(100deg,#ffe4c0,#f5c198 57%,#bc805b);box-shadow:inset -3px -3px 6px #9a694b44,inset 2px 1px 2px #fff0bf72}
+.betel-palm{background:linear-gradient(125deg,#ffe5bb,#eeb78f 59%,#b87c58);box-shadow:inset 5px 3px 8px #fff1c038,inset -8px -4px 8px #a3674344}
+.betel-prop,.betel-projectile{box-shadow:inset 3px 2px 9px #f8d1a877,inset -6px -5px 13px #24120eb0,0 4px 10px #35241c77}
+.betel-projectile:after{content:"";position:absolute;top:3%;left:17%;width:40%;height:35%;border-radius:50%;transform:rotate(18deg);background:radial-gradient(ellipse,#fff2cbe0 0%,#ffcb8c77 20%,transparent 73%);opacity:0}
+.betel-lens-glint{position:absolute;inset:0;z-index:9;opacity:0;pointer-events:none;background:radial-gradient(ellipse at 50% 51%,#fff4d6c5 0%,#ffda8a80 20%,#e4a94a28 58%,transparent 86%);mix-blend-mode:screen}
+.betel-dialog[data-active=true] .betel-projectile:after{animation:betel-prop-glint .62s ease-out calc(var(--delay) + .20s) both}
+.betel-dialog[data-active=true] .betel-lens-glint{animation:betel-lens-flash .48s ease-out 1.87s both}
+@keyframes betel-prop-glint{0%,100%{opacity:0}25%{opacity:.85}55%{opacity:.28}}
+@keyframes betel-lens-flash{0%{opacity:0}17%{opacity:.56}48%{opacity:.22}100%{opacity:0}}
+@media(max-height:550px){.betel-actor{width:min(74vw,90vh);bottom:-12%}}
+@media(max-width:600px) and (min-height:551px){.betel-actor{bottom:8%;width:min(100vw,82vh)}}
+@media(prefers-reduced-motion:reduce){.betel-lens-glint,.betel-projectile:after{display:none}}

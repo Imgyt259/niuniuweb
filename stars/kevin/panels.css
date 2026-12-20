@@ -312,3 +312,15 @@ html.manga {
 @media (prefers-reduced-motion:reduce) {
   .cameo::after,.photo-call::after,.photo-strip img,[data-page=fun] .sub>.tabs::after { transition:none!important }
 }
+
+@media(max-width:720px) {
+  html.manga[data-art=wild] {
+    --roof:url(assets/small/catwalk.webp);
+    main[data-page=community] { --scene:url(assets/small/postbird.webp) }
+  }
+  html.manga[data-art=cinema] {
+    main[data-page=clips] { --scene:url(assets/small/theater.webp) }
+    main[data-page=fun] { --scene:url(assets/small/claw.webp) }
+  }
+  .photo-call::after { background-image:url(assets/small/flash.webp) }
+}

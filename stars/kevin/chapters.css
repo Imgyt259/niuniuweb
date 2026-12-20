@@ -471,3 +471,15 @@ html.manga {
 @keyframes murmur { 0%,100% { translate:0 0 } 53% { translate:0 -4px } }
 @keyframes step-up { from { opacity:.36; translate:0 19px } to { opacity:1; translate:0 0 } }
 @keyframes ink-title { from { opacity:0; translate:-12px 3px } to { opacity:1; translate:0 0 } }
+
+@media(max-width:720px) {
+  html.manga {
+    main::before { max-height:1000px }
+    main[data-page=profile] { --scene:url(assets/small/skyline.webp) }
+    .flip::before { background-image:url(assets/small/skyline.webp) }
+    .cameo { filter:none }
+    .cameo::after { background-image:url(assets/small/turtle.webp) }
+    .career::after { background-image:url(assets/small/trophy.webp) }
+    .thumb { background-image:url(assets/small/replay.webp) }
+  }
+}

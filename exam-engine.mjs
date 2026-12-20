@@ -12,12 +12,12 @@ export function prerequisites(level,passed){let index=LEVEL_ORDER.indexOf(level)
 export function shuffle(input){const a=[...input];for(let i=a.length-1;i>0;i--){const j=randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a;}
 export function validateBank(bank){
  const pool=(bank.sections||[]).flatMap(s=>(s.questions||[]).map(q=>({...q,person:s.person})));
- const ids=new Set(), stems=new Set();
+ const ids=new Set(), stems=new Set(), facts=new Set();
  for(const q of pool){const stem=q.question.normalize('NFKC').replace(/[\p{P}\s]/gu,'');
  const vals=KEYS.map(k=>String(q.options?.[k]||'').trim());
- if(!PEOPLE.includes(q.person)||ids.has(q.id)||stems.has(stem)||vals.some(v=>!v)||new Set(vals.map(v=>v.toLowerCase())).size!==4||q.options[q.answer]!==q.answer_text||!/^https:\/\/www\.bilibili\.com\/video\/BV[\w]+\/$/.test(q.source_url))throw Error('Invalid exam question '+q.id);
- ids.add(q.id);stems.add(stem);}
- if(PEOPLE.some(p=>pool.filter(q=>q.person===p).length<25))throw Error('Insufficient balanced bank');
+ if(!PEOPLE.includes(q.person)||typeof q.id!=='string'||!q.id||!stem||typeof q.fact_id!=='string'||!q.fact_id||facts.has(q.fact_id)||ids.has(q.id)||stems.has(stem)||!KEYS.includes(q.answer)||Object.keys(q.options||{}).length!==4||KEYS.some(k=>typeof q.options?.[k]!=='string')||vals.some(v=>!v)||new Set(vals.map(v=>v.toLowerCase())).size!==4||q.options[q.answer]!==q.answer_text||!/^https:\/\/www\.bilibili\.com\/video\/BV[\w]+\/$/.test(q.source_url))throw Error('Invalid exam question '+q.id);
+ ids.add(q.id);stems.add(stem);facts.add(q.fact_id);}
+ if(Number(bank.total_questions)!==pool.length||PEOPLE.some(p=>pool.filter(q=>q.person===p).length<25))throw Error('Insufficient balanced bank');
  return pool;
 }
 export function draw(pool,count){if(!Number.isInteger(count)||count%2||count<2)throw Error('Invalid count');return shuffle(PEOPLE.flatMap(p=>{const group=shuffle(pool.filter(q=>q.person===p));if(group.length<count/2)throw Error('Insufficient bank');return group.slice(0,count/2)})).map(q=>{

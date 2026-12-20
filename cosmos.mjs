@@ -1111,6 +1111,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   }
 
   function invalidatePrivacyState(opts = {}) {
+    globalThis.__nnCoinLbCache?.clear();
     if (opts.displayUid) {
       privacyCache.delete('members');
       invalidateHomeCache(); // Public pulse and support notes contain projected cosmetics.
@@ -2776,6 +2777,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         return { ok: true, item, balance };
       });
       if (result.error) { sendJson(res, result.status || 400, result); return true; }
+      coinLbCache.clear();
       sendJson(res, 200, result);
       return true;
     }
@@ -2882,7 +2884,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 429, { error: '新开考试过于频繁，请稍后再试' }); return true;
       }
       let pool;
-      try { pool=loadPrivateExamPool(process.env.NNCM_EXAM_BANK_PATH,__cosmosDir); }
+      try { pool=loadPrivateExamPool(process.env.NNCM_EXAM_BANK_PATH,__cosmosDir,[uploadsDir]); }
       catch { sendJson(res,503,{error:'内测题库尚未配置或校验失败，请联系维护者'});return true; }
       let chosen;
       try { chosen = draw(pool, level.count); }
@@ -2994,6 +2996,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         return { result: resultPayload, already_completed: false };
       });
       if (result.error) { sendJson(res, result.status || 400, { error: result.error }); return true; }
+      coinLbCache.clear();
       sendJson(res, 200, { ok: true, ...result });
       return true;
     }
