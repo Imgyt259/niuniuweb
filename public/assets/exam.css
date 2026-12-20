@@ -837,3 +837,29 @@ body.exam-page { display:flex; flex-direction:column; min-height:100vh; min-heig
 @media(max-height:550px){.betel-actor{width:min(75vw,92vh);bottom:-12%}.betel-copy{top:12px}.betel-copy h2{font-size:32px}}
 @media(max-width:600px) and (min-height:551px){.betel-actor{bottom:8%;width:min(100vw,82vh)}.betel-copy{top:12vh}.betel-projectile{width:64px}}
 @media(prefers-reduced-motion:reduce){.betel-dialog[data-active=true] .betel-stage *{animation:none!important}.betel-dialog[data-active=true] .betel-splash,.betel-dialog[data-active=true] .betel-impact,.betel-dialog[data-active=true] .betel-projectile{display:none}.betel-dialog[data-active=true] .betel-speedlines{opacity:0}.betel-pinch{transform:rotate(-11deg) scale(1.2)}}
+
+/* First-person impact: rapid foreshortening, camera recoil and a single
+   warm lens strike. The skip control remains steady outside the stage. */
+.betel-hero-shot{width:clamp(48px,9vw,180px)}
+.betel-hit-ring{position:absolute;left:50%;top:51%;width:18vmin;height:18vmin;border:3px solid #ffd39a9e;border-radius:50%;z-index:8;opacity:0;box-shadow:0 0 20px #ecae665f,inset 0 0 16px #f4c6895f;pointer-events:none}
+.betel-lens-flecks{position:absolute;inset:0;z-index:8;pointer-events:none}
+.betel-lens-flecks i{position:absolute;left:50%;top:51%;width:clamp(12px,3vw,48px);height:clamp(5px,1vw,15px);opacity:0;border-radius:48% 22% 56% 35%;background:linear-gradient(130deg,#b98257eb,#4d2b1ce8);box-shadow:0 1px 3px #24140e80;transform:translate(-50%,-50%) scale(.15);--fx:-40vw;--fy:-34vh;--rot:-25deg}
+.betel-lens-flecks i:nth-child(2){--fx:35vw;--fy:-34vh;--rot:20deg}
+.betel-lens-flecks i:nth-child(3){--fx:-46vw;--fy:8vh;--rot:42deg}
+.betel-lens-flecks i:nth-child(4){--fx:46vw;--fy:12vh;--rot:-45deg}
+.betel-lens-flecks i:nth-child(5){--fx:-31vw;--fy:37vh;--rot:88deg}
+.betel-lens-flecks i:nth-child(6){--fx:33vw;--fy:41vh;--rot:52deg}
+.betel-lens-flecks i:nth-child(7){--fx:-10vw;--fy:-43vh;--rot:-91deg}
+.betel-lens-flecks i:nth-child(8){--fx:16vw;--fy:43vh;--rot:17deg}
+.betel-dialog[data-active=true] .betel-stage{animation:betel-camera-recoil .52s cubic-bezier(.18,.85,.28,1.08) 1.87s both}
+.betel-dialog[data-active=true] .betel-hero-shot{animation:betel-hero-impact .82s cubic-bezier(.58,.04,.87,.38) var(--delay) both}
+.betel-dialog[data-active=true] .betel-hit-ring{animation:betel-shock-ring .63s ease-out 1.87s both}
+.betel-dialog[data-active=true] .betel-lens-flecks i{animation:betel-fleck .84s cubic-bezier(.15,.7,.35,1) 1.93s both}
+.betel-dialog[data-active=true] .betel-speedlines{animation:betel-impact-rush 1.45s ease-out 1.25s both}
+.betel-dialog[data-active=true] .betel-impact{animation:betel-bloom .56s ease-out 1.89s both}
+@keyframes betel-hero-impact{0%{opacity:0;transform:translate(-50%,-50%) scale(.26) rotate(15deg)}5%{opacity:1}35%{opacity:1;transform:translate(calc(-50% + min(4vw,23px)),-50%) scale(.82) rotate(37deg)}61%{opacity:1;transform:translate(calc(-50% + min(10vw,57px)),-50%) scale(2.4) rotate(67deg)}76%{opacity:1;transform:translate(calc(-50% + min(18vw,105px)),-50%) scale(12.5) rotate(108deg)}87%{opacity:1;transform:translate(calc(-50% + min(18vw,105px)),-50%) scale(26) rotate(120deg)}100%{opacity:1;transform:translate(calc(-50% + min(18vw,105px)),-50%) scale(26) rotate(120deg)}}
+@keyframes betel-camera-recoil{0%{transform:scale(1)}12%{transform:translate(-2.1vw,1.6vh) rotate(-2deg) scale(1.11)}34%{transform:translate(1.5vw,-1vh) rotate(1.15deg) scale(1.065)}57%{transform:translate(-.6vw,.45vh) rotate(-.4deg) scale(1.035)}100%{transform:scale(1)}}
+@keyframes betel-shock-ring{0%{opacity:.72;transform:translate(-50%,-50%) scale(.35)}100%{opacity:0;transform:translate(-50%,-50%) scale(9)}}
+@keyframes betel-fleck{0%{opacity:0;transform:translate(-50%,-50%) scale(.15)}18%{opacity:.86}64%{opacity:.82;transform:translate(calc(-50% + var(--fx)),calc(-50% + var(--fy))) rotate(var(--rot)) scale(1.35)}100%{opacity:.37;transform:translate(calc(-50% + var(--fx)),calc(-50% + var(--fy) + 2vh)) rotate(var(--rot)) scale(1.35)}}
+@keyframes betel-impact-rush{0%{opacity:0;transform:scale(.84)}37%{opacity:.72;transform:scale(1.06)}60%{opacity:.36;transform:scale(1.15)}100%{opacity:0;transform:scale(1.2)}}
+@media(prefers-reduced-motion:reduce){.betel-dialog[data-active=true] .betel-stage,.betel-dialog[data-active=true] .betel-stage *{animation:none!important}.betel-hit-ring,.betel-lens-flecks{display:none}}
