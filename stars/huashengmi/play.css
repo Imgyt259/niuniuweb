@@ -1605,6 +1605,27 @@
   .wish-daily-btn { width: 100%; white-space: normal; }
   .wish-backup-row { flex-direction: column; align-items: stretch; }
   .wish-backup-row input { width: 100%; font-size: 16px; }
+  .diy-pills, .diy-st-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  .diy-pills::-webkit-scrollbar, .diy-st-tabs::-webkit-scrollbar, .wc-sleeve-bar::-webkit-scrollbar { display: none; }
+  .diy-pills button, .diy-st-tabs button { flex-shrink: 0; white-space: nowrap; }
+  .diy-frame-picker { width: 100%; justify-content: space-between; }
+  .diy-frame-picker input { flex: 1; width: auto; }
+  .wc-sleeve-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    justify-content: flex-start;
+    max-width: 100%;
+    padding-bottom: 4px;
+  }
+  .wc-sleeve-bar > * { flex-shrink: 0; white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
