@@ -29,7 +29,7 @@ window.HuashengmiCardsPlus = (() => {
       tagline: '3500、恋爱的条件、干饭吃播、墨镜抽象、草莓睡衣等毛绒限定卡大幅 UP！',
       theme: 'snack',
       upWeight: 2.8,
-      match: c => Boolean(c && !c.isPhotoCard && ['pc-01', 'pc-02', 'pc-04', 'pc-05', 'pc-06', 'pc-10'].includes(c.id))
+      match: c => Boolean(c && (c.isStickerCard || (!c.isPhotoCard && ['pc-01', 'pc-02', 'pc-04', 'pc-05', 'pc-06', 'pc-10', 'pc-15', 'pc-16', 'pc-17', 'pc-18', 'pc-19', 'pc-20'].includes(c.id))))
     }
   ];
 

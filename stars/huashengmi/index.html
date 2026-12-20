@@ -8,16 +8,16 @@
   <meta name="description" content="花生米沉浸式全景独立站：花生米亲唱 BGM、真实跳舞桌宠、可导入本地照片的超级拍立得咕卡工坊、3D全息镭射小卡抽卡机、原声语音盒与真实留言墙。">
   <link rel="icon" href="/assets/logo.png">
   <link rel="stylesheet" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
-  <link rel="stylesheet" href="/stars/huashengmi/style.css?v=8106d722fd6a">
-  <link rel="stylesheet" href="/stars/huashengmi/pages.css?v=58beed9f7f38">
-  <link rel="stylesheet" href="/stars/huashengmi/play.css?v=e6404dffea20">
+  <link rel="stylesheet" href="/stars/huashengmi/style.css?v=78307748f722">
+  <link rel="stylesheet" href="/stars/huashengmi/pages.css?v=60b0620ff76f">
+  <link rel="stylesheet" href="/stars/huashengmi/play.css?v=6a8103a427d9">
   <script defer src="/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
-  <script defer src="/stars/huashengmi/local-media.js?v=d31659a5f2d6"></script>
+  <script defer src="/stars/huashengmi/local-media.js?v=5ba86a2e7026"></script>
   <script defer src="/stars/huashengmi/profile.js?v=17b1b99e34af"></script>
   <script defer src="/stars/huashengmi/pet.js?v=87f0f3038a0f"></script>
-  <script defer src="/stars/huashengmi/cards-plus.js?v=51e3e5b67a36"></script>
-  <script defer src="/stars/huashengmi/studio.js?v=9a1467711a65"></script>
-  <script defer src="/stars/huashengmi/app.js?v=777a8c1a8f59"></script>
+  <script defer src="/stars/huashengmi/cards-plus.js?v=68382aed69d8"></script>
+  <script defer src="/stars/huashengmi/studio.js?v=681853d2502f"></script>
+  <script defer src="/stars/huashengmi/app.js?v=50c3c0dd3391"></script>
 </head>
 <body>
   <!-- 全站固定沉浸全景背景（学习 /star/liyuxuan：多幕平滑切换 + 下拉柔和压暗，彻底告别单调白底） -->
@@ -320,7 +320,7 @@
           </label>
         </div>
 
-        <div class="st-label">1. 选择可爱相框款式（10 款精选风格）</div>
+        <div class="st-label">1. 选择可爱相框款式（16 款卡通 / 可爱 / 搞怪风格）</div>
         <div class="diy-pills" id="diyFramePills">
           <button type="button" data-diy-frame="polaroid" class="is-on">🤍 经典拍立得</button>
           <button type="button" data-diy-frame="toploader">💎 透明咕卡套</button>
@@ -332,9 +332,15 @@
           <button type="button" data-diy-frame="stamp">📮 邮票明信片</button>
           <button type="button" data-diy-frame="holoframe">🌈 糖果镭射框</button>
           <button type="button" data-diy-frame="minimal">🖼️ 极简画报</button>
+          <button type="button" data-diy-frame="comic">💥 漫画网点</button>
+          <button type="button" data-diy-frame="pixel">👾 像素掌机</button>
+          <button type="button" data-diy-frame="notebook">📒 卡通手账</button>
+          <button type="button" data-diy-frame="candy">🍬 糖果条纹</button>
+          <button type="button" data-diy-frame="pawframe">🐾 爪印奶油</button>
+          <button type="button" data-diy-frame="warning">⚠️ 搞怪警戒</button>
         </div>
 
-        <div class="st-label">2. 选择可爱背景（默认空白画墙 · 10 款内置 + 支持本地导入，选中后可直接拖动）</div>
+        <div class="st-label">2. 选择可爱背景（默认空白画墙 · 15 款内置 + 支持本地导入，选中后可直接拖动）</div>
         <div class="diy-pills" id="diyBgPills">
           <button type="button" data-diy-bg="blank" class="is-on">🤍 空白画墙</button>
           <button type="button" data-diy-bg="dance">☀️ 练舞室</button>
@@ -347,14 +353,21 @@
           <button type="button" data-diy-bg="starry">🌙 紫粉星光</button>
           <button type="button" data-diy-bg="lacecream">🎀 奶油蕾丝</button>
           <button type="button" data-diy-bg="holo">🌈 K-Pop 镭射</button>
+          <button type="button" data-diy-bg="mint">🍵 薄荷奶绿</button>
+          <button type="button" data-diy-bg="comicdots">💬 漫画波点</button>
+          <button type="button" data-diy-bg="confetti">🎉 派对彩带</button>
+          <button type="button" data-diy-bg="rainbow">🍬 彩虹条纹</button>
+          <button type="button" data-diy-bg="pixelgrid">🎮 像素方格</button>
         </div>
 
-        <div class="st-label">3. 添加贴纸与拍立得墙照片（点一下放进画布，自由拖拽缩放旋转）</div>
+        <div class="st-label">3. 添加贴纸、表情包与拍立得墙照片（点一下放进画布，自由拖拽缩放旋转）</div>
         <div class="diy-st-tabs" id="diyStTabs">
           <button type="button" data-st-tab="wall">📸 拍立得墙</button>
+          <button type="button" data-st-tab="stickers">😆 表情包</button>
           <button type="button" data-st-tab="plush" class="is-on">🥜 毛绒角色</button>
           <button type="button" data-st-tab="cute">🎀 少女可爱</button>
           <button type="button" data-st-tab="food">🍰 干饭美食</button>
+          <button type="button" data-st-tab="goofy">🤪 搞怪抽象</button>
           <button type="button" data-st-tab="meme">🐾 3500与梗</button>
         </div>
         <div class="diy-sticker-tray" id="diyStickerTray"></div>
@@ -388,6 +401,11 @@
           </div>
           <div class="diy-layer-sliders" id="diyLayerSliders" hidden>
             <span class="diy-mouse-hint" id="diyMouseHint">🖱️ 左键拖移 · 滚轮缩放 · 拖 ↻ 或右键拖旋转</span>
+            <label class="diy-frame-picker" id="diyFramePicker" hidden title="拖动挑选动图表情包最可爱的一帧定格">
+              <span>🎞 选帧</span>
+              <input type="range" id="diyFrameSlider" min="0" max="0" step="1" value="0">
+              <em id="diyFrameVal">1/1</em>
+            </label>
             <button type="button" id="diyFlipBtn" title="水平镜像翻转">↔ 镜像</button>
             <button type="button" id="diyResetTfBtn" title="恢复默认位置/大小/角度">↺ 复位</button>
             <button type="button" id="diyFrontBtn" title="置顶图层">⬆ 置顶</button>
@@ -784,6 +802,14 @@
               <button type="button" data-sleeve="pearl">奶油珍珠</button>
               <button type="button" data-sleeve="cyber">星光镭射</button>
               <button type="button" data-sleeve="gold">3500鎏金</button>
+              <button type="button" data-sleeve="strawberry">🍓 草莓奶油</button>
+              <button type="button" data-sleeve="comic">💥 漫画搞怪</button>
+              <button type="button" data-sleeve="pixel">👾 像素掌机</button>
+              <button type="button" data-sleeve="catpaw">🐾 软萌爪印</button>
+              <button type="button" data-sleeve="rainbow">🌈 彩虹糖果</button>
+              <button type="button" data-sleeve="drool">💧 纸巾警戒</button>
+              <button type="button" data-sleeve="cloud">☁️ 晴空云朵</button>
+              <button type="button" data-sleeve="snack">🍿 干饭放映</button>
             </div>
 
             <div class="wc-action-row" id="wcSoloActions">

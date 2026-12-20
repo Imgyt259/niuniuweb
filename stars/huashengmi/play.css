@@ -199,8 +199,13 @@
   padding: 10px; border-radius: 16px; background: #fff9ef; border: 1.5px dashed #ebd2b5; max-height: 156px; overflow-y: auto;
 }
 .diy-st-btn {
+  position: relative;
   padding: 6px 4px; border-radius: 12px; background: #fff; border: 1px solid #f0dec8;
   display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 750; color: #5d3b26;
+}
+.diy-st-badge {
+  position: absolute; top: 3px; right: 3px; padding: 1px 4px; border-radius: 6px;
+  background: rgba(255, 134, 174, 0.92); color: #fff; font-size: 9px; font-weight: 900; line-height: 1.2; pointer-events: none;
 }
 .diy-st-btn:hover { background: #fff0c7; transform: scale(1.04); }
 .diy-st-btn img { width: 38px; height: 38px; object-fit: cover; border-radius: 6px; }
@@ -226,6 +231,11 @@
 .diy-layer-sliders input { width: 82px; accent-color: #d99b26; }
 .diy-layer-sliders button { padding: 4px 10px; border-radius: 999px; background: #fff; border: 1px solid #e4cbb0; font-size: 11.5px; font-weight: 800; }
 .diy-layer-sliders button.is-danger { background: #ffe2e6; color: #b42843; border-color: #f3b2be; }
+.diy-frame-picker {
+  padding: 3px 9px; border-radius: 999px; background: #fff0f6; border: 1px solid #f4bfd3; color: #8c2749; font-size: 11.5px;
+}
+.diy-frame-picker[hidden] { display: none; }
+.diy-frame-picker input { width: 92px; accent-color: #e06794; }
 
 /* ========== 5. 3D 全息镭射 K-Pop 小卡祈愿机 & 集卡册（防拖拽 + 原神式保底/定轨/觉醒/痛卡套） ========== */
 .holo-dialog-wide { width: min(1040px, 96vw); }
@@ -310,6 +320,25 @@
   pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none;
 }
 .holo-card.is-photo .holo-char { display: none; }
+.holo-card.is-sticker .holo-bg {
+  transform: scale(1.18);
+  filter: blur(16px) saturate(1.25) brightness(0.92);
+}
+.holo-card.is-sticker .holo-char {
+  top: 44%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  width: auto;
+  max-width: 78%;
+  height: auto;
+  max-height: 52%;
+  object-fit: contain;
+  border-radius: 18px;
+  border: 4px solid rgba(255, 255, 255, 0.94);
+  box-shadow: 0 12px 26px rgba(34, 16, 22, 0.34);
+  background: rgba(255, 255, 255, 0.92);
+  filter: none;
+}
 .holo-top-row { position: relative; z-index: 4; display: flex; justify-content: space-between; align-items: center; gap: 6px; pointer-events: none; }
 .holo-rarity { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 950; background: linear-gradient(120deg, #ffde79, #ff9ebc, #9cd8ff); color: #3a1d0d; box-shadow: 0 4px 12px rgba(0,0,0,.22); }
 .holo-card[data-rarity="UR"] .holo-rarity { background: linear-gradient(120deg, #fff099, #ffb830, #ff7eb3); }
@@ -411,6 +440,101 @@
   font-size: 9.5px; font-weight: 950; letter-spacing: .08em; color: #46230d;
   padding: 2px 8px; border-radius: 999px; background: linear-gradient(120deg, #fff2a6, #ffc23d);
   box-shadow: 0 3px 8px rgba(0,0,0,.25);
+}
+.holo-card[data-sleeve="strawberry"] .holo-sleeve-deco {
+  border: 6px dashed rgba(255, 168, 200, .95);
+  box-shadow: inset 0 0 0 4px rgba(255, 245, 248, .85), inset 0 0 22px rgba(255, 154, 192, .45);
+}
+.holo-card[data-sleeve="strawberry"] .holo-sleeve-deco::before {
+  content: '🍓 甜度 200%'; position: absolute; top: 44px; left: 12px;
+  font-size: 9.5px; font-weight: 950; color: #8c1f48;
+  padding: 2px 8px; border-radius: 999px; background: rgba(255, 232, 241, .95);
+  box-shadow: 0 3px 8px rgba(140, 31, 72, .22);
+}
+.holo-card[data-sleeve="strawberry"] .holo-sleeve-deco::after {
+  content: '🍰 ✨'; position: absolute; bottom: 84px; right: 12px; font-size: 15px;
+}
+.holo-card[data-sleeve="comic"] .holo-sleeve-deco {
+  border: 5px solid #241a15;
+  box-shadow: inset 0 0 0 4px #ffea61, inset 0 0 18px rgba(255, 92, 146, .4);
+}
+.holo-card[data-sleeve="comic"] .holo-sleeve-deco::before {
+  content: '💥 BOOM! 3500'; position: absolute; top: 44px; left: 12px;
+  font-size: 9.5px; font-weight: 950; color: #fff;
+  padding: 2px 8px; border-radius: 6px; background: #ff477e; border: 2px solid #241a15;
+  transform: rotate(-4deg);
+}
+.holo-card[data-sleeve="comic"] .holo-sleeve-deco::after {
+  content: '⚡'; position: absolute; bottom: 82px; right: 14px; font-size: 20px;
+}
+.holo-card[data-sleeve="pixel"] .holo-sleeve-deco {
+  border: 5px dashed #7de2d1;
+  box-shadow: inset 0 0 0 4px rgba(40, 49, 73, .72), inset 0 0 20px rgba(125, 226, 209, .42);
+}
+.holo-card[data-sleeve="pixel"] .holo-sleeve-deco::before {
+  content: '👾 LV.3500 PLAY'; position: absolute; top: 44px; right: 12px;
+  font-size: 9px; font-weight: 950; font-family: monospace; color: #ffde79;
+  padding: 2px 7px; border-radius: 4px; background: rgba(34, 42, 66, .9); border: 1.5px solid #7de2d1;
+}
+.holo-card[data-sleeve="pixel"] .holo-sleeve-deco::after {
+  content: '🎮'; position: absolute; bottom: 84px; left: 14px; font-size: 16px;
+}
+.holo-card[data-sleeve="catpaw"] .holo-sleeve-deco {
+  border: 5px dotted #ffd89b;
+  box-shadow: inset 0 0 0 4px rgba(255, 248, 232, .72), inset 0 0 20px rgba(255, 202, 134, .42);
+}
+.holo-card[data-sleeve="catpaw"] .holo-sleeve-deco::before {
+  content: '🐾 软萌认证'; position: absolute; top: 44px; left: 12px;
+  font-size: 9.5px; font-weight: 950; color: #6b3b12;
+  padding: 2px 8px; border-radius: 999px; background: rgba(255, 243, 214, .95);
+}
+.holo-card[data-sleeve="catpaw"] .holo-sleeve-deco::after {
+  content: '🎀 🐾'; position: absolute; bottom: 84px; right: 12px; font-size: 15px;
+}
+.holo-card[data-sleeve="rainbow"] .holo-sleeve-deco {
+  box-shadow: inset 0 0 0 6px rgba(255, 198, 224, .88), inset 0 0 0 10px rgba(176, 232, 255, .75), inset 0 0 24px rgba(255, 240, 160, .48);
+  background: linear-gradient(125deg, rgba(255,180,215,.16), rgba(255,238,150,.14), rgba(162,232,255,.16), rgba(210,180,255,.16));
+}
+.holo-card[data-sleeve="rainbow"] .holo-sleeve-deco::before {
+  content: '🌈 CANDY POP'; position: absolute; top: 44px; right: 12px;
+  font-size: 9px; font-weight: 950; color: #54236e;
+  padding: 2px 8px; border-radius: 999px; background: linear-gradient(90deg, #ffd6e8, #fff3b0, #c4ecff);
+}
+.holo-card[data-sleeve="drool"] .holo-sleeve-deco {
+  border: 6px dashed #ffd93d;
+  box-shadow: inset 0 0 0 4px rgba(38, 30, 22, .85), inset 0 0 18px rgba(126, 206, 255, .42);
+}
+.holo-card[data-sleeve="drool"] .holo-sleeve-deco::before {
+  content: '⚠️ 递纸巾预警'; position: absolute; top: 44px; left: 12px;
+  font-size: 9.5px; font-weight: 950; color: #241a12;
+  padding: 2px 8px; border-radius: 6px; background: #ffd93d;
+}
+.holo-card[data-sleeve="drool"] .holo-sleeve-deco::after {
+  content: '🧻 💧'; position: absolute; bottom: 84px; right: 12px; font-size: 16px;
+}
+.holo-card[data-sleeve="cloud"] .holo-sleeve-deco {
+  border: 5px solid rgba(255, 255, 255, .86);
+  box-shadow: inset 0 0 0 4px rgba(154, 214, 255, .75), inset 0 0 26px rgba(168, 222, 255, .48);
+}
+.holo-card[data-sleeve="cloud"] .holo-sleeve-deco::before {
+  content: '☁️ DAYDREAM'; position: absolute; top: 44px; left: 12px;
+  font-size: 9px; font-weight: 950; color: #1d5785;
+  padding: 2px 8px; border-radius: 999px; background: rgba(235, 248, 255, .94);
+}
+.holo-card[data-sleeve="cloud"] .holo-sleeve-deco::after {
+  content: '🫧 ☁️'; position: absolute; bottom: 84px; right: 12px; font-size: 15px;
+}
+.holo-card[data-sleeve="snack"] .holo-sleeve-deco {
+  border: 6px double #ffb35c;
+  box-shadow: inset 0 0 0 3px rgba(255, 240, 200, .82), inset 0 0 20px rgba(255, 174, 82, .38);
+}
+.holo-card[data-sleeve="snack"] .holo-sleeve-deco::before {
+  content: '🍿 干饭雷达 ON'; position: absolute; top: 44px; left: 12px;
+  font-size: 9.5px; font-weight: 950; color: #632d06;
+  padding: 2px 8px; border-radius: 999px; background: linear-gradient(120deg, #fff0b8, #ffc270);
+}
+.holo-card[data-sleeve="snack"] .holo-sleeve-deco::after {
+  content: '🍗 🧋'; position: absolute; bottom: 84px; right: 12px; font-size: 15px;
 }
 
 /* 原神风流星金光/紫光出货动效（弹窗内快速微闪） */
@@ -1481,6 +1605,27 @@
   .wish-daily-btn { width: 100%; white-space: normal; }
   .wish-backup-row { flex-direction: column; align-items: stretch; }
   .wish-backup-row input { width: 100%; font-size: 16px; }
+  .diy-pills, .diy-st-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  .diy-pills::-webkit-scrollbar, .diy-st-tabs::-webkit-scrollbar, .wc-sleeve-bar::-webkit-scrollbar { display: none; }
+  .diy-pills button, .diy-st-tabs button { flex-shrink: 0; white-space: nowrap; }
+  .diy-frame-picker { width: 100%; justify-content: space-between; }
+  .diy-frame-picker input { flex: 1; width: auto; }
+  .wc-sleeve-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    justify-content: flex-start;
+    max-width: 100%;
+    padding-bottom: 4px;
+  }
+  .wc-sleeve-bar > * { flex-shrink: 0; white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
