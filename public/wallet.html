@@ -13,7 +13,7 @@
 </head>
 <body class="wallet-page">
 <header class="wallet-topbar">
-  <a class="wallet-brand" href="/"><img src="/assets/logo.png?v=__V_LOGO__" alt=""><span>牛牛宇宙</span></a>
+  <a class="wallet-brand" href="/"><img src="/assets/logo.png?v=__V_LOGO__" alt=""><span>牛牛宇宙</span><i>/</i><b>牛币中心</b></a>
   <nav aria-label="站点导航"><a href="/">返回首页</a><a href="/data">数据中心</a><a href="/exam">居民认证考试</a><a class="active" aria-current="page" href="/wallet">牛币中心</a></nav>
   <div id="memberNavSlot" class="tb-member-slot"></div>
 </header>
@@ -35,7 +35,7 @@
   <div id="walletContent" hidden>
     <section class="wallet-overview">
       <article class="wallet-balance-card">
-        <div class="balance-top"><span>我的牛币余额</span></div>
+        <div class="balance-top"><span>我的牛币余额</span><span class="coin-tag">NIU COIN</span></div>
         <div class="balance-number"><strong id="coinBalance">—</strong><span>牛币</span></div>
         <div class="balance-bottom"><span id="walletUser">水友账户</span><span>账户积分 · 长期有效</span></div>
         <div class="balance-watermark" aria-hidden="true">牛</div>
@@ -49,38 +49,38 @@
 
     <section class="wallet-action-grid">
       <article class="wallet-panel checkin-panel">
-        <div class="panel-heading"><div><h2>每日签到</h2></div></div>
+        <div class="panel-heading"><div><span class="panel-kicker">DAILY REWARD</span><h2>每日签到</h2></div></div>
         <p>每天来牛牛宇宙逛一逛，领取今日的牛币奖励。</p>
         <div class="checkin-reward"><strong>+5</strong><span>牛币 / 天</span></div>
         <button class="wallet-primary" id="checkinBtn" aria-describedby="checkinHint">领取今日牛币</button>
         <small id="checkinHint" aria-live="polite">每日 00:00（北京时间）刷新</small>
       </article>
       <article class="wallet-panel earn-panel">
-        <div class="panel-heading"><div><h2>牛币获取方式</h2></div></div>
+        <div class="panel-heading"><div><span class="panel-kicker">HOW TO EARN</span><h2>牛币获取方式</h2></div></div>
         <ul class="earn-list">
-          <li><div><b>每日签到</b><small>每日领取 5 牛币</small></div><em>进行中</em></li>
-          <li><div><b><a href="/exam">牛牛宇宙居民认证考试 ↗</a></b><small>通过不同等级考试获得奖励</small></div><em>已开放 · 完成认证可领取牛币</em></li>
-          <li><div><b>社区活动</b><small>参与官方活动获取专属牛币</small></div><em>后续开放</em></li>
+          <li><span class="earn-symbol">01</span><div><b>每日签到</b><small>每日领取 5 牛币</small></div><em>进行中</em></li>
+          <li><span class="earn-symbol">02</span><div><b>牛牛宇宙居民认证考试</b><small>通过不同等级考试获得奖励</small></div><em>已开放 · 完成认证可领取牛币</em></li>
+          <li><span class="earn-symbol">03</span><div><b>社区活动</b><small>参与官方活动获取专属牛币</small></div><em>后续开放</em></li>
         </ul>
       </article>
     </section>
 
     <section class="wallet-panel shop-panel" id="shopPanel">
-      <div class="panel-heading shop-heading"><div><h2>牛币兑换商城</h2><p>用牛币收藏属于你的牛牛宇宙纪念。</p></div></div>
+      <div class="panel-heading shop-heading"><div><span class="panel-kicker">NIUNIU COSMOS STORE</span><h2>牛币兑换商城</h2><p>用牛币收藏属于你的牛牛宇宙纪念。</p></div></div>
       <p class="shop-note">虚拟奖励仅用于牛牛宇宙站内展示；兑换成功后不支持退回牛币。每件奖励每个账号限兑换一次。</p>
       <div class="shop-tabs" role="group" aria-label="奖励分类">
         <button class="shop-tab active" data-shop-filter="all" aria-pressed="true">全部奖励</button><button class="shop-tab" data-shop-filter="title" aria-pressed="false">专属称号</button><button class="shop-tab" data-shop-filter="frame" aria-pressed="false">头像框</button><button class="shop-tab" data-shop-filter="badge" aria-pressed="false">纪念勋章</button>
       </div>
       <div class="shop-grid" id="shopGrid"><div class="ledger-empty">正在加载商城…</div></div>
-      <div class="shop-inventory"><div class="inventory-heading"><div><h3>我的收藏与装扮</h3></div><span id="inventoryCount">0 件已拥有</span></div><div class="inventory-list" id="inventoryList"><div class="ledger-empty">加载收藏中…</div></div></div>
+      <div class="shop-inventory"><div class="inventory-heading"><div><span class="panel-kicker">MY COLLECTION</span><h3>我的收藏与装扮</h3></div><span id="inventoryCount">0 件已拥有</span></div><div class="inventory-list" id="inventoryList"><div class="ledger-empty">加载收藏中…</div></div></div>
     </section>
 
     <section class="wallet-panel coin-leaderboard-panel">
-      <div class="panel-heading ledger-heading"><div><h2>牛币居民排行榜</h2><p>仅展示主动选择公开或匿名上榜的会员；需先绑定虎牙账号才能修改上榜方式。 <a href="/data#/me">隐私设置 ↗</a></p></div></div>
+      <div class="panel-heading ledger-heading"><div><span class="panel-kicker">COMMUNITY RANKING</span><h2>牛币居民排行榜</h2><p>仅展示主动选择公开或匿名上榜的会员；需先绑定虎牙账号才能修改上榜方式。 <a href="/data#/me">隐私设置 ↗</a></p></div></div>
       <div id="coinLeaderboard" class="coin-leaderboard"><div class="ledger-empty">正在加载排行榜…</div></div>
     </section>
     <section class="wallet-panel ledger-panel">
-      <div class="panel-heading ledger-heading"><div><h2>牛币收支明细</h2></div><span class="ledger-count" id="ledgerCount">最近 0 笔</span></div>
+      <div class="panel-heading ledger-heading"><div><span class="panel-kicker">TRANSACTION HISTORY</span><h2>牛币收支明细</h2></div><span class="ledger-count" id="ledgerCount">最近 0 笔</span></div>
       <div class="ledger-list" id="ledgerList"><div class="ledger-empty">正在加载账户记录…</div></div>
       <div class="ledger-foot">仅展示最近 50 笔记录 · 所有变动均由服务器记账</div>
     </section>
