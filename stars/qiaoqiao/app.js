@@ -107,6 +107,7 @@
 
   const labels = {
     home: '首页',
+    daily: '乔乔日报',
     works: 'Cos 作品',
     clips: '直播切片',
     stickers: '表情包',
@@ -120,6 +121,8 @@
   const ui = {
     submitKind: 'clip',
     q: '',
+    period: '',
+    topic: '',
     sort: 'new',
     plat: '',
     limit: 12,
@@ -246,6 +249,18 @@
     .filter((w) => !w.daily && w.src)
     .map((w) => ({ image_url: w.src, title: w.name + ' · ' + w.subtitle }));
   const photoDay = window.QiaoPet.photoDay;
+  const daily = window.createQiaoDaily({
+    data,
+    esc,
+    img,
+    clip,
+    heading,
+    num,
+    duration,
+    photoDay,
+    room,
+    external,
+  });
   const programDay = () => Math.floor(Date.parse(photoDay()) / 86400000);
   // 按北京时间轮换，不在刷新页面时重新抽签。一个角色每天最多出现一次。
   function castOfDay() {
@@ -841,7 +856,9 @@
         else if (el.closest('#full')) go = step;
         else if (
           root === view &&
-          !el.closest('a,button,video,input,select,textarea,summary,.filters,.filmstrip,[contenteditable]')
+          !el.closest(
+            'a,button,video,input,select,textarea,summary,.filters,.filmstrip,.issue-photos,[contenteditable]',
+          )
         ) {
           const i = pageIndex(route);
           if (i >= 0)
@@ -911,14 +928,18 @@
     const caption = esc(c.title);
     const action = isVideo ? 'download' : external;
     const cover = c.cover_url || data.star.cover_url;
+    const date = daily.dayOf(daily.when(c));
+    const summary = daily.summary(c);
     const media = isVideo
       ? `<video controls playsinline preload="none" poster="${esc(url(cover, fallback))}" src="${href}"></video>`
       : `<a href="${href}" ${external} aria-label="播放 ${caption}">${img(cover)}${c.duration ? `<time>${esc(c.duration)}</time>` : ''}</a>`;
     return `<article class="clip" data-clip-key="${esc(videoKey(c))}">
       <div class="thumb">${media}${tag ? `<span class="program-tag">${tag}</span>` : ''}${starButton(videoKey(c))}</div>
       <div class="caption">
+        ${date && route !== 'home' ? `<div class="clip-stamp">${date.replaceAll('-', '.')} ${Number(c.pub_ts) > 0 ? '发布' : '收录'}</div>` : ''}
         <a href="${href}" ${action} title="${caption}">${esc(short || c.title)}${isVideo ? ' ↓' : ''}</a>
         <small>${esc(platforms[c.platform] || '视频')} · ${esc(c.author_nick || '水友')}${c.member_verified ? ' ✓' : ''}${c.play_count ? ' · ' + num(c.play_count) + ' 播放' : ''}</small>
+        ${route !== 'home' && summary && summary !== c.title ? `<details class="clip-summary"><summary>切片简介</summary><p>${esc(summary)}</p></details>` : ''}
       </div>
     </article>`;
   }
@@ -953,38 +974,42 @@
     const tabs = `<div class="row tabs"><div><a href="#/clips" ${!stickers ? 'aria-current="page"' : ''}>直播切片</a><a href="#/stickers" ${stickers ? 'aria-current="page"' : ''}>表情包</a></div>
       ${submit(stickers ? 'sticker' : 'clip')}</div>`;
     if (stickers) return tabs + galleryGrid(data.stickers, true);
+    const available = [...new Set(data.clips.map((c) => daily.dayOf(daily.when(c))).filter(Boolean))]
+      .sort()
+      .reverse();
+    if (ui.period && ui.period !== 'week' && !available.includes(ui.period)) available.unshift(ui.period);
     return (
       tabs +
-      `<div class="filters">
-      <input id="search" type="search" placeholder="搜标题或作者" aria-label="搜索切片" value="${esc(ui.q)}">
+      `<section class="clip-browser" aria-label="检索切片">
+      <div class="clip-topics">${['', ...Object.keys(daily.topics)].map((t) => `<button data-topic="${t}" aria-pressed="${ui.topic === t}">${t || '全部主题'}</button>`).join('')}</div>
+      <div class="filters">
+      <input id="search" type="search" maxlength="100" placeholder="搜标题、简介、标签或作者" aria-label="搜索切片" value="${esc(ui.q)}">
+      <select id="period" aria-label="切片日期"><option value="">全部日期</option><option value="week" ${ui.period === 'week' ? 'selected' : ''}>近七天</option>${available.map((day) => `<option value="${day}" ${ui.period === day ? 'selected' : ''}>${day}</option>`).join('')}</select>
       ${sources.length > 1 ? `<select id="platform" aria-label="选择平台"><option value="">全部平台</option>${sources.map((p) => `<option value="${esc(p)}" ${ui.plat === p ? 'selected' : ''}>${esc(platforms[p] || p)}</option>`).join('')}</select>` : ''}
       <select id="sort" aria-label="切片排序"><option value="new">最新发布</option><option value="hot" ${ui.sort === 'hot' ? 'selected' : ''}>播放最多</option></select>
       <button id="favorites" aria-pressed="${ui.fav}">♡ 我的收藏</button><button id="random">随机看一条</button>
-    </div><div id="results"></div>`
+    </div><div class="clip-info"><span id="clipCount" role="status"></span><button id="resetClips">清除筛选</button></div></section><div id="results"></div>`
     );
   }
   function matches() {
-    const q = ui.q.trim().toLowerCase();
     return data.clips
       .filter(
         (c) =>
-          (!ui.plat || c.platform === ui.plat) &&
-          (!ui.fav || saved.has(videoKey(c))) &&
-          [c.title, c.author_nick].some((x) =>
-            String(x || '')
-              .toLowerCase()
-              .includes(q),
-          ),
+          (!ui.plat || c.platform === ui.plat) && (!ui.fav || saved.has(videoKey(c))) && daily.fits(c, ui),
       )
       .sort((a, b) =>
-        ui.sort === 'hot'
-          ? b.play_count - a.play_count
-          : (b.pub_ts || b.created_at) - (a.pub_ts || a.created_at),
+        ui.sort === 'hot' ? (b.play_count || 0) - (a.play_count || 0) : daily.when(b) - daily.when(a),
       );
   }
   function results() {
     const list = matches();
+    $('clipCount').textContent = ready ? `${list.length} 条切片 · 按发布或收录日期` : '正在读取切片…';
+    $('resetClips').disabled = !(ui.q || ui.plat || ui.topic || ui.period || ui.fav || ui.sort === 'hot');
     $('random').disabled = !list.length;
+    if (!ready) {
+      $('results').replaceChildren();
+      return;
+    }
     $('results').innerHTML = list.length
       ? `<div class="grid">${list
           .slice(0, ui.limit)
@@ -1029,6 +1054,7 @@
     true,
   );
   function photos() {
+    if (route === 'daily') return daily.story(daily.selected()).photos;
     if (route === 'stickers') return data.stickers;
     if (route === 'home')
       return [
@@ -1237,6 +1263,7 @@
     return (
       bulletin() +
       hero() +
+      `<section class="issue-ticket" aria-label="今日乔乔">${ready ? daily.ticket() : '正在整理日报…'}</section>` +
       `<div class="row tabs"><div><h2>今日放映 <small class="program-date">${photoDay().slice(5).replace('-', ' / ')}</small></h2><a href="#/stickers">表情包</a></div><a href="#/clips">全部切片 →</a></div>
       <div class="grid">${selectedClips() || empty('暂时没有可用切片。')}</div>` +
       heading('今日角色', '<a href="#/works">全部 Cos 作品 →</a>') +
@@ -1262,6 +1289,7 @@
     releaseImage();
     const pages = {
       home,
+      daily: () => (ready ? daily.page() : empty('正在整理日报…')),
       works: worksPage,
       archive,
       wall,
@@ -1273,6 +1301,7 @@
     slideRequest++;
     view.dataset.page = route;
     view.innerHTML = pages[route]();
+    daily.mount();
     if (route === 'home') syncSideNotes();
     autoRoll();
     if (route === 'clips') results();
@@ -1294,7 +1323,10 @@
     if ($('light').open) $('light').close();
     const [path, params] = location.hash.replace(/^#\/?/, '').split('?');
     route = path === 'memes' ? 'archive' : Object.hasOwn(labels, path) ? path : 'home';
-    const sharedId = new URLSearchParams(params).get('work');
+    const query = new URLSearchParams(params);
+    if (route === 'daily') daily.select(query.get('day'));
+    if (route === 'clips') readFilters(query);
+    const sharedId = query.get('work');
     const requestedNote = Number(new URLSearchParams(params).get('note'));
     if (route === 'wall' && requestedNote) starId = requestedNote;
     const sharedWork = route === 'works' && works.find((w) => w.id === sharedId && w.src);
@@ -1319,7 +1351,28 @@
     if (sharedWork) theater();
     if (path === 'memes') $('memeSearch')?.scrollIntoView();
   }
+  function readFilters(query) {
+    const period = query.get('day') || '';
+    ui.period = /^(week|\d{4}-\d\d-\d\d)$/.test(period) ? period : '';
+    ui.q = (query.get('q') || '').slice(0, 100);
+    ui.sort = query.get('sort') === 'hot' ? 'hot' : 'new';
+    ui.topic = Object.hasOwn(daily.topics, query.get('topic')) ? query.get('topic') : '';
+    ui.plat = (query.get('platform') || '').slice(0, 40);
+    ui.fav = query.get('fav') === '1';
+    ui.limit = 12;
+  }
   function updateList() {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries({
+      day: ui.period,
+      q: ui.q,
+      topic: ui.topic,
+      platform: ui.plat,
+      sort: ui.sort === 'hot' ? 'hot' : '',
+      fav: ui.fav ? '1' : '',
+    }))
+      if (value) query.set(key, value);
+    history.replaceState(history.state, '', '#/clips' + (query.size ? '?' + query : ''));
     ui.limit = 12;
     results();
   }
@@ -1344,6 +1397,10 @@
   });
   view.addEventListener('change', (e) => {
     const el = e.target;
+    if (el.id === 'period') {
+      ui.period = el.value;
+      updateList();
+    }
     if (el.id === 'sort') {
       ui.sort = el.value;
       updateList();
@@ -1492,7 +1549,21 @@
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
-    if (d.skyView) {
+    if (d.jump) {
+      const target = $(d.jump);
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ behavior: reduceMotion.matches ? 'instant' : 'smooth' });
+    } else if ('reloadPeaks' in d) daily.mount();
+    else if ('topic' in d) {
+      ui.topic = d.topic;
+      view.querySelectorAll('[data-topic]').forEach((n) => n.setAttribute('aria-pressed', String(n === b)));
+      updateList();
+    } else if (b.id === 'resetClips') {
+      readFilters(new URLSearchParams());
+      history.replaceState(history.state, '', '#/clips');
+      render();
+      $('search').focus({ preventScroll: true });
+    } else if (d.skyView) {
       starView = d.skyView === 'stars';
       view
         .querySelectorAll('[data-sky-view]')
@@ -1623,7 +1694,24 @@
           if (!previous) view.insertAdjacentHTML('afterbegin', bulletin());
           else if (!previous.open) previous.outerHTML = bulletin();
         }
+        if (route === 'daily' && !$('light').open) {
+          const previous = daily.selected(),
+            snapshot = JSON.stringify(daily.story(previous));
+          Object.assign(data, fresh);
+          daily.select(new URLSearchParams(location.hash.split('?')[1]).get('day'));
+          if (previous !== daily.selected() || snapshot !== JSON.stringify(daily.story(daily.selected())))
+            render();
+          else if (previous === photoDay() && $('issueTime')) {
+            daily.updateStatus();
+          }
+        }
         if (route !== 'clips' && Array.isArray(fresh.clips)) data.clips = fresh.clips;
+        if (route === 'home' && !$('light').open) {
+          for (const type of ['wallpapers', 'fanart', 'stickers', 'notes', 'memes'])
+            if (Array.isArray(fresh[type])) data[type] = fresh[type];
+          const ticket = view.querySelector('.issue-ticket');
+          if (ticket && !ticket.contains(document.activeElement)) ticket.innerHTML = daily.ticket();
+        }
         if (route === 'home' && !$('light').open && !exhibit.open && currentDay !== photoDay()) {
           data.wallpapers = fresh.wallpapers || [];
           data.fanart = fresh.fanart || [];
@@ -1642,6 +1730,8 @@
       $('retry').onclick = refresh;
       data.star.live = null;
       liveStatus();
+      if (route === 'daily') daily.updateStatus();
+      if (route === 'home' && ready) view.querySelector('.issue-ticket').innerHTML = daily.ticket();
     } finally {
       loading = false;
     }

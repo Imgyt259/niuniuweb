@@ -867,16 +867,22 @@
     positionGreeting();
     checkOverlap();
   }
-  // 不改动用户拖好的坐标。只有表单或翻信按钮经过宠物时，才临时让开。
+  // 保留拖好的位置。宽屏默认停在内容右侧，窄屏让开重要操作。
   let overlapFrame;
   function checkOverlap() {
     if (overlapFrame) return;
     overlapFrame = requestAnimationFrame(() => {
       overlapFrame = 0;
-      const areas = document.querySelectorAll('#view form, #view .letter-tools');
+      const areas = document.querySelectorAll(
+        '#view form, #view .letter-tools, .issue-jump, .issue-actions, .issue-counts, .issue-print, .peak-list, .clip-browser, .issue-mail, #results .clip-summary',
+      );
+      const gutter = document.querySelector('header .shell').getBoundingClientRect().left;
+      const dock = !drag && state.x === 1 && gutter >= 72;
+      const scale = dock ? Math.min(1, (gutter - 19) / buddy.offsetWidth) : 1;
+      buddy.style.scale = scale < 1 ? String(scale) : '';
       const box = {
-        left: buddy.offsetLeft,
-        top: buddy.offsetTop,
+        left: buddy.offsetLeft + buddy.offsetWidth * (1 - scale),
+        top: buddy.offsetTop + buddy.offsetHeight * (1 - scale),
         right: buddy.offsetLeft + buddy.offsetWidth,
         bottom: buddy.offsetTop + buddy.offsetHeight,
       };
@@ -1200,7 +1206,7 @@
       startX: e.clientX,
       startY: e.clientY,
       x: state.x,
-      y: (actual.top - 9) / bounds().y,
+      y: (actual.bottom - buddy.offsetHeight - 9) / bounds().y,
     };
   });
   function moveBuddy(e) {
@@ -1246,6 +1252,7 @@
     nest.showModal();
     nest.scrollTop = 0;
   }
+  $('openCompanion').addEventListener('click', () => buddy.click());
   buddy.addEventListener('click', async (e) => {
     if (ignoreClick && e.detail !== 0) {
       ignoreClick = false;
