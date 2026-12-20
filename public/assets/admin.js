@@ -128,10 +128,10 @@
             '<div><h1 class="al-title">牛牛宇宙 · 水友协作后台</h1><div class="al-sub">总站长与水友分站管理员内容协作工作台</div></div>' +
           '</div>' +
           (errMsg ? '<div style="margin-bottom:12px;padding:9px 12px;border-radius:10px;background:#FEF2F2;color:#DC2626;font-size:12.5px">' + esc(errMsg) + '</div>' : '') +
-          '<div class="a-field"><label>管理员账号</label><input class="a-inp" name="username" required autocomplete="username" placeholder="输入用户名（如 admin）" autofocus></div>' +
-          '<div class="a-field"><label>登录密码</label><input class="a-inp" type="password" name="password" required autocomplete="current-password" placeholder="输入密码"></div>' +
-          '<button type="submit" class="a-btn a-btn-primary" style="width:100%;height:40px;margin-top:4px">登录管理后台</button>' +
-          '<div style="margin-top:14px;text-align:center;font-size:12px;color:var(--muted)"><a href="/"><svg class="ni-ico ni-ico-l" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 8H3.5"/><path d="M7.5 4L3.5 8l4 4"/></svg>返回牛牛宇宙首页</a></div>' +
+          '<div class="a-field"><label for="adminUser">管理员账号</label><input id="adminUser" class="a-inp" name="username" required autocomplete="username" placeholder="输入用户名（如 admin）" autofocus></div>' +
+          '<div class="a-field"><label for="adminPassword">登录密码</label><input id="adminPassword" class="a-inp" type="password" name="password" required autocomplete="current-password" placeholder="输入密码"></div>' +
+          '<button type="submit" class="a-btn a-btn-primary" style="width:100%;margin-top:4px">登录管理后台</button>' +
+          '<div class="al-links"><a href="/"><svg class="ni-ico ni-ico-l" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 8H3.5"/><path d="M7.5 4L3.5 8l4 4"/></svg>返回牛牛宇宙首页</a><a href="/coin-admin.html">牛币运营中心 ↗</a></div>' +
         '</form>' +
       '</div>';
     var f = document.getElementById('loginForm');
@@ -270,8 +270,8 @@
       var hiddenUids = Array.isArray(P.hidden_uids) ? P.hidden_uids : [];
       blocks += '<div class="a-card"><h2>水友隐私隐藏名单（全站隐藏弹幕检索、个人页与欧非榜） <span>' + hiddenUids.length + '</span></h2>' +
         '<form id="hideUidForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' +
-          '<input class="a-inp" name="uid" required placeholder="输入虎牙数字 UID" style="max-width:200px">' +
-          '<input class="a-inp" name="reason" placeholder="备注原因（默认：本人隐私隐藏申请）" style="flex:1;min-width:180px">' +
+          '<input class="a-inp" name="uid" required placeholder="输入虎牙数字 UID" aria-label="虎牙数字 UID">' +
+          '<input class="a-inp" name="reason" placeholder="备注原因（默认：本人隐私隐藏申请）" aria-label="备注原因">' +
           '<button type="submit" class="a-btn a-btn-primary a-btn-sm">加入隐私隐藏</button>' +
         '</form>' +
         (hiddenUids.length
@@ -576,15 +576,15 @@
       '</div>' +
       '<div class="a-card">' +
         '<h2>水友账号巡检与管理 <span>共 ' + esc(pg.total || 0) + ' 个匹配账号</span></h2>' +
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px">' +
-          '<div style="padding:10px 12px;border-radius:10px;background:var(--bg-soft, #f8fafc);border:1px solid var(--line, #e5e7eb)"><div style="font-size:12px;color:var(--muted)">注册水友总数</div><strong style="font-size:20px">' + esc(st.total_members || 0) + '</strong></div>' +
-          '<div style="padding:10px 12px;border-radius:10px;background:var(--bg-soft, #f8fafc);border:1px solid var(--line, #e5e7eb)"><div style="font-size:12px;color:var(--muted)">已绑虎牙人数</div><strong style="font-size:20px">' + esc(st.bound_members || 0) + '</strong></div>' +
-          '<div style="padding:10px 12px;border-radius:10px;background:var(--bg-soft, #f8fafc);border:1px solid var(--line, #e5e7eb)"><div style="font-size:12px;color:var(--muted)">主动公开档案数</div><strong style="font-size:20px">' + esc(st.public_profiles || 0) + '</strong></div>' +
-          '<div style="padding:10px 12px;border-radius:10px;background:var(--bg-soft, #f8fafc);border:1px solid var(--line, #e5e7eb)"><div style="font-size:12px;color:var(--muted)">已停用账号数</div><strong style="font-size:20px">' + esc(st.disabled_members || 0) + '</strong></div>' +
+        '<div class="a-member-stats">' +
+          '<div><div>注册水友总数</div><strong>' + esc(st.total_members || 0) + '</strong></div>' +
+          '<div><div>已绑虎牙人数</div><strong>' + esc(st.bound_members || 0) + '</strong></div>' +
+          '<div><div>主动公开档案数</div><strong>' + esc(st.public_profiles || 0) + '</strong></div>' +
+          '<div><div>已停用账号数</div><strong>' + esc(st.disabled_members || 0) + '</strong></div>' +
         '</div>' +
         '<form id="memberSearchForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center">' +
-          '<input class="a-inp" name="q" value="' + esc(state.membersQuery) + '" placeholder="搜索用户名 / 昵称 / 虎牙 UID / 虎牙昵称" style="flex:1;min-width:220px">' +
-          '<select class="a-inp" name="bound" style="width:auto;min-width:130px">' +
+          '<input class="a-inp" name="q" value="' + esc(state.membersQuery) + '" placeholder="搜索用户名 / 昵称 / 虎牙 UID / 虎牙昵称" aria-label="搜索用户名、昵称、虎牙 UID 或虎牙昵称">' +
+          '<select class="a-inp" name="bound" aria-label="绑定状态">' +
             '<option value="all"' + (state.membersBound === 'all' ? ' selected' : '') + '>全部绑定状态</option>' +
             '<option value="yes"' + (state.membersBound === 'yes' ? ' selected' : '') + '>已绑虎牙</option>' +
             '<option value="no"' + (state.membersBound === 'no' ? ' selected' : '') + '>未绑虎牙</option>' +
@@ -592,7 +592,7 @@
           '<button type="submit" class="a-btn a-btn-primary a-btn-sm">筛选</button>' +
           ((state.membersQuery || state.membersBound !== 'all') ? '<button type="button" class="a-btn a-btn-soft a-btn-sm" id="btnMemberSearchReset">重置</button>' : '') +
         '</form>' +
-        '<div style="overflow-x:auto">' +
+        '<div class="a-table-wrap" tabindex="0" role="region" aria-label="水友账户列表">' +
           '<table style="width:100%;border-collapse:collapse;font-size:13px;text-align:left">' +
             '<thead><tr style="border-bottom:2px solid var(--line, #e5e7eb);color:var(--muted)">' +
               '<th style="padding:8px">ID</th>' +
@@ -606,7 +606,7 @@
             '<tbody>' + rowsHtml + '</tbody>' +
           '</table>' +
         '</div>' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;font-size:12.5px;color:var(--muted)">' +
+        '<div class="a-pagination">' +
           '<span>第 ' + esc(pg.page || 1) + ' / ' + esc(pg.total_pages || 1) + ' 页（共 ' + esc(pg.total || 0) + ' 条）</span>' +
           '<div style="display:flex;gap:6px">' +
             '<button type="button" class="a-btn a-btn-soft a-btn-sm" data-member-page="' + Math.max(1, (pg.page || 1) - 1) + '"' + ((pg.page || 1) <= 1 ? ' disabled' : '') + '>上一页</button>' +
@@ -732,6 +732,7 @@
         '<div class="a-top-right">' +
           '<a class="a-btn a-btn-soft a-btn-sm" href="/">宇宙首页</a>' +
           '<a class="a-btn a-btn-soft a-btn-sm" href="/data">数据中心</a>' +
+          '<a class="a-btn a-btn-soft a-btn-sm" href="/coin-admin.html">牛币运营中心 ↗</a>' +
           '<button type="button" class="a-btn a-btn-soft a-btn-sm" id="btnOpenPw">改密码</button>' +
           '<button type="button" class="a-btn a-btn-soft a-btn-sm" id="btnLogout">退出</button>' +
         '</div>' +
@@ -742,7 +743,7 @@
           '<div class="a-kpi"><div><small>已下架内容</small></div><strong>' + String(state.pending.takedown_total || 0).padStart(2, '0') + '</strong></div>' +
           '<div class="a-kpi"><div><small>已上架总内容</small></div><strong>' + String(state.pending.approved_total || 0).padStart(2, '0') + '</strong></div>' +
         '</div>' +
-        '<div class="a-tabs">' +
+        '<div class="a-tabs" role="group" aria-label="协作管理栏目">' +
           '<button type="button" class="a-tab' + (state.tab === 'pending' ? ' is-on' : '') + '" data-tab="pending">投稿巡检与下架' + (state.pending.total ? '<span class="a-badge">' + state.pending.total + '</span>' : '') + '</button>' +
           '<button type="button" class="a-tab' + (state.tab === 'content' ? ' is-on' : '') + '" data-tab="content">主播内容管理</button>' +
           (isSuper ? '<button type="button" class="a-tab' + (state.tab === 'contributors' ? ' is-on' : '') + '" data-tab="contributors">贡献榜管理</button>' : '') +
@@ -811,6 +812,9 @@
   }
 
   function bindEvents() {
+    root.querySelectorAll('[data-tab]').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.tab === state.tab));
+    });
     var bPw = document.getElementById('btnOpenPw');
     if (bPw && pwDialog) bPw.onclick = function () { pwDialog.showModal(); };
     var bOut = document.getElementById('btnLogout');
@@ -1204,7 +1208,12 @@
         if (state.tab === 'content' && !state.selectedStar && state.stars.length) {
           state.selectedStar = state.stars[0].slug;
         }
+        var keyboard = e.detail === 0;
         await refreshAll();
+        if (keyboard) {
+          var active = root.querySelector('.a-tab.is-on');
+          if (active) active.focus({ preventScroll: true });
+        }
         return;
       }
       var sp = e.target.closest('[data-sel-star]');

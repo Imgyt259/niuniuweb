@@ -29,8 +29,12 @@ if(!attempt||!attempt.questions||!attempt.questions.length)return;
 var q=attempt.questions[index],total=attempt.questions.length,selected=answers[q.id]||'';
 $('progressText').textContent='第 '+(index+1)+' / '+total+' 题';$('progressPercent').textContent=Math.round((index+1)/total*100)+'%';$('progressBar').style.width=((index+1)/total*100)+'%';
 $('questionPerson').textContent=q.person||'牛牛名场面';$('questionIndex').textContent='QUESTION '+String(index+1).padStart(2,'0');$('questionText').textContent=q.question;
-$('questionOptions').innerHTML=['A','B','C','D'].map(function(k){return '<button type="button" class="question-option '+(selected===k?'selected':'')+'" data-answer="'+k+'"><span class="option-key">'+k+'</span><span>'+esc(q.options[k])+'</span></button>'}).join('');
-$('questionOptions').querySelectorAll('[data-answer]').forEach(function(b){b.addEventListener('click',function(){answers[q.id]=b.dataset.answer;saveAnswers();renderQuestion()})});
+$('questionOptions').innerHTML=['A','B','C','D'].map(function(k){return '<button type="button" class="question-option '+(selected===k?'selected':'')+'" data-answer="'+k+'" aria-pressed="'+(selected===k)+'"><span class="option-key">'+k+'</span><span>'+esc(q.options[k])+'</span></button>'}).join('');
+$('questionOptions').querySelectorAll('[data-answer]').forEach(function(b){b.addEventListener('click',function(e){
+  answers[q.id]=b.dataset.answer;saveAnswers();renderQuestion();
+  // 选项重绘后保持键盘焦点，便于继续切换答案。
+  if(e.detail===0)$('questionOptions').querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+})});
 $('prevQuestion').disabled=index===0;
 $('nextQuestion').hidden=index===total-1;$('submitExam').hidden=index!==total-1;
 $('answeredCount').textContent='已答 '+Object.keys(answers).filter(function(id){return attempt.questions.some(function(q){return q.id===id})}).length+' / '+total+' 题';
@@ -41,18 +45,20 @@ function submit(){var total=attempt.questions.length,answered=attempt.questions.
 $('submitExam').disabled=true;$('submitExam').textContent='正在判卷…';
 api('/api/member/exam/submit','POST',{attempt_id:attempt.id,answers:answers}).then(function(d){if(d.result){try{sessionStorage.removeItem(storageKey())}catch(e){}renderResult(d.result);refreshAccount();loadHistory()}}).catch(function(e){notify(e.message)}).finally(function(){$('submitExam').disabled=false;$('submitExam').textContent='提交试卷'})}
 function renderResult(r){
-show('result');$('resultScore').innerHTML=Number(r.score)+'<span>%</span>';$('resultFeedback').textContent=r.feedback;$('resultSub').textContent='答对 '+Number(r.correct_count)+' / '+Number(r.total_count)+' 题 · 准确率 '+Number(r.score)+'% · '+(r.passed?'认证通过 · '+r.level_label:'本次未通过认证，再接再厉');$('resultPersonality').textContent=r.personality;
-$('personalityCopy').textContent=r.personality_copy||'本画像根据本场答题表现随机生成，仅代表本次考试。';
+show('result');
+$('resultScore').style.setProperty('--score',Number(r.score)+'%');
+$('resultScore').innerHTML=Number(r.score)+'<span>%</span>';$('resultFeedback').textContent=r.feedback;$('resultSub').textContent='答对 '+Number(r.correct_count)+' / '+Number(r.total_count)+' 题 · 准确率 '+Number(r.score)+'% · '+(r.passed?'认证通过 · '+r.level_label:'本次未通过认证，再接再厉')+(r.reward_note?' · '+r.reward_note:'');$('resultPersonality').textContent=r.personality;
+$('personalityCopy').textContent=r.personality_copy||'本画像根据本场答题总分及不同人物题目的正确率生成，仅代表本次考试表现。';
 $('personalityBasis').textContent=r.personality_basis||'本场画像根据答题表现生成';
 $('resultCertificate').textContent=r.certificate||'暂未获得证件';$('resultCorrect').textContent=r.correct_count;$('resultWrong').textContent=r.wrong_count;$('resultReward').textContent='+'+r.reward;
 $('resultMedal').textContent=r.passed?'证':'牛';$('resultHero').classList.toggle('perfect',!!r.perfect);
 var modal=$('personalityModal');$('personalityModalTitle').textContent=r.personality||'牛牛宇宙新居民';$('personalityModalCopy').textContent=r.personality_copy||'本场专属梗系画像已生成。';$('personalityModalBasis').textContent=(r.personality_rarity?'✦ '+r.personality_rarity+' · ':'')+(r.personality_basis||'根据本场答题表现生成');$('personalityModalScore').textContent='本场准确率 '+Number(r.score)+'% · '+Number(r.correct_count)+' / '+Number(r.total_count)+' 题';modal.hidden=false;document.body.classList.add('persona-open');
 
-$('personStats').innerHTML=(r.person_stats||[]).map(function(p){return '<div class="person-stat"><strong>'+esc(p.person)+'</strong><small>答对 '+p.correct+'/'+p.total+' · 正确率 '+p.accuracy+'%</small><i style="--stat-value:'+Number(p.accuracy)+'%"></i></div>'}).join('');
+$('personStats').innerHTML=(r.person_stats||[]).map(function(p){return '<div class="person-stat"><strong>'+esc(p.person)+'</strong><small>答对 '+esc(p.correct)+'/'+esc(p.total)+' · 正确率 '+esc(p.accuracy)+'%</small><i style="--stat-value:'+Number(p.accuracy)+'%"></i></div>'}).join('');
 var topics=$('topicStats');
 if(topics){topics.innerHTML='<div class="topic-stats-title">本场考古能力分布</div>'+(r.topic_stats||[]).map(function(t){return '<div class="topic-row"><span>'+esc(t.topic)+'</span><div><i style="width:'+Math.max(0,Math.min(100,Number(t.accuracy)))+'%"></i></div><b>'+Number(t.accuracy)+'%</b></div>'}).join('')}
 var copyBtn=$('copyPersona');
-if(copyBtn){copyBtn.onclick=function(){var content='【牛牛宇宙粉丝人格】'+r.personality+'（'+(r.personality_rarity||'')+'）\\n'+(r.personality_copy||'')+'\\n考试成绩：'+r.score+'%（'+r.correct_count+'/'+r.total_count+'）\\n'+(r.personality_basis||'');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(content).then(function(){notify('粉丝画像已复制')}).catch(function(){notify('复制失败，请手动复制')})}else{notify('当前浏览器不支持一键复制')}}}
+if(copyBtn){copyBtn.onclick=function(){var content='【牛牛宇宙粉丝人格】'+r.personality+'（'+(r.personality_rarity||'')+'）\n'+(r.personality_copy||'')+'\n考试成绩：'+r.score+'%（'+r.correct_count+'/'+r.total_count+'）\n'+(r.personality_basis||'');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(content).then(function(){notify('粉丝画像已复制')}).catch(function(){notify('复制失败，请手动复制')})}else{notify('当前浏览器不支持一键复制')}}}
 $('reviewCount').textContent=(r.review||[]).length+' 题';
 $('reviewList').innerHTML=(r.review||[]).map(function(q,i){var ok=q.is_correct;return '<details class="review-item"><summary><span class="review-status '+(ok?'':'wrong')+'">'+(ok?'答对':'答错')+'</span><span class="review-q">'+(i+1)+'. '+esc(q.question)+'</span></summary><div class="review-detail"><div>你的选择：<b>'+esc(q.user_answer?(q.user_answer+' · '+q.options[q.user_answer]):'未作答')+'</b></div><div class="correct-line">正确答案：<b>'+esc(q.correct_answer+' · '+q.correct_text)+'</b></div></div></details>'}).join('');
 }
