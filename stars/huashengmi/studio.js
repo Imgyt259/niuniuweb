@@ -1660,7 +1660,7 @@ window.HuashengmiStudio = (() => {
           })
         });
         const j = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(j.error || '提交失败（本地只读预览模式不支持写入）');
+        if (!res.ok) throw new Error(j.error || '提交失败，请稍后重试');
         biliSubmitForm.reset();
         biliSubmitForm.hidden = true;
         notifyToast('📺 已提交！经管理员审核通过后即可加入语音盒～');

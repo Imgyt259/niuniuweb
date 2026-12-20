@@ -534,7 +534,7 @@
       '<form class="sub-panel" id="hmArchSubForm" method="post" hidden style="max-width:none;margin:0">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
           '<strong style="font-size:15px">📒 补充档案手账（内容会作为公开留言发布）</strong>' +
-          '<span class="pg-meta">提交后可能立即显示在宇宙首页。管理员置顶后才会收录进分站档案，请勿填写隐私信息。</span>' +
+          '<span class="pg-meta">提交后经管理员审核精选即收录进分站档案，请勿填写隐私信息。</span>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">' +
           '<input class="post-inp" name="title" required maxlength="24" placeholder="手账标题（如：K-Pop 舞台瞬间）">' +
@@ -610,7 +610,7 @@
       '<section class="pg-wrap" style="gap:14px">' +
         '<div class="pg-head pg-head-light">' +
           '<div><span class="pg-kicker">MILESTONES</span><h2 class="pg-title">高光成长时间轴</h2></div>' +
-          '<span class="pg-meta">与管理员后台实时同步</span>' +
+          '<span class="pg-meta">持续更新 · 实时同步</span>' +
         '</div>' +
         '<div class="mile-grid">' +
           milestones.map(ms =>
@@ -679,7 +679,7 @@
           '<div class="crt-ch-list">' +
             channels.map((ch, idx) => '<button type="button" class="crt-ch-btn' + (idx === chIdx ? ' is-on' : '') + '" data-tv-ch="' + idx + '">' + esc(ch.label) + '</button>').join('') +
           '</div>' +
-          '<div style="font-size:11.5px;text-align:center;opacity:.85">管理员在后台点「设精选」自动上电视 📺</div>' +
+          '<div style="font-size:11.5px;text-align:center;opacity:.85">精选优质切片自动上电视 📺</div>' +
         '</div>' +
       '</section>' +
 
@@ -843,7 +843,7 @@
     return '<div class="pg-wrap">' +
       '<div class="pg-head pg-head-light">' +
         '<div><span class="pg-kicker">FEEDING STATION · 练舞室投喂站</span><h2 class="pg-title">免注册投稿给花生米</h2></div>' +
-        '<span class="pg-meta">发布即刻上架 · 管理员后台可巡检管理</span>' +
+        '<span class="pg-meta">发布即刻上架 · 共同维护友善氛围</span>' +
       '</div>' +
       '<div class="sub-tab-grid">' +
         tabs.map(t => '<button type="button" class="sub-tab-card' + (kind === t[0] ? ' is-on' : '') + '" data-sm-skind="' + t[0] + '">' + t[1] + '<span>' + t[2] + '</span></button>').join('') +
@@ -1122,7 +1122,7 @@
       if (preview) { preview.hidden = true; preview.removeAttribute('src'); }
       if (archive) form.hidden = true;
       if (form.querySelector('#aspectField')) updateAspect(form);
-      toast(archive ? '手账已作为公开留言发布，管理员置顶后收录到档案。' : result.message || '已发布！');
+      toast(archive ? '手账已提交，经管理员审核精选后收录到档案。' : result.message || '已发布！');
       if (quick || wall) play?.addXp?.(8);
       await load({ afterWrite: true });
       if (quick || wall) {
