@@ -40,7 +40,7 @@
     "autoPlay": false,
     "welcomeAudio": "/stars/huashengmi/assets/voice/huashengmi-call.mp3",
     "welcomeTitle": "\\花生米/ 入站欢迎原声",
-    "welcomeVolume": 0.8,
+    "welcomeVolume": 0.15,
     "welcomeAutoPlay": true,
     "welcomeRepeat": 1,
     "biliTracks": [

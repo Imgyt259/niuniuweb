@@ -57,7 +57,8 @@ img { display: block; }
 }
 .pano-slides {
   position: absolute;
-  inset: -2%;
+  inset: var(--header-height, 64px) -2% -2%;
+  transform-origin: center top;
   transform: scale(calc(1 + var(--scroll, 0) * 0.045));
   filter: brightness(calc(1 - var(--scroll, 0) * 0.24)) saturate(calc(1 - var(--scroll, 0) * 0.08));
   transition: filter .2s linear;

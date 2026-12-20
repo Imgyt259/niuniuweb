@@ -28,7 +28,7 @@ window.HuashengmiPlay = (() => {
     { id: 'eat', icon: '🍿', name: '干饭小能手', hint: '喂桌宠吃东西看专属吃播特效' },
     { id: 'wipe', icon: '🧻', name: '递纸巾天使', hint: '帮花生米擦一次口水' },
     { id: 'pat', icon: '🖐️', name: '摸头杀大师', hint: '在桌宠头顶来回滑动' },
-    { id: 'oracle', icon: '🎲', name: '干饭灵签师', hint: '摇一支今日干饭与幸运盲盒签' },
+    { id: 'oracle', icon: '✨', name: '桌宠抽卡师', hint: '让桌宠帮你祈愿抽出一张 3D 镭射小卡' },
     { id: 'cheer', icon: '✨', name: '首席打Call王', hint: '点亮应援棒为花生米打 Call' },
     { id: 'drag', icon: '🐾', name: '拎起来逛街', hint: '按住拖着桌宠到处走' }
   ];
@@ -592,14 +592,18 @@ window.HuashengmiPlay = (() => {
     emitWave(1050);
   }
 
-  // ---------- 新增趣味功能 1：今日干饭 / 运势盲盒签 ----------
+  // ---------- 新增趣味功能 1：桌宠祈愿抽小卡（联动原神风全屏流星抽卡特效） ----------
   function rollOracle() {
     if (store.mini) setMini(false);
     if (isEating) return;
     if (isSleeping) clearDeskSleepVisual();
     setPose('oracle', 1300);
-    spawnFx(['🎲', '✨', '🌟', '🍀']);
+    spawnFx(['✨', '🌟', '🎴', '💛']);
     earnBadge('oracle');
+    if (typeof window.HuashengmiStudio?.drawWish === 'function' && window.HuashengmiStudio.drawWish(1)) {
+      say('✨ 3500 祈愿启动！流星划过，帮你召唤一张练舞室小卡～', 4600);
+      return;
+    }
     addXp(5);
     const slip = pick(ORACLES);
     say(slip, 6200);
@@ -1417,7 +1421,7 @@ window.HuashengmiPlay = (() => {
     try {
       const player = (media && typeof media.player === 'function') ? media.player(src) : new Audio(src);
       welcomeAudio = player;
-      player.volume = typeof siteConfig.bgm?.welcomeVolume === 'number' ? siteConfig.bgm.welcomeVolume : 0.8;
+      player.volume = typeof siteConfig.bgm?.welcomeVolume === 'number' ? siteConfig.bgm.welcomeVolume : 0.15;
       player.onended = () => {
         if (seq !== welcomePlaySeq || welcomeAudio !== player) return;
         remaining -= 1;
