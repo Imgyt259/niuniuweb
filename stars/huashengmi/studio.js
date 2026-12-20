@@ -9,6 +9,8 @@ window.HuashengmiStudio = (() => {
   let cfg = {};
   let syncGalleryCardsFn = () => {};
   let syncWallStickersFn = () => {};
+  let syncStickerPouchFn = () => {};
+  let syncStickerCardsFn = () => {};
   let syncApprovedVoicesFn = () => {};
   let triggerWishFn = () => false;
 
@@ -62,9 +64,62 @@ window.HuashengmiStudio = (() => {
     ctx.restore();
   }
 
+  const gifFramesCache = new Map();
+  function decodeGifFrames(src) {
+    if (!src || typeof window.ImageDecoder !== 'function') return Promise.resolve(null);
+    if (gifFramesCache.has(src)) return gifFramesCache.get(src);
+    const p = (async () => {
+      let decoder = null;
+      try {
+        const res = await fetch(src, { credentials: 'same-origin' });
+        if (!res.ok) return null;
+        const buf = await res.arrayBuffer();
+        decoder = new window.ImageDecoder({ data: buf, type: 'image/gif' });
+        await decoder.tracks.ready;
+        const total = decoder.tracks.selectedTrack?.frameCount || 0;
+        if (total <= 1) return null;
+        const maxSample = 36;
+        const indices = [];
+        if (total <= maxSample) {
+          for (let i = 0; i < total; i++) indices.push(i);
+        } else {
+          for (let i = 0; i < maxSample; i++) {
+            indices.push(Math.round((i * (total - 1)) / (maxSample - 1)));
+          }
+        }
+        const frames = [];
+        for (const frameIndex of indices) {
+          const { image } = await decoder.decode({ frameIndex });
+          try {
+            const w = image.displayWidth || image.codedWidth || 1;
+            const h = image.displayHeight || image.codedHeight || 1;
+            const scale = Math.min(1, 360 / Math.max(w, h));
+            const cw = Math.max(1, Math.round(w * scale));
+            const ch = Math.max(1, Math.round(h * scale));
+            const c = document.createElement('canvas');
+            c.width = cw;
+            c.height = ch;
+            c.getContext('2d').drawImage(image, 0, 0, cw, ch);
+            frames.push(c);
+          } finally {
+            image.close();
+          }
+        }
+        return frames.length > 1 ? frames : null;
+      } catch {
+        return null;
+      } finally {
+        try { decoder?.close?.(); } catch {}
+      }
+    })();
+    gifFramesCache.set(src, p);
+    return p;
+  }
+
   // ==================== 1. 超级咕卡 & 拍立得贴贴工坊（纯鼠标直操 + 10 款相框 + 拍立得墙贴纸） ====================
   const STICKER_GROUPS = {
     wall: [],
+    stickers: [],
     plush: [
       { type: 'img', src: '/stars/huashengmi/assets/pet-peanut.webp', label: '毛绒花生米', size: 220 },
       { type: 'img', src: '/stars/huashengmi/assets/pet-puppy.webp', label: '毛绒米崽', size: 195 },
@@ -83,7 +138,15 @@ window.HuashengmiStudio = (() => {
       { type: 'emoji', text: '🦋', label: '蝴蝶贴纸', size: 74 },
       { type: 'emoji', text: '☁️', label: '软绵云朵', size: 80 },
       { type: 'emoji', text: '🧸', label: '小熊玩偶', size: 76 },
-      { type: 'emoji', text: '🎵', label: 'K-Pop音符', size: 70 }
+      { type: 'emoji', text: '🎵', label: 'K-Pop音符', size: 70 },
+      { type: 'emoji', text: '🦄', label: '独角兽', size: 76 },
+      { type: 'emoji', text: '🌈', label: '小彩虹', size: 78 },
+      { type: 'emoji', text: '🍭', label: '棒棒糖', size: 74 },
+      { type: 'emoji', text: '🎈', label: '粉气球', size: 74 },
+      { type: 'emoji', text: '🌙', label: '弯月亮', size: 72 },
+      { type: 'emoji', text: '🍒', label: '小樱桃', size: 70 },
+      { type: 'emoji', text: '💐', label: '小花束', size: 74 },
+      { type: 'emoji', text: '🎀', label: '大蝴蝶结', size: 96 }
     ],
     food: [
       { type: 'emoji', text: '🍿', label: '爆米花', size: 78 },
@@ -94,7 +157,31 @@ window.HuashengmiStudio = (() => {
       { type: 'emoji', text: '🍦', label: '冰淇淋', size: 76 },
       { type: 'emoji', text: '🧁', label: '纸杯蛋糕', size: 74 },
       { type: 'emoji', text: '🍩', label: '甜甜圈', size: 74 },
-      { type: 'emoji', text: '🧻', label: '递纸巾', size: 76 }
+      { type: 'emoji', text: '🧻', label: '递纸巾', size: 76 },
+      { type: 'emoji', text: '🍕', label: '芝士披萨', size: 76 },
+      { type: 'emoji', text: '🍔', label: '大汉堡', size: 76 },
+      { type: 'emoji', text: '🍟', label: '脆薯条', size: 74 },
+      { type: 'emoji', text: '🍜', label: '深夜拉面', size: 76 },
+      { type: 'emoji', text: '🍣', label: '三文鱼寿司', size: 74 },
+      { type: 'emoji', text: '🥞', label: '松饼塔', size: 74 }
+    ],
+    goofy: [
+      { type: 'emoji', text: '🤪', label: '吐舌搞怪', size: 78 },
+      { type: 'emoji', text: '🤯', label: '脑洞炸裂', size: 78 },
+      { type: 'emoji', text: '😵‍💫', label: '晕乎乎', size: 76 },
+      { type: 'emoji', text: '🤡', label: '喜剧小丑', size: 76 },
+      { type: 'emoji', text: '👽', label: '外星3500', size: 76 },
+      { type: 'emoji', text: '👻', label: '呆萌幽灵', size: 76 },
+      { type: 'emoji', text: '🦆', label: '嘎嘎鸭', size: 76 },
+      { type: 'emoji', text: '🐸', label: '抽象青蛙', size: 76 },
+      { type: 'emoji', text: '🚨', label: '可爱警报', size: 74 },
+      { type: 'emoji', text: '💥', label: '漫画爆炸', size: 80 },
+      { type: 'pill', text: '流口水预警 💧', bg: '#d8f1ff', fg: '#164d7a', label: '流口水预警', size: 162 },
+      { type: 'pill', text: '已老实求放过', bg: '#ffe3ec', fg: '#96284d', label: '已老实', size: 158 },
+      { type: 'pill', text: '干饭第一名 🍚', bg: '#fff0b3', fg: '#6b3609', label: '干饭第一', size: 158 },
+      { type: 'pill', text: '今天也在整活', bg: '#e8dcff', fg: '#492582', label: '整活中', size: 158 },
+      { type: 'pill', text: '精神状态良好', bg: '#d7f7e6', fg: '#195c3c', label: '状态良好', size: 158 },
+      { type: 'pill', text: '救命太可爱了', bg: '#ffd8e8', fg: '#8f224b', label: '太可爱了', size: 158 }
     ],
     meme: [
       { type: 'stamp3500', label: '3500红章', size: 118 },
@@ -125,6 +212,9 @@ window.HuashengmiStudio = (() => {
     const resetTfBtn = document.getElementById('diyResetTfBtn');
     const frontBtn = document.getElementById('diyFrontBtn');
     const delLayerBtn = document.getElementById('diyDelLayerBtn');
+    const framePicker = document.getElementById('diyFramePicker');
+    const frameSlider = document.getElementById('diyFrameSlider');
+    const frameVal = document.getElementById('diyFrameVal');
 
     const BG_ASSETS = {
       dance: '/stars/huashengmi/assets/dance-small.webp',
@@ -162,6 +252,21 @@ window.HuashengmiStudio = (() => {
           size: 240
         }));
       if (state.stTab === 'wall') renderStickerTray();
+    };
+
+    syncStickerPouchFn = items => {
+      STICKER_GROUPS.stickers = (Array.isArray(items) ? items : [])
+        .filter(g => g && g.image_url && /^(https?:\/\/|\/(?!\/))/i.test(g.image_url))
+        .slice(0, 60)
+        .map(g => ({
+          type: 'img',
+          src: g.image_url,
+          isUserPhoto: false,
+          isAnimated: /\.gif(?:\?|$)/i.test(g.image_url),
+          label: String(g.title || '表情包').trim().slice(0, 7) || '表情包',
+          size: 205
+        }));
+      if (state.stTab === 'stickers') renderStickerTray();
     };
 
     function resetDefaultLayers() {
@@ -210,6 +315,7 @@ window.HuashengmiStudio = (() => {
         if (mouseHintEl) mouseHintEl.textContent = '🖱️ 左键拖移 · 滚轮缩放 · 右键拖或拖右上角 ↻ 旋转';
         slidersBox.hidden = false;
         if (frontBtn) frontBtn.hidden = true;
+        if (framePicker) framePicker.hidden = true;
         if (delLayerBtn) {
           delLayerBtn.hidden = !isLocalBgActive();
           delLayerBtn.textContent = '🗑 清除本地背景';
@@ -220,6 +326,7 @@ window.HuashengmiStudio = (() => {
       if (!l) {
         layerNameEl.textContent = '鼠标操作：点贴纸/空白背景即可拖拽移位 · 滚轮缩放 · 右键拖旋转';
         slidersBox.hidden = true;
+        if (framePicker) framePicker.hidden = true;
         return;
       }
       const sc = Math.round(l.scale * 100);
@@ -227,6 +334,16 @@ window.HuashengmiStudio = (() => {
       layerNameEl.textContent = `已选中：${l.label}（缩放 ${sc}% · 旋转 ${rt}°）`;
       if (mouseHintEl) mouseHintEl.textContent = '🖱️ 左键拖移 · 滚轮/右下角 ⤢ 缩放 · 顶部 ↻ /右键旋转';
       slidersBox.hidden = false;
+      if (framePicker && frameSlider && frameVal) {
+        const hasFrames = Array.isArray(l.frames) && l.frames.length > 1;
+        framePicker.hidden = !hasFrames;
+        if (hasFrames) {
+          const idx = Math.max(0, Math.min(l.frames.length - 1, Number(l.frameIdx) || 0));
+          frameSlider.max = String(l.frames.length - 1);
+          frameSlider.value = String(idx);
+          frameVal.textContent = `${idx + 1}/${l.frames.length}`;
+        }
+      }
       if (frontBtn) frontBtn.hidden = false;
       if (delLayerBtn) {
         delLayerBtn.hidden = false;
@@ -358,6 +475,61 @@ window.HuashengmiStudio = (() => {
           for (let y = ry - ph; y < ry + ph * 2; y += 34) {
             ctx.beginPath(); ctx.moveTo(rx - pw, y); ctx.lineTo(rx + pw * 2, y); ctx.stroke();
           }
+        } else if (state.bg === 'mint') {
+          ctx.fillStyle = '#e7fbf1';
+          ctx.fillRect(rx - pw, ry - ph, pw * 3, ph * 3);
+          ctx.fillStyle = 'rgba(136, 224, 184, 0.36)';
+          for (let y = ry - ph; y < ry + ph * 2; y += 52) {
+            for (let x = rx - pw + ((Math.abs(Math.round(y / 52)) % 2) ? 26 : 0); x < rx + pw * 2; x += 52) {
+              ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        } else if (state.bg === 'comicdots') {
+          const g = ctx.createLinearGradient(rx, ry, rx + pw, ry + ph);
+          g.addColorStop(0, '#fff19c');
+          g.addColorStop(0.55, '#ffd0e4');
+          g.addColorStop(1, '#c3e7ff');
+          ctx.fillStyle = g;
+          ctx.fillRect(rx - pw, ry - ph, pw * 3, ph * 3);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
+          for (let y = ry - ph; y < ry + ph * 2; y += 30) {
+            for (let x = rx - pw; x < rx + pw * 2; x += 30) {
+              ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        } else if (state.bg === 'confetti') {
+          ctx.fillStyle = '#fffdf6';
+          ctx.fillRect(rx - pw, ry - ph, pw * 3, ph * 3);
+          const colors = ['#ff8db8', '#ffd257', '#7cc9ff', '#b995ff', '#7ce0b2'];
+          for (let i = 0; i < 90; i++) {
+            const cx = rx + ((i * 173) % (pw + 200)) - 100;
+            const cy = ry + ((i * 119) % (ph + 200)) - 100;
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate((i * 37) % 360 * Math.PI / 180);
+            ctx.fillStyle = colors[i % colors.length];
+            if (i % 3 === 0) { ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill(); }
+            else ctx.fillRect(-9, -4, 18, 8);
+            ctx.restore();
+          }
+        } else if (state.bg === 'rainbow') {
+          const bands = ['#ffd1e3', '#ffe5b4', '#fff5b8', '#cdf5df', '#c9e8ff', '#e4d4ff'];
+          ctx.save();
+          ctx.rotate(-0.28);
+          for (let x = -pw * 2, i = 0; x < pw * 2; x += 54, i++) {
+            ctx.fillStyle = bands[i % bands.length];
+            ctx.fillRect(x, -ph * 2, 54, ph * 4);
+          }
+          ctx.restore();
+        } else if (state.bg === 'pixelgrid') {
+          ctx.fillStyle = '#e8f7ff';
+          ctx.fillRect(rx - pw, ry - ph, pw * 3, ph * 3);
+          ctx.fillStyle = 'rgba(130, 198, 245, 0.28)';
+          for (let y = ry - ph; y < ry + ph * 2; y += 32) {
+            for (let x = rx - pw; x < rx + pw * 2; x += 32) {
+              if ((Math.round(x / 32) + Math.round(y / 32)) % 2 === 0) ctx.fillRect(x, y, 32, 32);
+            }
+          }
         } else {
           const g = ctx.createLinearGradient(rx, ry, rx + pw, ry + ph);
           g.addColorStop(0, '#ffc7e2');
@@ -383,7 +555,7 @@ window.HuashengmiStudio = (() => {
     function draw(forExport = false) {
       const W = canvas.width, H = canvas.height;
       ctx.clearRect(0, 0, W, H);
-      const isDarkFrame = state.frame === 'film';
+      const isDarkFrame = state.frame === 'film' || state.frame === 'pixel';
 
       // 10 款可爱高颜值相框外框底色与装饰
       if (state.frame === 'tv') {
@@ -487,6 +659,94 @@ window.HuashengmiStudio = (() => {
       } else if (state.frame === 'minimal') {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, W, H);
+      } else if (state.frame === 'comic') {
+        ctx.fillStyle = '#fff37a';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = 'rgba(255, 114, 159, 0.34)';
+        for (let y = 14; y < H; y += 26) {
+          for (let x = 14; x < W; x += 26) {
+            ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.strokeStyle = '#241a15';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(10, 10, W - 20, H - 20);
+        ctx.fillStyle = '#ff5a8a';
+        ctx.fillRect(28, 12, 176, 28);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 14px "PingFang SC", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('💥 BOOM! 3500 COMIC', 38, 31);
+      } else if (state.frame === 'pixel') {
+        ctx.fillStyle = '#283149';
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = '#7de2d1';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(12, 12, W - 24, H - 24);
+        ctx.fillStyle = '#ffde79';
+        ctx.font = '900 14px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('👾 PEANUT GAMEBOY · LV.3500', 42, 32);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#ff85b3';
+        ctx.fillText('● ●  START', W - 42, 32);
+      } else if (state.frame === 'notebook') {
+        ctx.fillStyle = '#fff9e6';
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = 'rgba(235, 130, 145, 0.45)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(34, 0); ctx.lineTo(34, H); ctx.stroke();
+        for (let y = 36; y < H - 20; y += 44) {
+          ctx.fillStyle = '#d4b895';
+          ctx.beginPath(); ctx.arc(16, y, 8, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#8b6344';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(16, y); ctx.stroke();
+        }
+      } else if (state.frame === 'candy') {
+        ctx.save();
+        ctx.fillStyle = '#fff5f8';
+        ctx.fillRect(0, 0, W, H);
+        const stripes = ['#ffb6d3', '#a6ebcf', '#ffe68c', '#b7e2ff'];
+        ctx.rotate(-0.35);
+        for (let x = -H, i = 0; x < W + H; x += 34, i++) {
+          ctx.fillStyle = stripes[i % stripes.length];
+          ctx.fillRect(x, -H, 34, H * 3);
+        }
+        ctx.restore();
+        ctx.fillStyle = 'rgba(255, 253, 248, 0.92)';
+        ctx.beginPath(); ctx.roundRect(22, 22, W - 44, H - 44, 24); ctx.fill();
+      } else if (state.frame === 'pawframe') {
+        ctx.fillStyle = '#fff4dc';
+        ctx.fillRect(0, 0, W, H);
+        ctx.save();
+        ctx.strokeStyle = '#e8a864';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([10, 8]);
+        ctx.strokeRect(16, 16, W - 32, H - 32);
+        ctx.restore();
+        ctx.font = '24px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🐾', 28, 34);
+        ctx.fillText('🐾', W - 28, 34);
+        ctx.fillText('🐾', 28, H - 18);
+        ctx.fillText('🐾', W - 28, H - 18);
+      } else if (state.frame === 'warning') {
+        ctx.save();
+        ctx.fillStyle = '#ffd93d';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#2b241d';
+        ctx.rotate(-0.45);
+        for (let x = -H; x < W + H; x += 48) ctx.fillRect(x, -H, 22, H * 3);
+        ctx.restore();
+        ctx.fillStyle = '#fffdf4';
+        ctx.fillRect(24, 34, W - 48, H - 58);
+        ctx.fillStyle = '#2b241d';
+        ctx.fillRect(24, 8, W - 48, 26);
+        ctx.fillStyle = '#ffd93d';
+        ctx.font = '900 13px "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('⚠️ CAUTION · 可爱超标 · 注意流口水 ⚠️', W / 2, 26);
       } else {
         ctx.fillStyle = '#fffdf8';
         ctx.fillRect(0, 0, W, H);
@@ -654,10 +914,12 @@ window.HuashengmiStudio = (() => {
       const tray = document.getElementById('diyStickerTray');
       tray.textContent = '';
       const list = STICKER_GROUPS[state.stTab] || [];
-      if (!list.length && state.stTab === 'wall') {
+      if (!list.length && (state.stTab === 'wall' || state.stTab === 'stickers')) {
         const empty = document.createElement('div');
         empty.style.cssText = 'grid-column:1/-1;font-size:12px;color:#8b6852;text-align:center;padding:12px 6px';
-        empty.textContent = '拍立得墙照片正在加载中，或去拍立得墙投稿更多美图～';
+        empty.textContent = state.stTab === 'stickers'
+          ? '表情包贴纸袋正在加载中，或去拍立得墙下方投递更多表情包～'
+          : '拍立得墙照片正在加载中，或去拍立得墙投稿更多美图～';
         tray.append(empty);
         return;
       }
@@ -665,6 +927,13 @@ window.HuashengmiStudio = (() => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'diy-st-btn';
+        if (item.isAnimated) {
+          btn.title = `${item.label}（动图贴入取静帧，选中后可拖动滑块挑帧）`;
+          const badge = document.createElement('span');
+          badge.className = 'diy-st-badge';
+          badge.textContent = 'GIF';
+          btn.append(badge);
+        }
         if (item.type === 'img') {
           const im = document.createElement('img');
           im.src = item.src;
@@ -685,6 +954,8 @@ window.HuashengmiStudio = (() => {
           const layer = Object.assign({}, item, {
             id: nextId++,
             img,
+            frames: null,
+            frameIdx: 0,
             x: 240 + Math.random() * 240,
             y: 220 + Math.random() * 260,
             scale: 1,
@@ -696,6 +967,17 @@ window.HuashengmiStudio = (() => {
           state.selectedId = layer.id;
           syncLayerBar();
           draw(false);
+          if (item.isAnimated) {
+            decodeGifFrames(item.src).then(frames => {
+              if (!frames || frames.length <= 1) return;
+              if (!state.layers.includes(layer)) return;
+              layer.frames = frames;
+              layer.frameIdx = 0;
+              layer.img = frames[0];
+              if (state.selectedId === layer.id) syncLayerBar();
+              draw(false);
+            });
+          }
         });
         tray.append(btn);
       });
@@ -948,6 +1230,16 @@ window.HuashengmiStudio = (() => {
       });
     });
 
+    frameSlider?.addEventListener('input', () => {
+      const l = selectedLayer();
+      if (!l || !Array.isArray(l.frames) || l.frames.length <= 1) return;
+      const idx = Math.max(0, Math.min(l.frames.length - 1, Number(frameSlider.value) || 0));
+      l.frameIdx = idx;
+      l.img = l.frames[idx];
+      if (frameVal) frameVal.textContent = `${idx + 1}/${l.frames.length}`;
+      draw(false);
+    });
+
     flipBtn?.addEventListener('click', () => {
       const t = activeTransformTarget();
       if (!t) return;
@@ -1038,11 +1330,12 @@ window.HuashengmiStudio = (() => {
     const RANK_ORD = { UR: 4, SSR: 3, SR: 2, R: 1 };
     const STAR_COUNT = { UR: 5, SSR: 4, SR: 3, R: 2 };
     const RARITY_LABEL = { UR: 'UR · 金光限定', SSR: 'SSR · 紫光闪耀', SR: 'SR · 星芒珍藏', R: 'R · 日常记忆' };
-    const SLEEVE_KEYS = ['none', 'clear', 'pearl', 'cyber', 'gold'];
+    const SLEEVE_KEYS = ['none', 'clear', 'pearl', 'cyber', 'gold', 'strawberry', 'comic', 'pixel', 'catpaw', 'rainbow', 'drool', 'cloud', 'snack'];
     const LIVE_IDS = new Set(['pc-02', 'pc-04']);
 
     const basePool = (cfg.photocards || []).map(c => Object.assign({}, c));
     let galleryCards = [];
+    let stickerCards = [];
     let pool = basePool.slice();
 
     const defaultAlbumPages = () => ([
@@ -1283,6 +1576,7 @@ window.HuashengmiStudio = (() => {
       const tier = getCardTier(card.id);
       refs.card.classList.remove('is-flipped', 'is-showing-back');
       refs.card.classList.toggle('is-photo', Boolean(card.isPhotoCard));
+      refs.card.classList.toggle('is-sticker', Boolean(card.isStickerCard));
       refs.card.dataset.rarity = card.rarity;
       refs.card.dataset.tier = String(tier);
       refs.card.dataset.sleeve = wish.sleeve || 'none';
@@ -1418,14 +1712,17 @@ window.HuashengmiStudio = (() => {
       else if (card.altStyle === 'cyber') ctx.filter = 'hue-rotate(38deg) saturate(1.65) contrast(1.16)';
       else if (card.altStyle === 'sakura') ctx.filter = 'hue-rotate(-18deg) saturate(1.28) brightness(1.08)';
       else if (card.altStyle === 'pixel') ctx.filter = 'contrast(1.28) saturate(1.42) sepia(0.24)';
+      if (card.isStickerCard) ctx.filter = (ctx.filter && ctx.filter !== 'none' ? ctx.filter + ' ' : '') + 'blur(26px) saturate(1.25) brightness(0.92)';
       if (bgImg && bgImg.naturalWidth) {
-        const s = Math.max(cw / bgImg.naturalWidth, ch / bgImg.naturalHeight);
+        const extra = card.isStickerCard ? 1.18 : 1;
+        const s = Math.max(cw / bgImg.naturalWidth, ch / bgImg.naturalHeight) * extra;
         const dw = bgImg.naturalWidth * s, dh = bgImg.naturalHeight * s;
         ctx.drawImage(bgImg, cx + (cw - dw) / 2, cy + (ch - dh) / 2, dw, dh);
       } else {
         ctx.fillStyle = '#3a2430';
         ctx.fillRect(cx, cy, cw, ch);
       }
+      ctx.filter = 'none';
 
       if (!card.isPhotoCard) {
         const chImg = await loadImage(card.image);
@@ -1433,11 +1730,29 @@ window.HuashengmiStudio = (() => {
           const maxW = cw * 0.78, maxH = ch * 0.54;
           const s = Math.min(maxW / chImg.naturalWidth, maxH / chImg.naturalHeight);
           const dw = chImg.naturalWidth * s, dh = chImg.naturalHeight * s;
+          const dx = cx + (cw - dw) / 2;
+          const dy = card.isStickerCard ? (cy + (ch - 180 - dh) / 2 + 12) : (cy + ch - 196 - dh);
           ctx.save();
           ctx.shadowColor = 'rgba(0,0,0,.38)';
           ctx.shadowBlur = 28;
           ctx.shadowOffsetY = 14;
-          ctx.drawImage(chImg, cx + (cw - dw) / 2, cy + ch - 196 - dh, dw, dh);
+          if (card.isStickerCard) {
+            drawRoundRect(ctx, dx, dy, dw, dh, 28);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.shadowColor = 'transparent';
+            ctx.save();
+            drawRoundRect(ctx, dx, dy, dw, dh, 28);
+            ctx.clip();
+            ctx.drawImage(chImg, dx, dy, dw, dh);
+            ctx.restore();
+            ctx.strokeStyle = 'rgba(255,255,255,.95)';
+            ctx.lineWidth = 10;
+            drawRoundRect(ctx, dx, dy, dw, dh, 28);
+            ctx.stroke();
+          } else {
+            ctx.drawImage(chImg, dx, dy, dw, dh);
+          }
           ctx.restore();
         }
       }
@@ -1477,6 +1792,74 @@ window.HuashengmiStudio = (() => {
         ctx.lineWidth = 10;
         drawRoundRect(ctx, cx + 10, cy + 10, cw - 20, ch - 20, cr - 8);
         ctx.stroke();
+      } else if (sleeve === 'strawberry') {
+        ctx.strokeStyle = '#ffa8c8';
+        ctx.setLineDash([16, 12]);
+        ctx.lineWidth = 10;
+        drawRoundRect(ctx, cx + 12, cy + 12, cw - 24, ch - 24, cr - 8);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = '44px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('🍓', cx + 32, cy + 126);
+      } else if (sleeve === 'comic') {
+        ctx.strokeStyle = '#241a15';
+        ctx.lineWidth = 12;
+        drawRoundRect(ctx, cx + 8, cy + 8, cw - 16, ch - 16, cr - 6);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffea61';
+        ctx.lineWidth = 6;
+        drawRoundRect(ctx, cx + 18, cy + 18, cw - 36, ch - 36, cr - 12);
+        ctx.stroke();
+      } else if (sleeve === 'pixel') {
+        ctx.strokeStyle = '#7de2d1';
+        ctx.setLineDash([14, 10]);
+        ctx.lineWidth = 10;
+        drawRoundRect(ctx, cx + 12, cy + 12, cw - 24, ch - 24, cr - 8);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (sleeve === 'catpaw') {
+        ctx.strokeStyle = '#ffd89b';
+        ctx.setLineDash([10, 14]);
+        ctx.lineWidth = 10;
+        drawRoundRect(ctx, cx + 12, cy + 12, cw - 24, ch - 24, cr - 8);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = '42px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('🐾', cx + 32, cy + 126);
+      } else if (sleeve === 'rainbow') {
+        const rg = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
+        rg.addColorStop(0, '#ffb8d8');
+        rg.addColorStop(0.5, '#fff09c');
+        rg.addColorStop(1, '#a8e4ff');
+        ctx.strokeStyle = rg;
+        ctx.lineWidth = 12;
+        drawRoundRect(ctx, cx + 10, cy + 10, cw - 20, ch - 20, cr - 8);
+        ctx.stroke();
+      } else if (sleeve === 'drool') {
+        ctx.strokeStyle = '#ffd93d';
+        ctx.setLineDash([18, 12]);
+        ctx.lineWidth = 12;
+        drawRoundRect(ctx, cx + 12, cy + 12, cw - 24, ch - 24, cr - 8);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = '42px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('🧻', cx + 32, cy + 126);
+      } else if (sleeve === 'cloud') {
+        ctx.strokeStyle = '#a8deff';
+        ctx.lineWidth = 10;
+        drawRoundRect(ctx, cx + 10, cy + 10, cw - 20, ch - 20, cr - 8);
+        ctx.stroke();
+      } else if (sleeve === 'snack') {
+        ctx.strokeStyle = '#ffb35c';
+        ctx.lineWidth = 10;
+        drawRoundRect(ctx, cx + 10, cy + 10, cw - 20, ch - 20, cr - 8);
+        ctx.stroke();
+        ctx.font = '42px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('🍿', cx + 32, cy + 126);
       }
 
       const pillG = ctx.createLinearGradient(cx + 28, cy + 28, cx + 150, cy + 78);
@@ -1540,7 +1923,7 @@ window.HuashengmiStudio = (() => {
         if (idx === 1 && !ranks.has('SSR')) return { ...c, rarity: 'SSR' };
         return c;
       });
-      pool = galleryCards.concat(effectiveBase);
+      pool = galleryCards.concat(stickerCards, effectiveBase);
       if (wish.favId && pool.some(c => c.id === wish.favId) && (!currentCard || currentCard.id === pool[0]?.id)) {
         currentCard = pool.find(c => c.id === wish.favId);
       } else if (!currentCard || !pool.some(c => c.id === currentCard.id)) {
@@ -1550,9 +1933,14 @@ window.HuashengmiStudio = (() => {
       }
       const syncEl = document.getElementById('holoSyncBadge');
       if (syncEl) {
-        syncEl.textContent = galleryCards.length
-          ? `📸 拍立得墙高阶卡 ${galleryCards.length} 张（按点赞动态评级）`
-          : '📸 拍立得墙新图将自动作为高阶卡入池';
+        if (galleryCards.length || stickerCards.length) {
+          const parts = [];
+          if (galleryCards.length) parts.push(`📸 拍立得墙 ${galleryCards.length} 张`);
+          if (stickerCards.length) parts.push(`😆 表情包 ${stickerCards.length} 张`);
+          syncEl.textContent = parts.join(' · ') + '已自动联动入池';
+        } else {
+          syncEl.textContent = '📸 拍立得墙与表情包新图将自动联动入池';
+        }
       }
       if (dlg.open && currentCard) showCard(currentCard);
       else renderBinder();
@@ -1578,6 +1966,32 @@ window.HuashengmiStudio = (() => {
           bg: g.image_url,
           isPhotoCard: true,
           note: `来自星光拍立得馆的真实高阶照片卡！当前获赞 ♥ ${likes}（点赞越多稀有度越高），作者：@${g.author_nick || '水友分享'}。`
+        };
+      });
+      rebuildPool();
+    };
+
+    syncStickerCardsFn = items => {
+      if (!Array.isArray(items)) return;
+      const valid = items.filter(g => g && g.image_url && /^(https?:\/\/|\/(?!\/))/i.test(g.image_url));
+      const stickerRarityMap = computeGalleryRarityMap(valid);
+      stickerCards = valid.map((g, idx) => {
+        const cleanTitle = String(g.title || '表情包').trim() || '表情包';
+        const isGif = /\.gif(?:\?|$)/i.test(g.image_url);
+        const rarity = stickerRarityMap.get(String(g.id)) || 'SR';
+        const likes = Number(g.likes) || 0;
+        return {
+          id: 'stk-' + g.id,
+          no: 'MEME.' + String(idx + 1).padStart(2, '0'),
+          rarity,
+          likes,
+          title: `${cleanTitle} · 表情包卡`,
+          subtitle: `${isGif ? '🎞️ 动图表情包' : '😆 表情包'} · ♥ ${likes} 赞（人气评级 ${rarity}）`,
+          image: g.image_url,
+          bg: g.image_url,
+          isPhotoCard: false,
+          isStickerCard: true,
+          note: `来自毛绒表情包贴纸袋的${isGif ? '会动表情包闪卡' : '搞怪表情包小卡'}！当前获赞 ♥ ${likes}（点赞越多稀有度越高），作者：@${g.author_nick || '水友分享'}。`
         };
       });
       rebuildPool();
@@ -3922,6 +4336,10 @@ window.HuashengmiStudio = (() => {
     syncGalleryCards(items) {
       syncGalleryCardsFn(items);
       syncWallStickersFn(items);
+    },
+    syncStickerPouch(items) {
+      syncStickerPouchFn(items);
+      syncStickerCardsFn(items);
     },
     syncApprovedVoiceClips: list => syncApprovedVoicesFn(list),
     drawWish: (count = 1) => triggerWishFn(count),

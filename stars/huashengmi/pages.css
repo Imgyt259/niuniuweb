@@ -17,6 +17,21 @@
 }
 .pg-btn:hover { transform: translateY(-2px); background: var(--butter); }
 .pg-btn.is-solid { background: var(--butter); border-color: transparent; color: #47230d; }
+.pg-btn.is-cta {
+  padding: 10px 20px;
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #ffffff;
+  background: linear-gradient(135deg, #ff5e96 0%, #ff8a5b 100%);
+  border: 2px solid rgba(255, 255, 255, .92);
+  box-shadow: 0 8px 22px rgba(255, 94, 150, .42), 0 2px 6px rgba(0, 0, 0, .14);
+  letter-spacing: .02em;
+}
+.pg-btn.is-cta:hover {
+  transform: translateY(-2px) scale(1.03);
+  background: linear-gradient(135deg, #ff4788 0%, #ff7a45 100%);
+  box-shadow: 0 12px 26px rgba(255, 71, 136, .52), 0 4px 10px rgba(0, 0, 0, .16);
+}
 
 /* 毛玻璃通用面板 */
 .glass-panel {
@@ -164,12 +179,18 @@
 .vhs-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 
 .sticker-pouch { padding: 22px; border-radius: 26px; background: var(--glass); backdrop-filter: blur(18px); border: 1.5px solid var(--glass-border); }
-.sticker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
-.sticker-item { padding: 10px; border-radius: 18px; background: rgba(255,255,255,.9); border: 1px solid var(--line); text-align: center; }
+.sticker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 14px; }
+.sticker-item { position: relative; padding: 10px; border-radius: 18px; background: rgba(255,255,255,.92); border: 1px solid var(--line); text-align: center; }
 .sticker-item img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 12px; cursor: zoom-in; }
-.sticker-name { margin: 7px 0; font-size: 12.5px; font-weight: 800; }
-.sticker-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.sticker-btns button, .sticker-btns a { padding: 5px; border-radius: 999px; font-size: 12px; font-weight: 800; background: #fff7e6; border: 1px solid var(--line); }
+.sticker-name { margin: 7px 0; font-size: 13px; font-weight: 800; }
+.sticker-btns { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 6px; border-top: 1px dashed rgba(130,95,65,.2); }
+.sticker-rarity-tag {
+  position: absolute; top: 14px; right: 14px; padding: 2px 8px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 900; box-shadow: 0 4px 10px rgba(0,0,0,.2); pointer-events: none; z-index: 2;
+}
+.sticker-rarity-tag.r-UR { background: linear-gradient(120deg, #fff099, #ffb830); color: #46230d; }
+.sticker-rarity-tag.r-SSR { background: linear-gradient(120deg, #f3c6ff, #c594ff); color: #361354; }
+.sticker-rarity-tag.r-SR { background: rgba(220, 240, 255, .94); color: #1b4d7a; }
 
 /* 3. 拍立得墙 */
 .corkboard {

@@ -217,6 +217,166 @@
       "image": "/stars/huashengmi/assets/pet-pajama.webp",
       "bg": "/stars/huashengmi/assets/cinema.webp",
       "note": "爆米花备好、米崽集合，今天也要在直播间笑出眼泪 🐾"
+    },
+    {
+      "id": "pc-15",
+      "no": "NO.015",
+      "rarity": "SR",
+      "title": "流口水大王 · 紧急递纸巾卡",
+      "subtitle": "搞怪名场面卡通系列",
+      "image": "/stars/huashengmi/assets/pet-eat.webp",
+      "bg": "/stars/huashengmi/assets/dance-small.webp",
+      "note": "声明：本米只是聊到炸鸡太香了，绝不是说话流口水！快递纸巾 🧻💧"
+    },
+    {
+      "id": "pc-16",
+      "no": "NO.016",
+      "rarity": "SR",
+      "title": "超级干饭王 · 宵夜轰炸卡",
+      "subtitle": "深夜放毒卡通系列",
+      "image": "/stars/huashengmi/assets/pet-eat.webp",
+      "bg": "/stars/huashengmi/assets/music.webp",
+      "note": "奶茶、炸鸡、芝士年糕全都要！看播三分钟，弹幕集体打开外卖软件 🍗🧋"
+    },
+    {
+      "id": "pc-17",
+      "no": "NO.017",
+      "rarity": "SR",
+      "title": "3500 脑洞炸裂 · 抽象整活卡",
+      "subtitle": "练舞室喜剧人卡通系列",
+      "image": "/stars/huashengmi/assets/pet-cool.webp",
+      "bg": "/stars/huashengmi/assets/dance-small.webp",
+      "note": "前一秒甜妹跳 K-Pop，下一秒戴上墨镜开始搞抽象，反差感拉满 🕶️💥"
+    },
+    {
+      "id": "pc-18",
+      "no": "NO.018",
+      "rarity": "SR",
+      "title": "垂耳小睡神 · 趴桌充电卡",
+      "subtitle": "软萌摸鱼毛绒系列",
+      "image": "/stars/huashengmi/assets/pet-pajama.webp",
+      "bg": "/stars/huashengmi/assets/dance-small.webp",
+      "note": "嘘——练舞跳累了先趴小桌充会儿电，梦里还在数草莓蛋糕 💤🍓"
+    },
+    {
+      "id": "pc-19",
+      "no": "NO.019",
+      "rarity": "SR",
+      "title": "K-Pop 墨镜舞神 · 酷盖反差卡",
+      "subtitle": "甜酷舞台卡通系列",
+      "image": "/stars/huashengmi/assets/pet-idol.webp",
+      "bg": "/stars/huashengmi/assets/cinema.webp",
+      "note": "耳机一戴、节拍踩准，练舞室里最会整活的甜酷舞神上线 ✨💃"
+    },
+    {
+      "id": "pc-20",
+      "no": "NO.020",
+      "rarity": "SR",
+      "title": "草莓奶油暴击 · 甜度 200% 卡",
+      "subtitle": "少女心爆棚毛绒系列",
+      "image": "/stars/huashengmi/assets/pet-3500.webp",
+      "bg": "/stars/huashengmi/assets/music.webp",
+      "note": "把 200% 的草莓奶油甜度打包寄给每一位来练舞室的米崽 🍰💖"
+    },
+    {
+      "id": "pc-21",
+      "no": "NO.021",
+      "rarity": "R",
+      "title": "今日份呆萌 · 歪头问号花生米",
+      "subtitle": "卡通表情日常卡",
+      "image": "/stars/huashengmi/assets/pet-peanut.webp",
+      "bg": "/stars/huashengmi/assets/cinema.webp",
+      "note": "啊？刚才弹幕夸我可爱还是说我流口水？再发一遍本米没看清 ❓🌼"
+    },
+    {
+      "id": "pc-22",
+      "no": "NO.022",
+      "rarity": "R",
+      "title": "奶茶续命 · 波霸全糖去冰卡",
+      "subtitle": "干饭人必备卡通卡",
+      "image": "/stars/huashengmi/assets/pet-eat.webp",
+      "bg": "/stars/huashengmi/assets/dance-small.webp",
+      "note": "练舞前喝一口波霸奶茶，能量瞬间回满 100%，干饭人永不认输 🧋✨"
+    },
+    {
+      "id": "pc-23",
+      "no": "NO.023",
+      "rarity": "R",
+      "title": "复古小电视 · 鬼畜名场面卡",
+      "subtitle": "抽象放映室卡通卡",
+      "image": "/stars/huashengmi/assets/tv.webp",
+      "bg": "/stars/huashengmi/assets/cinema.webp",
+      "note": "叮咚！复古粉色小电视开机，今日循环播放宇宙最强 3500 名场面 📺🎉"
+    },
+    {
+      "id": "pc-24",
+      "no": "NO.024",
+      "rarity": "R",
+      "title": "黑胶星光盘 · 亲唱单曲循环卡",
+      "subtitle": "留声机治愈卡通卡",
+      "image": "/stars/huashengmi/assets/disc.webp",
+      "bg": "/stars/huashengmi/assets/music.webp",
+      "note": "转呀转的奶油黑胶唱片，200% 与 Best Part 陪你度过柔软夜晚 💿🌙"
+    },
+    {
+      "id": "pc-25",
+      "no": "NO.025",
+      "rarity": "R",
+      "title": "凌晨两点还不睡 · 熬夜米崽卡",
+      "subtitle": "深夜陪伴卡通卡",
+      "image": "/stars/huashengmi/assets/pet-pajama.webp",
+      "bg": "/stars/huashengmi/assets/music.webp",
+      "note": "抓到一只深夜还在逛练舞室的米崽！抽完这发就乖乖去睡觉哦 🌙🐾"
+    },
+    {
+      "id": "pc-26",
+      "no": "NO.026",
+      "rarity": "R",
+      "title": "彩虹应援棒 · 全场打 Call 卡",
+      "subtitle": "练舞室应援卡通卡",
+      "image": "/stars/huashengmi/assets/pet-idol.webp",
+      "bg": "/stars/huashengmi/assets/dance-small.webp",
+      "note": "挥起荧光棒一起喊：\\花生米/\\花生米/\\花生米/，全场气氛拉满 🌈📣"
+    },
+    {
+      "id": "pc-27",
+      "no": "NO.027",
+      "rarity": "R",
+      "title": "小花挎包出发 · 晴空野餐卡",
+      "subtitle": "软萌治愈卡通卡",
+      "image": "/stars/huashengmi/assets/pet-peanut.webp",
+      "bg": "/stars/huashengmi/assets/dance-small.webp",
+      "note": "背上蓝白小花挎包去晒太阳，兜里装满了爆米花和好心情 🌼☁️"
+    },
+    {
+      "id": "pc-28",
+      "no": "NO.028",
+      "rarity": "R",
+      "title": "墨镜已老实 · 搞怪表情包卡",
+      "subtitle": "抽象整活卡通卡",
+      "image": "/stars/huashengmi/assets/pet-cool.webp",
+      "bg": "/stars/huashengmi/assets/cinema.webp",
+      "note": "只要我戴上墨镜假装高冷，大家就看不出我刚刚又在偷笑 🕶️🤪"
+    },
+    {
+      "id": "pc-29",
+      "no": "NO.029",
+      "rarity": "R",
+      "title": "米崽集合令 · 软萌贴贴卡",
+      "subtitle": "粉丝专属可爱卡通卡",
+      "image": "/stars/huashengmi/assets/puppy.webp",
+      "bg": "/stars/huashengmi/assets/music.webp",
+      "note": "蓝格纹围巾小可爱前来报到！今天也要和花生米贴贴一整天 🐾💛"
+    },
+    {
+      "id": "pc-30",
+      "no": "NO.030",
+      "rarity": "R",
+      "title": "最强 3500 认证 · 欧皇附体卡",
+      "subtitle": "幸运搞怪卡通卡",
+      "image": "/stars/huashengmi/assets/pet-3500.webp",
+      "bg": "/stars/huashengmi/assets/dance-small.webp",
+      "note": "盖上宇宙可观测最强 3500 红章！抽到这张卡今天干饭抽卡双倍欧气 🌟💥"
     }
   ],
   "voiceClips": [

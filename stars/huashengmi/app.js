@@ -47,6 +47,7 @@
     tvChannel: 0,
     galFilter: 'all',
     galSort: 'hot',
+    stickerSort: 'hot',
     wallSort: 'hot',
     memeQ: '',
     memeCat: 'all',
@@ -224,6 +225,7 @@
     if (!d) return;
     const allPhotos = d.wallpapers.concat(d.fanart);
     studio?.syncGalleryCards?.(allPhotos);
+    studio?.syncStickerPouch?.(Array.isArray(d.stickers) ? d.stickers : []);
     const clips = d.clips.filter(c => safeUrl(c.url, true));
     const approvedSongs = clips.filter(c => isBgmTrackClip(c) && Number(c.featured) === 1);
     play?.syncApprovedTracks?.(approvedSongs);
@@ -765,7 +767,6 @@
     const visible = sorted.slice(0, ui.clipLimit);
     const remain = sorted.length - visible.length;
     const plats = [['all', '全部'], ['bilibili', 'B站切片'], ['douyin', '抖音'], ['huya', '虎牙'], ['local', '站内直放']];
-    const stickers = Array.isArray(d.stickers) ? d.stickers : [];
 
     return '<div class="pg-wrap">' +
       '<section class="crt-tv-shell" aria-label="花生米复古粉色小电视放映机">' +
@@ -826,20 +827,6 @@
           (visible.length > 12 ? '<button type="button" class="hm-pager-btn is-ghost" data-hm-cless>收起列表</button>' : '') +
         '</div>' : '') +
       '</section>' +
-
-      '<section class="sticker-pouch" id="smStickersSec">' +
-        '<div class="pg-head" style="margin-bottom:14px">' +
-          '<div><span class="pg-kicker">STICKER POUCH</span><h2 class="pg-title">毛绒表情包贴纸袋（' + stickers.length + '）</h2></div>' +
-          '<a class="pg-btn is-solid" href="#/submit?kind=sticker">+ 投递表情包</a>' +
-        '</div>' +
-        (stickers.length ? '<div class="sticker-grid">' + stickers.map(g =>
-          '<article class="sticker-item">' +
-            '<img src="' + esc(g.image_url) + '" alt="' + esc(g.title) + '" data-sm-lb="' + esc(g.id) + '" loading="lazy">' +
-            '<div class="sticker-name">' + esc(g.title) + '</div>' +
-            '<div class="sticker-btns"><button type="button" data-sm-copy="' + esc(g.image_url) + '">复制</button><a href="' + esc(g.image_url) + '" download data-sm-dl="' + esc(g.id) + '">保存</a></div>' +
-          '</article>'
-        ).join('') + '</div>' : '<div class="plush-empty"><img src="/stars/huashengmi/assets/pet-3500.webp" alt=""><h3>表情包贴纸袋还空着呢</h3><p>把群里最好笑的花生米表情包投进来，立刻支持一键复制保存！</p><a class="pg-btn is-solid" href="#/submit?kind=sticker">+ 投递第一张表情包</a></div>') +
-      '</section>' +
     '</div>';
   }
 
@@ -862,9 +849,17 @@
 
   function renderGalleryPage(d) {
     const all = d.wallpapers.concat(d.fanart);
+    const stickers = (Array.isArray(d.stickers) ? d.stickers : []).slice();
     const rarityMap = studio?.computeGalleryRarityMap?.(all) || new Map();
+    const stickerRarityMap = studio?.computeGalleryRarityMap?.(stickers) || new Map();
     const gf = ui.galFilter || 'all';
     const galSort = ui.galSort === 'latest' ? 'latest' : 'hot';
+    const stickerSort = ui.stickerSort === 'latest' ? 'latest' : 'hot';
+    if (stickerSort === 'latest') {
+      stickers.sort((a, b) => (itemTime(b) - itemTime(a)) || (itemIdNum(b) - itemIdNum(a)));
+    } else {
+      stickers.sort((a, b) => ((Number(b.likes) || 0) - (Number(a.likes) || 0)) || (itemTime(b) - itemTime(a)) || (itemIdNum(b) - itemIdNum(a)));
+    }
     const list = all.filter(g => {
       if (gf === 'desktop') return g.kind === 'wallpaper' && g.aspect !== 'mobile';
       if (gf === 'mobile') return g.kind === 'wallpaper' && g.aspect === 'mobile';
@@ -882,16 +877,19 @@
     return '<div class="pg-wrap">' +
       '<div class="pg-head pg-head-light">' +
         '<div><span class="pg-kicker">POLAROID GALLERY · 星光拍立得馆</span><h2 class="pg-title">花生米星光拍立得 &amp; 二创画廊</h2></div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pg-btn is-solid" data-open-diy>📸 导入本地照片 DIY 拍立得</button><button type="button" class="pg-btn" data-open-cards>✨ 抽拍立得联动小卡</button><a class="pg-btn" href="#/submit?kind=gallery">+ 投稿美图 / 二创</a></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="pg-btn is-solid" data-open-diy>📸 导入本地照片 DIY 拍立得</button><button type="button" class="pg-btn" data-open-cards>✨ 抽拍立得联动小卡</button></div>' +
       '</div>' +
       '<div class="polaroid-rule-banner">✨ <b>拍立得点赞决定 3D 小卡稀有度</b>：给喜欢的照片点赞，点赞越多越稀有（≥10赞或人气榜首 ≥3赞 晋升 <b>🌟 UR 金光卡</b> · ≥3赞或人气前列晋升 <b>💜 SSR 紫光卡</b>），站内卡通毛绒卡为普通 R/SR 档！</div>' +
       '<div class="hm-clips-toolbar">' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
           tabs.map(t => '<button type="button" class="lex-pill' + (gf === t[0] ? ' is-on' : '') + '" data-sm-gfilt="' + t[0] + '">' + t[1] + '</button>').join('') +
         '</div>' +
-        '<div class="hm-sort-group" role="group" aria-label="拍立得排序">' +
-          '<button type="button" class="hm-sort-btn' + (galSort === 'hot' ? ' is-on' : '') + '" data-hm-gsort="hot" aria-pressed="' + (galSort === 'hot') + '">最热点赞 🔥</button>' +
-          '<button type="button" class="hm-sort-btn' + (galSort === 'latest' ? ' is-on' : '') + '" data-hm-gsort="latest" aria-pressed="' + (galSort === 'latest') + '">最新上架</button>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+          '<div class="hm-sort-group" role="group" aria-label="拍立得排序">' +
+            '<button type="button" class="hm-sort-btn' + (galSort === 'hot' ? ' is-on' : '') + '" data-hm-gsort="hot" aria-pressed="' + (galSort === 'hot') + '">最热点赞 🔥</button>' +
+            '<button type="button" class="hm-sort-btn' + (galSort === 'latest' ? ' is-on' : '') + '" data-hm-gsort="latest" aria-pressed="' + (galSort === 'latest') + '">最新上架</button>' +
+          '</div>' +
+          '<a class="pg-btn is-cta" href="#/submit?kind=gallery">📤 投稿美图 / 二创 ✨</a>' +
         '</div>' +
       '</div>' +
       '<div class="corkboard">' +
@@ -909,6 +907,35 @@
           '</article>';
         }).join('') + '</div>' : '<div class="plush-empty"><img src="/stars/huashengmi/assets/pet-puppy.webp" alt=""><h3>星光拍立得馆正在等第一张作品</h3><p>点上方「📸 导入本地照片 DIY 拍立得」立刻做一张，或者投稿美图（上传后会自动加入 3D 镭射小卡池哦！）</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pg-btn is-solid" data-open-diy>📸 打开咕卡工坊</button><a class="pg-btn" href="#/submit?kind=gallery">+ 上传作品</a></div></div>') +
       '</div>' +
+
+      '<section class="sticker-pouch" id="smStickersSec">' +
+        '<div class="pg-head" style="margin-bottom:10px">' +
+          '<div><span class="pg-kicker">STICKER POUCH</span><h2 class="pg-title">毛绒表情包贴纸袋（' + stickers.length + '）</h2></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+            '<div class="hm-sort-group" role="group" aria-label="表情包排序">' +
+              '<button type="button" class="hm-sort-btn' + (stickerSort === 'hot' ? ' is-on' : '') + '" data-hm-ssort="hot" aria-pressed="' + (stickerSort === 'hot') + '">最热点赞 🔥</button>' +
+              '<button type="button" class="hm-sort-btn' + (stickerSort === 'latest' ? ' is-on' : '') + '" data-hm-ssort="latest" aria-pressed="' + (stickerSort === 'latest') + '">最新上架</button>' +
+            '</div>' +
+            '<button type="button" class="pg-btn" data-open-diy>🎨 去咕卡工坊贴图</button>' +
+            '<a class="pg-btn is-solid" href="#/submit?kind=sticker">+ 投递表情包</a>' +
+          '</div>' +
+        '</div>' +
+        '<div class="polaroid-rule-banner" style="margin-bottom:14px">✨ <b>表情包点赞同样决定 3D 小卡稀有度</b>：给喜欢的表情包点赞，点赞越高越稀有，自动联动小卡祈愿池！</div>' +
+        (stickers.length ? '<div class="sticker-grid">' + stickers.map(g => {
+          const srTag = stickerRarityMap.get(String(g.id)) || 'SR';
+          const srIco = srTag === 'UR' ? '🌟' : (srTag === 'SSR' ? '💜' : '🩵');
+          const liked = visitLikedPhotos.has(String(g.id));
+          return '<article class="sticker-item">' +
+            '<span class="sticker-rarity-tag r-' + esc(srTag) + '">' + srIco + ' 小卡 ' + esc(srTag) + '</span>' +
+            '<img src="' + esc(g.image_url) + '" alt="' + esc(g.title) + '" data-sm-lb="' + esc(g.id) + '" loading="lazy">' +
+            '<div class="sticker-name">' + esc(g.title) + '</div>' +
+            '<div class="sticker-btns">' +
+              '<button type="button" class="polaroid-like-btn' + (liked ? ' is-liked' : '') + '" data-hm-glike="' + esc(g.id) + '" title="' + (liked ? '本次访问已给这张表情包点过赞' : '给这张表情包点赞（提升 3D 小卡稀有度）') + '">♥ ' + Number(g.likes || 0) + (liked ? ' 已赞' : ' 赞') + '</button>' +
+              '<a class="polaroid-dl" href="' + esc(g.image_url) + '" download data-sm-dl="' + esc(g.id) + '">保存 ↓</a>' +
+            '</div>' +
+          '</article>';
+        }).join('') + '</div>' : '<div class="plush-empty"><img src="/stars/huashengmi/assets/pet-3500.webp" alt=""><h3>表情包贴纸袋还空着呢</h3><p>把群里最好笑的花生米表情包投进来，点赞即可升级小卡稀有度，还能带去咕卡工坊贴贴！</p><a class="pg-btn is-solid" href="#/submit?kind=sticker">+ 投递第一张表情包</a></div>') +
+      '</section>' +
     '</div>';
   }
 
@@ -1180,6 +1207,8 @@
     if (sortBtn) { ui.clipSort = sortBtn.dataset.hmCsort === 'hot' ? 'hot' : 'latest'; ui.clipLimit = 12; render(); return; }
     const galSortBtn = event.target.closest('[data-hm-gsort]');
     if (galSortBtn) { ui.galSort = galSortBtn.dataset.hmGsort === 'latest' ? 'latest' : 'hot'; render(); return; }
+    const stickerSortBtn = event.target.closest('[data-hm-ssort]');
+    if (stickerSortBtn) { ui.stickerSort = stickerSortBtn.dataset.hmSsort === 'latest' ? 'latest' : 'hot'; render(); return; }
     const wallSortBtn = event.target.closest('[data-hm-wsort]');
     if (wallSortBtn) {
       ui.wallSort = wallSortBtn.dataset.hmWsort === 'latest' ? 'latest' : 'hot';
@@ -1217,7 +1246,7 @@
       if (gallery) likedMap.photos[String(id)] = Date.now();
       else likedMap.notes[String(id)] = Date.now();
       saveVisitLikes();
-      const list = gallery ? data.wallpapers.concat(data.fanart) : data.notes;
+      const list = gallery ? data.wallpapers.concat(data.fanart, data.stickers) : data.notes;
       const item = list.find(row => String(row.id) === id);
       if (item) item.likes = count;
       if (gallery) {
@@ -1417,7 +1446,7 @@
     const name = path.toLowerCase();
     route = Object.hasOwn(pages, name) ? name : 'home';
     if (name === 'memes') route = 'archive';
-    if (name === 'stickers') route = 'clips';
+    if (name === 'stickers') route = 'gallery';
     if (route === 'submit') {
       const kind = new URLSearchParams(query).get('kind');
       ui.submitKind = ['clip', 'gallery', 'sticker', 'meme'].includes(kind) ? kind : 'clip';
