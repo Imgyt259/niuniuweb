@@ -77,7 +77,7 @@ button { cursor: pointer; }
 .tb-left, .tb-right, .tb-brand, .tb-nav, .tb-link, .ms-link {
   display: flex; align-items: center; white-space: nowrap;
 }
-.tb-left { flex: 1; gap: 12px; }
+.tb-left { flex: 1; min-width: 0; gap: 12px; }
 .tb-right { gap: 10px; }
 .tb-brand { gap: 10px; color: var(--ink); font-weight: 650; font-size: 18px; }
 .tb-logo { width: 36px; height: 36px; border-radius: 11px; }
@@ -85,7 +85,7 @@ button { cursor: pointer; }
 .tb-left .badge { background: none; border: 0; color: var(--ok); font-size: 12px; padding: 0; font-weight: 500; }
 .tb-nav { flex: 1; justify-content: center; gap: 2px; }
 .tb-link, .ms-link {
-  padding: 8px clamp(8px,.7vw,12px); border-radius: 10px; font-size: 14px;
+  padding: 8px clamp(6px,.55vw,9px); border-radius: 10px; font-size: 14px;
   font-weight: 500; color: var(--ink-2); transition: background-color var(--t-fast);
 }
 .tb-link:hover, .ms-link:hover { background: var(--surface-hover); }
@@ -110,7 +110,7 @@ button { cursor: pointer; }
 .topbar .nnm-menu { max-width: min(310px, 73vw); max-height: 74vh; overflow-y: auto; }
 .kbd { margin-left: auto; padding: 2px 5px; border-radius: 5px; font-size: 11px; color: var(--ink-2); background: white; border: 1px solid var(--line); }
 :focus-visible { outline: 2px solid #d8570c; outline-offset: 3px; }
-@media (max-width: 1319px) {
+@media (max-width: 1439px) {
   .cmd-trigger { display: none; }
   .mob-search-btn { display: inline-flex; }
   .tb-link { padding-inline: 7px; font-size: 13px; }
@@ -198,9 +198,9 @@ button { cursor: pointer; }
   color: #fff; pointer-events: none; text-shadow: 0 2px 12px rgba(15,27,65,.42);
 }
 .stage-h1 { font-size: clamp(36px, 3.8vw, 60px); font-weight: 650; line-height: 1.12; letter-spacing: .025em; }
-.stage-wordmark { display: flex; align-items: center; gap: 9px; font: 600 12px/1.2 system-ui,sans-serif; letter-spacing: .2em; margin-bottom: 9px; }
-.stage-wordmark svg { color: #ffcd97; }
-.stage-lead { margin-top: 8px; font-size: 14px; font-weight: 500; }
+
+
+.stage-lead { margin-top: 8px; max-width: min(340px, 28vw); font-size: 14px; font-weight: 500; line-height: 1.5; }
 .stage-chips-row {
   display: grid; gap: 4px; margin-top: 18px; font-variant-numeric: tabular-nums;
   font-size: 14px; line-height: 1.6;
@@ -223,7 +223,7 @@ button { cursor: pointer; }
 @media (min-width: 861px) and (max-width: 1250px), (min-width: 861px) and (max-height: 760px) {
   .stage-corner-left { top: 20px; left: 24px; }
   .stage-h1 { font-size: 36px; }
-  .stage-wordmark { font-size: 10px; margin-bottom: 5px; }
+
   .stage-lead, .stage-chips-row { font-size: 12px; margin-top: 6px; }
   .stage-chips-row { gap: 1px; }
 }
@@ -672,8 +672,8 @@ button { cursor: pointer; }
     text-align: left; padding: 0 44px 0 4px; margin: 0;
   }
   .stage-h1 { display: flex; align-items: center; gap: 10px; font-size: 28px; }
-  .stage-wordmark { order: 1; font-size: 10px; letter-spacing: .1em; margin: 0; gap: 6px; }
-  .stage-lead { font-size: 12px; margin-top: 5px; }
+
+  .stage-lead { font-size: 12px; margin-top: 5px; max-width: 310px; }
   .stage-chips-row { margin-top: 8px; gap: 0; font-size: 12px; }
   .stage-corner-right { top: 14px; right: 12px; }
   .motion-pill { padding: 0; width: 38px; height: 38px; justify-content: center; }
@@ -708,9 +708,7 @@ button { cursor: pointer; }
   .stage-scroll-cue span { display: none; }
   .stage-horizon { height: 34px; }
 }
-@media (max-width: 365px) {
-  .stage-wordmark svg { display: none; }
-}
+
 
 /* Unified Crisp Vector Arrow Icons */
 .ni-ico {

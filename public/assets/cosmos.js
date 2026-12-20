@@ -363,7 +363,7 @@
         '<div class="tw-info">' +
           '<div>' +
             '<div class="tw-top-meta">' +
-              '<span class="tw-kicker">' + esc((s.category || 'CS2') + ' · 房间 ' + s.room_id) + '</span>' +
+              '<span class="tw-kicker">' + esc((s.category || 'CS2') + ' · ROOM ' + s.room_id) + '</span>' +
               '<span class="badge ' + (live ? 'badge-ok' : '') + '"><span class="dot"></span>' + (live ? '直播中' : '休息中') + '</span>' +
             '</div>' +
             '<h3 class="tw-title"><a href="/star/' + encodeURIComponent(s.slug) + '">' + esc(cleanName) + '</a></h3>' +
@@ -381,7 +381,7 @@
         '</div>' +
         '<a class="tw-art" href="/star/' + encodeURIComponent(s.slug) + '" aria-label="进入' + esc(cleanName) + '独立主页">' +
           '<img src="' + esc(coverSrc) + '" alt="' + esc(cleanName) + '"' + coverPosStyle + ' loading="lazy">' +
-          (live ? '<span class="tw-live-tag">直播中</span>' : '') +
+          (live ? '<span class="tw-live-tag">● LIVE</span>' : '') +
           '<div class="tw-av-chip"><img src="' + esc(s.avatar_proxy) + '" alt=""><span>' + esc(cleanName) + (s.badge_name ? ' · ' + esc(s.badge_name) : '') + '</span></div>' +
         '</a>' +
       '</div>' +
@@ -404,7 +404,7 @@
     });
 
     if (!filtered.length) {
-      box.innerHTML = '<div class="bento" style="text-align:center;padding:38px;color:var(--ink-3)">未找到匹配的主播，请尝试其他关键词或筛选条件。</div>';
+      box.innerHTML = '<div class="bento" style="text-align:center;padding:38px;color:var(--ink-3)">当前筛选条件下暂无主播，点击「全部 8」查看所有主播主页。</div>';
       return;
     }
 
@@ -757,7 +757,7 @@
             '<img src="' + esc(s.avatar_proxy) + '" alt="' + esc(s.name) + '" loading="lazy">' +
             '<div>' +
               '<div class="boss-name">' + esc(s.name) + ' <span class="badge ' + (live ? 'badge-ok' : '') + '"><span class="dot"></span>' + (live ? '直播中' : '休息中') + '</span></div>' +
-              '<div class="boss-meta">' + esc(s.role) + ' · ' + esc(s.category) + ' · 房间 ' + esc(s.room_id) + '</div>' +
+              '<div class="boss-meta">' + esc(s.role) + ' · ' + esc(s.category) + ' · ROOM ' + esc(s.room_id) + '</div>' +
             '</div>' +
           '</div>' +
           '<div class="boss-stats">' +
@@ -1165,7 +1165,7 @@
       if (kw && hay.indexOf(kw) < 0) return;
       var ext = s.is_core ? ' target="_blank" rel="noopener noreferrer"' : '';
       html += '<a class="cmd-item" href="' + esc(starHref(s)) + '"' + ext + '>' +
-        '<div class="cmd-item-l"><img src="' + esc(s.avatar_proxy) + '" alt=""><div><div class="cmd-item-t">' + esc(cn) + '</div><div class="cmd-item-s">' + esc(s.category) + ' · 房间 ' + esc(s.room_id) + (s.badge_name ? (' · ' + esc(s.badge_name)) : '') + '</div></div></div>' +
+        '<div class="cmd-item-l"><img src="' + esc(s.avatar_proxy) + '" alt=""><div><div class="cmd-item-t">' + esc(cn) + '</div><div class="cmd-item-s">' + esc(s.category) + ' · ROOM ' + esc(s.room_id) + (s.badge_name ? (' · ' + esc(s.badge_name)) : '') + '</div></div></div>' +
         '<span class="badge">' + (s.is_core ? '直达虎牙<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg>' : '专属主页<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg>') + '</span>' +
       '</a>';
     });

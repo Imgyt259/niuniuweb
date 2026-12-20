@@ -40,9 +40,9 @@
       <a class="tb-link" href="#hub">战报总览</a>
       <a class="tb-link" href="#worlds">主播专区</a>
       <a class="tb-link" href="#cinema">B站切片</a>
-      <a class="tb-link" href="#builders">共建榜</a>
+      <a class="tb-link" href="/data">数据中心</a>
       <a class="tb-link" href="/wallet">牛币中心</a>
-      <a class="tb-link" href="/exam" aria-label="居民认证考试">认证考试</a>
+      <a class="tb-link" href="/exam">居民认证考试</a>
       <a class="tb-link" href="/data#/gifters">欧非榜</a>
       <a class="tb-link" href="/admin">协作后台</a>
     </nav>
@@ -50,14 +50,14 @@
   <div class="tb-right">
     <button type="button" class="cmd-trigger" id="cmdOpenBtn" aria-label="打开快捷搜索面板">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-      <span>全站搜索</span>
+      <span>搜主播 / 页面…</span>
       <span class="kbd">⌘K</span>
     </button>
     <button type="button" class="mob-search-btn" id="mobCmdBtn" aria-label="快捷搜索主播或页面">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
     </button>
     <div id="memberNavSlot" class="tb-member-slot"></div>
-    <a class="btn btn-cta" href="/data">数据中心<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a>
+    <a class="btn btn-cta" href="/data">数据大盘<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a>
   </div>
 </header>
 
@@ -67,9 +67,8 @@
   <a class="ms-link" href="#hub">战报总览</a>
   <a class="ms-link" href="#worlds">主播专区</a>
   <a class="ms-link" href="#cinema">B站切片</a>
-  <a class="ms-link" href="#builders">共建榜</a>
   <a class="ms-link" href="/wallet">牛币中心</a>
-  <a class="ms-link" href="/exam" aria-label="居民认证考试">认证考试</a>
+  <a class="ms-link" href="/exam">居民认证考试</a>
   <a class="ms-link" href="/data#/gifters">欧非榜</a>
   <a class="ms-link" href="/admin">协作后台</a>
 </nav>
@@ -83,16 +82,8 @@
   <canvas class="cosmos-canvas" id="cosmosCanvas" aria-hidden="true"></canvas>
 
   <div class="stage-corner-left">
-    <h1 class="stage-h1">
-      <span class="stage-wordmark" aria-hidden="true">
-        <svg width="28" height="18" viewBox="0 0 28 18" fill="currentColor">
-          <ellipse cx="14" cy="9" rx="13" ry="5" fill="none" stroke="currentColor" stroke-width="1.6" transform="rotate(-23 14 9)"/>
-          <path d="M14 1.5Q15 8 21 9Q15 10 14 16.5Q13 10 7 9Q13 8 14 1.5Z"/>
-        </svg>NIUNIU COSMOS
-      </span>
-      牛牛宇宙
-    </h1>
-    <p class="stage-lead">点击星球，去直播间或逛主播主页</p>
+    <h1 class="stage-h1">牛牛宇宙</h1>
+    <p class="stage-lead">全公会 10 间直播间实时脉搏 · 点击星体直达虎牙现场或进入主播独立世界。</p>
     <div class="stage-chips-row">
       <div class="stage-live-chip">
         <span class="pulse-dot" aria-hidden="true"></span>
@@ -163,8 +154,8 @@
     <section class="sec" id="hub">
       <div class="head-row">
         <div>
-          <h2 class="h1">今日战报</h2>
-          <div class="eyebrow">牛牛传媒 · 全员数据与老板直通车</div>
+          <h2 class="h1">牛牛传媒总览与老板直通车</h2>
+          <div class="eyebrow">01 · 公会战报与全员合影</div>
         </div>
         <div class="head-acts">
           <a class="btn btn-outline" href="/data#/highlights">高光雷达</a>
@@ -242,7 +233,7 @@
           <!-- 全员热度占比 + 头像直达 -->
           <div class="seg-head">
             <span>全员今日热度占比</span>
-            <span class="mono" id="segHoverHint">选择主播，前往直播间或主页</span>
+            <span class="mono" id="segHoverHint">悬停色块查看每位主播占比，点击直达</span>
           </div>
           <div class="seg-bar" id="revSegBar" aria-label="各主播热度占比"></div>
           <div class="family-roster" id="familyRoster"></div>
@@ -258,7 +249,7 @@
       <div class="head-row">
         <div>
           <h2 class="h1">主播专区</h2>
-          <div class="eyebrow">8 位主播的独立主页</div>
+          <div class="eyebrow">02 · 8 座独立多页主播主页</div>
         </div>
         <div class="filter-bar">
           <div class="seg-tabs" id="worldFilterTabs" role="group" aria-label="主播筛选">
@@ -277,8 +268,8 @@
     <section class="sec" id="cinema">
       <div class="head-row">
         <div>
-          <h2 class="h1">切片与应援</h2>
-          <div class="eyebrow">B 站精选片段与水友留言</div>
+          <h2 class="h1">B站切片精选与水友应援墙</h2>
+          <div class="eyebrow">03 · B站自动同步切片 × 水友互动应援</div>
         </div>
         <div class="head-acts">
           <button type="button" class="btn btn-outline" id="openAllClipsBtn">逛全部切片</button>
@@ -330,7 +321,7 @@
       <div class="head-row">
         <div>
           <h2 class="h1">牛牛宇宙贡献榜</h2>
-          <div class="eyebrow">感谢每一位参与共建的朋友</div>
+          <div class="eyebrow">04 · 开源社区共建荣誉榜</div>
         </div>
         <div class="head-acts">
           <a class="btn btn-outline" href="https://github.com/Soonkeira/niuniuweb/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">共建指南</a>
@@ -431,8 +422,8 @@
 <dialog class="cmd-dialog" id="cmdDialog" aria-label="快捷跳转命令面板">
   <div class="cmd-head">
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-    <input type="search" id="cmdInput" aria-label="全站搜索主播或页面" placeholder="搜索主播、房间号、粉丝牌或页面" autocomplete="off">
-    <button type="button" class="kbd" id="cmdCloseBtn" aria-label="关闭全站搜索">关闭</button>
+    <input type="search" id="cmdInput" aria-label="全站搜索主播或页面" placeholder="输入主播名、房间号、粉丝牌或页面关键词…" autocomplete="off">
+    <button type="button" class="kbd" id="cmdCloseBtn" aria-label="关闭全站搜索">ESC</button>
   </div>
   <div class="cmd-list" id="cmdList"></div>
 </dialog>
