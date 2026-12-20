@@ -17,3 +17,7 @@ dev-preview.mjs
 deploy/ops-README.md
 deploy/*.sh
 test*
+
+# Private exam content
+/exam-bank.json
+/exam-private/

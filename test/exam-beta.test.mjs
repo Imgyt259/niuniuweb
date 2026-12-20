@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {bank} from './exam-fixture.mjs';
+import {passwordStatus,publicQuestions,pendingMetadata,publicHistoryResult,loadPrivateExamPool} from '../exam-beta.mjs';
+test('共享密码配置缺失时拒绝，正确时通过，大小写必须一致',()=>{assert.equal(passwordStatus('abc',''),503);assert.equal(passwordStatus('abc','ABC'),403);assert.equal(passwordStatus('ABC','ABC'),200)});
+test('抽题、待答元数据和历史列表不泄露答案',()=>{const [q]=publicQuestions(bank.sections[0].questions);assert.equal(q.answer,undefined);assert.equal(q.source_url,undefined);assert.equal(pendingMetadata({id:'id',questions_json:'secret'}).questions_json,undefined);assert.equal(publicHistoryResult({score:80,review:['secret']}).review,undefined)});
+test('正式题库必须在应用目录外；版本和数量正确方可读取',()=>{const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'exam-'));try{const file=path.join(tmp,'exam-bank.json');fs.writeFileSync(file,JSON.stringify(bank));assert.equal(loadPrivateExamPool(file,process.cwd()).length,200);assert.throws(()=>loadPrivateExamPool(file,tmp));}finally{fs.rmSync(tmp,{recursive:true})}});
+test('不接受旧题库、公开 uploads 目录中的题库或重复事实',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'exam-final-'));try{const file=path.join(dir,'exam-bank.json');fs.writeFileSync(file,JSON.stringify({...bank,version:'4.2'}));assert.throws(()=>loadPrivateExamPool(file,process.cwd()),/4.3/);fs.writeFileSync(file,JSON.stringify(bank));assert.throws(()=>loadPrivateExamPool(file,process.cwd(),[dir]),/uploads/);const broken=structuredClone(bank);broken.sections[0].questions[1].fact_id=broken.sections[0].questions[0].fact_id;fs.writeFileSync(file,JSON.stringify(broken));assert.throws(()=>loadPrivateExamPool(file,process.cwd()),/Invalid exam question/)}finally{fs.rmSync(dir,{recursive:true})}});
