@@ -8,7 +8,7 @@ import {bank} from './exam-fixture.mjs';
 const questions=bank.sections.flatMap(s=>s.questions.slice(0,5).map(q=>({id:q.id,question:q.question,person:s.person,options:q.options,topic:q.topic})));
 const attempt={id:'fixture',level:'calf',questions};
 
-function fixture(storage=new Map(),active=false,failSubmit=false,gradePassed=true,reduced=false,alreadyCompleted=false){
+function fixture(storage=new Map(),active=false,failSubmit=false,gradePassed=true,reduced=false,alreadyCompleted=false,customAttempt=attempt){
  const nodes=new Map(),apiCalls=[],scheduled=new Map();let timerId=0;
  const make=()=>{
   const attributes=new Map();
@@ -18,7 +18,7 @@ function fixture(storage=new Map(),active=false,failSubmit=false,gradePassed=tru
    showModal(){this.open=true},close(){this.open=false},parentElement:{setAttribute(){}}};
  };
  const get=id=>{if(!nodes.has(id))nodes.set(id,make());return nodes.get(id)};
- const level=make();level.dataset.level='calf';
+ const level=make();level.dataset.level=customAttempt.level;
  const drawText=[];const ctx=new Proxy({}, {get(_obj,k){if(k==='createLinearGradient')return ()=>({addColorStop(){}});if(k==='fillText')return (...args)=>drawText.push(args[0]);return ()=>{}},set(){return true}});
  const doc={createElement(tag){if(tag==='canvas')return{getContext:()=>ctx,toDataURL:()=> 'data:image/png;base64,TEST'};return make()},getElementById:get,querySelectorAll:()=>[level],body:make(),addEventListener(){}};
  const member={logged_in:true,member:{id:'test',display_name:'测试水友'}};
@@ -26,9 +26,9 @@ function fixture(storage=new Map(),active=false,failSubmit=false,gradePassed=tru
   apiCalls.push({url,opts});
   let d={};
   if(url.endsWith('/wallet'))d={wallet:{balance:0}};
-  if(url.endsWith('/history'))d={history:[],passed_levels:[]};
-  if(url.endsWith('/current'))d={attempt:active?{id:attempt.id,level:attempt.level}:null};
-  if(url.endsWith('/start')){if(JSON.parse(opts.body).password!=='fixture-password')return {ok:false,status:403,json:async()=>({error:'内测密码不正确'})};d={attempt}}
+  if(url.endsWith('/history'))d={history:[],passed_levels:customAttempt.level==='graduate'?['calf','satellite','planet','star']:[],graduate_available:true};
+  if(url.endsWith('/current'))d={attempt:active?{id:customAttempt.id,level:customAttempt.level}:null};
+  if(url.endsWith('/start')){if(JSON.parse(opts.body).password!=='fixture-password')return {ok:false,status:403,json:async()=>({error:'内测密码不正确'})};d={attempt:customAttempt}}
   if(url.endsWith('/submit')&&failSubmit)return {ok:false,status:503,json:async()=>({error:'判卷暂不可用'})};
   if(url.endsWith('/submit'))d={already_completed:alreadyCompleted,result:{level:'calf',score:gradePassed?80:60,feedback:gradePassed?'你真会啊':'鼓励鼓励…',passed:gradePassed,personality:'双核考子',personality_copy:'仅测试',fan_profile:{code:'PMHS',title:'铁蛋·名场面典藏家',side:'egg',motif:'紫色舞步',collection:'居民图鉴',outfit:{id:'cs',name:'深蓝解说服'},axes:[]},correct_count:8,wrong_count:2,reward:10,person_stats:[{person:'DANK1NG',accuracy:100,total:5,correct:5},{person:'Karsamzing苏弟',accuracy:60,total:5,correct:3}],topic_stats:[{topic:'兄弟联动',accuracy:50,total:4,correct:2}],review:[{person:'Karsamzing苏弟',question:'测试问题',topic:'兄弟联动',options:{A:'测试'},user_answer:'A',correct_text:'测试',is_correct:false,source_url:'https://www.bilibili.com/video/BV1DN4y1D7WN/'}]}};
   return {ok:true,json:async()=>d};
@@ -98,4 +98,14 @@ test('参考动作新版演出 3.5 秒后自动揭晓成绩，不需手动跳过
  await f.get('submitExam').onclick();const pending=f.get('confirmSubmit').onclick();await flush();f.runTimers(1850);await flush();
  assert.equal(f.get('betelDialog').open,true);assert.equal(f.get('examResult').hidden,true);
  f.runTimers(3500);await pending;assert.equal(f.get('betelDialog').open,false);assert.equal(f.get('examResult').hidden,false);
+});
+
+test('研究生混合题型全部答完可以交卷，提交数组和文本',async()=>{
+ const q=questions.slice(0,4).map((q,i)=>({...q,type:['single','multi','judge','fill'][i],options:i===2?{A:'正确',B:'错误'}:i===3?undefined:q.options}));
+ const f=fixture(new Map(),false,false,true,true,false,{id:'graduate-fixture',level:'graduate',questions:q});await flush();f.level.onclick();await f.verify();
+ f.choose('A');f.jump(1);f.choose('A');f.choose('C');f.jump(2);f.choose('B');f.jump(3);f.get('fillAnswer').value='答案';f.get('fillAnswer').oninput();
+ assert.equal(f.get('ringCount').textContent,'4 / 4');
+ await f.get('submitExam').onclick();assert.equal(f.get('reviewSubmitDialog').open,true);
+ await f.get('confirmSubmit').onclick();const payload=JSON.parse(f.apiCalls.find(c=>c.url.endsWith('/submit')).opts.body);
+ assert.deepEqual(payload.answers[q[1].id],['A','C']);assert.equal(payload.answers[q[3].id],'答案');
 });
