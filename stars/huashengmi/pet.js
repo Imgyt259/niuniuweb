@@ -1641,7 +1641,7 @@ window.HuashengmiPlay = (() => {
         if (!res.ok) throw new Error(j.error || '提交失败（本地只读预览模式不支持写入）');
         form.reset();
         form.hidden = true;
-        notifyToast('🎤 已提交给管理员！管理员在 /admin 切片管理点「设精选」后即可加入亲唱直达歌单～');
+        notifyToast('🎤 已提交！经管理员审核通过后即可加入亲唱直达歌单～');
       } catch (err) {
         notifyToast(err.message || '提交失败，请稍后重试');
       } finally {
