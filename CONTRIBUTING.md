@@ -10,14 +10,14 @@
 
 | 主播 | 专属目录 | 线上访问路径 | 当前视觉基调 |
 | :--- | :--- | :--- | :--- |
-| **了了** | [`stars/liaoliao/`](stars/liaoliao/) | `/star/liaoliao` | 法式胶片画报站 |
-| **鲤鱼炫** | [`stars/liyuxuan/`](stars/liyuxuan/) | `/star/liyuxuan` | 蓝色鱼塘主题与漂流瓶（已由 [su颜 (@LiLiangF)](https://github.com/LiLiangF)、[@Imgyt259](https://github.com/Imgyt259) 共建） |
-| **乔乔乔大王** | [`stars/qiaoqiao/`](stars/qiaoqiao/) | `/star/qiaoqiao` | 惜乔放映室 & 乔乔猫咖双主题（已由 [@anglan666](https://github.com/anglan666) 共建） |
-| **花生米** | [`stars/huashengmi/`](stars/huashengmi/) | `/star/huashengmi` | 花生米的练舞室（已由 [Lvvvv (@LvvvvHxH)](https://github.com/LvvvvHxH) 共建） |
-| **小唯** | [`stars/xiaowei/`](stars/xiaowei/) | `/star/xiaowei` | 双子舞台 & 唯唯豆奶小卡册（已由 [@Gaoyi2](https://github.com/Gaoyi2)、[@guoyuchen99-ship-it](https://github.com/guoyuchen99-ship-it) 共建） |
-| **邦邦** | [`stars/bangbang/`](stars/bangbang/) | `/star/bangbang` | 一日四景（已由 [@cloudy-ll](https://github.com/cloudy-ll)、[我生活费都在这了 (@cost-of-living21)](https://github.com/cost-of-living21) 共建） |
-| **凯文KING** | [`stars/kevin/`](stars/kevin/) | `/star/kevin` | 白蓝热血日漫站 |
-| **小爽** | [`stars/xiaoshuang/`](stars/xiaoshuang/) | `/star/xiaoshuang` | 晴空樱花日记 |
+| **了了** | [`stars/liaoliao/`](stars/liaoliao/) | `/star/liaoliao` | 法式胶片画报站（欢迎认领） |
+| **鲤鱼炫** | [`stars/liyuxuan/`](stars/liyuxuan/) | `/star/liyuxuan` | 蓝色鱼塘、锦鲤开场、漂流瓶与特别鸣谢（已由 [su颜 (@LiLiangF)](https://github.com/LiLiangF)、[@Imgyt259](https://github.com/Imgyt259) 共建） |
+| **乔乔乔大王** | [`stars/qiaoqiao/`](stars/qiaoqiao/) | `/star/qiaoqiao` | 惜乔放映室 & 乔乔猫咖双主题、私人房间与放映手账（已由 [@anglan666](https://github.com/anglan666) 共建） |
+| **花生米** | [`stars/huashengmi/`](stars/huashengmi/) | `/star/huashengmi` | 花生米的练舞室、星空祈愿小卡与 B 站亲唱直达（已由 [Lvvvv (@LvvvvHxH)](https://github.com/LvvvvHxH) 共建） |
+| **小唯** | [`stars/xiaowei/`](stars/xiaowei/) | `/star/xiaowei` | 双子舞台、软软互动 & 唯唯豆奶小卡册（已由 [@Gaoyi2](https://github.com/Gaoyi2)、[@guoyuchen99-ship-it](https://github.com/guoyuchen99-ship-it) 共建） |
+| **邦邦** | [`stars/bangbang/`](stars/bangbang/) | `/star/bangbang` | 蝶境照片大厅与一日四景（已由 [@cloudy-ll](https://github.com/cloudy-ll)、[我生活费都在这了 (@cost-of-living21)](https://github.com/cost-of-living21) 共建） |
+| **凯文KING** | [`stars/kevin/`](stars/kevin/) | `/star/kevin` | 复古彩漫风「扎啤帮集中！！！」（已由 [@Rk1d](https://github.com/Rk1d) 共建） |
+| **小爽** | [`stars/xiaoshuang/`](stars/xiaoshuang/) | `/star/xiaoshuang` | 晴空樱花日记（欢迎认领） |
 
 每个主播目录包含完全独立的以下文件（你也可以在该目录内自由新增本地静态资源）：
 - `index.html`：独立站点结构与导航栏
@@ -76,7 +76,10 @@ node dev-preview.mjs
 - `memes`：直播间黑话词典列表（`term`、`meaning`、`category`、`example`）
 - `notes`：应援墙便签列表（`id`、`nick`、`content`、`pinned`、`likes`、`member_verified`）
 
-> 提示：全站已切换为「水友登录 + 弹幕认证」机制，自定义留言表单**不要**再收集未认证的 `huya_uid` 输入框；已绑定虎牙的登录水友在提交后，后端会自动标记 `member_verified = 1`。
+> 提示：
+> - 全站已切换为「水友登录 + 弹幕认证」机制，自定义留言表单**不要**再收集未认证的 `huya_uid` 输入框；已绑定虎牙的登录水友提交后后端会自动标记 `member_verified = 1`。
+> - 公开留言提交接口为 `POST /api/cosmos/submit/wall`（注意参数名是 `star_slug`，不是 `star`）；切片 / B 站链接投稿为 `POST /api/cosmos/submit/clip`（同样使用 `star_slug`）。
+> - 凯文站已启用可选互动统计（`GET /api/cosmos/star/kevin` 返回 `interactions`；写接口 `/checkin`、`/clip-like`、`/vote` 仅在服务端显式返回 `writable: true` 时调用）。
 
 ### 首页直达子路由与保底模块约定
 
@@ -102,13 +105,18 @@ node dev-preview.mjs
 
 为了方便站长快速审核并安全合并上线，请遵守以下约定：
 
-1. **只改目标目录**：如果你是为某位主播设计独立站，PR 中**只修改 `stars/<slug>/` 目录内的文件**，不要误改后端文件或其他主播目录。已有人共建过首页的主播站，同样欢迎后续共建者接力定制应援墙（`#/wall`）、画廊（`#/gallery`）、切片（`#/clips`）等子页，只需在 `card.json` 的 `builders` 数组末尾追加自己的署名即可。
-2. **安全与隐私**：
-   - 不要引入来源不明的第三方外链 `<script>`；
+1. **基于最新 `main` 切分支，只改目标目录**：提 PR 前请先同步最新 `main`（避免夹带旧 PR 历史提交产生冲突）。主播独立站 PR **只修改 `stars/<slug>/` 目录内的文件**，不要误改后端（`server.mjs` / `cosmos.mjs` / `db.mjs`）、部署配置（`deploy/`）或其他主播目录。已有人共建过的主播站同样欢迎接力迭代，只需在 `card.json` 的 `builders` 数组末尾追加自己的署名即可。
+2. **安全、隐私与版权合规**：
+   - 不要引入来源不明的第三方外链 `<script>`（生产 CSP 仅放行同源脚本，不要依赖未放行的 `blob:` 视频地址或第三方 iframe 播放器）；
    - 所有动态渲染的文本（昵称、留言、标题、弹幕）必须做 HTML 转义，防止 XSS；
-   - 不要提交任何个人密钥、服务器地址或侵权大体积视频文件（图片优先使用 WebP/JPG，单张建议 `≤250KB`、上限 `500KB`）。
-   - **性能与带宽约定**：禁止在首屏启动时全量预载整个图库/卡册或通过 `fetch` 预拉取视频文件；非首屏图片请使用 `loading="lazy" decoding="async"`，视频使用原生 `<video>` 按需流式播放（HTTP Range）。
-3. **兼容性与体验**：
+   - **版权红线**：禁止在仓库或服务器托管版权翻唱、商用 BGM 等音频文件（如 `.mp3` / `.wav`），歌曲与长音频统一收录 B 站等原平台外链（`target="_blank"` 新标签跳转）；
+   - 不要提交任何个人密钥、服务器地址或大体积冗余素材。
+3. **性能、缓存与媒体约定**：
+   - **图片**：优先使用 WebP/JPG，单张建议 `≤250KB`、上限 `500KB`；非首屏图片使用 `loading="lazy" decoding="async"`；
+   - **严禁首屏全量预载**：禁止在页面启动时批量预载整个图库/卡册或通过 `fetch` 预拉取视频文件；
+   - **视频**：本地短视频必须编码为全浏览器通用的 **H.264（`avc1` + `yuv420p` + `aac` + `faststart`）**，切勿提交 H.265 / `hvc1`（桌面浏览器容易无法解码）；使用原生 `<video preload="metadata">` 按需流式播放（HTTP Range）；
+   - **强缓存与版本号**：生产 Caddy 对带 `?v=*` 的静态资源启用 **1 年 `immutable` 强缓存**、对 `/stars/*/assets/*` 启用 **1 天缓存**。引用子站自有 CSS/JS 推荐使用 `?v=__V_JS__` / `?v=__V_CSS__`（服务端会自动对 `stars/<slug>/` 下全部 JS/CSS 联合计算目录哈希，改任意文件都会自动换新）；若原地替换图片/视频/字体，请同步修改文件名或 `?v=` 参数。
+4. **兼容性与体验**：
    - 保持桌面端（`1440px`）与手机端（`390px`）均无横向溢出；
    - 保留顶部返回牛牛宇宙首页（`/`）与实时数据档案（`/data#/room/<room_id>`）的清晰入口。
-4. **附上预览截图**：在 PR 描述里贴上桌面端 + 手机端预览截图，审核通过后站长会第一时间合并部署到线上！
+5. **附上预览截图与自查**：在 PR 描述里贴上桌面端 + 手机端预览截图；提交前跑通 `node --check` 与 `git diff --check`，审核通过后站长会第一时间合并部署上线！
