@@ -2,7 +2,8 @@
 (() => {
   const box=document.querySelector('#overture'),sky=box.querySelector('.sky');
   const tray=box.querySelector('.slides'),panel=box.querySelector('.darkroom');
-  const swarm=Luna.createSwarm(sky,box.querySelector('.dust'));
+  const initial=Luna.first;
+  const swarm=initial?.swarm||Luna.createSwarm(sky,box.querySelector('.dust'));
 
   const bloom=box.querySelector('.bloom');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -11,9 +12,9 @@
   const slides=Array.from(box.querySelectorAll('.slide'));
   Luna.routes=slides.map(el=>[el.getAttribute('aria-label'),el.dataset.page,el.dataset.file,
     el.querySelector('img').style.objectPosition,el.dataset.color]);
-  const beacon=Luna.prism();
+  const beacon=initial?.beacon||Luna.prism();
   beacon.classList.add('beacon');
-  box.append(beacon);
+  if(!initial)box.append(beacon);
   let w,h,skyBottom,frameId=0,last=0,photo,flight,press,animation;
   const state=()=>box.dataset.state;
   const setState=name=>box.dataset.state=name;
@@ -53,6 +54,7 @@
     box.querySelector('.arc')?.remove();
 
 
+    delete box.dataset.prepare;
     box.classList.remove('developing');delete box.dataset.destination;
     bloom.getAnimations().forEach(a=>a.cancel());bloom.replaceChildren();
     bloom.style.opacity=0;swarm.cursor.on=false;
@@ -153,6 +155,7 @@
     const reach=Math.max(distance(up,up.target),down?distance(down,down.target):0);
     const duration=direct?720:clamp(740+reach*.62,870,1430);
     flight={photo,up,down,pull:0,elapsed:0,duration};
+    if(direct)box.dataset.prepare='1';
     setState('seeking');
   }
   function bind(el){
@@ -220,6 +223,10 @@
     // 只累计可见帧时间，资源加载或切回标签页时不会瞬移。
     const elapsed=flight.elapsed+=dt*1000;
     const t=clamp(elapsed/duration,0,1);
+    if(!down){
+      const step=t<.32?'1':t<.66?'2':'3';
+      if(box.dataset.prepare!==step)box.dataset.prepare=step;
+    }
     const liftAt=duration+145,travel=1240,settle=650;
     const carry=clamp((elapsed-liftAt)/travel,0,1);
     move(up,t,carry,true);
@@ -336,9 +343,9 @@
       {transform:pose(dx,dy,.40,targetSize/bfly.span),opacity:.86,offset:.88},
       {transform:pose(dx,dy,.40,targetSize/bfly.span),opacity:0}
     ],timing);
-    for(const {canvas,sideSign,part} of bfly.layers){
+    for(const {layer,sideSign,part} of bfly.layers){
       const open='skewY('+(-sideSign*.06)+'rad) scaleX(.98)';
-      canvas.animate([{transform:canvas.style.transform},{transform:open,offset:.24},
+      layer.animate([{transform:layer.style.transform},{transform:open,offset:.24},
         {transform:'skewY('+(-sideSign*.22)+'rad) scaleX('+(part ? .29 : .46)+')',offset:.56},{transform:open}],
         {duration:780,iterations:2,easing:'ease-in-out',fill:'both'});
     }
@@ -355,7 +362,7 @@
   const clock=box.querySelector('time'),sourceTime=document.querySelector('.chapter time');
   function syncStatus(){
     for(const attr of ['aria-pressed','aria-label'])audio.setAttribute(attr,source.getAttribute(attr));
-    audio.disabled=source.disabled;clock.textContent=sourceTime.textContent;
+    audio.disabled=source.disabled;if(sourceTime.textContent)clock.textContent=sourceTime.textContent;
   }
   const observer=new MutationObserver(syncStatus);
   observer.observe(source,{attributes:true});observer.observe(sourceTime,{childList:true});
@@ -382,5 +389,14 @@
       if(live.open)live.close();
     }
   });
-  if(document.documentElement.hasAttribute('data-arriving'))enter();
+  if(initial){
+    const pending=initial.finish();
+    delete Luna.first;
+    if(box.open){
+      layout();
+      if(pending)document.addEventListener('DOMContentLoaded',()=>{
+        if(box.open&&state()==='idle')pending.click();
+      },{once:true});
+    }
+  }
 })();

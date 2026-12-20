@@ -39,16 +39,7 @@
   const plate=document.createElement('div');
   plate.className='exposed';
   plate.setAttribute('aria-hidden','true');
-  const picture=new Image(),spark=Luna.prism(),wing=document.createElement('canvas');
-  wing.width=420;wing.height=320;
-  const c=wing.getContext('2d');
-  c.translate(210,160);
-  for(const side of [-1,1]){
-    c.save();c.scale(side*1.9,1.9);
-    for(const layer of Luna.wings[(side+1)/2])c.drawImage(layer,-1.6,-82,112,160);
-    c.restore();
-  }
-  c.scale(1.9,1.9);Luna.body(c);
+  const picture=new Image(),spark=Luna.prism(),wing=document.createElement('i');
   wing.className='resting';
   // 从同一组点生成遮罩和两条色散边，避免窗口变化后亮边脱离相片。
   const edge=Array.from({length:201},(_,i)=>{
@@ -66,7 +57,7 @@
   rim.querySelector('linearGradient').id='home-spectrum';
   rim.querySelector('polyline').setAttribute('stroke','url(#home-spectrum)');
   const landed=wing.cloneNode();
-  landed.getContext('2d').drawImage(wing,0,0);
+
   glint.append(rim,Luna.prism(),landed);
   document.querySelector('.flight-space').append(glint);
   const lines={archive:'我是邦邦，睡醒就播。',gallery:'从清晨的海风，到深夜的灯火。',clips:'那一秒，你也在吗？',wall:'留一句话，等她看见。',submit:'把你记得的那一刻，留给大家。'};
