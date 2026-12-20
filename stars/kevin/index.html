@@ -1,67 +1,49 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
+<!doctype html>
+<html lang="zh-CN" class="manga">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>凯文KING · 白蓝热血日漫竞技场 | 牛牛宇宙</title>
-  <meta name="description" content="凯文KING独立多页白蓝热血竞技站 — CS2高光切片、白蓝海报画廊、战术贴纸、高能黑话词典与更衣室应援墙。">
-  <link rel="icon" type="image/png" href="/assets/logo.png">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>凯文 KING · 扎啤帮集中！！！</title>
+  <meta name="description" content="扎啤帮集中！！！凯文 KING 的帮主档案、直播切片、表情包和水友留言。">
+  <link rel="icon" href="/stars/kevin/assets/press-mark.svg">
   <link rel="stylesheet" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
-  <link rel="stylesheet" href="/stars/kevin/style.css">
+  <link rel="stylesheet" href="/stars/kevin/style.css?v=__V_CSS__">
+  <link rel="stylesheet" href="/stars/kevin/ink.css">
+  <link rel="stylesheet" href="/stars/kevin/manga.css">
+  <link rel="stylesheet" href="/stars/kevin/desk.css">
+  <link rel="stylesheet" href="/stars/kevin/chapters.css">
+  <link rel="stylesheet" href="/stars/kevin/panels.css">
+  <script src="/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
+  <script type="module" src="/stars/kevin/app.js?v=__V_JS__"></script>
 </head>
 <body>
-  <header class="kv-header">
-    <div class="kv-header-top">
-      <a class="kv-back" href="/"><svg class="ni-ico ni-ico-l" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 8H3.5"/><path d="M7.5 4L3.5 8l4 4"/></svg>NIUNIU COSMOS</a>
-      <div class="kv-brand">
-        <span class="kv-no">#07</span>
-        <div>
-          <strong>KEVIN KING</strong>
-          <small>白蓝热血竞技场 · CS2 STRIKER</small>
-        </div>
-      </div>
-      <div class="kv-top-r">
-        <span class="kv-live" id="kvLive"><i></i>CONNECTING…</span>
-        <a class="kv-huya" href="https://www.huya.com/30279668" target="_blank" rel="noopener noreferrer">HUYA 30279668<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a>
+  <header>
+    <div class="bar">
+      <a href="#/home" class="brand"><img src="/stars/kevin/assets/avatar.jpg" alt="">KEVIN <b>KING</b></a>
+      <nav aria-label="凯文站内导航">
+        <a href="#/home">首页</a>
+        <a href="#/profile">帮主档案</a>
+        <a href="#/clips">帮主实录</a>
+        <a href="#/fun">扎啤制造厂</a>
+        <a href="#/community">扎啤帮集中<span>！！！</span></a>
+      </nav>
+      <div class="tools">
+        <a href="/" title="返回牛牛宇宙"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>牛牛宇宙</a>
+        <a href="/data#/room/30279668" data-room><svg viewBox="0 0 24 24"><path d="M4 19v-7m7 7V4m7 15V9" stroke-width="3.6"/></svg>实时数据</a>
       </div>
     </div>
-    <nav class="kv-nav" aria-label="竞技主场导航">
-      <a href="#/home" data-route="home"><span>01</span>首页</a>
-      <a href="#/archive" data-route="archive"><span>02</span>档案入坑</a>
-      <a href="#/clips" data-route="clips"><span>03</span>切片与表情</a>
-      <a href="#/gallery" data-route="gallery"><span>04</span>海报画廊</a>
-      <a href="#/wall" data-route="wall"><span>05</span>应援墙</a>
-      <a href="#/submit" data-route="submit"><span>06</span>水友投稿</a>
-    </nav>
   </header>
-
-  <main class="kv-main" id="kvView">
-    <div class="kv-loading">正在载入凯文KING白蓝竞技场…</div>
-  </main>
-
-  <footer class="kv-foot">
-    <span>KEVIN KING · 白蓝热血日漫竞技场</span>
-    <span><a href="/data">数据观测台</a> · <a href="/admin">星域后台</a> · <a href="/">双星主宇宙</a></span>
+  <main id="view"><p class="wrap">扎啤帮集合中…</p></main>
+  <footer class="wrap">
+    <strong>KEVIN KING</strong>
+    <a href="/">牛牛宇宙</a><a data-room href="/data#/room/30279668">实时数据</a>
+    <a href="https://www.huya.com/30279668" target="_blank" rel="noopener noreferrer">虎牙直播间 ↗</a>
+    <a href="#/gallery">图库</a><a href="#/submit">投稿</a><a href="/admin">星域后台</a>
   </footer>
-
-  <dialog class="kv-dialog" id="submitDialog">
-    <div class="kd-head">
-      <h3 id="sdTitle">投稿到竞技场</h3>
-      <button type="button" class="kd-x" id="sdClose" aria-label="关闭">✕</button>
-    </div>
-    <form class="kd-body" id="submitForm"></form>
+  <dialog id="viewer" aria-labelledby="dialogTitle">
+    <div class="row"><h2 id="dialogTitle"></h2><button aria-label="关闭" id="close">×</button></div>
+    <div id="dialogBody"></div>
   </dialog>
-
-  <dialog class="kv-dialog kv-dialog-wide" id="lightboxDialog">
-    <div class="kd-head">
-      <h3 id="lbTitle">高清海报预览</h3>
-      <button type="button" class="kd-x" id="lbClose" aria-label="关闭">✕</button>
-    </div>
-    <div class="kd-lb" id="lbBody"></div>
-  </dialog>
-
-  <div class="kv-toast" id="kvToast" hidden></div>
-  <script src="/assets/star-modules.js?v=__V_STAR_MOD_JS__" defer></script>
-  <script src="/stars/kevin/app.js" defer></script>
+  <div id="toast" role="status" hidden></div>
 </body>
 </html>

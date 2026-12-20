@@ -1,0 +1,154 @@
+/* The objects sit on one sheet. Only the images capture touch gestures. */
+.desk {
+  --pen:#182638; --paper:#fff8e8; --brick:#b44727; --accent:#dc7139;
+  position:relative; isolation:isolate; color:var(--pen); padding:20px 2.6% 25px;
+  margin:22px 0 34px; filter:drop-shadow(1px 3px 1px #46270c28)
+}
+.desk::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(#5c8a9f1c 1px, transparent 1px) center/22px 22px,
+             linear-gradient(90deg,#5c8a9f1c 1px,transparent 1px) center/22px 22px,
+             radial-gradient(ellipse at 78% 35%,#fffdf3aa,transparent 60%),var(--paper);
+  clip-path:polygon(.4% 1%,10% .6%,13% 1%,32% 0,67% .55%,80% .2%,94% .5%,99.6% .15%,100% 40%,99.6% 63%,99.85% 99%,80% 99.6%,77% 99.2%,54% 100%,23% 99.25%,22% 99.75%,12% 99.4%,.25% 100%,0 80%,.3% 40%);
+}
+.desk-head,.letter-strip,.gif-tools { display:flex; align-items:center; gap:1.5em }
+.desk-head strong { margin-right:auto; font-size:clamp(17px,1.45vw,23px); transform:rotate(-2.5deg) skew(-5deg); letter-spacing:.04em; position:relative }
+.desk-head strong::after { content:"";position:absolute; left:-3%; bottom:0; width:115%; height:.48em; background:#eba363a3; z-index:-1; clip-path:polygon(0 21%,80% 0,100% 27%,89% 39%,100% 66%,2% 100%) }
+.desk-head button,.letter-strip label,.gif-tools a,.gif-tools button { display:inline-flex; align-items:center; gap:.4em; font-weight:700 }
+.desk-head .post-sticker {
+  color:var(--paper); font-size:14px; font-weight:800; padding:7px 18px; transform:rotate(-2deg);
+  background:url(assets/ink-stroke.svg) center/100% 100% no-repeat;
+}
+.desk-head .post-sticker:hover { color:#ffc697; transform:rotate(2deg) scale(1.05) }
+.desk-head button { font-size:14px; min-height:34px }
+.desk button:disabled { opacity:.45 }
+.spread { display:grid; grid-template-columns:1fr 17%; gap:2%; margin:4px 0 10px; align-items:stretch }
+.pile { isolation:isolate; position:relative; aspect-ratio:2.45; background:url(assets/scribble.svg) center / 100% 100% no-repeat; z-index:1 }
+.pile::before {
+  content:""; position:absolute; inset:8% 0 9%;
+  background:radial-gradient(#bc724f66 1.25px,transparent 1.45px) 0 0/6px 6px;
+  mask-image:radial-gradient(ellipse 19% 48% at 16% 60%,#000,transparent),radial-gradient(ellipse 44% 62% at 74% 50%,#000,transparent)
+}
+.scrap {
+  --tilt:0deg; --scale:1;
+  position:absolute; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  left:var(--x,var(--initial-x)); top:var(--y,var(--initial-y));
+  translate:calc(var(--dx,0px) - var(--x,0%)) calc(var(--dy,0px) - var(--y,0%));
+  transform:rotate(var(--tilt)) scale(var(--scale));
+  transition:transform .2s ease,filter .18s; filter:drop-shadow(1px 4px 2px #35221242);
+  outline-offset:4px;
+}
+.scrap * { pointer-events:none }
+.scrap .print { display:block; overflow:hidden; width:100% }
+.scrap img,.scrap canvas { width:100%; height:auto }
+.scrap.photo,.scrap.lettered { background:#fffdf5; padding:.65% .65% 1.4%; box-shadow:0 0 0 1px #87694752 }
+.scrap.photo::before {
+  content:""; position:absolute; top:-4.5%; left:30%; width:38%; height:12%; z-index:1;
+  transform:rotate(5deg); background:#ebbd77bf;
+  clip-path:polygon(0 3%,100% 0,97% 25%,100% 56%,97% 70%,99% 100%,1% 100%,3% 83%,0 55%,3% 24%)
+}
+.scrap[data-face="1"]::before { left:32%; transform:rotate(-6deg); background:#8bafbfbb }
+.gif-tag { position:absolute; top:6%; right:5%; padding:3px 6px; background:#142439; color:var(--paper); font:800 12px/1.2 monospace; transform:rotate(-3deg) }
+.scrap.lettered .gif-tag { display:none }
+.scrap.cutout:not(.lettered) .print {
+  filter:drop-shadow(2px 2px #fff) drop-shadow(-2px -2px #fff) drop-shadow(-2px 2px #fff) drop-shadow(2px -2px #fff)
+}
+.scrap[data-face="0"] { width:24%; --initial-x:6%; --initial-y:16%; --tilt:-8deg }
+.scrap[data-face="1"] { width:20%; --initial-x:43%; --initial-y:22%; --tilt:6deg }
+.scrap[data-face="2"] { width:19%; --initial-x:78%; --initial-y:31%; --tilt:9deg }
+.scrap[data-face="3"] { width:13%; --initial-x:29%; --initial-y:5%; --tilt:12deg }
+.scrap[data-face="4"] { width:13%; --initial-x:23%; --initial-y:52%; --tilt:5deg }
+.scrap[data-face="5"] { width:15%; --initial-x:62%; --initial-y:4%; --tilt:-9deg }
+.scrap[data-face="6"] { width:15%; --initial-x:59%; --initial-y:51%; --tilt:-9deg }
+.scrap[aria-pressed=true] { z-index:2 }
+.scrap[aria-pressed=true]::after {
+  content:"✓"; position:absolute; bottom:-.24em; right:-.28em; transform:rotate(8deg);
+  color:#fff; font:900 clamp(15px,1.4vw,22px)/1 system-ui; display:grid; place-items:center;
+  height:1.55em; width:1.55em; background:var(--brick); border:2px solid #fffcf4; border-radius:46% 52% 47% 53%;
+}
+@media(hover:hover) {
+  .scrap:hover { --scale:1.085; filter:drop-shadow(2px 9px 4px #35221256); z-index:3 }
+}
+.scrap:focus-visible { z-index:3 }
+.scrap.dragging {
+  --tilt:3deg; --scale:.88; z-index:4; cursor:grabbing; opacity:.86; transition:none; pointer-events:none;
+  filter:drop-shadow(2px 12px 7px #31251566)
+}
+.scrap.dragging::after { display:none }
+.pile.holding { pointer-events:none }
+.pile [data-return] { position:absolute; top:42%; left:50%; transform:translateX(-50%) rotate(-5deg); font-weight:850; font-size:clamp(15px,2vw,24px); text-decoration:underline wavy var(--accent); text-underline-offset:.4em; white-space:nowrap }
+.pockets { display:flex; flex-direction:column; justify-content:space-evenly; align-items:center; position:relative }
+.pockets::before { content:""; position:absolute; width:2px; left:-5%; top:3%; bottom:3%; background:repeating-linear-gradient(#2e3b4755 0 8px,transparent 8px 15px); transform:rotate(2deg) }
+.pockets button { position:relative; display:flex; flex-direction:column; justify-content:center; align-items:center; width:100%; flex:1; isolation:isolate; gap:3px; min-height:80px }
+.pockets button::before { content:""; position:absolute; inset:6% 0; border:2px dashed transparent; border-radius:47% 55% 49% 60%; z-index:-1; transform:rotate(-8deg) }
+.pockets img { width:60%; max-width:134px; transition:transform .18s; pointer-events:none }
+.pockets span { font-weight:850; font-size:clamp(15px,1.25vw,20px); transform:rotate(-4deg) }
+.pockets button:first-child { color:var(--brick) }
+.pockets button:not(:disabled):hover img { transform:scale(1.08) rotate(4deg) }
+.pockets .reached { z-index:5; pointer-events:none }
+.pockets .reached::before { background:#fff4dddc; border-color:currentColor }
+.pockets .reached img { transform:scale(1.18) rotate(-10deg) }
+@media(prefers-reduced-motion:no-preference) { .pockets .caught img { animation:stamp .45s ease-out } }
+@keyframes stamp { 35% { transform:scale(.82) rotate(-4deg) } 68% { transform:scale(1.14) rotate(5deg) } }
+.desk .letter-strip {
+  max-width:760px; width:88%; margin:16px auto 0; gap:16px;
+  padding-top:8px; font-size:16px;
+}
+.desk #caption { flex:1; min-width:0; background:transparent; border:none; border-bottom:2px solid; border-radius:0; padding:8px 4px; color:var(--pen) }
+.desk #caption::placeholder { color:#6f685f }
+.desk #caption:focus { outline:none; border-color:var(--accent) }
+.letter-strip button { background:var(--pen); color:var(--paper); padding:.68em 1.2em; transform:rotate(-1deg); clip-path:polygon(2% 4%,100% 0,97% 94%,0 100%) }
+.desk .letter-strip button:not(:disabled):hover { color:#ffb378; transform:rotate(1deg) translateY(-1px) }
+.gif-tools { margin-top:10px; font-size:13px; justify-content:center; flex-wrap:wrap; gap:10px 20px; min-height:30px }
+.gif-tools a,.gif-tools button { text-decoration:underline; text-underline-offset:4px }
+.upload-more { font-size:15px; font-weight:750; display:block; width:fit-content; margin:0 auto; transform:rotate(-2deg); text-decoration:underline wavy var(--orange,#c55e36); text-underline-offset:6px }
+#stickers .album>div { text-align:center; padding:9px; max-width:260px; transform:rotate(-2deg) }
+#stickers .album>div:nth-child(even) { transform:rotate(2deg) translateY(6px) }
+#stickers .album img { max-height:230px; transition:transform .18s; box-shadow:0 2px 6px #1114 }
+#stickers .album img:hover { transform:scale(1.055) }
+@media(max-width:980px) {
+  .desk { padding:18px 3% 22px }
+  .desk .letter-strip { width:95%; font-size:14px }
+  .pockets img { width:69% }
+  .gif-tag { font-size:10px }
+}
+@media(max-width:720px) {
+  .desk { padding:14px 3% 18px; margin:18px 0 26px }
+  .desk-head { gap:9px 12px; flex-wrap:wrap }
+  .desk-head [data-play] { font-size:0; margin-left:auto }
+  .desk-head .post-sticker { font-size:13px; padding:6px 14px }
+  .desk-head::after { content:""; order:1; flex-basis:100%; height:0; margin-top:-12px }
+  .desk-head button { order:2 }
+  .desk-head [data-play]::before { content:"▶ GIF"; font:750 12px/1 monospace }
+  .desk-head [data-play][aria-pressed=true]::before { content:"Ⅱ GIF" }
+  .desk-head strong { font-size:15px }
+  .desk-head button { font-size:12px; gap:2px }
+  .desk-head button svg { width:15px }
+  .spread { display:block; margin:4px 0 0 }
+  .pile { aspect-ratio:1.1; background-size:143% 135% }
+  .scrap.photo,.scrap.lettered { padding:1.1% 1.1% 2% }
+  .scrap[data-face="0"] { width:41%; --initial-x:6%; --initial-y:10% }
+  .scrap[data-face="1"] { width:31%; --initial-x:44%; --initial-y:31%; --tilt:6deg }
+  .scrap[data-face="2"] { width:26%; --initial-x:71%; --initial-y:54%; --tilt:9deg }
+  .scrap[data-face="3"] { width:22%; --initial-x:74%; --initial-y:6% }
+  .scrap[data-face="4"] { width:24%; --initial-x:5%; --initial-y:53% }
+  .scrap[data-face="5"] { width:21%; --initial-x:47%; --initial-y:3% }
+  .scrap[data-face="6"] { width:22%; --initial-x:32%; --initial-y:67% }
+  .scrap[aria-pressed=true]::after { font-size:13px }
+  .pockets { flex-direction:row; margin:10px 0 0; gap:2%; }
+  .pockets::before { left:1%; right:1%; width:auto; height:1px; top:0; background:repeating-linear-gradient(to right,#2e3b4755 0 8px,transparent 8px 15px); transform:rotate(-1deg) }
+  .pockets button { flex-direction:row; min-height:76px; font-size:14px }
+  .pockets img { width:clamp(50px,16vw,84px) }
+  .desk .letter-strip { width:100%; margin:0; gap:8px; padding:0; font-size:14px }
+  .letter-strip label { font-size:0 }
+  .letter-strip label svg { width:18px; height:18px }
+  .letter-strip button { padding:.65em .88em; font-size:13px }
+  .desk #caption { font-size:16px; padding-block:6px }
+  .desk #caption::placeholder { font-size:13px }
+  .gif-tools { font-size:12px; gap:8px }
+}
+@media(max-width:365px) {
+  .desk-head button svg { display:none }
+  .desk-head strong { font-size:14px }
+  .desk #caption::placeholder { font-size:11px }
+}
