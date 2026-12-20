@@ -2785,8 +2785,12 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         await tx.qGet('SELECT id FROM member_users WHERE id = ? FOR UPDATE', member.id);
         const owned = await tx.qGet('SELECT item_id, equipped FROM member_cosmetics WHERE member_id = ? AND item_id = ? FOR UPDATE', member.id, item.id);
         if (!owned) return { error: '请先兑换这件奖励', status: 404 };
-        await tx.qRun('UPDATE member_cosmetics SET equipped = 0 WHERE member_id = ? AND category = ?', member.id, item.category);
-        if (body.equipped !== false) await tx.qRun('UPDATE member_cosmetics SET equipped = 1 WHERE member_id = ? AND item_id = ?', member.id, item.id);
+        if (body.equipped === false) {
+          await tx.qRun('UPDATE member_cosmetics SET equipped = 0 WHERE member_id = ? AND item_id = ?', member.id, item.id);
+        } else {
+          await tx.qRun('UPDATE member_cosmetics SET equipped = 0 WHERE member_id = ? AND category = ?', member.id, item.category);
+          await tx.qRun('UPDATE member_cosmetics SET equipped = 1 WHERE member_id = ? AND item_id = ?', member.id, item.id);
+        }
         return { ok: true, item_id: item.id, category: item.category };
       });
       if (result.error) { sendJson(res, result.status, result); return true; }
@@ -2800,7 +2804,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const member = await getMemberFromReq(req);
       if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
       const row = await db.qGet(
-        "SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? ORDER BY started_at DESC LIMIT 1",
+        "SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v3-%' ORDER BY started_at DESC LIMIT 1",
         member.id, Date.now()
       );
       if (!row) { sendJson(res, 200, { attempt: null }); return true; }
@@ -2843,7 +2847,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const passedRows = await db.qAll("SELECT DISTINCT level FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' AND score >= 80", member.id);
       if (!prerequisites(key, passedRows.map(r=>r.level))) { sendJson(res,403,{error:'请先通过前一级认证'}); return true; }
       const current = await db.qGet(
-        "SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? ORDER BY started_at DESC LIMIT 1",
+        "SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v3-%' ORDER BY started_at DESC LIMIT 1",
         member.id, Date.now()
       );
       if (current) {
@@ -2857,7 +2861,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       let pool = globalThis.__nnExamBankPool;
       if (!Array.isArray(pool) || !pool.length) {
         try {
-          const bank = JSON.parse(fs.readFileSync(path.join(__cosmosDir, 'data', 'exam-bank.json'), 'utf8'));
+          const bank = JSON.parse(fs.readFileSync(path.join(__cosmosDir, 'exam-bank.json'), 'utf8'));
           pool = validateBank(bank);
           globalThis.__nnExamBankPool = pool;
         } catch {
@@ -2872,7 +2876,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const expiresAt = nowMs + 4 * 60 * 60 * 1000;
       const started = await db.withTx(async tx=>{
         await tx.qGet('SELECT id FROM member_users WHERE id = ? FOR UPDATE', member.id);
-        const pending = await tx.qGet("SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? ORDER BY started_at DESC LIMIT 1",member.id,nowMs);
+        const pending = await tx.qGet("SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v3-%' ORDER BY started_at DESC LIMIT 1",member.id,nowMs);
         if(pending) return {attempt:{id:pending.id,level:pending.level,started_at:Number(pending.started_at),expires_at:Number(pending.expires_at),questions:JSON.parse(pending.questions_json).map(q=>({id:q.id,person:q.person,question:q.question,options:q.options,topic:q.topic}))},resumed:true};
         await tx.qRun("INSERT INTO member_exam_attempts (id, member_id, level, questions_json, status, total_count, started_at, expires_at) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)",attemptId,member.id,key,JSON.stringify(chosen),level.count,nowMs,expiresAt);
         return {attempt:{id:attemptId,level:key,started_at:nowMs,expires_at:expiresAt,questions:chosen.map(q=>({id:q.id,person:q.person,question:q.question,options:q.options,topic:q.topic}))},resumed:false};
@@ -2899,6 +2903,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         const answers = body.answers && typeof body.answers === 'object' ? body.answers : {};
         const meta = LEVELS[attempt.level];
         if (!meta || !questions.length) return { error: '考试数据异常，请联系管理员', status: 500 };
+        if (questions.some(q=>!String(q.id).startsWith('v3-'))) return {error:'题库已更新，请返回大厅重新开始',status:410};
+        if (questions.some(q=>!['A','B','C','D'].includes(String(answers[q.id]||'').toUpperCase()))) return {error:'请完成全部题目后交卷',status:400};
         const review = questions.map((q) => {
           const selected = String(answers[q.id] || '').toUpperCase();
           const validSelected = ['A','B','C','D'].includes(selected) ? selected : '';
