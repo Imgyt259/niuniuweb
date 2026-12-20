@@ -1,5 +1,6 @@
 import { esc, get, save, toast, page, title, safeUrl, external, icon } from './ui.js'
 import { stickers, fanart, classifyPhoto } from './contributions.js'
+import { record } from './member.js'
 import { sourceField } from './sources.js'
 import { count, countLabel } from './interactions.js'
 import { rating, voteButtons } from './votes.js'
@@ -7,12 +8,18 @@ import { rating, voteButtons } from './votes.js'
 const channels = { wishes:'直播许愿', jokes:'水友整活', wall:'暖一下帮主', submit:'素材投稿' }
 // Public wishes share the site's existing wall, moderation and likes.
 // Private wishes saved by the previous prototype are never sent automatically.
-const marker = '【直播许愿】'
+export const marker = '【直播许愿】'
 const isWish = n => typeof n.content === 'string' && n.content.startsWith(marker)
+let likeKey = 'liked-notes'
 const liked = new Set()
-export function reloadLikes() {
+export function reloadLikes(account) {
+  const key = account ? 'liked-notes:'+account.id : 'liked-notes'
+  if (key !== likeKey) {
+    likeKey = key
+    liked.clear()
+  }
   // Merge other tabs' votes without losing this tab's if storage is unavailable.
-  const ids = get('liked-notes')
+  const ids = get(likeKey)
   if (Array.isArray(ids)) ids.filter(Number.isSafeInteger).forEach(id => liked.add(id))
 }
 reloadLikes()
@@ -72,18 +79,49 @@ export function sortWishes(key,d) {
   document.querySelector('[data-order="'+key+'"]')?.focus({preventScroll:true})
 }
 
-function readPicture(file) {
+// 这里要拿到投稿回执，表单走自己的提交逻辑。上传限制和主站保持一致。
+async function readPicture(file, cover) {
+  const mb = 1024*1024
+  if (file.type === 'image/gif') {
+    if (file.size > 3*mb) throw new Error('动图 GIF 不能超过 3MB')
+  } else {
+    const img = new Image()
+    img.src = URL.createObjectURL(file)
+    try {
+      await img.decode()
+      const scale = Math.min(1,(cover ? 960 : 1600)/Math.max(img.naturalWidth,img.naturalHeight))
+      if (scale < 1 || file.size > 150*1024) {
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1,Math.round(img.naturalWidth*scale))
+        canvas.height = Math.max(1,Math.round(img.naturalHeight*scale))
+        const ctx = canvas.getContext('2d')
+        ctx.drawImage(img,0,0,canvas.width,canvas.height)
+        const encode = type => new Promise(resolve=>canvas.toBlob(resolve,type,cover ? .8 : .82))
+        let smaller = await encode('image/webp')
+        if (smaller?.type !== 'image/webp') {
+          ctx.globalCompositeOperation = 'destination-over'
+          ctx.fillStyle = '#fff'
+          ctx.fillRect(0,0,canvas.width,canvas.height)
+          smaller = await encode('image/jpeg')
+        }
+        if (smaller && (scale < 1 || smaller.size < file.size)) file = smaller
+      }
+    } catch { throw new Error('图片读不出来，请换一张。') }
+    finally { URL.revokeObjectURL(img.src) }
+    if (file.size > 2*mb) throw new Error('压缩后图片仍超过 2MB，请换一张小一点的图片')
+  }
   return new Promise((resolve,reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result)
-    reader.onerror = reader.onabort = () => reject(reader.error)
+    reader.onerror = reader.onabort = () => reject(new Error('图片读不出来，请换一张。'))
     reader.readAsDataURL(file)
   })
 }
 
 // Keep the public forms and their JSON field names. Snapshot the fields before
 // awaiting the upload, and only clear the submitted draft, never a newer one.
-export async function submitPost(form,sync) {
+export async function submitPost(form,sync,d) {
+  const epoch = d.epoch
   const button = form.querySelector('button[type=submit],button:not([type])')
   if (button.disabled || form.hasAttribute('aria-busy')) return
   const wish = form.id === 'wishForm'
@@ -109,15 +147,20 @@ export async function submitPost(form,sync) {
   button.textContent = '发布中…'
   try {
     if (file?.size) {
-      try { body[endpoint === 'clip' ? 'cover_data' : 'image_data'] = await readPicture(file) }
-      catch { return toast('图片读不出来，请换一张。') }
+      const cover = endpoint === 'clip'
+      try { body[cover ? 'cover_data' : 'image_data'] = await readPicture(file,cover) }
+      catch (err) { return toast(err.message) }
     }
+    if (epoch !== d.epoch) return toast('账号变了，请确认署名后再发')
     const r = await fetch('/api/cosmos/submit/'+endpoint, {
       method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify(body), signal:AbortSignal.timeout?.(30000)
     })
     const result = await r.json()
     if (!r.ok || !result.ok) return toast(result.error || '没有发出去，请稍后再试')
+    if (epoch !== d.epoch) return
+    const type = wish ? 'wish' : endpoint === 'gallery' ? (body.kind === 'sticker' ? 'sticker' : 'gallery') : kind
+    record(d,epoch,type,result.id)
     if (!edited) {
       if (wish) form.elements.content.value = ''
       else form.reset()
@@ -147,7 +190,8 @@ export function notes(d) {
 
 export async function like(button,d) {
   const id = Number(button.dataset.note)
-  if (pending.has(id) || liked.has(id) || !d.notes.some(n=>n.id === id)) return
+  const epoch = d.epoch
+  if (d.switching || pending.has(id) || liked.has(id) || !d.notes.some(n=>n.id === id)) return
   pending.add(id)
   button.disabled = true
   const down = button.closest('.votes')?.querySelector('[data-vote="down"]')
@@ -155,13 +199,14 @@ export async function like(button,d) {
   try {
     const r = await fetch('/api/cosmos/wall/' + id + '/like', {method:'POST'})
     const result = await r.json()
+    if (epoch !== d.epoch) return
     if (!r.ok || !result.ok || count(result.likes) == null) return toast(result.error || '没有点赞成功')
     d.writeVersion++
     const n = d.notes.find(n=>n.id === id)
     if (n) n.likes = result.likes
-    reloadLikes()
+    reloadLikes(d.account)
     liked.add(id)
-    save('liked-notes',[...liked].slice(-200))
+    save(likeKey,[...liked].slice(-200))
   } catch { toast('没有点赞成功，请稍后再试') }
   finally {
     pending.delete(id)

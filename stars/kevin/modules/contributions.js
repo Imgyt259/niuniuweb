@@ -1,4 +1,5 @@
-import { base, esc, icon, title } from './ui.js'
+import { base, displayAsset, esc, icon, title, standalone } from './ui.js'
+import { count, countLabel } from './interactions.js'
 import { albumPhotos } from './portraits.js'
 
 function newest(a,b) {
@@ -16,7 +17,7 @@ export function photoStrip(d) {
     </div>
     <div class="photo-strip" data-total="${shots.length}">
       ${shots.map(g=>`<button type="button" data-sm-lb="${g.id}" aria-label="查看${esc(g.title)}">
-        <img loading="lazy" src="${esc(g.image_url)}" alt="${esc(g.title)}">
+        <img loading="lazy" decoding="async" src="${esc(g.image_url)}" alt="${esc(g.title)}">
         <span><strong>${esc(g.title)}</strong><small>@${esc(g.author_nick || '匿名水友')}</small></span>
       </button>`).join('') || prompt}
     </div>`
@@ -27,7 +28,7 @@ export function photoStrip(d) {
 function archiveCards() {
   const template = document.createElement('template')
   template.innerHTML = albumPhotos.map((p,i)=>`<article class="sm-gal-card">
-    <button data-portrait="${i}"><img loading="lazy" src="${base+p.file}" alt="${esc(p.alt)}"></button>
+    <button data-portrait="${i}"><img loading="lazy" decoding="async" src="${displayAsset(p.file)}" alt="${esc(p.alt)}"></button>
     <div class="sm-gal-cap"><div><div class="sm-gal-t">${esc(p.alt)}</div><div class="sm-gal-sub">帮主档案</div></div>
       <a class="sm-gal-dl" href="${base+p.file}" download>原图 ↓</a></div></article>`).join('')
   return Array.from(template.content.children)
@@ -70,6 +71,7 @@ export function gallery(d,ui) {
   const markup = document.createElement('template')
   markup.innerHTML = window.NiuniuStarModules.renderGalleryPage(d, ui)
   const root = markup.content
+  if (standalone) for (const link of root.querySelectorAll('[data-sm-dl]')) link.removeAttribute('data-sm-dl')
   for (const link of root.querySelectorAll('a[href="#/submit"]')) link.href = '#/submit?kind=gallery'
   const all = ui.galFilter === 'all'
   const archive = ui.galFilter === 'archive'
@@ -96,6 +98,8 @@ export function gallery(d,ui) {
     const cards = archive ? [] : Array.from(grid.children).sort((a,b)=>newest(item(a),item(b)))
     for (const card of cards) {
       const image = card.querySelector('img')
+      image.loading = 'lazy'
+      image.decoding = 'async'
       image.tabIndex = 0
       image.setAttribute('role','button')
       card.dataset.aspect = item(card).aspect || 'desktop'
@@ -144,22 +148,50 @@ export function morePictures(button) {
   cards[0]?.querySelector('[data-sm-lb],[data-portrait]')?.focus({preventScroll:true})
 }
 
-function collection(items,heading,sticker) {
+function collection(items,heading,sticker,extra) {
   if (!items.length) return ''
   const frame = document.createElement('template')
-  frame.innerHTML = title(heading) + `<div class="album ${sticker ? 'sticker-bank' : ''}">${[...items].sort(newest).map(g => {
-    const preview = `<button data-sm-lb="${g.id}" aria-label="查看${esc(g.title)}"><img loading="lazy" src="${esc(g.image_url)}" alt="${esc(g.title)}">
+  frame.innerHTML = title(heading,extra) + `<div class="album ${sticker ? 'sticker-bank' : ''}">${items.map(g => {
+    const preview = `<button data-sm-lb="${g.id}" aria-label="查看${esc(g.title)}"><img loading="lazy" decoding="async" src="${esc(g.image_url)}" alt="${esc(g.title)}">
       ${sticker ? '' : '<span>'+esc(g.title)+'</span>'}</button>`
-    return !sticker ? preview : `<div>${preview}<div class="row">
+    return !sticker ? preview : `<div>${preview}${stickerCredit(g)}<div class="row">
       <button data-sm-copy="${esc(g.image_url)}">复制</button>
-      <a href="${esc(g.image_url)}" download data-sm-dl="${g.id}">保存</a></div></div>`
+      <a href="${esc(g.image_url)}" download data-save-sticker="${g.id}">保存</a></div></div>`
   }).join('')}</div>`
   paginate(frame.content.querySelector('.album'))
   return frame.innerHTML
 }
 
-export const stickers = d => collection(d.stickers,'水友表情包',true)
-export const fanart = d => collection(d.fanart,'水友二创',false)
+export function stickerCredit(item) {
+  return `<small class="sticker-credit"><bdi>@${esc(item.author_nick || '水友投稿')}</bdi>
+    <b data-saves="${item.id}">${countLabel(item.downloads)} 次下载</b></small>`
+}
+
+// Only handle submitted stickers. Other galleries keep the shared data-sm-dl handler.
+// A save is a request for the file, not proof of a completed transfer.
+export async function saveSticker(link,d,refresh) {
+  const id = Number(link.dataset.saveSticker)
+  if (standalone || !d.stickers.some(item => item.id === id)) return
+  try {
+    const res = await fetch('/api/cosmos/gallery/'+id+'/download',{
+      method:'POST',keepalive:true,signal:AbortSignal.timeout?.(12000)
+    })
+    if (!res.ok) return
+    const result = await res.json()
+    const item = d.stickers.find(g => g.id === id)
+    if (!item || !result.ok || count(result.value) == null) return
+    d.writeVersion++
+    item.downloads = Math.max(count(item.downloads) ?? 0,result.value)
+    for (const label of document.querySelectorAll('[data-saves="'+id+'"]')) {
+      label.textContent = item.downloads + ' 次下载'
+    }
+    refresh()
+  } catch { /* 计数失败不阻塞浏览器下载，也不猜测次数。 */ }
+}
+
+export const stickers = (d,top) => collection(top ?? [...d.stickers].sort(newest),'水友表情包',true,
+  top ? '<a href="#/fun?tab=rank&board=sticker">下载榜 →</a>' : '')
+export const fanart = d => collection([...d.fanart].sort(newest),'水友二创',false)
 
 // Decode the selected file locally so that portrait uploads reach the
 // existing mobile filter. A second selection may overlap the previous POST.

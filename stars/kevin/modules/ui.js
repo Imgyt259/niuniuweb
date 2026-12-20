@@ -1,4 +1,10 @@
 export const base = '/stars/kevin/assets/'
+export const compact = matchMedia('(max-width:720px)')
+// Only local artwork with a matching small WebP. Downloads still use the original file.
+export const displayAsset = file => base + (compact.matches ? 'small/' + file.replace(/\.\w+$/,'.webp') : file)
+// 独立的 HTTP 展示页没有主站会话，也不提供写入。登录只在同源安全页面打开。
+export const standalone = !window.isSecureContext
+export const siteLink = path => standalone ? 'https://nncm.top' + path : path
 const style = new URLSearchParams(location.search).get('style')
 export const ink = style === 'ink'
 export const manga = !ink && style !== 'pop'

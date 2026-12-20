@@ -152,3 +152,10 @@
   .desk-head strong { font-size:14px }
   .desk #caption::placeholder { font-size:11px }
 }
+
+@media(max-width:720px) {
+  .desk,.scrap.dragging { filter:none }
+  .scrap.cutout:not(.lettered) .print {
+    filter:drop-shadow(1px 1px #fff) drop-shadow(-1px -1px #fff)
+  }
+}
