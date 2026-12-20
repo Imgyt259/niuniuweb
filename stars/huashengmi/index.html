@@ -8,13 +8,14 @@
   <meta name="description" content="花生米沉浸式全景独立站：花生米亲唱 BGM、真实跳舞桌宠、可导入本地照片的超级拍立得咕卡工坊、3D全息镭射小卡抽卡机、原声语音盒与真实留言墙。">
   <link rel="icon" href="/assets/logo.png">
   <link rel="stylesheet" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
-  <link rel="stylesheet" href="/stars/huashengmi/style.css?v=331d4191d571">
+  <link rel="stylesheet" href="/stars/huashengmi/style.css?v=8106d722fd6a">
   <link rel="stylesheet" href="/stars/huashengmi/pages.css?v=3fd1b8b8ad80">
-  <link rel="stylesheet" href="/stars/huashengmi/play.css?v=d48d40af12da">
+  <link rel="stylesheet" href="/stars/huashengmi/play.css?v=e4fd06ca9655">
   <script defer src="/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
   <script defer src="/stars/huashengmi/local-media.js?v=d31659a5f2d6"></script>
-  <script defer src="/stars/huashengmi/pet.js?v=1347018a2180"></script>
-  <script defer src="/stars/huashengmi/studio.js?v=2d8f68302e4b"></script>
+  <script defer src="/stars/huashengmi/pet.js?v=18c7bfd1cbe3"></script>
+  <script defer src="/stars/huashengmi/cards-plus.js?v=51e3e5b67a36"></script>
+  <script defer src="/stars/huashengmi/studio.js?v=712894d25363"></script>
   <script defer src="/stars/huashengmi/app.js?v=6786697d28a5"></script>
 </head>
 <body>
@@ -396,90 +397,412 @@
     </div>
   </dialog>
 
-  <!-- ==================== 弹窗 3：3D 全息镭射 K-Pop 小卡祈愿机 & 集卡册（保底/星辉兑换/拍立得墙联动） ==================== -->
+  <!-- ==================== 弹窗 3：3D 全息镭射 K-Pop 小卡祈愿机 & 集卡册（原神风流星动画/逐张展示/定轨UP/卡套DIY） ==================== -->
   <dialog id="cardsDialog" class="studio-dialog holo-dialog-wide" aria-labelledby="cardsTitle">
     <form method="dialog"><button type="submit" aria-label="关闭小卡抽卡机">×</button></form>
     <div class="st-head">
       <span class="gc-kicker">3D HOLOGRAPHIC WISH · 练舞室祈愿小卡机</span>
       <h2 id="cardsTitle">✨ 3D 全息镭射小卡 &amp; 祈愿集卡册</h2>
-      <p>滑动鼠标感受 3D 彩虹镭射反光，点击翻看背面！内置 <strong>10 抽必出 SSR+、30 抽金光 UR 大保底</strong>、重复化作星辉定轨兑换，并自动收录<strong>管理员与拍立得墙美图</strong>入池！</p>
+      <p>内置<strong>星空流星祈愿动画 &amp; 逐张独立揭晓</strong>、<strong>10 抽必出 SSR+ / 30 抽金光 UR 保底</strong>、<strong>心愿定轨 UP</strong>、<strong>重复觉醒鎏金镀膜</strong>与<strong>单卡沉浸赏析 + 痛卡套</strong>！</p>
     </div>
 
-    <!-- 祈愿保底状态条 + 爆率说明开关 -->
+    <!-- 祈愿保底状态条 + 音效/战绩/爆率开关 -->
     <div class="wish-hud">
       <div class="wish-stat">🌟 距金光 UR 保底 <strong id="wishUrPity">30 抽</strong></div>
       <div class="wish-stat">💜 距紫光 SSR+ 保底 <strong id="wishSsrPity">10 抽</strong></div>
       <div class="wish-stat">✨ 米粒星辉 <strong id="wishDust">0</strong></div>
       <div class="wish-stat">🎲 累计祈愿 <strong id="wishTotal">0 抽</strong></div>
-      <button type="button" class="wish-rate-btn" id="wishRatesToggle">📊 爆率与联动说明</button>
+      <button type="button" class="wish-target-pill" id="wishTargetPill" title="点击可清除心愿定轨，或在下方卡册点击卡片的「定轨」按钮设置">🎯 心愿定轨：<strong id="wishTargetName">未定轨</strong></button>
+      <div class="wish-hud-actions">
+        <button type="button" class="wish-rate-btn" id="wishSfxToggle" aria-pressed="true" title="开关祈愿星空音效">🔊 音效开</button>
+        <button type="button" class="wish-rate-btn" id="wishHistoryToggle" aria-expanded="false">📜 欧气战绩</button>
+        <button type="button" class="wish-rate-btn" id="wishRatesToggle" aria-expanded="false">📊 爆率说明</button>
+      </div>
+    </div>
+
+    <!-- 祈愿欧气战绩 & 抽卡记录面板 -->
+    <div class="wish-rates-box wish-history-box" id="wishHistoryBox" hidden>
+      <div class="wish-hist-summary" id="wishHistSummary"></div>
+      <div class="wish-hist-list" id="wishHistList"></div>
     </div>
 
     <div class="wish-rates-box" id="wishRatesBox" hidden>
-      <div><strong>🎯 祈愿爆率与拍立得点赞评级机制</strong></div>
+      <div><strong>🎯 祈愿爆率、心愿定轨与觉醒机制</strong></div>
       <div class="wish-rates-grid">
         <span><b>UR ★★★★★（金光）</b>：基础 2.0%，第 24 抽起软保底递增，<b>30 抽必出金光 UR</b></span>
         <span><b>SSR ★★★★（紫光）</b>：基础 10.0%，<b>每 10 抽必出 SSR 及以上</b></span>
         <span><b>SR ★★★（粉蓝）</b>：33.0% · 重复转化 3 星辉</span>
         <span><b>R ★★（日常）</b>：55.0% · 重复转化 1 星辉</span>
       </div>
-      <div class="wish-rates-tip">📸 <b>拍立得墙联动</b>。照片按点赞数和排名评级。某一档没有照片时，由毛绒卡补齐，保证保底奖励。抽卡、卡册和星辉仅保存在本机，不涉及付费。<br>✨ <b>星辉定轨兑换</b>：重复抽到的卡自动转为「米粒星辉」，在右侧卡册点未解锁卡片即可兑换（R=5 / SR=12 / SSR=28 / UR=50）。</div>
+      <div class="wish-rates-tip">
+        🎯 <b>心愿定轨 UP</b>：在卡册中为任意心仪卡片点「🎯 定轨」，抽到同稀有度时 <b>60% 概率直接命中定轨卡</b>！<br>
+        💎 <b>重复卡觉醒升阶</b>：同一张卡抽到 2 张解锁「碎钻闪卡镀膜」，3 张及以上解锁「满星鎏金流光框 + 皇冠徽章」，同时依旧转化米粒星辉（R=5 / SR=12 / SSR=28 / UR=50 可兑换未解锁卡）。<br>
+        📸 <b>拍立得墙联动</b>：照片按点赞数和排名动态评级入池。抽卡、卡册和星辉仅保存在本机，不涉及付费。
+      </div>
     </div>
 
-    <div class="holo-layout">
-      <div class="holo-stage-col">
-        <div class="holo-card-wrap" id="holoCardWrap">
-          <div class="wish-flash" id="wishFlash" hidden aria-hidden="true">
-            <span class="wish-meteor"></span>
-            <strong id="wishFlashText">🌟 金光出货！</strong>
+    <!-- 5 大玩法分区导航栏 -->
+    <div class="wish-mode-tabs" id="wishModeTabs" role="tablist" aria-label="小卡玩法分区">
+      <button type="button" role="tab" class="is-on" aria-selected="true" data-wish-tab="wish">✨ 祈愿 &amp; 集卡册</button>
+      <button type="button" role="tab" aria-selected="false" data-wish-tab="album">📖 活页手账卡册</button>
+      <button type="button" role="tab" aria-selected="false" data-wish-tab="daily">🔮 每日锦鲤一抽 <em class="wish-tab-dot" id="wishDailyDot">免费</em></button>
+      <button type="button" role="tab" aria-selected="false" data-wish-tab="forge">⚗️ 异画熔炼工坊</button>
+      <button type="button" role="tab" aria-selected="false" data-wish-tab="gift">🎁 盲盒互赠拆袋</button>
+    </div>
+
+    <!-- ===== 分区 1：主题 UP 卡池 + 3D 主卡台 + 集卡册 ===== -->
+    <section class="wish-tab-panel" id="wishTabWish" data-tab-panel="wish">
+      <!-- 限时主题 UP 卡池切换条 -->
+      <div class="wish-banner-bar" id="wishBannerBar" role="radiogroup" aria-label="切换限时主题 UP 卡池"></div>
+      <div class="wish-banner-note" id="wishBannerNote"></div>
+
+      <div class="holo-layout">
+        <div class="holo-stage-col">
+          <div class="holo-card-wrap" id="holoCardWrap">
+            <div class="wish-flash" id="wishFlash" hidden aria-hidden="true">
+              <span class="wish-meteor"></span>
+              <strong id="wishFlashText">🌟 金光出货！</strong>
+            </div>
+            <div class="holo-card" id="holoCard" data-rarity="UR" data-tier="1" data-sleeve="none" data-alt="">
+              <div class="holo-face holo-front">
+                <div class="holo-bg" id="holoBg"></div>
+                <img class="holo-char" id="holoImg" src="/stars/huashengmi/assets/pet-3500.webp" alt="" draggable="false">
+                <div class="holo-top-row">
+                  <span class="holo-rarity" id="holoRarity">UR</span>
+                  <span class="holo-tier-badge" id="holoTierBadge" hidden>💎 碎钻</span>
+                  <span class="holo-no" id="holoNo">NO.001</span>
+                </div>
+                <div class="holo-bottom-glass">
+                  <div class="holo-stars" id="holoStars" aria-hidden="true">★★★★★</div>
+                  <strong id="holoName">宇宙可观测最强 3500 · 金光限定</strong>
+                  <span id="holoSub">3500米 练舞室镇馆限定闪卡</span>
+                </div>
+                <div class="holo-glare" aria-hidden="true"></div>
+                <div class="holo-sparkle-layer" aria-hidden="true"></div>
+                <div class="holo-sleeve-deco" aria-hidden="true"></div>
+              </div>
+              <div class="holo-face holo-back">
+                <span class="holo-back-kicker">PEANUT'S DANCE CLUB · OFFICIAL PHOTOCARD</span>
+                <h3 id="holoBackTitle">宇宙可观测最强 3500</h3>
+                <p class="holo-back-note" id="holoBackNote">宇宙可观测最强 3500 闪亮登场！今天也要在练舞室陪米崽快乐加倍！</p>
+                <div class="holo-back-meta" id="holoBackMeta">持有 0 张 · 尚未解锁</div>
+                <div class="holo-back-foot">
+                  <span id="holoBackNo">NO.001</span>
+                  <span>虎牙 31456621 🐾</span>
+                </div>
+              </div>
+            </div>
           </div>
-          <div class="holo-card" id="holoCard" data-rarity="UR">
-            <div class="holo-face holo-front">
-              <div class="holo-bg" id="holoBg"></div>
-              <img class="holo-char" id="holoImg" src="/stars/huashengmi/assets/pet-3500.webp" alt="" draggable="false">
-              <div class="holo-top-row">
-                <span class="holo-rarity" id="holoRarity">UR</span>
-                <span class="holo-no" id="holoNo">NO.001</span>
-              </div>
-              <div class="holo-bottom-glass">
-                <strong id="holoName">宇宙可观测最强 3500 · 金光限定</strong>
-                <span id="holoSub">3500米 练舞室镇馆限定闪卡</span>
-              </div>
-              <div class="holo-glare" aria-hidden="true"></div>
-            </div>
-            <div class="holo-face holo-back">
-              <span class="holo-back-kicker">PEANUT'S DANCE CLUB · OFFICIAL PHOTOCARD</span>
-              <h3 id="holoBackTitle">宇宙可观测最强 3500</h3>
-              <p class="holo-back-note" id="holoBackNote">宇宙可观测最强 3500 闪亮登场！今天也要在练舞室陪米崽快乐加倍！</p>
-              <div class="holo-back-foot">
-                <span id="holoBackNo">NO.001</span>
-                <span>虎牙 31456621 🐾</span>
-              </div>
-            </div>
+          <div class="holo-btn-row">
+            <button type="button" class="st-btn-primary" id="holoDraw1Btn">✨ 祈愿单抽</button>
+            <button type="button" class="st-btn-wish10" id="holoDraw10Btn">🌟 十连祈愿（必出SSR+）</button>
+          </div>
+          <div class="holo-sub-btn-row">
+            <button type="button" class="st-btn-soft" id="holoSoloBtn">🔍 360° 独立展示</button>
+            <button type="button" class="st-btn-soft" id="holoFlipBtn" aria-controls="holoCard" aria-pressed="false">↻ 翻看背面</button>
+            <button type="button" class="st-btn-soft" id="holoExportBtn">💾 存高清卡图</button>
           </div>
         </div>
-        <div class="holo-btn-row">
-          <button type="button" class="st-btn-primary" id="holoDraw1Btn">✨ 祈愿单抽</button>
-          <button type="button" class="st-btn-wish10" id="holoDraw10Btn">🌟 十连祈愿（必出SSR+）</button>
-          <button type="button" class="st-btn-soft" id="holoFlipBtn" aria-controls="holoCard" aria-pressed="false">↻ 翻看背面</button>
+
+        <div class="holo-binder-col">
+          <!-- 十连出货结果展台 -->
+          <div class="wish-ten-box" id="wishTenBox" hidden>
+            <div class="wish-ten-head">
+              <strong id="wishTenTitle">🌟 十连祈愿结果</strong>
+              <div class="wish-ten-head-acts">
+                <button type="button" id="wishTenReport">🖼️ 晒欧战报</button>
+                <button type="button" id="wishTenReplay">🎬 全屏光柱</button>
+                <button type="button" id="wishTenClose">收起</button>
+              </div>
+            </div>
+            <div class="wish-ten-grid" id="wishTenGrid"></div>
+          </div>
+
+          <div class="st-label binder-label">
+            <span>我的小卡集卡册（已收集 <strong id="holoProgress">0 / 14</strong> · 点卡片赏析或兑换）</span>
+            <span class="holo-sync-badge" id="holoSyncBadge">📸 已同步拍立得墙 0 张</span>
+          </div>
+          <div class="holo-filter-bar" id="holoFilterBar" role="tablist" aria-label="按稀有度筛选小卡">
+            <button type="button" class="is-on" data-card-filter="ALL">全部</button>
+            <button type="button" data-card-filter="UR">🌟 UR</button>
+            <button type="button" data-card-filter="SSR">💜 SSR</button>
+            <button type="button" data-card-filter="SR">💙 SR</button>
+            <button type="button" data-card-filter="R">🤍 R</button>
+            <button type="button" data-card-filter="PHOTO">📸 拍立得墙</button>
+            <button type="button" data-card-filter="ALT">⚗️ 异画闪卡</button>
+            <button type="button" data-card-filter="LOCKED">🔒 未解锁</button>
+          </div>
+          <div class="holo-binder-grid" id="holoBinderGrid"></div>
         </div>
       </div>
+    </section>
 
-      <div class="holo-binder-col">
-        <!-- 十连出货结果展台 -->
-        <div class="wish-ten-box" id="wishTenBox" hidden>
-          <div class="wish-ten-head">
-            <strong id="wishTenTitle">🌟 十连祈愿结果</strong>
-            <button type="button" id="wishTenClose">收起结果</button>
-          </div>
-          <div class="wish-ten-grid" id="wishTenGrid"></div>
+    <!-- ===== 分区 2：📖 DIY 活页手账卡册（3×3 透明活页本） ===== -->
+    <section class="wish-tab-panel" id="wishTabAlbum" data-tab-panel="album" hidden>
+      <div class="album-toolbar">
+        <div class="album-page-nav">
+          <button type="button" class="st-btn-soft" id="albumPrevBtn">‹ 上一页</button>
+          <span class="album-page-ind" id="albumPageInd">第 1 / 2 页</span>
+          <button type="button" class="st-btn-soft" id="albumNextBtn">下一页 ›</button>
+          <button type="button" class="st-btn-soft" id="albumAddPageBtn">＋ 新建活页</button>
         </div>
-
-        <div class="st-label binder-label">
-          <span>我的小卡集卡册（已收集 <strong id="holoProgress">0 / 14</strong> · 点未解锁卡可消耗星辉兑换）</span>
-          <span class="holo-sync-badge" id="holoSyncBadge">📸 已同步拍立得墙 0 张</span>
+        <div class="album-theme-pills" id="albumThemePills">
+          <button type="button" class="is-on" data-album-theme="cream">🌼 奶油格纹</button>
+          <button type="button" data-album-theme="sakura">🌸 樱粉波点</button>
+          <button type="button" data-album-theme="night">🌌 星空夜幕</button>
+          <button type="button" data-album-theme="kraft">📜 牛皮手账</button>
         </div>
-        <div class="holo-binder-grid" id="holoBinderGrid"></div>
+        <div class="album-title-row">
+          <input type="text" id="albumTitleInput" maxlength="20" placeholder="给这一页手账起个标题（如：甜妹舞台页）" aria-label="活页标题">
+          <button type="button" class="st-btn-primary" id="albumExportBtn">📥 导出整页长图 PNG</button>
+        </div>
       </div>
+      <div class="album-workspace">
+        <div class="album-book" id="albumBook" data-theme="cream">
+          <div class="album-rings" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="album-sheet">
+            <div class="album-sheet-head">
+              <strong id="albumSheetTitle">🌼 我的练舞室甜妹页</strong>
+              <span>点击任意透明卡袋放卡 / 换卡</span>
+            </div>
+            <div class="album-grid" id="albumGrid"></div>
+          </div>
+        </div>
+        <div class="album-picker-col">
+          <div class="st-label"><span>📦 挑选已收集小卡放入当前选中的卡袋（<strong id="albumSlotLabel">第 1 格</strong>）</span></div>
+          <div class="album-picker-actions">
+            <button type="button" class="st-btn-soft" id="albumAutoFillBtn">✨ 一键自动填满本页</button>
+            <button type="button" class="st-btn-soft" id="albumClearSlotBtn">🧹 清空选中卡袋</button>
+          </div>
+          <div class="album-picker-grid" id="albumPickerGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 分区 3：🔮 每日免费锦鲤一抽 & 运势签 ===== -->
+    <section class="wish-tab-panel" id="wishTabDaily" data-tab-panel="daily" hidden>
+      <div class="daily-shrine" id="dailyShrine">
+        <div class="daily-head">
+          <span class="gc-kicker">DAILY KOI WISH · 每日免费好运占卜</span>
+          <h3>🔮 今日练舞室锦鲤首抽 &amp; 运势签</h3>
+          <p>每天首次来练舞室可免费领 1 抽好运小卡，同时解锁今日干饭推荐、幸运 K-Pop 舞台与桌宠亲密度 +12！</p>
+        </div>
+        <div class="daily-body" id="dailyBody"></div>
+      </div>
+    </section>
+
+    <!-- ===== 分区 4：⚗️ 隐藏异画卡熔炼工坊（三合一炼金） ===== -->
+    <section class="wish-tab-panel" id="wishTabForge" data-tab-panel="forge" hidden>
+      <div class="forge-box">
+        <div class="forge-head">
+          <div>
+            <h3>⚗️ 星光异画熔炼工坊（3 张多余重复卡 → 1 张隐藏异画闪卡）</h3>
+            <p>仅消耗持有 ≥ 2 张的多余重复卡（绝不扣掉你的最后 1 张收藏卡！），随机熔炼出 <strong>🎞️ 复古胶片 / ⚡ 赛博霓虹 / 🌸 樱粉星云 / ✨ 金箔浮雕</strong> 4 款隐藏异画闪卡！</p>
+          </div>
+          <span class="holo-sync-badge" id="forgeAltCount">⚗️ 已解锁异画 0 张</span>
+        </div>
+        <div class="forge-cauldron">
+          <div class="forge-slots" id="forgeSlots"></div>
+          <div class="forge-cta-row">
+            <button type="button" class="st-btn-wish10" id="forgeRunBtn" disabled>⚗️ 选择 3 张多余重复卡即可熔炼</button>
+            <button type="button" class="st-btn-soft" id="forgeAutoBtn">⚡ 一键放入 3 张多余卡</button>
+            <button type="button" class="st-btn-soft" id="forgeClearBtn">清空槽位</button>
+          </div>
+        </div>
+        <div class="st-label"><span>💎 可投入的多余重复卡（点击投入熔炼槽）</span></div>
+        <div class="forge-source-grid" id="forgeSourceGrid"></div>
+      </div>
+    </section>
+
+    <!-- ===== 分区 5：🎁 盲盒互赠 & 撕开快递袋拆卡 ===== -->
+    <section class="wish-tab-panel" id="wishTabGift" data-tab-panel="gift" hidden>
+      <div class="gift-layout">
+        <div class="gift-panel">
+          <h3>📤 打包一张重复卡寄给米崽</h3>
+          <p class="gift-tip">从你多余的重复卡里挑 1 张，写上赠言生成专属口令，发给好友或群友即可体验「撕快递袋」拆卡！</p>
+          <div class="gift-form-row">
+            <label>选择要寄出的多余卡
+              <select id="giftCardSelect"></select>
+            </label>
+            <label>你的署名
+              <input type="text" id="giftFromInput" maxlength="18" placeholder="如：热心米崽">
+            </label>
+          </div>
+          <label class="gift-msg-label">附赠纸条寄语
+            <input type="text" id="giftMsgInput" maxlength="60" placeholder="如：送你一张练舞室好运小卡，祝你下一发必出金！">
+          </label>
+          <div class="gift-btn-row">
+            <button type="button" class="st-btn-primary" id="giftPackBtn">🎁 打包生成盲盒口令</button>
+            <button type="button" class="st-btn-soft" id="giftCopyBtn" hidden>📋 一键复制口令</button>
+          </div>
+          <textarea id="giftOutCode" class="gift-code-area" rows="2" readonly hidden aria-label="生成的盲盒口令"></textarea>
+        </div>
+
+        <div class="gift-panel is-receive">
+          <h3>📥 收到口令 · 撕开快递袋拆盲盒</h3>
+          <p class="gift-tip">粘贴好友发来的 <code>PEANUT-GIFT-...</code> 口令，或直接点下方试拆官方惊喜盲盒体验拆袋动画！</p>
+          <textarea id="giftInCode" class="gift-code-area" rows="2" placeholder="粘贴 PEANUT-GIFT-... 口令到这里"></textarea>
+          <div class="gift-btn-row">
+            <button type="button" class="st-btn-wish10" id="giftLoadBtn">📦 取出快递袋</button>
+            <button type="button" class="st-btn-soft" id="giftDemoBtn">🎲 试拆官方惊喜测试盲盒</button>
+          </div>
+
+          <!-- 实体快递袋撕拉拆盒互动区 -->
+          <div class="gift-envelope" id="giftEnvelope" hidden>
+            <div class="gift-env-top">
+              <span class="gift-env-stamp">PEANUT EXPRESS · 练舞室速递 🐾</span>
+              <strong id="giftEnvFrom">来自：神秘米崽</strong>
+              <p id="giftEnvMsg">“祝你今天欧气爆棚！”</p>
+            </div>
+            <button type="button" class="gift-rip-strip" id="giftRipBtn">✂️ 点击沿着虚线撕开快递袋 · 拆出神秘小卡！</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </dialog>
+
+  <!-- ==================== 弹窗 3B：原神风祈愿演出剧场 & 每张小卡独立全屏展示台 ==================== -->
+  <dialog id="wishCinemaDialog" class="wish-cinema-dialog" aria-label="祈愿演出与小卡独立展示台">
+    <!-- 阶段 1：星空流星划过 + 蓝/紫/金转色演出 -->
+    <div class="wc-meteor-layer" id="wcMeteorLayer" hidden>
+      <canvas id="wcSkyCanvas" class="wc-sky-canvas" aria-hidden="true"></canvas>
+      <div class="wc-flash-veil" id="wcFlashVeil" aria-hidden="true"></div>
+      <div class="wc-meteor-hud">
+        <span class="wc-meteor-hint" id="wcMeteorHint">✨ 星光祈愿中…</span>
+        <button type="button" class="wc-skip-btn" id="wcMeteorSkipBtn">跳过动画 ⏭</button>
+      </div>
+    </div>
+
+    <!-- 阶段 2 / 独立赏析模式：单卡全屏聚光灯展示台 -->
+    <div class="wc-reveal-layer" id="wcRevealLayer" hidden data-rarity="UR">
+      <div class="wc-aurora-bg" aria-hidden="true"></div>
+      <div class="wc-sunbeams" aria-hidden="true"></div>
+      <div class="wc-particles" id="wcParticles" aria-hidden="true"></div>
+
+      <header class="wc-topbar">
+        <div class="wc-top-left">
+          <span class="wc-mode-badge" id="wcModeBadge">✨ 祈愿揭晓</span>
+          <div class="wc-pips" id="wcPips" aria-label="本轮出货进度"></div>
+        </div>
+        <div class="wc-top-right">
+          <button type="button" class="wc-top-btn" id="wcBackSummaryBtn" hidden>← 返回十连光柱</button>
+          <button type="button" class="wc-skip-btn" id="wcRevealSkipBtn" hidden>跳过余下 ⏭</button>
+          <button type="button" class="wc-close-btn" id="wcCloseBtn" aria-label="关闭独立展示台">✕</button>
+        </div>
+      </header>
+
+      <main class="wc-stage-main" id="wcStageMain">
+        <button type="button" class="wc-nav-arrow is-prev" id="wcPrevCardBtn" hidden aria-label="上一张小卡">‹</button>
+
+        <div class="wc-showcase-body">
+          <div class="wc-card-pedestal" id="wcCardPedestal">
+            <div class="wc-card-halo" aria-hidden="true"></div>
+            <div class="holo-card wc-hero-card" id="wcHeroCard" data-rarity="UR" data-tier="1" data-sleeve="none" data-alt="">
+              <div class="holo-face holo-front">
+                <div class="holo-bg" id="wcBg"></div>
+                <img class="holo-char" id="wcImg" src="/stars/huashengmi/assets/pet-3500.webp" alt="" draggable="false">
+                <div class="holo-top-row">
+                  <span class="holo-rarity" id="wcRarity">UR</span>
+                  <span class="holo-tier-badge" id="wcTierBadge" hidden>💎 碎钻</span>
+                  <span class="holo-live-badge" id="wcLiveBadge" hidden>🎬 LIVE</span>
+                  <span class="holo-no" id="wcNo">NO.001</span>
+                </div>
+                <div class="holo-bottom-glass">
+                  <div class="holo-stars" id="wcCardStars" aria-hidden="true">★★★★★</div>
+                  <strong id="wcCardName">宇宙可观测最强 3500</strong>
+                  <span id="wcCardSub">3500米 练舞室镇馆限定闪卡</span>
+                </div>
+                <div class="holo-glare" aria-hidden="true"></div>
+                <div class="holo-sparkle-layer" aria-hidden="true"></div>
+                <div class="holo-sleeve-deco" aria-hidden="true"></div>
+              </div>
+              <div class="holo-face holo-back">
+                <span class="holo-back-kicker">PEANUT'S DANCE CLUB · OFFICIAL PHOTOCARD</span>
+                <h3 id="wcBackTitle">宇宙可观测最强 3500</h3>
+                <p class="holo-back-note" id="wcBackNote"></p>
+                <!-- 手写签名笔迹描边动效 -->
+                <div class="holo-sig-wrap" aria-label="花生米手写签名">
+                  <svg class="holo-sig-svg" viewBox="0 0 260 54" width="210" height="44" aria-hidden="true">
+                    <path class="holo-sig-path" d="M18 40 C20 12, 42 8, 42 22 C42 34, 24 34, 22 26 M48 34 C54 22, 64 22, 62 34 C60 39, 72 34, 78 24 C82 34, 92 34, 98 24 C102 32, 114 32, 120 22 L122 36 M134 16 C144 12, 152 20, 144 27 C154 29, 152 42, 136 41 M162 20 C172 16, 174 28, 166 36 C174 36, 180 28, 186 24 C194 24, 194 38, 186 38 C178 38, 180 24, 186 24 M206 24 C214 24, 214 38, 206 38 C198 38, 200 24, 206 24 M228 24 C236 16, 246 26, 236 34 C228 39, 222 30, 228 24 Z" fill="none" stroke="#c87b1e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span class="holo-sig-cap">Peanut 3500 · 亲签认证 🌼</span>
+                </div>
+                <div class="holo-back-meta" id="wcBackMeta"></div>
+                <div class="holo-back-foot">
+                  <span id="wcBackNo">NO.001</span>
+                  <span>虎牙 31456621 🐾</span>
+                </div>
+              </div>
+            </div>
+            <p class="wc-drag-hint">🖱️ 按住卡面可 360° 自由拖动旋转 · 单击翻面</p>
+          </div>
+
+          <div class="wc-info-panel">
+            <div class="wc-badges-row">
+              <span class="wc-rarity-pill" id="wcRarityPill">UR · 金光限定</span>
+              <span class="wc-alt-pill" id="wcAltPill" hidden>⚗️ 异画限定</span>
+              <span class="wc-new-pill" id="wcNewPill" hidden>✨ NEW 新收录</span>
+              <span class="wc-up-pill" id="wcUpPill" hidden>🎯 心愿定轨命中!</span>
+              <span class="wc-dust-pill" id="wcDustPill" hidden>✨ 重复转化 +3 星辉</span>
+              <span class="wc-awake-pill" id="wcAwakePill" hidden>👑 觉醒升阶!</span>
+            </div>
+            <div class="wc-star-row" id="wcStarRow" aria-hidden="true"></div>
+            <h2 class="wc-title" id="wcTitle">宇宙可观测最强 3500</h2>
+            <p class="wc-subtitle" id="wcSubtitle">3500米 练舞室镇馆限定闪卡</p>
+            <blockquote class="wc-note" id="wcNote"></blockquote>
+
+            <!-- 痛卡套装饰选择（单卡赏析与揭晓均可随时换套！） -->
+            <div class="wc-sleeve-bar" id="wcSleeveBar" role="group" aria-label="实体痛卡套样式">
+              <span class="wc-sleeve-label">🎀 痛卡套：</span>
+              <button type="button" class="is-on" data-sleeve="none">裸卡</button>
+              <button type="button" data-sleeve="clear">硬卡套</button>
+              <button type="button" data-sleeve="pearl">奶油珍珠</button>
+              <button type="button" data-sleeve="cyber">星光镭射</button>
+              <button type="button" data-sleeve="gold">3500鎏金</button>
+            </div>
+
+            <div class="wc-action-row" id="wcSoloActions">
+              <button type="button" class="wc-act-btn" id="wcFlipBtn">↻ 翻看签背</button>
+              <button type="button" class="wc-act-btn" id="wcAutoTiltBtn" aria-pressed="false">🌀 360° 巡展</button>
+              <button type="button" class="wc-act-btn" id="wcFavBtn">📌 设为本命卡</button>
+              <button type="button" class="wc-act-btn" id="wcTargetBtn">🎯 设为定轨UP</button>
+              <button type="button" class="wc-act-btn is-accent" id="wcExportBtn">💾 保存高清卡图</button>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="wc-nav-arrow is-next" id="wcNextCardBtn" hidden aria-label="下一张小卡">›</button>
+      </main>
+
+      <footer class="wc-footer" id="wcRevealFooter">
+        <span class="wc-tap-tip" id="wcTapTip">点击空白处或按空格键继续揭晓下一张 →</span>
+        <button type="button" class="wc-next-cta" id="wcNextRevealBtn">下一张 →</button>
+      </footer>
+    </div>
+
+    <!-- 阶段 3：原神风十连光柱结算墙 -->
+    <div class="wc-summary-layer" id="wcSummaryLayer" hidden>
+      <div class="wc-aurora-bg is-summary" aria-hidden="true"></div>
+      <header class="wc-topbar">
+        <div class="wc-top-left">
+          <span class="wc-mode-badge is-gold">🌟 十连祈愿结算</span>
+          <span class="wc-summary-meta" id="wcSummaryMeta">新收录 0 张 · 重复转化 +0 星辉 · 点击任意光柱可单独赏析</span>
+        </div>
+        <div class="wc-top-right">
+          <button type="button" class="wc-close-btn" id="wcSummaryCloseBtn" aria-label="返回卡册">✕</button>
+        </div>
+      </header>
+
+      <div class="wc-pillars-wrap">
+        <div class="wc-pillars" id="wcPillars"></div>
+      </div>
+
+      <footer class="wc-summary-footer">
+        <button type="button" class="st-btn-wish10" id="wcAgain10Btn">🌟 再来十连祈愿</button>
+        <button type="button" class="st-btn-primary" id="wcAgain1Btn">✨ 单抽一次</button>
+        <button type="button" class="wc-top-btn is-report" id="wcReportBtn">🖼️ 生成晒欧战报 PNG</button>
+        <button type="button" class="wc-top-btn" id="wcDoneBtn">返回集卡册</button>
+      </footer>
     </div>
   </dialog>
 
@@ -710,7 +1033,7 @@
         <button type="button" id="petFeedBtn" title="喂桌宠吃东西（5种专属吃播特效）">🍽️ 吃东西</button>
         <button type="button" id="petWipeBtn" title="递纸巾擦口水">🧻 擦口水</button>
         <button type="button" id="petSleepBtn" title="搬小桌子趴桌上睡觉 / 叫醒">🌙 哄睡</button>
-        <button type="button" id="petOracleBtn" title="摇一支今日干饭与幸运盲盒签">🎲 抽签</button>
+        <button type="button" id="petOracleBtn" title="让桌宠帮你抽一张 3D 全息小卡（含原神风流星祈愿特效）">✨ 抽小卡</button>
         <button type="button" id="petCheerBtn" title="开启应援棒彩虹打Call模式">✨ 打Call</button>
         <button type="button" id="petDexBtn" title="跳舞控制台与毛绒穿搭衣橱">👗</button>
         <button type="button" id="petMiniBtn" title="收起桌宠" aria-label="收起桌宠">−</button>
