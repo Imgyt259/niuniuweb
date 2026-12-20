@@ -77,30 +77,6 @@
   const mist = stage.querySelector('.ink-air');
   const title = stage.querySelector('.masthead');
   let frame = 0, pointer = null, visible = true;
-  // 只在入场和切景期间短时采样。迟滞区间避免临界帧率下频繁开关。
-  let sampling = false;
-  function sampleMotion() {
-    if (sampling || !visible || reduced.matches || document.hidden || stage.hidden) return;
-    sampling = true;
-    let start, last, slow = 0, frames = 0;
-    function tick(now) {
-      if (document.hidden || stage.hidden || !visible || reduced.matches) {
-        sampling = false;
-        return;
-      }
-      if (last !== undefined) {
-        frames++;
-        if (now - last > 28) slow++;
-      }
-      start ??= now;
-      last = now;
-      if (now - start < 1250) return requestAnimationFrame(tick);
-      sampling = false;
-      if (slow > frames * .28) { stage.classList.add('light-motion'); reset(); }
-      else if (frames >= 65 && slow < frames * .05) stage.classList.remove('light-motion');
-    }
-    requestAnimationFrame(tick);
-  }
   function draw() {
     frame = 0;
     const active = pointer && visible && !reduced.matches;
@@ -121,7 +97,7 @@
     draw();
   }
   stage.addEventListener('pointermove', event => {
-    if (!visible || event.buttons || stage.classList.contains('light-motion') || reduced.matches || event.pointerType !== 'mouse') return;
+    if (!visible || event.buttons || reduced.matches || event.pointerType !== 'mouse') return;
     pointer = event;
     frame ||= requestAnimationFrame(draw);
   }, {passive:true});
@@ -131,7 +107,6 @@
     visible = entry.isIntersecting;
     stage.classList.toggle('offscreen', !visible);
     if (!visible) reset();
-    else sampleMotion();
   });
   observer.observe(figure);
 
@@ -159,7 +134,6 @@
 
   new MutationObserver(() => {
     if (reduced.matches || !visible || stage.hidden) return;
-    sampleMotion();
     draw();
     mist.animate([
       {opacity:1,transform:'scale(1)'},

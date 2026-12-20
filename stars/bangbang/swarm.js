@@ -1,4 +1,5 @@
-// 静态绘制鳞粉与翅脉。每帧只改变翼面、身体和微光的 transform / opacity。
+// 纹理未解码时沿用首屏白蝶，解码完成后按原来的位置和振翅相位接管。
+window.Luna = {};
 Luna.createSwarm = (sky,dust) => {
   const {sin,cos,PI,hypot}=Math;
   // 以可飞行区域为坐标系，两侧各保留不同景深的蝶群。
@@ -13,38 +14,33 @@ Luna.createSwarm = (sky,dust) => {
   const mix=(a,b,k)=>a+(b-a)*k;
   function create([x,y,size],index){
     const el=document.createElement('div'),plume=document.createElement('div');
-    el.className='morpho'+(size<.3?' far':'');
+    el.className='morpho';
     if(size>=.3){plume.className='plume';el.append(plume)}
     const span=unit*size,side=span*1.38;
     el.style.width=el.style.height=side+'px';
     const layers=[];
+    // 翅纹图集按左右翼分行，后翅、前翅分列。折叠轴与蝶身对齐。
     function paint(sideSign,part){
-      const canvas=document.createElement('canvas');
-      // 只分配翼面实际占用的矩形，变换原点仍在蝶身。
+      const layer=document.createElement('i');
       const body=part===undefined;
       const width=body?44:116,height=body?80:166;
       const pivot=body?22:sideSign<0?112:4;
-      const scale=span/204*Math.min(2,devicePixelRatio+.35);
-      canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);
       const pct=v=>v/(204*1.38)*100+'%';
-      Object.assign(canvas.style,{width:pct(width),height:pct(height),
+      Object.assign(layer.style,{width:pct(width),height:pct(height),
         left:pct(102*1.38-pivot),top:pct(102*1.38-height/2),
         transformOrigin:pivot/width*100+'% 50%'});
-      const c=canvas.getContext('2d');
-      c.scale(canvas.width/width,canvas.height/height);
-      c.translate(pivot,height/2);c.scale(sideSign,1);
-      if(part===undefined)Luna.body(c);
-      else{
-        canvas.className='wing';
-        c.drawImage(Luna.wings[(sideSign+1)/2][part],-1.6,-82,112,160);
-        if(size<.45&&!part)c.drawImage(Luna.wings[(sideSign+1)/2][1],-1.6,-82,112,160);
-        layers.push({canvas,sideSign,part});
+      layer.className=body?'thorax':'wing';
+      if(!body){
+        const row=sideSign<0?'0%':'100%';
+        layer.style.backgroundPosition=size<.45?'100% '+row+',0% '+row:(part?'100% ':'0% ')+row;
+        if(size<.45)layer.classList.add('paired');
+        layers.push({layer,sideSign,part});
       }
-      el.append(canvas);
+      el.append(layer);
     }
     // 远景共用一张预烘焙的完整蝶纹，省去独立翅层和透明画布。
     if(size<.3){
-      el.style.background='url(assets/arrival.webp) center / 72.46% auto no-repeat';
+      el.classList.add('far');
     }else{
       for(const sign of [-1,1]){paint(sign,0);if(size>=.45)paint(sign,1)}
       paint(1);
@@ -56,20 +52,27 @@ Luna.createSwarm = (sky,dust) => {
   }
   function resize(width,height,area){
     light=Luna.corner(area);
-    if(w===width&&h===height&&flock[0].el.parentNode===sky)return;
-    w=width;h=height;
-    unit=Math.min(235,w<768?w*.28:w*.139,h*.31);
-    sky.replaceChildren();
-    flock=(w<768?narrow:wide).map(create);
-    const ratio=Math.min(devicePixelRatio,1.25,Math.sqrt(1800000/(w*h)));
-    dust.width=w*ratio;dust.height=h*ratio;
-    dust.style.height=h+'px';
-    const c=dust.getContext('2d');
-    c.scale(ratio,ratio);
-    for(let i=0;i<Math.min(2200,w*h/1200);i++){
-      c.fillStyle='rgba(240,244,255,'+(.032+Math.random()**3*.25)+')';
-      c.beginPath();c.arc(Math.random()*w,Math.random()*h,Math.random()**4*1.25+.3,0,2*PI);c.fill();
+    const nextUnit=Math.min(235,width<768?width*.28:width*.139,height*.31);
+    const seeds=width<768?narrow:wide;
+    if(flock.length===seeds.length){
+      w=width;h=height;
+      // 字体替换或地址栏伸缩时只调整飞行区域，保留振翅相位。
+      flock.forEach((b,i)=>{
+        b.cx=w*seeds[i][0];b.cy=h*seeds[i][1];
+        if(nextUnit!==unit){
+          b.span=nextUnit*b.size;b.side=b.span*1.38;
+          b.el.style.width=b.el.style.height=b.side+'px';
+        }
+      });
+      unit=nextUnit;
+      dust.style.height=h+'px';
+      return;
     }
+    w=width;h=height;
+    unit=nextUnit;
+    sky.replaceChildren();
+    flock=seeds.map(create);
+    dust.style.height=h+'px';
   }
   function nearest(p,exclude){
     let best,dist=Infinity;
@@ -117,10 +120,10 @@ Luna.createSwarm = (sky,dust) => {
       b.plume.style.transform='translateY('+(-5-6*beat)+'%) scale('+(1+beat*.15)+')';
       b.plume.style.opacity=.94-.42*beat;
     }
-    for(const {canvas,part,sideSign} of b.layers){
+    for(const {layer,part,sideSign} of b.layers){
       const fold=.19+beat*(part?1.04:.84)+sideSign*.225*sin(b.t*.8)+(part?0:.1*cos(b.phase));
-      canvas.style.transform='skewY('+(sideSign*sin(fold)*(.27*sin(b.t)-.14))+'rad) scaleX('+cos(fold)+')';
-      canvas.style.opacity=Math.min(1,1.01-.38*sin(fold)**2+sideSign*.055);
+      layer.style.transform='skewY('+(sideSign*sin(fold)*(.27*sin(b.t)-.14))+'rad) scaleX('+cos(fold)+')';
+      layer.style.opacity=Math.min(1,1.01-.38*sin(fold)**2+sideSign*.055);
     }
   }
   function tick(dt,flight){

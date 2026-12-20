@@ -30,11 +30,6 @@ const dayCycle = (() => {
 
   const initial = resolve(new Date());
   apply(initial);
-  if (/^(#\/?(home)?)?$/.test(location.hash)) {
-    document.documentElement.setAttribute('data-arriving','');
-    setTimeout(()=>document.documentElement.removeAttribute('data-arriving'),8000);
-
-  }
   const dust = new Image();
   function warmChristmas() {
     if (!dust.src) dust.src = '/stars/bangbang/assets/christmas-dust.webp?v=12';
