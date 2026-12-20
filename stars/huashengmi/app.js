@@ -54,21 +54,61 @@
 
   const cover = '/stars/huashengmi/cover.jpg';
   const media = window.HuashengmiMedia;
+  const profile = window.HuashengmiProfile || null;
   const visitLikedPhotos = new Set();
   const visitLikedNotes = new Set();
   const pendingLikes = new Set();
   const visitKey = 'hm_visit_likes_v2';
-  try {
-    const likes = JSON.parse(sessionStorage.getItem(visitKey) || '{}');
-    for (const id of likes.photos || []) visitLikedPhotos.add(String(id));
-    for (const id of likes.notes || []) visitLikedNotes.add(String(id));
-  } catch {}
+  let likedMap = { photos: {}, notes: {} };
+
+  function loadLikesFromProfile() {
+    visitLikedPhotos.clear();
+    visitLikedNotes.clear();
+    likedMap = { photos: {}, notes: {} };
+    try {
+      const saved = profile
+        ? profile.read('likes', null)
+        : JSON.parse(sessionStorage.getItem(visitKey) || '{}');
+      if (saved && typeof saved === 'object') {
+        const now = Date.now();
+        if (Array.isArray(saved.photos)) {
+          for (const id of saved.photos) { likedMap.photos[String(id)] = now; visitLikedPhotos.add(String(id)); }
+        } else if (saved.photos && typeof saved.photos === 'object') {
+          for (const [id, ts] of Object.entries(saved.photos)) {
+            likedMap.photos[String(id)] = Number(ts) || now;
+            visitLikedPhotos.add(String(id));
+          }
+        }
+        if (Array.isArray(saved.notes)) {
+          for (const id of saved.notes) { likedMap.notes[String(id)] = now; visitLikedNotes.add(String(id)); }
+        } else if (saved.notes && typeof saved.notes === 'object') {
+          for (const [id, ts] of Object.entries(saved.notes)) {
+            likedMap.notes[String(id)] = Number(ts) || now;
+            visitLikedNotes.add(String(id));
+          }
+        }
+      }
+    } catch {}
+  }
+
+  loadLikesFromProfile();
 
   function saveVisitLikes() {
     try {
-      sessionStorage.setItem(visitKey, JSON.stringify({ photos: [...visitLikedPhotos], notes: [...visitLikedNotes] }));
+      if (profile) {
+        profile.write('likes', likedMap);
+      } else {
+        sessionStorage.setItem(visitKey, JSON.stringify({ photos: [...visitLikedPhotos], notes: [...visitLikedNotes] }));
+      }
     } catch {}
   }
+
+  profile?.onChange?.((snap, reason) => {
+    if (reason === 'identity' || reason === 'import') {
+      loadLikesFromProfile();
+      if (data && (route === 'gallery' || route === 'wall' || route === 'home')) render();
+    }
+  });
 
   function safeUrl(raw, sameOrigin = false) {
     const text = String(raw || '').trim();
@@ -1094,7 +1134,7 @@
     const source = gallery ? 'gallery' : 'wall';
     const key = source + '/' + id;
     if (pendingLikes.has(key)) return;
-    if (liked.has(id)) { toast('本次访问已经点过赞啦～'); return; }
+    if (liked.has(id)) { toast('你已经为这条点过赞啦～'); return; }
     pendingLikes.add(key);
     button.disabled = true;
     button.setAttribute('aria-busy', 'true');
@@ -1103,6 +1143,8 @@
       const count = gallery ? result.value : result.likes;
       if (!Number.isSafeInteger(count) || count < 1) throw new Error('未能确认点赞，请刷新后重试');
       liked.add(id);
+      if (gallery) likedMap.photos[String(id)] = Date.now();
+      else likedMap.notes[String(id)] = Date.now();
       saveVisitLikes();
       const list = gallery ? data.wallpapers.concat(data.fanart) : data.notes;
       const item = list.find(row => String(row.id) === id);
