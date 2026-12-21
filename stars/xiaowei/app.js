@@ -12,7 +12,7 @@
     home:['首页','Home',home], archive:['简介','Profile',profile], clips:['切片','Video',video],
     gallery:['图集','Gallery',gallery], dance:['舞蹈','Dance',dance], cards:['抽小卡','Photo Cards',cards],
     cheer:['应援现场','Cheer',()=>'' ], club:['豆奶小屋','Club',()=>'' ],
-    ruan:['软软日记','Diary',diary], wall:['应援墙','Fan Letters',wall], submit:['投稿','Submit',submit]
+    wall:['应援墙','Fan Letters',wall], submit:['投稿','Submit',submit]
   };
   const data = {star:{name:'小唯'},notes:library.original_notes,clips:library.original_clips};
   const ui = {submitKind:'clip'};
@@ -169,7 +169,6 @@
     cards:'M8 5h13v16H8ZM5 17 2 4l12-2M12 12h5m-2.5-2.5v5',
     cheer:'M12 3 14 8 20 9 16 13 17 19 12 16 7 19 8 13 4 9 10 8Z M12 16V22',
     club:'M3 11 12 3l9 8v10H3Z M9 21v-7h6v7',
-    ruan:'M4 10V3l5 4a10 10 0 0 1 6 0l5-4v7c5 15-21 15-16 0ZM9 12v1m6-1v1m-4 3h2',
     wall:'M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z',
     submit:'M2 10 22 2l-8 20-3-9ZM11 13 22 2'
   };
@@ -306,7 +305,7 @@
   function openMenu(on){
     menu.hidden=!on;
     document.body.classList.toggle('opened',on);
-    page.inert=on;
+    page.inert=on||curtain.classList.contains('is-active');
     $('.site-credit').inert=on;
     $('aside').inert=on;
     toggle.setAttribute('aria-expanded',on);
@@ -543,13 +542,6 @@
       render();
     }catch{toast('请允许浏览器本地存储以保存小卡')}
   }
-  function diary(){
-    pictures=cats;
-    const names=['小黄花寿星','再睡五分钟','和小唯照镜子','生日蛋糕','午后时光','窝成一团','软软来信','抱抱','打个哈欠','晚安'];
-    return `<div class="diary"><video controls playsinline preload="none" poster="${asset('cat-01.webp')}" src="${asset('ruanruan.mp4')}?v=7b5741571222"></video>
-      <article><small>RUAN RUAN</small><h2>软软日记</h2><p>小唯家的猫咪，软软。</p></article></div>
-      <div class="gallery">${cats.map((src,i)=>`<button data-photo="${i}"><img loading="lazy" src="${src}" alt="">${pad(i+1)}　${names[i]}</button>`).join('')}</div>`;
-  }
   function wall(){
     const notes=[...data.notes].sort((a,b)=>order==='popular'?b.likes-a.likes:b.created_at-a.created_at);
     return `<form id="smWallForm"><input required name="nick" maxlength="24" placeholder="昵称" aria-label="昵称">
@@ -559,18 +551,50 @@
       <div id="letters">${notes.map(n=>`<article><b>${esc(n.nick)}</b><button data-sm-like="${esc(n.id)}">♥ ${Number(n.likes)||0}</button><p>${esc(n.content)}</p></article>`).join('')}</div>`;
   }
   function submit(){return modules.renderSubmitPage(data,ui)}
+  const legacyRoutes=new Set(['cards','cheer','club','wall']);
+  const curtain=document.createElement('div');
+  curtain.className='route-curtain';curtain.setAttribute('aria-hidden','true');
+  document.body.append(curtain);
+  let navigationId=0,pendingFrame=null;
+  const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  function waitForFrame(frame){
+    return new Promise(resolve=>{
+      let timer;
+      const done=()=>{clearTimeout(timer);frame.removeEventListener('load',done);if(pendingFrame?.frame===frame)pendingFrame=null;resolve()};
+      pendingFrame={frame,done};
+      frame.addEventListener('load',done,{once:true});
+      timer=setTimeout(done,5000);
+    });
+  }
+  function waitForHome(){
+    const photos=$('#photos');
+    if(!photos||photos.children.length)return Promise.resolve();
+    return new Promise(resolve=>{
+      let timer;
+      const done=()=>{observer.disconnect();clearTimeout(timer);resolve()};
+      const observer=new MutationObserver(()=>{if(photos.children.length)done()});
+      observer.observe(photos,{childList:true});timer=setTimeout(done,900);
+    });
+  }
   function render(){
     clearTimeout(timer);
     const [label,title,build]=pages[route];
     document.title=label+' · Xiao Wei 小唯';
     document.body.classList.toggle('home',route==='home');
-    const legacy=['cards','cheer','club','wall'].includes(route);
+    const legacy=legacyRoutes.has(route);
     document.body.classList.toggle('fusion-page',legacy);
     document.body.classList.toggle('fusion-cheer',route==='cheer');
     if(legacy){
       const hash=route==='wall'?'#/wall':'#/home';
-      page.innerHTML='<iframe title="'+label+'" class="legacy-feature" src="/stars/xiaowei/legacy/index.html?mode='+route+hash+'" allow="fullscreen"></iframe>';
-      return;
+      const existing=page.querySelector('.legacy-feature');
+      if(existing?.dataset.mode===route)return;
+      const frame=document.createElement('iframe');
+      frame.title=label;frame.className='legacy-feature';frame.dataset.mode=route;
+      frame.setAttribute('allow','fullscreen');
+      const ready=waitForFrame(frame);
+      frame.src='/stars/xiaowei/legacy/index.html?mode='+route+'&v=20261221-xw2'+hash;
+      page.replaceChildren(frame);
+      return ready;
     }
     const index=Object.keys(pages).indexOf(route);
     page.innerHTML=route==='home'?home():`
@@ -580,20 +604,44 @@
     if(route==='dance')paintDance();
     if(route==='wall'&&$('#smWallForm'))$('#smWallForm').oninput=()=>{page.dataset.dirty='1'};
   }
-  function navigate(){
-    if(viewer.open)viewer.close();
+  async function navigate(){
     const hash=location.hash.replace(/^#\/?/,'').split('?')[0];
-    const key=({book:'gallery',stage:'clips',collector:'cards',encore:'dance',profile:'archive',video:'clips',memes:'archive',stickers:'gallery'})[hash]||hash;
-    route=Object.hasOwn(pages,key)?key:'home';
+    const key=({book:'gallery',stage:'clips',collector:'cards',encore:'dance',profile:'archive',video:'clips',memes:'archive',stickers:'gallery',ruan:'club',diary:'club'})[hash]||hash;
+    const next=Object.hasOwn(pages,key)?key:'home';
+    const first=route===undefined;
+    // Invalidate stale transitions on very fast navigation or history back/forward.
+    const id=++navigationId;
+    if(viewer.open)viewer.close();
+    if(!menu.hidden)openMenu(false);
+    if(!first&&next===route&&!curtain.classList.contains('is-active'))return;
+    if(!first){
+      curtain.dataset.tone=route==='cheer'?'stage':route==='home'?'photo':'paper';
+      curtain.classList.add('is-active');
+      page.inert=true;page.setAttribute('aria-busy','true');
+      if(!reduce.matches)await delay(145);
+      if(id!==navigationId)return;
+    }
+    if(pendingFrame)pendingFrame.done();
+    route=next;
     sheet=featured=album=track=0;
     delete page.dataset.dirty;
-    render();
-    window.scrollTo(0,0);
+    curtain.dataset.tone=route==='cheer'?'stage':route==='home'?'photo':'paper';
+    if(first&&legacyRoutes.has(route)){
+      curtain.classList.add('is-active');page.inert=true;page.setAttribute('aria-busy','true');
+    }
+    const ready=render();
+    window.scrollTo({top:0,behavior:'instant'});
     syncCreditView();
     for(const a of links){
       if(a.hash==='#/'+route)a.setAttribute('aria-current','page');
       else a.removeAttribute('aria-current');
     }
+    if(ready)await ready;
+    else if(!first&&route==='home')await waitForHome();
+    if(id!==navigationId)return;
+    curtain.classList.remove('is-active');
+    page.removeAttribute('aria-busy');
+    page.inert=!menu.hidden;
   }
   page.addEventListener('click',e=>{
     const btn=e.target.closest('button');
@@ -646,7 +694,12 @@
       if(!loaded)toast('暂时无法同步，正在显示本地内容');
     }
   }
-  window.addEventListener('message',e=>{const frame=page.querySelector('iframe'); if(e.origin===location.origin&&frame&&e.source===frame.contentWindow&&e.data?.type==='xiaowei:navigate'&&Object.hasOwn(pages,e.data.route))location.hash='#/'+e.data.route});
+  window.addEventListener('message',e=>{
+    const frame=page.querySelector('iframe');
+    if(e.origin!==location.origin||!frame||e.source!==frame.contentWindow)return;
+    if(e.data?.type==='xiaowei:ready'&&pendingFrame?.frame===frame)pendingFrame.done();
+    if(e.data?.type==='xiaowei:navigate'&&Object.hasOwn(pages,e.data.route))location.hash='#/'+e.data.route;
+  });
   window.addEventListener('hashchange',navigate);
   navigate();
   refresh();

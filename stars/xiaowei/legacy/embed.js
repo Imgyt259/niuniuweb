@@ -10,11 +10,13 @@
     document.querySelector('#main').append(launch);
     launch.querySelector('button').onclick=()=>document.querySelector('#cheer').click();
     if(mode==='cheer') document.querySelector('#cheer').click();
+    // Tell the parent after the legacy DOM is initialized, not after every lazy photo downloads.
+    requestAnimationFrame(()=>requestAnimationFrame(()=>parent.postMessage({type:'xiaowei:ready'},location.origin)));
     document.addEventListener('click',e=>{
       const link=e.target.closest('a[href]'); if(!link)return;
       const href=link.getAttribute('href');
-      const routes={'#/home':'home','#/archive':'archive','#/clips':'clips','#/gallery':'gallery','#/wall':'wall','#/submit':'submit','#book':'gallery','#stage':'clips','#encore':'dance','#ruan':'ruan','#collector':'cards','#club':'club'};
-      if(routes[href] && !(mode==='wall'&&href==='#/wall') && !(mode==='cards'&&['#club','#collector'].includes(href)) && !(mode==='club'&&['#club','#ruan'].includes(href))){
+      const routes={'#/home':'home','#/archive':'archive','#/clips':'clips','#/gallery':'gallery','#/wall':'wall','#/submit':'submit','#book':'gallery','#stage':'clips','#encore':'dance','#collector':'cards','#club':'club'};
+      if(routes[href] && !(mode==='wall'&&href==='#/wall') && !(mode==='cards'&&['#club','#collector'].includes(href)) && !(mode==='club'&&href==='#club')){
         e.preventDefault(); e.stopImmediatePropagation();send(routes[href]);
       }
     },true);

@@ -1592,55 +1592,11 @@
       ];
     const catDialog = $('#catDialog'),
       catMedia = $('#catMedia');
-    let ci = 0;
-    function changeCat(i) {
-      ci = (i + 10) % 10;
-      let img = $('#bigCat');
-      XW.enter(img);
-      img.src = catPics[ci];
-      img.alt = catNames[ci];
-      img.style.objectPosition = positions[ci];
-      $('#catTitle').textContent = String(ci + 1).padStart(2, '0') + '　/　' + catNames[ci];
-      [...$('#roll').children].forEach((el, j) => el.setAttribute('aria-pressed', j === ci));
-    }
-    catPics.forEach((url, i) => {
-      let b = document.createElement('button'),
-        img = new Image();
-      img.src = url;
-      img.alt = catNames[i];
-      img.style.objectPosition = positions[i];
-      b.append(img);
-      b.onclick = () => changeCat(i);
-      $('#roll').append(b);
-    });
-    changeCat(0);
-    $('#catPrev').onclick = () => changeCat(ci - 1);
-    $('#catNext').onclick = () => changeCat(ci + 1);
     function catView(node, label) {
       catMedia.replaceChildren(node);
       $('#mediaTitle').textContent = label;
       catDialog.showModal();
     }
-    $('#enlarge').onclick = () => {
-      let img = new Image();
-      img.src = catPics[ci];
-      img.alt = catNames[ci];
-      catView(img, catNames[ci]);
-    };
-    const movieURL = '/stars/xiaowei/assets/ruanruan.mp4?v=7b5741571222';
-    $('#movieBtn').onclick = () => {
-      let video = document.createElement('video');
-      video.controls = true;
-      video.playsInline = true;
-      video.preload = 'metadata';
-      video.poster = catPics[7];
-      video.src = movieURL;
-      catView(video, '软软的眨眼瞬间 · 原声');
-      video.onerror = () => {
-        if (video.isConnected) $('#mediaTitle').textContent = '视频暂时无法播放，请检查网络后重试';
-      };
-      video.play().catch(() => {});
-    };
     catDialog.onclose = () => {
       const old = catMedia.querySelector('video');
       if (old) {
@@ -1728,7 +1684,7 @@
     $('#kittens').prepend(kitty);
     $('#kittens').insertAdjacentHTML(
       'afterend',
-      '<button id="petsOn">放出桌宠</button><a class="diaryLink" href="#ruan">软软日记 ↓</a>',
+      '<button id="petsOn">放出桌宠</button>',
     );
     const bottom = () =>
       innerWidth < 700 ? Math.max(10, innerHeight - 133) : Math.max(10, innerHeight - 178);
@@ -1832,7 +1788,7 @@
         y = bottom();
       }
       displayMenu(show && expand);
-      for (let b of [$('#petsOn'), $('#invite'), $('#summon')])
+      for (let b of [$('#petsOn'), $('#summon')])
         b.textContent = show ? '收起桌宠' : '放出桌宠';
       save('cats', show);
     }
@@ -1937,9 +1893,9 @@
       if (i === 5) {
         displayMenu(false);
         lastCard = (lastCard + 1 + Math.floor(Math.random() * 9)) % 10;
-        changeCat(lastCard);
-        $('#enlarge').click();
-        $('#mediaTitle').textContent = '软软送给你 · ' + catNames[lastCard];
+        const gift=new Image();
+        gift.src=catPics[lastCard];gift.alt=catNames[lastCard];
+        catView(gift,'软软送给你 · '+catNames[lastCard]);
         bond(1);
       }
     }
@@ -2010,7 +1966,7 @@
     $('#shut').onclick = () => displayMenu(false);
     $('#retire').onclick = () => toggleCats(false);
     $('#face').onclick = () => toggleCats(true, true);
-    $('#invite').onclick = $('#petsOn').onclick = $('#summon').onclick = () => toggleCats(pet.hidden, true);
+    $('#petsOn').onclick = $('#summon').onclick = () => toggleCats(pet.hidden, true);
     document.addEventListener('pointerdown', (e) => {
       if (!menu.hidden && !menu.contains(e.target) && !pet.contains(e.target)) displayMenu(false);
     });
@@ -2517,7 +2473,7 @@
         reduce.matches
       )
         return;
-      const dest = [$('#milk'), $('#booth'), $('#collector'), $('#book'), $('#ruan'), $('header')].filter(
+      const dest = [$('#milk'), $('#booth'), $('#collector'), $('#book'), $('header')].filter(
         (el) => {
           let r = el.getBoundingClientRect();
           return r.top > 92 && r.top < innerHeight - 35;
@@ -2752,7 +2708,7 @@
     {
       const deck = $('#deck'),
         storeKey = 'secret13',
-        groups = ['经典写真', ...stages.slice(0, 4), '软软日记'];
+        groups = ['经典写真', ...stages.slice(0, 4), '软软珍藏'];
       const tiers = [
         ['SP', 1, [1, 30, 53, 12, 11, 60], '#962454'],
         ['UR', 4, [9, 8, 29, 27, 33, 45, 39, 50, 67], '#89500c'],
