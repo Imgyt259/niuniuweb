@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 240" fill="none" stroke="white" stroke-linecap="round">
+  <defs>
+    <path id="current" d="M-20 186C108 194 106 94 263 100S486 216 616 32"/>
+    <g id="koi">
+      <path d="M-2 2C0-8 21-15 39-9C65 0 69 28 99 26C69 35 59 6 31 11C13 14-4 11-2 2Z" fill="white" fill-opacity=".26"/>
+      <path d="M17-10Q29 0 17 12M35-9Q39-14 47-16Q62-16 66-21Q60-6 46-5M30 12Q36 26 57 26Q51 23 48 13M94 26C106 27 109 8 130 10Q118 14 112 27Q128 21 139 32C121 29 109 45 94 27Z"/>
+      <path d="M23-10C65-8 61 28 98 26M39-8Q57-10 63-18M34 13Q39 19 54 25M98 27Q112 30 125 12M99 28Q113 33 133 30M53 2Q64 0 70 9L64 10M-1 4Q-9 2-8-3M0 7Q-5 12-9 10" stroke-width=".8"/>
+      <path d="M6-6Q16 4 7 10Q13 11 17 9Q24 2 16-9ZM29-7Q27 3 36 5T47-2Q39-6 29-7ZM50 10Q58 4 60 12T71 21Q64 22 50 10Z" fill="white" stroke="none" opacity=".75"/>
+      <circle cx="4" cy="-.5" r="1.6" fill="white"/>
+    </g>
+  </defs>
+  <g opacity=".66" stroke-width=".9">
+    <use href="#current"/>
+    <use href="#current" transform="translate(0 5)" opacity=".66"/>
+    <use href="#current" transform="translate(0 10)" opacity=".4"/>
+    <path d="M-10 168C93 186 151 25 307 99S542 177 628 35M-10 160C93 184 151 16 307 96S542 183 628 42"/>
+    <path d="M-20 215C139 192 148 64 291 125S532 183 610 117M-20 221C139 190 148 64 291 130S532 190 610 122" opacity=".65"/>
+  </g>
+  <use href="#koi" transform="translate(292 62) rotate(167) scale(.75)"/>
+  <use href="#koi" transform="translate(376 99) rotate(200) scale(.45 -.45)" opacity=".7"/>
+  <path d="M105 94a66 10 0 1 1 48-3M88 88a34 5 0 1 1 10 2M39 95a95 16 0 0 1 150-17M457 141a92 14 0 1 1-38 26M433 161a55 8 0 1 1 27 1" opacity=".7"/>
+  <g fill="white" stroke="none">
+    <circle cx="114" cy="84" r="2"/><circle cx="124" cy="69" r="1.4"/><circle cx="322" cy="51" r="2"/>
+    <circle cx="309" cy="62" r="1.5"/><circle cx="396" cy="107" r="1"/><circle cx="468" cy="150" r="2"/>
+  </g>
+</svg>

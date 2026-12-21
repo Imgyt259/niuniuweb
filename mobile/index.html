@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071f35">
+<title>鲤鱼炫 · 蓝色鱼塘</title>
+<meta name="description" content="鲤鱼炫的蓝色鱼塘主页，包含直播档案、切片、写真、漂流瓶留言与水友投稿。">
+<link rel="icon" type="image/jpeg" href="/niuniuweb/stars/liyuxuan/assets/liyuxuan-avatar.jpg?v=__V_CSS__">
+<link rel="stylesheet" href="/niuniuweb/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
+<link rel="stylesheet" href="/niuniuweb/stars/liyuxuan/style.css?v=__V_CSS__">
+</head>
+<body class="ly-font-pending ly-opening">
+<div class="ly-shell" id="lyShell">
+  <div class="ly-pond-scene" id="lyPondScene" aria-label="可互动的蓝色鱼塘背景">
+    <canvas id="lyPondCanvas" aria-hidden="true"></canvas>
+    <div class="ly-pond-sheen" aria-hidden="true"></div>
+    <div class="ly-pond-vignette" aria-hidden="true"></div>
+  </div>
+
+  <header class="ly-topbar" id="lyTopbar">
+    <div class="ly-topbar-inner">
+      <a class="ly-brand" href="#/home" aria-label="鲤鱼炫鱼塘入口">
+        <span class="ly-brand-mark"><img src="/niuniuweb/stars/liyuxuan/assets/liyuxuan-avatar.jpg?v=__V_CSS__" alt=""></span>
+        <span class="ly-brand-copy"><strong>鲤鱼炫</strong><small>蓝色鱼塘</small></span>
+      </a>
+      <a class="ly-return-link" href="/niuniuweb/">返回牛牛宇宙</a>
+
+      <nav class="ly-nav" id="lyNav" aria-label="鲤鱼炫站内导航">
+        <a class="ly-nav-link is-on" href="#/home" data-route="home"><span>池面</span></a>
+        <a class="ly-nav-link" href="#/archive" data-route="archive"><span>鱼塘档案</span></a>
+        <a class="ly-nav-link" href="#/clips" data-route="clips"><span>水下切片</span></a>
+        <a class="ly-nav-link" href="#/gallery" data-route="gallery"><span>倒影图库</span></a>
+        <a class="ly-nav-link" href="#/wall" data-route="wall"><span>漂流瓶</span></a>
+        <a class="ly-nav-link" href="#/song-admin" data-route="song-admin"><span>每日一曲</span></a>
+        <a class="ly-nav-link" href="#/submit" data-route="submit"><span>投放投稿</span></a>
+        <button class="ly-nav-link ly-thanks-trigger" id="lyThanksTrigger" type="button" aria-haspopup="dialog" aria-controls="lyThanks">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 21 3.8 13A5.8 5.8 0 0 1 12 4.8 5.8 5.8 0 0 1 20.2 13Z"/></svg>
+          <span>特别鸣谢</span>
+        </button>
+      </nav>
+
+      <div class="ly-actions">
+        <span class="ly-live" id="lyLive"><i></i><span>连接直播间…</span></span>
+        <a class="ly-action-link" href="/data#/room/25294100">实时数据</a>
+        <a class="ly-huya-link" href="https://www.huya.com/25294100" target="_blank" rel="noopener noreferrer">进入虎牙 ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="ly-main" id="kzView" aria-live="polite">
+    <div class="ly-loading" role="status"><span class="ly-loading-mark"><img src="/niuniuweb/stars/liyuxuan/assets/liyuxuan-avatar.jpg?v=__V_CSS__" alt=""></span><span>正在把鱼塘里的信捞上来…</span></div>
+  </main>
+
+  <aside class="ly-global-player" id="lyGlobalPlayer" aria-label="鱼塘每日一曲" hidden>
+    <div class="ly-player-head">
+      <div class="ly-player-kicker">DAILY SONG · 每日一曲</div>
+      <button type="button" class="ly-player-toggle" data-player-collapse aria-expanded="true" aria-label="收起每日一曲">收起</button>
+    </div>
+    <button type="button" class="ly-player-float" data-player-expand aria-label="展开每日一曲" hidden>♪</button>
+    <div class="ly-player-main">
+      <button type="button" class="ly-player-skip" data-song-prev aria-label="上一首">‹</button>
+      <button type="button" class="ly-player-play" data-song-toggle aria-label="播放或暂停">▶</button>
+      <div class="ly-player-copy"><b id="lyPlayerTitle">鱼塘还没有放歌</b><span id="lyPlayerArtist">前往每日一曲管理上传 MP3</span></div>
+      <button type="button" class="ly-player-skip" data-song-next aria-label="下一首">›</button>
+    </div>
+    <audio id="lyGlobalAudio" preload="metadata"></audio>
+    <div class="ly-song-queue" id="lySongQueue" hidden></div>
+  </aside>
+
+  <footer class="ly-footer">
+    <span>LIYUXUAN / POND LETTERS</span>
+    <span>蓝色鱼塘特刊 · <a href="#/song-admin">每日一曲管理</a></span>
+  </footer>
+</div>
+
+<dialog class="ly-thanks" id="lyThanks" aria-labelledby="lyThanksTitle" closedby="any">
+  <button class="ly-thanks-close" type="button" aria-label="关闭特别鸣谢" autofocus>
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>
+  </button>
+  <div class="ly-thanks-content">
+    <header class="ly-thanks-head">
+      <span lang="en">SPECIAL THANKS</span>
+      <h2 id="lyThanksTitle">特别鸣谢</h2>
+    </header>
+    <ul class="ly-thanks-list">
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>
+        <div>
+          <h3>网站建设</h3>
+          <p class="ly-thanks-names"><span>su颜</span> <span>Imgyt</span></p>
+        </div>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M9 4 6 9m9-5-3 5m8-4-2 4m-8 3 5 2.5-5 2.5z"/></svg>
+        <div>
+          <h3>内容贡献</h3>
+          <p class="ly-thanks-names"><span>三别</span> <span>离念</span> <span>甘雨</span> <span>青椒</span></p>
+        </div>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3q1 9 9 10-8 1-9 9-1-8-8-9 7-1 8-10ZM19 2v6m-3-3h6"/></svg>
+        <div>
+          <h3>特别支持</h3>
+          <p class="ly-thanks-names">
+            <span>捡个小西瓜</span> <span>su姨</span> <span>白虹</span> <span>轩神</span>
+            <span>syking</span> <span>晴天的一封情书</span> <span class="ly-thanks-pair"><span>子膏</span> <span>张哥Rain</span></span>
+          </p>
+        </div>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10c3-6 9-6 14 0l4-3v8l-4-3c-5 6-11 6-14-2Zm0 10q2-2 5-1t5 0 5 0 3 0"/><circle cx="7.5" cy="10" r=".8"/></svg>
+        <div><h3>全体水友</h3><p>是你们的一句句弹幕、一封封漂流瓶，让这里一直这么热闹。</p></div>
+      </li>
+    </ul>
+    <p class="ly-thanks-note">感谢每一条游进这片鱼塘的锦鲤。</p>
+  </div>
+</dialog>
+
+<dialog class="k-dialog k-lightbox" id="lightboxDialog" closedby="any" aria-labelledby="lbTitle">
+  <div class="kd-head"><h1 class="kd-title" id="lbTitle">倒影原图</h1><button type="button" class="kd-close" id="lbClose" aria-label="关闭">✕</button></div>
+  <div class="kl-body" id="lbBody"></div>
+</dialog>
+
+<div class="k-toast" id="kzToast" role="status" aria-live="polite" hidden></div>
+
+<script defer src="/niuniuweb/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/pond.js?v=__V_JS__"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/app.js?v=__V_JS__"></script>
+</body>
+</html>
