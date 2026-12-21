@@ -498,9 +498,10 @@
     const marked = saved.has(key);
     return `<button class="fav" data-save="${esc(key)}" aria-label="${marked ? '取消收藏' : '收藏'}" aria-pressed="${marked}">${marked ? '♥' : '♡'}</button>`;
   }
+  const spotlights = works.filter((w) => w.src && !w.daily);
   let roleQuery = '',
     solo = '',
-    focusId = works[0].id;
+    focusId = spotlights[programDay() % spotlights.length].id;
   const exhibit = $('exhibit');
   const number = (i) => String(i).padStart(2, '0');
   const favoriteKey = (w) => 'cos:' + w.id;
@@ -525,7 +526,7 @@
     return `<article class="print-card">
       <button data-open-work="${w.id}" aria-label="展开展品 ${esc(w.name + ' · ' + w.subtitle)}">
         ${img(w.src, w.name + ' · ' + w.subtitle)}
-        <span><small>${esc(w.series)}</small><b>${esc(w.name)}</b></span>
+        <span><b>${esc(w.name)}</b></span>
       </button>${starButton(favoriteKey(w))}
     </article>`;
   }
@@ -539,21 +540,20 @@
     focusId = w.id;
     const next = list[(index + 1) % list.length];
     const third = list[(index + 2) % list.length];
-    return `<section class="showstage" aria-label="镜头里的惜乔">
+    return `<section class="showstage" aria-label="惜乔作品展">
       <img class="wash" src="${w.src}" alt="">
       <div class="showcopy">
-        <div class="edition"><i></i> XI QIAO　/　${w.daily ? 'DIARY' : 'COSPLAY'}</div>
-        <h1>${solo ? (solo === '日常' ? '镜头之外' : esc(solo) + ' · 角色展') : '镜头里的惜乔'}</h1>
-        <div class="workline"><strong>${esc(w.name)}</strong><span>${esc(w.series)}</span></div>
+        <div class="edition">XI QIAO　/　${w.daily ? 'DIARY' : 'COSPLAY'}</div>
+        <div class="workline"><h1>${esc(w.name)}</h1><span>${esc(w.series)}</span></div>
         <p>${esc(w.subtitle)}　·　@${w.by}</p>
-        <div class="showlinks"><button data-open-work="${w.id}">⛶　沉浸观展</button>${original(w)}</div>
+        <div class="showlinks"><button data-open-work="${w.id}">沉浸观展　↗</button>${original(w)}</div>
       </div>
       <div class="prints">
-        ${list.length > 2 ? `<button class="behind second" data-pick="${third.id}" aria-label="跳至 ${esc(third.subtitle)}">${img(third.src)}</button>` : ''}
-        ${list.length > 1 ? `<button class="behind" data-pick="${next.id}" aria-label="下一幅 ${esc(next.subtitle)}">${img(next.src)}</button>` : ''}
         <button class="lead" data-open-work="${w.id}" aria-label="放大 ${esc(w.name)}">${img(w.src, w.name, true)}</button>
+        ${list.length > 1 ? `<button class="behind" data-pick="${next.id}" aria-label="下一幅 ${esc(next.name)}">${img(next.src)}<span>${esc(next.name)}</span></button>` : ''}
+        ${list.length > 2 ? `<button class="behind second" data-pick="${third.id}" aria-label="跳至 ${esc(third.name)}">${img(third.src)}<span>${esc(third.name)}</span></button>` : ''}
       </div>
-      <div class="showcontrols">
+      <div class="showcontrols" ${list.length < 2 ? 'hidden' : ''}>
         <button data-step="-1" aria-label="上一幅" ${list.length === 1 ? 'disabled' : ''}>←</button>
         <span aria-live="polite">${number(index + 1)} / ${number(list.length)}</span>
         <button data-step="1" aria-label="下一幅" ${list.length === 1 ? 'disabled' : ''}>→</button>
@@ -568,13 +568,22 @@
     const photoList = list.filter((w) => w.src);
     const links = list.filter((w) => !w.src);
     drawStage();
+    const favorites = ui.series === '我的收藏';
+    const grouped = !favorites && ui.series !== '全部';
+    $('favoriteWorks').setAttribute('aria-pressed', String(favorites));
+    $('chooseSeries').classList.toggle('filtered', grouped);
+    $('workCount').textContent = `${list.length} 件${grouped ? ' · ' + ui.series : ''}`;
+    $('clearWorks').hidden = !(solo || roleQuery || ui.series !== '全部');
+    view.querySelectorAll('[data-series]').forEach((b) =>
+      b.setAttribute('aria-pressed', String(b.dataset.series === ui.series)),
+    );
     view
       .querySelectorAll('[data-solo]')
-      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.solo === solo)));
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.solo === solo &&
+        (!!solo || (!roleQuery && ui.series === '全部')))));
     $('wallOfPrints').innerHTML =
       (photoList.length
-        ? heading('光影相册 · ' + photoList.length) +
-          `<div class="contact-sheet">${photoList.map(printCard).join('')}</div>`
+        ? `<div class="contact-sheet">${photoList.map(printCard).join('')}</div>`
         : '') +
       (links.length
         ? heading('更多往期原作') +
@@ -587,6 +596,7 @@
               ? '点一下封面上的爱心，把喜欢的作品留在这里。'
               : '没有匹配的作品。试试其他角色或系列。',
           ));
+    if (!photoList.length && $('stage').getBoundingClientRect().top < 0) window.scrollTo(0, 0);
   }
   function castRail() {
     const groups = new Map();
@@ -596,22 +606,35 @@
       groups.get(label).push(w);
     }
     return `<div class="cast-rail filters" role="group" aria-label="角色专场">
-      <button data-solo=""><i aria-hidden="true">✦</i>全部展品</button>
+      <button data-solo=""><i aria-hidden="true">✦</i><span>全部</span></button>
       ${[...groups]
         .map(([name, group]) => {
           const cover = group.find((w) => w.src);
           return `<button data-solo="${esc(name)}">${cover ? img(cover.src) : `<i>${esc(name[0])}</i>`}
-          <span>${esc(name)}<small>${group.length} 件${cover ? '' : ' · 原作'}</small></span></button>`;
+          <span>${esc(name)}</span></button>`;
         })
         .join('')}
     </div>`;
   }
   function worksPage() {
-    const tabs = ['全部', ...new Set(works.map((w) => w.series)), '我的收藏'];
+    const tabs = ['全部', ...new Set(works.map((w) => w.series))];
     return (
-      `<div id="stage"></div>${castRail()}<div class="filters exhibit-filters">
-      <input type="search" id="roleSearch" placeholder="搜索角色、系列或作品" aria-label="搜索 Cos 作品" value="${esc(roleQuery)}">
-      ${filters(tabs, ui.series, 'series')}</div>
+      `<div id="stage"></div>
+      <div class="cast-wrap"><button data-rail="-1" aria-label="上一组角色">‹</button>${castRail()}<button data-rail="1" aria-label="下一组角色">›</button></div>
+      <div class="collection-bar">
+        <div class="collection-title"><h2>光影作品集</h2><span id="workCount" role="status"></span><button id="clearWorks" hidden>重置</button></div>
+        <div class="collection-tools">
+          <label class="cast-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input type="search" id="roleSearch" placeholder="搜角色或系列" aria-label="搜索 Cos 作品" value="${esc(roleQuery)}">
+          </label>
+          <button id="chooseSeries" aria-label="筛选系列" aria-haspopup="dialog" aria-controls="seriesDrawer">系列 <span aria-hidden="true">⌄</span></button>
+          <button id="favoriteWorks" aria-label="我的收藏"><span aria-hidden="true">♡</span> 收藏</button>
+        </div>
+      </div>
+      <dialog id="seriesDrawer" aria-labelledby="seriesTitle">
+        <div class="row"><h2 id="seriesTitle">按系列浏览</h2><button id="closeSeries" aria-label="关闭系列筛选">×</button></div>
+        ${filters(tabs, ui.series, 'series')}
+      </dialog>
       <div id="wallOfPrints"></div>` +
       heading('在抖音找到乔乔') +
       `<div class="social">${social(true)}</div>`
@@ -784,7 +807,40 @@
     }).observe(view, { childList: true, subtree: true });
   }
   enableReveals();
-  const pagesInOrder = Array.from(document.querySelectorAll('.nav a'), (a) => a.hash.slice(2));
+  // 复用原导航节点，保留各模块的事件监听和无脚本时的入口。
+  const nav = document.querySelector('header .nav');
+  const more = document.createElement('details');
+  more.className = 'nav-more';
+  more.innerHTML = '<summary>更多</summary><div class="nav-panel"></div>';
+  const panel = more.lastElementChild;
+  const primary = ['home', 'works', 'clips', 'gallery', 'wall'];
+  for (const item of [...nav.children]) {
+    if (!primary.includes(item.hash?.slice(2))) panel.append(item);
+  }
+  nav.append(more);
+  const pagesInOrder = Array.from(nav.querySelectorAll('a'), (a) => a.hash.slice(2));
+  const outer = document.querySelector('header .outer');
+  const siteLinks = [...outer.querySelectorAll('a:not(.write)')];
+  const narrowBar = matchMedia('(max-width: 730px)');
+  function arrangeLinks() {
+    more.open = false;
+    if (narrowBar.matches) panel.append(...siteLinks);
+    else outer.prepend(...siteLinks);
+  }
+  narrowBar.addEventListener('change', arrangeLinks);
+  arrangeLinks();
+  nav.addEventListener('focusout', (e) => {
+    if (e.relatedTarget && !nav.contains(e.relatedTarget)) more.open = false;
+  });
+  document.addEventListener('click', (e) => {
+    if (!more.contains(e.target) || e.target.closest('a,button')) more.open = false;
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && more.open) {
+      more.open = false;
+      more.firstElementChild.focus();
+    }
+  });
   const parentPage = (page) =>
     ({ stickers: 'clips', memes: 'archive', journey: 'wall', vote: 'wall' })[page] || page;
   const pageIndex = (page) => pagesInOrder.indexOf(parentPage(page));
@@ -1503,27 +1559,27 @@
       bulletin() +
       hero() +
       `<section class="issue-ticket" aria-label="今日乔乔">${ready ? daily.ticket() : '正在整理日报…'}</section>` +
+      `<div class="row tabs screening"><div><h2>今日放映</h2><a href="#/stickers">表情包</a></div><a href="#/clips">全部切片 →</a></div>
+      <div class="grid highlights">${selectedClips() || empty('暂时没有可用切片。')}</div>` +
+      `<section class="home-photos" aria-label="今日惜乔">
+        <div class="row"><h2>今日惜乔</h2>
+          <div class="photo-switch">
+            <button data-hall="roles" aria-pressed="true">角色</button>
+            ${data.wallpapers.length ? '<button data-hall="snaps" aria-pressed="false">写真</button>' : ''}
+          </div>
+          <a href="#/works" id="hallLink">全部作品 →</a>
+        </div>
+        <div id="roles" class="contact-sheet home-sheet">${castOfDay().map(printCard).join('')}</div>
+        <div id="snaps" class="contact-sheet home-sheet" hidden>${data.wallpapers.slice(0, 3).map((g) =>
+          `<article class="print-card"><button data-sm-lb="${Number(g.id)}" aria-label="查看大图 ${esc(g.title)}">${img(g.image_url, g.title)}</button></article>`,
+        ).join('')}</div>
+      </section>` +
+      `<div class="home-actions">
+        <a href="#/journey">陪伴足迹</a><a href="#/vote">每周选角</a><a href="#/memes">梗百科</a>
+        <details class="home-game"><summary>每日一考</summary><div>` +
       heading('你就不会', '<span class="dq-head-sub">（每日答对一题可获得10虎粮喂养你的专属虎虎；未登录游客无法领取虎粮和加入积分排行嗷）</span>') +
       `<div class="dq-board" id="dailyQuizBoard"><div class="dq-empty">排行榜加载中…</div></div>` +
-      `<div class="row tabs"><div><h2>今日放映 <small class="program-date">${photoDay().slice(5).replace('-', ' / ')}</small></h2><a href="#/stickers">表情包</a></div><a href="#/clips">全部切片 →</a></div>
-      <div class="grid">${selectedClips() || empty('暂时没有可用切片。')}</div>` +
-      club.links() +
-      heading('今日角色', '<a href="#/works">全部 Cos 作品 →</a>') +
-      `<div class="contact-sheet home-sheet">${castOfDay().map(printCard).join('')}</div>` +
-      (data.wallpapers.length
-        ? heading('相册里的乔乔', '<a href="#/gallery">全部照片 →</a>') +
-          `<div class="grid snaps">${data.wallpapers
-            .slice(0, 3)
-            .map((g) => `<button data-sm-lb="${Number(g.id)}">${img(g.image_url, g.title)}</button>`)
-            .join('')}</div>`
-        : '') +
-      (data.memes.length
-        ? heading('直播间梗百科', '<a href="#/memes">全部词条 →</a>') +
-          `<div class="quick-terms">${data.memes
-            .slice(0, 5)
-            .map((m) => `<a href="#/memes?entry=${Number(m.id)}"># ${esc(m.term)}</a>`)
-            .join('')}</div>`
-        : '') +
+      '</div></details></div>' +
       heading('ihu 应援墙', '<a href="#/wall">全部留言 →</a>') +
       notes(data.notes.filter((n) => !n.pinned).slice(0, 3))
     );
@@ -1578,6 +1634,7 @@
     }
   }
   function navigate() {
+    more.open = false;
     if (exhibit.open) exhibit.close();
     if ($('light').open) $('light').close();
     const [path, params] = location.hash.replace(/^#\/?/, '').split('?');
@@ -1611,6 +1668,7 @@
       if (a.hash === '#/' + parentPage(route)) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     });
+    more.classList.toggle('current', !!panel.querySelector('[aria-current]'));
     render();
     window.scrollTo(0, 0);
     jumpToNote();
@@ -1828,7 +1886,15 @@
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
-    if (d.linkTerm) {
+    if (d.hall) {
+      const roles = d.hall === 'roles';
+      $('roles').hidden = !roles;
+      $('snaps').hidden = roles;
+      $('hallLink').href = roles ? '#/works' : '#/gallery';
+      $('hallLink').textContent = roles ? '全部作品 →' : '全部照片 →';
+      view.querySelectorAll('[data-hall]').forEach((btn) => btn.setAttribute('aria-pressed', String(btn === b)));
+      appear($(d.hall), roles ? -12 : 12);
+    } else if (d.linkTerm) {
       const link = location.origin + location.pathname + '#/memes?entry=' + d.linkTerm;
       navigator.clipboard?.writeText
         ? navigator.clipboard
@@ -1877,22 +1943,30 @@
       if (photo) lightbox(photo);
     } else if (d.save) save(b);
     else if (d.like) like(b);
-    else if (d.solo !== undefined) {
-      solo = d.solo;
+    else if (d.rail) {
+      const rail = view.querySelector('.cast-rail');
+      rail.scrollBy({
+        left: Number(d.rail) * rail.clientWidth * 0.82,
+        behavior: reduceMotion.matches ? 'instant' : 'smooth',
+      });
+    } else if (b.id === 'chooseSeries') {
+      $('seriesDrawer').showModal();
+    } else if (b.id === 'closeSeries') {
+      $('seriesDrawer').close();
+    } else if (d.solo !== undefined || b.id === 'clearWorks') {
+      solo = d.solo || '';
       roleQuery = '';
       ui.series = '全部';
       $('roleSearch').value = '';
-      view
-        .querySelectorAll('[data-series]')
-        .forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.series === ui.series)));
+      if (!solo) view.querySelector('.cast-rail').scrollLeft = 0;
       searchWorks();
       appear($('stage'));
-      if ($('stage').childElementCount)
-        window.scrollTo({ top: 0, behavior: reduceMotion.matches ? 'instant' : 'smooth' });
-    } else if (d.series) {
+      window.scrollTo({ top: 0, behavior: reduceMotion.matches ? 'instant' : 'smooth' });
+    } else if (d.series || b.id === 'favoriteWorks') {
       solo = '';
-      ui.series = d.series;
-      render();
+      ui.series = d.series || (ui.series === '我的收藏' ? '全部' : '我的收藏');
+      $('seriesDrawer').close();
+      searchWorks();
       appear($('wallOfPrints'));
     } else if (d.album || b.id === 'albumReset') {
       ui.album = d.album || '全部';

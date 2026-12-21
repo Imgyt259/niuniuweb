@@ -945,9 +945,13 @@
       };
       const album = $('albumRows');
       const wall = $('wallPost');
+      const controls = document.querySelectorAll(
+        '.cast-wrap, .collection-bar, .showlinks, .showcontrols, .home-actions, .home-photos>.row, .screening, .issue-ticket, .print-card .fav, .highlights .fav, .highlights .caption',
+      );
       const overlaps =
         !drag &&
         ([...areas].some(intersects) ||
+          [...controls].some(intersects) ||
           (wall && intersects(wall) && [...wall.querySelectorAll('[data-like]')].some(intersects)) ||
           (album && intersects(album) && [...album.querySelectorAll('.photo>div')].some(intersects)));
       // 操作区相邻时优先停到页边，不写回账号中保存的坐标。
@@ -966,6 +970,13 @@
     });
   }
   window.addEventListener('scroll', checkOverlap, { passive: true });
+  let readingTimer;
+  window.addEventListener('scroll', () => {
+    if (drag || !['home', 'works'].includes($('view').dataset.page)) return;
+    buddy.classList.add('reading');
+    clearTimeout(readingTimer);
+    readingTimer = setTimeout(() => buddy.classList.remove('reading'), 460);
+  }, { passive: true });
   window.addEventListener('hashchange', checkOverlap);
   if (window.ResizeObserver) new ResizeObserver(checkOverlap).observe($('view'));
   let drawnLevel;
@@ -1429,6 +1440,7 @@
   });
   window.addEventListener('resize', place);
   if (window.ResizeObserver) new ResizeObserver(place).observe(document.documentElement);
+  if (window.ResizeObserver) new ResizeObserver(place).observe(buddy);
   window.addEventListener('storage', (e) => {
     if (!memberMode() && e.key === prefix + key && !drag) {
       restore();
