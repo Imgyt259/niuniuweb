@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bank} from './exam-fixture.mjs';
-import {validateBank,draw,grade,prerequisites,LEVELS,PEOPLE,chooseOutfit} from '../exam-engine.mjs';
+import {validateBank,draw,grade,prerequisites,LEVELS,PEOPLE,chooseOutfit,LEVEL_ORDER,normalizeResponse,responseCorrect,responseText} from '../exam-engine.mjs';
 const pool=validateBank(bank);
 test('source-linked two-core bank metadata matches actual contents',()=>{assert.equal(pool.length,bank.total_questions);assert.deepEqual(PEOPLE.map(p=>pool.filter(q=>q.person===p).length),PEOPLE.map(p=>bank.sections.find(s=>s.person===p).count));assert.ok(PEOPLE.every(p=>pool.filter(q=>q.person===p).length>=LEVELS.star.count/2));assert.ok(pool.every(q=>!q.question.includes('鲤鱼炫')&&q.source_url));assert.ok(pool.length>=200);assert.ok(pool.every(q=>!q.question.toLowerCase().includes(q.answer_text.toLowerCase())));assert.equal(new Set(pool.map(q=>q.fact_id)).size,pool.length);assert.ok(pool.every(q=>q.source_type==='provided_clip_list'?q.source_rating>=4:q.source_type==='public_index'&&q.source_rating===null));});
 test('all four levels balance both sources and shuffle choices without changing answers',()=>{for(const {count} of Object.values(LEVELS)){for(let i=0;i<25;i++){const chosen=draw(pool,count);assert.equal(chosen.length,count);assert.equal(new Set(chosen.map(q=>q.id)).size,count);assert.deepEqual(PEOPLE.map(p=>chosen.filter(q=>q.person===p).length),[count/2,count/2]);assert.ok(chosen.every(q=>q.options[q.answer]===q.answer_text));}}});
@@ -25,4 +25,18 @@ test('原创装扮只采用明确游戏线索，不读取干扰选项',()=>{
  assert.equal(chooseOutfit([{topic:'名场面',options:{A:'无畏契约'},is_correct:true}]).id,'original');
  assert.equal(chooseOutfit([{topic:'无畏契约与CS2',is_correct:true}]).id,'original');
  assert.equal(chooseOutfit([{topic:'无畏契约',is_correct:false},{topic:'CS2',is_correct:true}]).id,'cs');
+});
+
+test('研究生最后一级，满分100，60题答对48题通过',()=>{
+ assert.equal(LEVEL_ORDER.at(-1),'graduate');
+ assert.equal(prerequisites('graduate',['calf','satellite','planet']),false);
+ assert.equal(prerequisites('graduate',['calf','satellite','planet','star']),true);
+ for(const n of [47,48,60]){const r=grade(Array.from({length:60},(_,i)=>({person:PEOPLE[i%2],is_correct:i<n})));assert.equal(r.passed,n>=48);assert.equal(r.score,Math.round(n/60*100));}
+});
+test('混合题型归一化、全选对得分、判断与填空、正确答案不因洗牌丢失',()=>{
+ const q={person:PEOPLE[0],type:'multi',options:{A:'甲',B:'乙',C:'丙',D:'丁'},answer:['A','C'],answer_text:'甲；丙'};
+ assert.equal(responseCorrect(q,['C','A']),true);assert.equal(responseCorrect(q,['A']),false);assert.equal(responseCorrect(q,['A','C','D']),false);assert.equal(normalizeResponse(q,['A','A']),null);
+ const shuffled=draw([q,{...q,person:PEOPLE[1]}],2);for(const x of shuffled)assert.deepEqual(x.answer.map(k=>x.options[k]).sort(),['丙','甲'].sort());
+ const fill={type:'fill',accepted_answers:['NiKo','尼爹']};assert.equal(responseCorrect(fill,'  ＮＩＫＯ '),true);assert.equal(responseCorrect(fill,'尼爹'),true);assert.equal(responseCorrect(fill,'其他'),false);assert.equal(normalizeResponse(fill,'。。。'),null);
+ const judge={type:'judge',options:{A:'正确',B:'错误'},answer:'B'};assert.equal(responseCorrect(judge,'B'),true);assert.equal(normalizeResponse(judge,'C'),null);assert.equal(responseText(judge,'B'),'错误');
 });

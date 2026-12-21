@@ -62,6 +62,7 @@ services:
       DATA_DIR: /data
       NNCM_EXAM_BETA_PASSWORD: ${NNCM_EXAM_BETA_PASSWORD:-}
       NNCM_EXAM_BANK_PATH: /data/exam-private/exam-bank.json
+      NNCM_GRAD_EXAM_BANK_PATH: /data/exam-private/graduate-bank.json
       NIUNIU_DB: /data/niuniu.db
       DATABASE_URL: postgres://niuniu:${PG_PASSWORD}@postgres:5432/niuniu
       PG_POOL_MAX: 20

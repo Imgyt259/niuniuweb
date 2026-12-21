@@ -1,4 +1,4 @@
-import { LEVELS, prerequisites, draw, grade } from './exam-engine.mjs';
+import { LEVELS, prerequisites, draw, grade, normalizeResponse, responseCorrect, responseText, questionType } from './exam-engine.mjs';
 import { passwordStatus, publicQuestions, pendingMetadata, publicHistoryResult, loadPrivateExamPool, isCurrentQuestion } from './exam-beta.mjs';
 import { SnapshotCache, errorCode } from './runtime.mjs';
 import { AnalysisBusy } from './analysis-control.mjs';
@@ -2827,7 +2827,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         member.id
       );
       const passedRows = await db.qAll("SELECT DISTINCT level FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' AND score >= 80", member.id);
-      sendJson(res, 200, { passed_levels: passedRows.map(r=>r.level), history: rows.map((r) => ({
+      let graduateAvailable=false;
+      try { loadPrivateExamPool(process.env.NNCM_GRAD_EXAM_BANK_PATH||'',__cosmosDir,[uploadsDir],'graduate'); graduateAvailable=true; } catch {}
+      sendJson(res, 200, { graduate_available: graduateAvailable, passed_levels: passedRows.map(r=>r.level), history: rows.map((r) => ({
         id: r.id, level: r.level, score: Number(r.score), correct_count: Number(r.correct_count),
         total_count: Number(r.total_count), reward: Number(r.reward), started_at: Number(r.started_at),
         completed_at: Number(r.completed_at), result: publicHistoryResult(safeJsonParse(r.result_json, {}))
@@ -2885,10 +2887,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 429, { error: '新开考试过于频繁，请稍后再试' }); return true;
       }
       let pool;
-      try { pool=loadPrivateExamPool(process.env.NNCM_EXAM_BANK_PATH,__cosmosDir,[uploadsDir]); }
-      catch { sendJson(res,503,{error:'内测题库尚未配置或校验失败，请联系维护者'});return true; }
+      try { pool=key==='graduate'?loadPrivateExamPool(process.env.NNCM_GRAD_EXAM_BANK_PATH||'',__cosmosDir,[uploadsDir],'graduate'):loadPrivateExamPool(process.env.NNCM_EXAM_BANK_PATH,__cosmosDir,[uploadsDir]); }
+      catch { sendJson(res,503,{error:key==='graduate'?'研究生准入考试题库尚未开放，请等待通知':'内测题库尚未配置或校验失败，请联系维护者'});return true; }
       let chosen;
-      try { chosen = draw(pool, level.count); }
+      try { chosen = key==='graduate'?['single','multi','judge','fill'].flatMap((type,i)=>draw(pool.filter(q=>questionType(q)===type),[30,10,10,10][i])):draw(pool, level.count); }
       catch { sendJson(res,503,{error:'有效题目数量不足'}); return true; }
       const nowMs = Date.now();
       const attemptId = crypto.randomUUID();
@@ -2923,16 +2925,15 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         const answers = body.answers && typeof body.answers === 'object' ? body.answers : {};
         const meta = LEVELS[attempt.level];
         if (!meta || !questions.length) return { error: '考试数据异常，请联系管理员', status: 500 };
-        if (questions.some(q=>!isCurrentQuestion(q))) return {error:'题库已更新，请返回大厅重新开始',status:410};
-        if (questions.some(q=>!['A','B','C','D'].includes(String(answers[q.id]||'').toUpperCase()))) return {error:'请完成全部题目后交卷',status:400};
+        if (questions.some(q=>!isCurrentQuestion(q)||q.id.startsWith('v4-grad-')!==(attempt.level==='graduate'))) return {error:'题库已更新，请返回大厅重新开始',status:410};
+        if (questions.some(q=>normalizeResponse(q,answers[q.id])===null)) return {error:'请完成全部题目后交卷',status:400};
         const review = questions.map((q) => {
-          const selected = String(answers[q.id] || '').toUpperCase();
-          const validSelected = ['A','B','C','D'].includes(selected) ? selected : '';
-          const correct = validSelected === q.answer;
+          const validSelected = normalizeResponse(q,answers[q.id]);
+          const correct = responseCorrect(q,validSelected);
           return {
             id: q.id, person: q.person, question: q.question, options: q.options,
-            user_answer: validSelected, correct_answer: q.answer, correct_text: q.answer_text,
-            is_correct: correct, topic:q.topic, source_url:q.source_url
+            user_answer: validSelected, user_text: responseText(q,validSelected), type: questionType(q), correct_answer: q.answer, correct_text: q.answer_text,
+            is_correct: correct, topic:q.topic, source_url:q.source_url, ...(Array.isArray(q.source_urls)?{source_urls:q.source_urls}:{})
           };
         });
         const correctCount = review.filter((q) => q.is_correct).length;
