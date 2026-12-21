@@ -48,7 +48,8 @@ function workLine(d,w) {
   let label = '<strong>'+name+'</strong>'
   if (kind === 'meme') {
     const {meaning,source} = termDetails(item,d.clips)
-    label = `<details><summary>${name}</summary><p>${esc(meaning)}
+    const key = id ? 'meme:'+id : 'curated:'+(item.voteId || w.name)
+    label = `<details data-rank-detail="${esc(key)}"><summary>${name}</summary><p>${esc(meaning)}
       ${source ? `<a class="link" href="${esc(source.url)}" ${external}>看原片 ↗</a>` : ''}
       <a class="link" href="#/memes?q=${encodeURIComponent(w.name)}">去梗墙 →</a></p></details>`
   } else if (kind === 'clip') label = `<a href="${esc(safeUrl(item.url))}" ${external}>${name} ↗</a>`
@@ -75,7 +76,7 @@ function listing(lines) {
   const list = (rows,start) => `<ol class="score-lines" start="${start}">${rows.join('')}</ol>`
   const first = list(lines.slice(0,visibleRows),1)
   if (lines.length <= visibleRows) return first
-  return first + `<details class="rank-more">
+  return first + `<details class="rank-more" data-rank-detail="more">
     <summary><span>展开剩余 ${lines.length-visibleRows} 条</span><span>收起</span></summary>
     ${list(lines.slice(visibleRows),visibleRows+1)}</details>`
 }
@@ -100,7 +101,8 @@ function byMember(d,board,kind,items) {
     const allowed = r.visibility === 'public' && r.profile_public === true && Array.isArray(r.work_ids)
     const posts = allowed ? items.filter(w=>r.work_ids.includes(w.id)).sort(byTime) : []
     const name = r.visibility === 'masked' ? '匿名水友' : esc(r.name)
-    return `<div class="work-line"><div>${posts.length ? `<details><summary>${name} · 看作品</summary>
+    const key = posts.map(w=>w.id).sort().join(',')
+    return `<div class="work-line"><div>${posts.length ? `<details data-rank-detail="member:${esc(key)}"><summary>${name} · 看作品</summary>
       ${posts.map(w=>workLine(d,w)).join('')}</details>` : '<strong>'+name+'</strong>'}</div>
       <b class="work-count">${countLabel(r.score,' '+kinds[kind].unit)}</b></div>`
   })
@@ -167,27 +169,28 @@ export function switchRank(button,d) {
 }
 
 function myWorks(d,me) {
-  const book = me ? null : receipts(d.account)
-  const ids = new Set(Array.isArray(me?.posts) ? me.posts : book?.posts)
+  // 主站可以先返回打卡累计，再接入账号投稿列表。
+  const hasAccountPosts = Array.isArray(me?.posts)
+  const ids = new Set(hasAccountPosts ? me.posts : receipts(d.account).posts)
   const posts = ['meme','sticker','wish','wall','clip','gallery'].flatMap(kind=>works(d,kind))
     .filter(w=>ids.has(w.kind+':'+w.id)).sort(byTime)
-  const sides = Object.values(book?.days || {})
   const stats = Object.entries(kinds).map(([key,k])=>{
-    const items = posts.filter(p=>p.kind === key)
     const visits = key === 'love' || key === 'devil'
-    let score = count(me?.stats?.[key])
-    if (book && visits) score = sides.filter(v=>v === key).length
-    if (book && !visits && d.notesStatus === 'ready' && items.every(w=>w.score != null)) {
-      score = items.reduce((n,w)=>n+w.score,0)
-    }
-    const amount = book && d.notesStatus === 'ready' ? items.length : count(me?.counts?.[key])
+    // 本机投稿回执只用于找作品，不能代表账号的完整贡献。
+    const score = count(me?.stats?.[key])
+    if (visits) return `<div><dt>${k.label}</dt><dd>${countLabel(score)}</dd><small>天</small></div>`
+
+    const amount = count(me?.counts?.[key])
     return `<div><dt>${k.label}</dt><dd>${countLabel(score)}</dd>
-      <small>${visits ? '天' : countLabel(amount,' 条投稿')}</small></div>`
+      <small>${countLabel(amount,' 条投稿')}</small></div>`
   }).join('')
   const badges = Object.entries(kinds).filter(([key])=>Array.isArray(me?.titles) && me.titles.includes(key))
   const labels = badges.map(([,k])=>`<b>${icon('cup')}${k.name}</b>`).join('')
-  const missing = d.notesStatus === 'error' ? '投稿没刷新出来' : !d.notesStatus ? '正在翻稿子…' : '还没有收录的投稿，先去补个梗？'
-  return `<div class="my-totals">${me ? '<p>账号累计</p>' : ''}<dl>${stats}</dl></div>
+  let missing = '暂时查不到投稿'
+  if (d.notesStatus === 'error') missing = '投稿没刷新出来'
+  else if (!d.notesStatus) missing = '正在翻稿子…'
+  else if (hasAccountPosts && !ids.size) missing = '还没有收录的投稿，先去补个梗？'
+  return `<div class="my-totals"><dl>${stats}</dl></div>
     ${labels ? '<div class="rank-titles">'+labels+'</div>' : ''}
     ${title('我的投稿','<button data-action="retry" aria-label="刷新投稿">'+icon('refresh')+'</button>')}
     ${posts.length ? listing(posts.map(w=>'<li>'+workLine(d,w)+'</li>')) : '<p>'+missing+'</p>'}`

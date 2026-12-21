@@ -36,6 +36,8 @@ const aliases = {
   memes:['fun','memes'], stickers:['fun','maker']
 }
 let route, tab, params, refreshSource
+const showsCheckinOrRank = () => route === 'home' || route === 'me' || (route === 'fun' && tab === 'rank')
+
 function navigate() {
   const [path, query] = location.hash.replace(/^#\/?/,'').split('?')
   const key = path.toLowerCase()
@@ -61,8 +63,8 @@ function navigate() {
   if (route === 'home' && params.get('to') === 'checkin') document.getElementById('checkin').scrollIntoView({block:'center'})
   else window.scrollTo(0,0)
   const publicFeed = route === 'community' && ['wall','wishes'].includes(tab)
-  const dated = ['home','clips','profile','gallery','fun','me'].includes(route) || tab === 'jokes'
-  if (d.notesStatus && (publicFeed || (dated && Date.now()-lastRead > 60000))) sync()
+  const dated = ['clips','profile','gallery','fun'].includes(route) || tab === 'jokes'
+  if (d.notesStatus && (showsCheckinOrRank() || publicFeed || (dated && Date.now()-lastRead > 60000))) sync()
 }
 
 // On phones, native lazy loading can pull several screens of posters into the first request burst.
@@ -155,11 +157,14 @@ function hydrate() {
 }
 
 function refreshScores() {
-  const expanded = view.querySelector('.rank-more[open]')
+  // 自动刷新时按作品还原展开状态，避免阅读或点击出处时被收起。
+  const expanded = new Set([...view.querySelectorAll('[data-rank-detail][open]')].map(el=>el.dataset.rankDetail))
   if (route === 'me') render()
   else if (route === 'fun' && tab === 'maker') replace('stickers',topStickers)
   else replace('leaderboard',ranks)
-  if (expanded) view.querySelector('.rank-more')?.setAttribute('open','')
+  for (const detail of view.querySelectorAll('[data-rank-detail]')) {
+    if (expanded.has(detail.dataset.rankDetail)) detail.open = true
+  }
 }
 
 function refreshDict() {
@@ -372,17 +377,27 @@ async function init() {
       if (route === 'community' && ['wall','wishes'].includes(tab)) sync()
     }
   })
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden || !['home','me'].includes(route)) return
+  let resumeTimer
+  function refreshAfterReturn() {
+    if (document.hidden || !showsCheckinOrRank()) return
     refreshDay(d)
-    if (lastRead && Date.now()-lastRead > 60000) sync()
+    // 浏览器切回时可能连续触发多个事件，合并成一次读取。
+    clearTimeout(resumeTimer)
+    resumeTimer = setTimeout(() => {
+      if (!document.hidden && showsCheckinOrRank()) sync()
+    },100)
+  }
+  document.addEventListener('visibilitychange',refreshAfterReturn)
+  window.addEventListener('focus',refreshAfterReturn)
+  window.addEventListener('pageshow',event => {
+    if (event.persisted) refreshAfterReturn()
   })
   navigate()
   members(d,accountChanged)
   sync()
   setInterval(() => {
     refreshDay(d)
-    if (!document.hidden && (route === 'home' || route === 'me' || (route === 'community' && ['wall','wishes'].includes(tab)))) sync()
+    if (!document.hidden && (showsCheckinOrRank() || (route === 'community' && ['wall','wishes'].includes(tab)))) sync()
   }, 60000)
 }
 init().catch(err => {
