@@ -54,15 +54,19 @@ header > .shell {
   gap: clamp(21px, 2.1vw, 40px);
 }
 .nav a,
+.nav .thanks-trigger,
 .outer > a:not(.write),
-#sceneSwitch {
+#sceneSwitch,
+#soundSwitch {
   color: #d7e0f6;
   font-weight: 500;
 }
 .nav a:hover,
+.nav .thanks-trigger:hover,
 .nav a[aria-current],
 .outer a:hover,
-#sceneSwitch:hover {
+#sceneSwitch:hover,
+#soundSwitch:hover {
   color: var(--gold);
 }
 .nav a[aria-current]:after {
@@ -789,6 +793,7 @@ dialog:not(#exhibit),
 }
 #light .row button,
 #shutNest,
+#nestSound,
 .treats button,
 .tools button {
   background: #e1e7fa;
@@ -896,7 +901,11 @@ dialog:not(#exhibit),
   :root {
     --inside: 91vw;
   }
-  .nav a {
+  .nav {
+    gap: 0;
+  }
+  .nav a,
+  .nav .thanks-trigger {
     font-size: 14px;
   }
   .outer {
@@ -1084,7 +1093,8 @@ dialog:not(#exhibit),
   .logo svg {
     width: 22px;
   }
-  .nav a {
+  .nav a,
+  .nav .thanks-trigger {
     font-size: 13px;
   }
   .btn {
@@ -1098,4 +1108,73 @@ dialog:not(#exhibit),
   .wing {
     transition: none;
   }
+}
+
+/* 骑手生涯 · 下棋战绩（惜乔放映室夜景）：换深色卡片，看不清的字用黄色 */
+.rm-card {
+  background: #111e39da;
+  border-color: #a3b3e72e;
+}
+.rm-comp {
+  color: var(--gold);
+}
+.rm-seq {
+  border: 1px solid #ffdfa055;
+  background: #1b2b4c;
+  color: var(--gold);
+}
+.rm-rank {
+  background: #1b2b4c;
+  color: #c3d6ff;
+}
+.rm-rank.rm-gold {
+  background: var(--gold);
+  color: #1a1a2e;
+}
+.rm-rank.rm-silver {
+  background: #f9c5ab;
+  color: #242036;
+}
+.rm-tag {
+  border-color: #c2d3ff3b;
+  background: #152340;
+  color: #d7e0f6;
+}
+.rm-tag.rm-chanchan {
+  border-color: #ff6b9d;
+  background: #ff6b9d;
+  color: #fff;
+}
+.rm-tag.rm-yunding {
+  border-color: #5b7cfa;
+  background: #5b7cfa;
+  color: #fff;
+}
+.rm-tag.rm-mode {
+  border-color: #ffd98866;
+  background: #2a2238;
+  color: var(--gold);
+}
+/* 下棋战绩 · 吃鸡率统计暗色适配 */
+.rm-stats {
+  border-color: #a3b3e72e;
+  background: #111e39da;
+}
+.rm-ring {
+  background: conic-gradient(var(--gold) var(--rm-fill, 0%), #263759 0);
+}
+.rm-ring:before {
+  background: #111e39;
+}
+.rm-ring i {
+  color: var(--gold);
+}
+.rm-stat-copy b {
+  color: var(--gold);
+}
+.rm-stat-copy small {
+  color: #c1cdef;
+}
+.rm-cutoff {
+  color: var(--gold);
 }

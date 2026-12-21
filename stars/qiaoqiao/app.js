@@ -29,7 +29,7 @@
     ['上官婉儿', '王者荣耀', '7700209900370262693', '后面的留下'],
     ['捷风', '无畏契约', '7697262316651587749', '手瓦神话暴力炸'],
     ['艾莲', '绝区零', '7684517874803721466', '“很”不高兴为您服务'],
-    ['蕾米埃尔', '无畏契约', '7670813301660051173', '抽卡给我抽好的呀'],
+    ['蕾米埃尔', '绝区零', '7670813301660051173', '抽卡给我抽好的呀'],
     ['姜月初', '万妖图录传', '7672231709190285413', '你刚刚提到了正太扭腰对吧'],
     ['萧薰儿', '斗破苍穹', '7668636869718941861', '三年之期已到'],
     ['霓虹', '无畏契约', '7670534745852376229', '这是啥子'],
@@ -115,6 +115,7 @@
     journey: '我的陪伴足迹',
     vote: '每周选角',
     works: 'Cos 作品',
+    rider: '骑手生涯',
     clips: '直播切片',
     stickers: '表情包',
     gallery: '写真相册',
@@ -1269,6 +1270,104 @@
         : '')
     );
   }
+  // 骑手生涯 · 下棋战绩：不按铲铲 / 云顶分类，统一按时间排列（第一条时间最早，依次靠后）
+  const riderMatches = [
+    { game: '铲铲', rank: '第一', comp: '天才大龙' },
+    { game: '铲铲', rank: '第一', comp: '自创阵容' },
+    { game: '云顶', rank: '第二', comp: '爵士九五' },
+    { game: '云顶', rank: '第一', comp: '五杀乐队' },
+    { mode: '红包局', rank: '第六', comp: '低能流行' },
+    { mode: '红包局', rank: '第五', comp: '低智蚂蚱' },
+    { game: '铲铲', rank: '第一', comp: '十五6滴血锁血北伐' },
+    { game: '云顶', rank: '第二', comp: '低能流行' },
+    { game: '云顶', rank: '第一', comp: '非主流3星兔子' },
+    { game: '云顶', rank: '第一', comp: '低智蚂蚱' },
+    { game: '云顶', rank: '第一', comp: '五杀乐队' },
+    { game: '云顶', rank: '第一', comp: '五杀乐队' },
+    { game: '云顶', rank: '第二', comp: '五杀乐队' },
+    { game: '云顶', rank: '第一', comp: '低能流行' },
+  ];
+  // 下棋战绩 · 记录截至日期
+  // 初始 14 条战绩截至 2026-12-21；以后新增战绩（条数变多）时，刷新后自动把截至日期改成当天（北京时间）并记住。
+  // 新战绩也可以写 `date: 'YYYY-MM-DD'`，跨设备访问时会以最晚的 date 为准。
+  const RIDER_BASE = { count: 14, date: '2026-12-21' };
+  const RIDER_CUTOFF_KEY = 'qiaoqiao.riderCutoff';
+  function beijingToday(ms = Date.now()) {
+    return new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
+  }
+  function riderCutoff(total) {
+    let state = null;
+    try {
+      state = JSON.parse(localStorage.getItem(RIDER_CUTOFF_KEY));
+    } catch {}
+    const valid =
+      state &&
+      Number.isInteger(state.count) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(state.date || '');
+    if (!valid) state = { count: RIDER_BASE.count, date: RIDER_BASE.date };
+    if (total <= RIDER_BASE.count) {
+      // 回到初始条数及以下：恢复初始截至日期
+      state = { count: total, date: RIDER_BASE.date };
+    } else if (total > state.count) {
+      // 新增了战绩：截至日期自动改为当天
+      state = { count: total, date: beijingToday() };
+    } else if (total < state.count) {
+      // 删除了部分新增战绩：保留之前的截至日期
+      state = { count: total, date: state.date };
+    }
+    try {
+      localStorage.setItem(RIDER_CUTOFF_KEY, JSON.stringify(state));
+    } catch {}
+    let cutoff = state.date;
+    const dated = riderMatches
+      .map((m) => (typeof m.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : ''))
+      .filter(Boolean)
+      .sort();
+    if (dated.length && dated[dated.length - 1] > cutoff) cutoff = dated[dated.length - 1];
+    return cutoff;
+  }
+  function rider() {
+    const totalMatches = riderMatches.length;
+    const firstCount = riderMatches.filter((m) => m.rank === '第一').length;
+    const firstRate = totalMatches ? (firstCount / totalMatches) * 100 : 0;
+    const rateText = `${firstRate.toFixed(1)}%`;
+    const ringPct = firstRate.toFixed(2);
+    const cutoff = riderCutoff(totalMatches);
+    const matchStats = `<div class="rm-meta">
+        <div class="rm-stats" title="记录截至 ${cutoff} · 第一次数 ${firstCount} / 总局数 ${totalMatches} · 吃鸡率 ${rateText} · 按时间从早到晚">
+          <span class="rm-ring" style="--p:${ringPct}" aria-hidden="true"><i>${firstCount}/${totalMatches}</i></span>
+          <span class="rm-stat-copy">
+            <b>吃鸡率 ${rateText}</b>
+            <small class="rider-count"><span class="rm-cutoff">记录截至 ${cutoff}</span> · 共 ${totalMatches} 局<span class="rm-order"> · 按时间从早到晚</span></small>
+          </span>
+        </div>
+      </div>`;
+    const rows = riderMatches
+      .map((m, i) => {
+        const tags = [
+          m.game
+            ? `<span class="rm-tag rm-game ${m.game === '铲铲' ? 'rm-chanchan' : m.game === '云顶' ? 'rm-yunding' : ''}">${esc(m.game)}</span>`
+            : '',
+          m.mode ? `<span class="rm-tag rm-mode">${esc(m.mode)}</span>` : '',
+        ].join('');
+        const rankCls = m.rank === '第一' ? ' rm-gold' : m.rank === '第二' ? ' rm-silver' : '';
+        return `<li class="rm-card">
+        <span class="rm-seq">${String(i + 1).padStart(2, '0')}</span>
+        <div class="rm-body">
+          <div class="rm-head"><b class="rm-rank${rankCls}">${esc(m.rank)}</b>${tags}</div>
+          <div class="rm-comp">${esc(m.comp)}</div>
+        </div>
+      </li>`;
+      })
+      .join('');
+    return (
+      title('骑手生涯<span class="rider-sub">(老子外卖呢！)</span>', '风与路的故事，一路骑行的足迹。') +
+      heading('下棋战绩', matchStats) +
+      `<ol class="rider-matches">${rows}</ol>` +
+      heading('成长足迹') +
+      empty('更多骑手故事正在整理中，敬请期待～')
+    );
+  }
   function notes(list) {
     return list.length
       ? `<div class="grid notes">${list
@@ -1378,6 +1477,8 @@
       bulletin() +
       hero() +
       `<section class="issue-ticket" aria-label="今日乔乔">${ready ? daily.ticket() : '正在整理日报…'}</section>` +
+      heading('你就不会', '<span class="dq-head-sub">（每日答对一题可获得10虎粮喂养你的专属虎虎；未登录游客无法领取虎粮和加入积分排行嗷）</span>') +
+      `<div class="dq-board" id="dailyQuizBoard"><div class="dq-empty">排行榜加载中…</div></div>` +
       `<div class="row tabs"><div><h2>今日放映 <small class="program-date">${photoDay().slice(5).replace('-', ' / ')}</small></h2><a href="#/stickers">表情包</a></div><a href="#/clips">全部切片 →</a></div>
       <div class="grid">${selectedClips() || empty('暂时没有可用切片。')}</div>` +
       club.links() +
@@ -1415,6 +1516,7 @@
       vote: () => club.page('vote'),
       daily: () => (ready ? daily.page() : empty('正在整理日报…')),
       works: worksPage,
+      rider,
       archive,
       memes: memePage,
       wall,
@@ -1428,7 +1530,10 @@
     view.innerHTML = pages[route]();
     daily.mount();
     club.mount(route);
-    if (route === 'home') syncSideNotes();
+    if (route === 'home') {
+      syncSideNotes();
+      if (window.DailyQuiz) window.DailyQuiz.mount();
+    }
     autoRoll();
     if (route === 'clips') results();
     if (route === 'gallery') refreshGallery();

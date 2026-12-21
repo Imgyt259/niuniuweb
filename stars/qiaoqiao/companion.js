@@ -732,6 +732,8 @@
   window.QiaoPet.refreshShelf = () => {
     if (key) publishShelf();
   };
+  // 每日一考答对领到虎粮后，重新读取会员存档并刷新浮窗/小窝面板
+  window.QiaoPet.refresh = () => (memberMode() ? identityCheck() : Promise.resolve());
   window.QiaoPet.favorite = async (item, active) => {
     if (cloud?.journalVersion !== 1 || !canAct()) return false;
     let ok = false;
@@ -1035,6 +1037,7 @@
     const focusKey = nest.contains(focused) ? focused?.dataset?.focus : null;
     nest.innerHTML = `<div class="nest-bar"><h2 id="nestTitle">乔乔猫的小窝</h2>
       ${room ? '<button id="visitDen"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 11 12 3 22 11M5 10V21H19V10M10 21V14H14V21"/></svg>我的房间</button>' : ''}
+      <button id="nestSound" type="button" aria-label="声音：开（点击关闭）" aria-pressed="true" title="声音：开（点击关闭）"><svg class="snd-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" stroke="none"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg><svg class="snd-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" stroke="none"/><path d="m16.5 9.5 5 5m0-5-5 5"/></svg></button>
       <button id="shutNest" aria-label="收起小窝">×</button></div>
       <div class="roomscene">
         <button class="avatar" data-care="pat" aria-label="摸摸乔乔猫">${sprite()}</button>
@@ -1072,8 +1075,99 @@
     nest.querySelectorAll('button').forEach((b, i) => (b.dataset.focus = String(i)));
     if (focusKey) nest.querySelector('[data-focus="' + focusKey + '"]')?.focus({ preventScroll: true });
     nest.scrollTop = keep;
+    watchSound();
+    syncNestSound();
+  }
+  // 互动语音（点击音效）：点击「摸摸 / 喂虎粮 / 逗猫」（含小窝头像）时播放，受声音开关控制
+  // 连续点击只在最后一次点击后完整播放一次：每次点击都会重置等待定时器（防抖），
+  // 停止点击约 220ms 后从音效池随机挑一段从头播放，且不会连续两次抽到同一段；
+  // 正在完整播放期间再次点击不会中断当前播放（本次点击被忽略），播完后点击才会播下一段；
+  // 以后新增音频只需把路径加到 CARE_VOICES 里。若声音开关关着则取消待播并不播放。
+  const CARE_VOICES = [
+    '/stars/qiaoqiao/assets/audio/care-voice.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-2.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-3.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-4.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-5.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-6.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-7.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-8.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-9.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-10.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-11.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-12.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-13.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-14.mp3',
+  ];
+  const CARE_VOICE_WAIT = 220;
+  let careVoiceTimer = 0;
+  let careVoiceAudio = null;
+  let careVoiceLast = -1;
+  let soundWatched = false;
+  function syncNestSound() {
+    const b = document.getElementById('nestSound');
+    if (!b) return;
+    const sound = window.QiaoSound;
+    const on = !sound || typeof sound.isOn !== 'function' || sound.isOn();
+    const tip = on ? '声音：开（点击关闭）' : '声音：关（点击开启）';
+    b.title = tip;
+    b.setAttribute('aria-label', tip);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  function stopCareVoice() {
+    clearTimeout(careVoiceTimer);
+    careVoiceTimer = 0;
+    if (careVoiceAudio) {
+      try {
+        careVoiceAudio.pause();
+        careVoiceAudio.currentTime = 0;
+      } catch (e) {}
+    }
+  }
+  function watchSound() {
+    if (soundWatched) return;
+    const sound = window.QiaoSound;
+    if (!sound || typeof sound.onChange !== 'function') return;
+    soundWatched = true;
+    sound.onChange((on) => {
+      if (!on) stopCareVoice();
+      syncNestSound();
+    });
+  }
+  function pickCareVoice() {
+    const n = CARE_VOICES.length;
+    if (n <= 1) return CARE_VOICES[0];
+    let i = Math.floor(Math.random() * n);
+    if (i === careVoiceLast) i = (i + 1) % n;
+    careVoiceLast = i;
+    return CARE_VOICES[i];
+  }
+  function careVoice(k) {
+    if (k !== 'pat' && k !== 'feed' && k !== 'play') return;
+    watchSound();
+    const sound = window.QiaoSound;
+    if (!sound || typeof sound.play !== 'function' || !sound.isOn()) {
+      stopCareVoice();
+      return;
+    }
+    // 正在完整播放：这次点击不打断、不重播，等当前这段播完
+    if (careVoiceAudio && !careVoiceAudio.ended && !careVoiceAudio.paused) return;
+    clearTimeout(careVoiceTimer);
+    careVoiceTimer = setTimeout(() => {
+      careVoiceTimer = 0;
+      if (!sound.isOn()) return;
+      if (careVoiceAudio) {
+        try {
+          careVoiceAudio.pause();
+          careVoiceAudio.currentTime = 0;
+        } catch (e) {}
+      }
+      const audio = sound.play(pickCareVoice(), { volume: 0.8 });
+      if (audio) careVoiceAudio = audio;
+    }, CARE_VOICE_WAIT);
   }
   function play(k) {
+    careVoice(k);
     if (memberMode()) {
       if (!canAct()) return;
       return syncPet({ action: k }, key, (data, previous) => {
@@ -1139,6 +1233,12 @@
     }
     if (b.id === 'shutNest') {
       nest.close();
+      return;
+    }
+    if (b.id === 'nestSound') {
+      if (window.QiaoSound && typeof window.QiaoSound.toggle === 'function') window.QiaoSound.toggle();
+      watchSound();
+      syncNestSound();
       return;
     }
     if (d.cloud === 'login') {

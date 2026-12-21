@@ -86,7 +86,8 @@ header > .shell {
 .nav {
   gap: clamp(18px, 2.1vw, 40px);
 }
-.nav a {
+.nav a,
+.nav .thanks-trigger {
   height: 44px;
   position: relative;
 }
@@ -389,7 +390,8 @@ main {
   color: var(--ink);
 }
 .outer a,
-.nav a {
+.nav a,
+.nav .thanks-trigger {
   min-height: 40px;
 }
 #portrait {
@@ -979,7 +981,8 @@ label {
     gap: 12px;
     font-size: 12px;
   }
-  .nav a {
+  .nav a,
+.nav .thanks-trigger {
     font-size: 14px;
   }
   .logo {
@@ -1126,7 +1129,8 @@ label {
   .outer a {
     min-height: 36px;
   }
-  .nav a {
+  .nav a,
+.nav .thanks-trigger {
     font-size: 14px;
   }
   .logo svg {
@@ -1291,7 +1295,8 @@ label {
     padding: 0 6px;
     font-size: 12px;
   }
-  .nav a {
+  .nav a,
+.nav .thanks-trigger {
     font-size: 13px;
   }
   .meta {
@@ -2013,13 +2018,31 @@ body:has(dialog[open]) {
 }
 .nest-bar h2 {
   font-size: 21px;
+  margin-right: auto;
+}
+#nestSound,
+#shutNest {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #ffe2ea;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 #shutNest {
   font-size: 23px;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: #ffe2ea;
+}
+#nestSound .snd-off,
+html[data-sound='off'] #nestSound .snd-on {
+  display: none;
+}
+html[data-sound='off'] #nestSound .snd-off {
+  display: block;
+}
+html[data-sound='off'] #nestSound {
+  opacity: 0.72;
 }
 .roomscene {
   margin-top: 13px;
@@ -2238,7 +2261,8 @@ body:has(dialog[open]) {
     animation: page-across 340ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
     mix-blend-mode: normal;
   }
-  .nav a {
+  .nav a,
+.nav .thanks-trigger {
     transition: color 0.2s;
   }
   .nav [aria-current]::after {
@@ -2582,6 +2606,22 @@ html[data-scene='cinema'] .cafe-only {
   height: 38px;
   flex-shrink: 0;
 }
+/* 声音总开关（右上角）：关闭时入场语音与点击音效都不生效 */
+#soundSwitch {
+  width: 30px;
+  height: 38px;
+  flex-shrink: 0;
+}
+#soundSwitch .snd-off,
+html[data-sound='off'] #soundSwitch .snd-on {
+  display: none;
+}
+html[data-sound='off'] #soundSwitch .snd-off {
+  display: block;
+}
+html[data-sound='off'] #soundSwitch {
+  opacity: 0.72;
+}
 @media (max-width: 1150px) {
   #sceneSwitch span {
     display: none;
@@ -2641,5 +2681,233 @@ html[data-scene='cinema'] .cafe-only {
   .outer a:first-child:after {
     content: '返回';
     font-size: 11px;
+  }
+}
+
+/* 骑手生涯 · 下棋战绩（按时间顺序，不按铲铲 / 云顶分类） */
+.rider-sub {
+  display: inline-block;
+  margin-left: 10px;
+  color: var(--punch);
+  font-size: .42em;
+  font-weight: 800;
+  line-height: 1.2;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.rider-count {
+  white-space: nowrap;
+}
+/* 下棋战绩 · 吃鸡率统计（圆形进度条：第一次数 / 总局数 + 吃鸡率） */
+.rm-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.rm-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 14px 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fffef9;
+}
+.rm-ring {
+  --rm-fill: calc(var(--p, 0) * 1%);
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: conic-gradient(var(--punch) var(--rm-fill), #ffe1ea var(--rm-fill));
+}
+.rm-ring:before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: #fffef9;
+}
+.rm-ring i {
+  position: relative;
+  z-index: 1;
+  color: var(--punch);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 900;
+  letter-spacing: -.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.rm-stat-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.rm-stat-copy b {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 900;
+}
+.rm-stat-copy small {
+  color: #8b6a78;
+  font-size: 11px;
+}
+.rm-cutoff {
+  color: var(--punch);
+  font-weight: 800;
+}
+.rider-matches {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.rm-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fffef9;
+}
+.rm-seq {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--pink);
+  color: var(--punch);
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.rm-body {
+  flex: 1;
+  min-width: 0;
+}
+.rm-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.rm-rank {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: #f4ebe3;
+  color: #694654;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.6;
+}
+.rm-rank.rm-gold {
+  background: var(--butter);
+  color: #6b4a00;
+}
+.rm-rank.rm-silver {
+  background: var(--pink);
+  color: var(--punch);
+}
+.rm-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fffaf1;
+  color: #765c65;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.rm-tag.rm-game {
+  padding: 2px 10px;
+  font-weight: 800;
+}
+.rm-tag.rm-chanchan {
+  border-color: #ff6b9d;
+  background: #ff6b9d;
+  color: #fff;
+}
+.rm-tag.rm-yunding {
+  border-color: #5b7cfa;
+  background: #5b7cfa;
+  color: #fff;
+}
+.rm-tag.rm-mode {
+  border-color: #e7b7c6;
+  background: #fff3f7;
+  color: var(--punch);
+}
+.rm-comp {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 730px) {
+  .rider-matches {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .rm-card {
+    padding: 12px 14px;
+  }
+  .row:has(.rm-meta) {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .rm-meta {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    gap: 6px 10px;
+  }
+  .rm-stats {
+    padding: 4px 12px 4px 5px;
+    gap: 8px;
+  }
+  .rm-ring {
+    width: 40px;
+    height: 40px;
+  }
+  .rm-ring:before {
+    inset: 4px;
+  }
+  .rm-ring i {
+    font-size: 10px;
+  }
+  .rm-stat-copy b {
+    font-size: 13px;
+  }
+}
+@media (max-width: 370px) {
+  .rm-order {
+    display: none;
+  }
+  .rm-stat-copy small {
+    font-size: 10px;
+  }
+  .rm-stats {
+    padding-right: 12px;
   }
 }

@@ -4,7 +4,7 @@ import { SnapshotCache, errorCode } from './runtime.mjs';
 import { AnalysisBusy } from './analysis-control.mjs';
 // 牛牛宇宙 · NIUNIU COSMOS 社区后端模块（PostgreSQL 16 异步连接池 + 本地图片/视频上传托管 + 多水友管理员 RBAC 协作）
 import crypto from 'node:crypto';
-import { readPet, actOnPet, insertSubmission } from './qiaoqiao-pet.mjs';
+import { readPet, actOnPet, insertSubmission, grantDailyQuizReward } from './qiaoqiao-pet.mjs';
 import { weeklyBallot } from './qiaoqiao-week.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -2633,6 +2633,352 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     const ip = getClientIp(req);
 
     try {
+    // ===== 每日一考：按北京时间日期定题，同一天所有用户同一题，零点自动换新 =====
+    const dailyQuizLbCache = globalThis.__nnDailyQuizLbCache || (globalThis.__nnDailyQuizLbCache = new Map());
+
+    // 从题库按日期种子确定性抽 1 题（不随机、不打乱选项，保证所有人同题）
+    async function getDailyQuestion(dayKey, nowMs) {
+      let row = await db.qGet('SELECT question_json FROM member_daily_quiz_questions WHERE day_key = ?', dayKey);
+      if (!row) {
+        let pool = globalThis.__nnExamBankPool;
+        if (!Array.isArray(pool) || !pool.length) {
+          const bank = JSON.parse(fs.readFileSync(path.join(__cosmosDir, 'exam-bank.json'), 'utf8'));
+          pool = validateBank(bank);
+          globalThis.__nnExamBankPool = pool;
+        }
+        let seed = 0;
+        for (const ch of dayKey) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+        const q = pool[seed % pool.length];
+        const chosen = {
+          id: q.id, person: q.person, question: q.question, options: q.options,
+          answer: q.answer, answer_text: q.answer_text, topic: q.topic, source_url: q.source_url,
+        };
+        await db.qRun(
+          'INSERT INTO member_daily_quiz_questions (day_key, question_id, question_json, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (day_key) DO NOTHING',
+          dayKey, q.id, JSON.stringify(chosen), nowMs
+        );
+        row = await db.qGet('SELECT question_json FROM member_daily_quiz_questions WHERE day_key = ?', dayKey);
+      }
+      return safeJsonParse(row && row.question_json, null);
+    }
+
+    // 答题者身份：登录用户用 member:id，游客用 cookie 里的 guest id（不登录也能答题、累计天数）
+    async function getQuizActor() {
+      const member = await getMemberFromReq(req);
+      if (member) {
+        return { actorKey: 'm:' + member.id, memberId: member.id, loggedIn: true, setCookie: null };
+      }
+      const cookies = parseCookies(req);
+      let gid = String(cookies.nn_quiz_gid || '').trim();
+      if (!/^[0-9a-f-]{16,64}$/i.test(gid)) {
+        gid = crypto.randomUUID();
+      }
+      return {
+        actorKey: 'g:' + gid,
+        memberId: null,
+        loggedIn: false,
+        setCookie: buildCookie('nn_quiz_gid', gid, 365 * 24 * 3600, req),
+      };
+    }
+
+    // 今日题目（公开可见，不含答案）；附带本题者今日是否已答
+    if (pathname === '/api/member/daily-quiz/today' && req.method === 'GET') {
+      if (!checkRateLimit(ip, 'daily_quiz_today', 60, 60 * 1000)) {
+        sendJson(res, 429, { error: '请求过于频繁，请稍后再试' }); return true;
+      }
+      const nowMs = Date.now();
+      const dayKey = beijingDayStr(nowMs);
+      let question;
+      try { question = await getDailyQuestion(dayKey, nowMs); }
+      catch { sendJson(res, 503, { error: '今日题目暂不可用，请稍后再试' }); return true; }
+      if (!question) { sendJson(res, 503, { error: '今日题目暂不可用' }); return true; }
+      const actor = await getQuizActor();
+      const ans = await db.qGet('SELECT correct FROM member_daily_quiz_answers WHERE actor_key = ? AND day_key = ?', actor.actorKey, dayKey);
+      sendJson(res, 200, {
+        date: dayKey,
+        question: {
+          id: question.id, person: question.person, question: question.question,
+          options: question.options, topic: question.topic,
+        },
+        answered: Boolean(ans),
+        logged_in: actor.loggedIn,
+      }, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
+      return true;
+    }
+
+    // 提交答案判题（无需登录，游客也能答；每人每天只记一次，重复提交返回已有结果不重复计数）
+    if (pathname === '/api/member/daily-quiz/submit' && req.method === 'POST') {
+      const actor = await getQuizActor();
+      if (!checkRateLimit(actor.actorKey, 'daily_quiz_submit', 20, 60 * 1000)) {
+        sendJson(res, 429, { error: '提交过于频繁，请稍后再试' }); return true;
+      }
+      const body = await readJsonBody(req, 4 * 1024);
+      const selected = String(body.selected || '').toUpperCase();
+      if (!['A', 'B', 'C', 'D'].includes(selected)) {
+        sendJson(res, 400, { error: '请选择 A / B / C / D 中的一个答案' }); return true;
+      }
+      const nowMs = Date.now();
+      const dayKey = beijingDayStr(nowMs);
+      let question;
+      try { question = await getDailyQuestion(dayKey, nowMs); }
+      catch { sendJson(res, 503, { error: '今日题目暂不可用' }); return true; }
+      if (!question) { sendJson(res, 503, { error: '今日题目暂不可用' }); return true; }
+
+      const result = await db.withTx(async (tx) => {
+        // ON CONFLICT 防同一答题者当天重复计数（唯一键 actor_key+day_key）
+        let existing = await tx.qGet('SELECT correct FROM member_daily_quiz_answers WHERE actor_key = ? AND day_key = ?', actor.actorKey, dayKey);
+        let already = false;
+        if (existing) {
+          already = true;
+        } else {
+          const correct = selected === question.answer ? 1 : 0;
+          await tx.qRun(
+            'INSERT INTO member_daily_quiz_answers (actor_key, member_id, day_key, correct, selected, answered_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (actor_key, day_key) DO NOTHING',
+            actor.actorKey, actor.memberId, dayKey, correct, selected, nowMs
+          );
+          existing = { correct };
+        }
+        const total = await tx.qGet('SELECT COUNT(*)::int AS d FROM member_daily_quiz_answers WHERE actor_key = ? AND correct = 1', actor.actorKey);
+        return { already, correct: Number(existing.correct) === 1, total_days: Number(total && total.d) || 0 };
+      });
+      sendJson(res, 200, {
+        ok: true,
+        correct: result.correct,
+        already: result.already,
+        correct_answer: question.answer,
+        correct_text: question.answer_text,
+        source_url: question.source_url,
+        total_days: result.total_days,
+      }, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
+      return true;
+    }
+
+    // 排行榜：按累计答对天数降序，最多 20 人（30s 内存缓存）
+    if (pathname === '/api/member/daily-quiz/leaderboard' && req.method === 'GET') {
+      if (!checkRateLimit(ip, 'daily_quiz_leaderboard', 60, 60 * 1000)) {
+        sendJson(res, 429, { error: '排行榜请求过于频繁，请稍后再试' }); return true;
+      }
+      const limit = Math.max(5, Math.min(20, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
+      const nowMs = Date.now();
+      const cached = dailyQuizLbCache.get(limit);
+      if (cached && cached.exp > nowMs) {
+        sendJson(res, 200, cached.payload); return true;
+      }
+      const rows = await db.qAll(`
+        SELECT a.actor_key, u.username, u.display_name, u.leaderboard_visibility, COUNT(*)::int AS days
+        FROM member_daily_quiz_answers a
+        LEFT JOIN member_users u ON u.id = a.member_id
+        WHERE a.correct = 1 AND (a.member_id IS NULL OR u.disabled = 0)
+        GROUP BY a.actor_key, u.username, u.display_name, u.leaderboard_visibility
+        ORDER BY days DESC, MAX(a.answered_at) ASC
+        LIMIT ?
+      `, limit);
+      const payload = { items: rows.map((r, i) => ({
+        rank: i + 1,
+        name: r.leaderboard_visibility === 'public' ? String(r.display_name || r.username) : '',
+        days: Number(r.days) || 0,
+        visibility: r.leaderboard_visibility || 'anonymous',
+      })) };
+      dailyQuizLbCache.set(limit, { exp: nowMs + 30 * 1000, payload });
+      sendJson(res, 200, payload);
+      return true;
+    }
+
+    // ===== 你就不会（每日一考）：每天 0 点换题、全员同题；会员每天首次答对 +10 虎粮 =====
+    // 选题算法与前端 daily-quiz.js 完全一致（同一题库 + 按周期洗牌轮换），保证前后端判的是同一题
+    // 每 len 天为一轮：用轮次号做种子做 Fisher-Yates 洗牌，轮内每天按顺序取一题；
+    // 一轮内每题恰好一次、相邻两天不重复（含两轮交界处）。
+    function qiaoQuizShuffle(cycle, len) {
+      let s = (Math.imul(cycle, 0x9E3779B1) + 0x85EBCA6B) >>> 0;
+      const rand = () => {
+        s = (s + 0x6D2B79F5) | 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const order = Array.from({ length: len }, (_, i) => i);
+      for (let i = len - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+      }
+      return order;
+    }
+    function qiaoQuizCycleOrder(cycle, len) {
+      if (len <= 1) return [0];
+      if (len === 2) return [0, 1];
+      const order = qiaoQuizShuffle(cycle, len);
+      const prevLast = qiaoQuizShuffle(cycle - 1, len)[len - 1];
+      if (order[0] === prevLast) {
+        const tmp = order[0]; order[0] = order[1]; order[1] = tmp;
+      }
+      return order;
+    }
+    function qiaoQuizDailyIndex(dayKey, len) {
+      if (!len || len < 1) return 0;
+      const parts = String(dayKey).split('-').map(Number);
+      const dayNum = Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86400000);
+      const cycle = Math.floor(dayNum / len);
+      const pos = dayNum - cycle * len;
+      return qiaoQuizCycleOrder(cycle, len)[pos];
+    }
+    function qiaoQuizDailyQuestion(dayKey) {
+      let list = globalThis.__nnQiaoQuizBankList;
+      if (!Array.isArray(list)) {
+        try {
+          const bank = JSON.parse(fs.readFileSync(path.join(__cosmosDir, 'stars/qiaoqiao/quiz-bank.json'), 'utf8'));
+          list = Array.isArray(bank && bank.questions) ? bank.questions : [];
+          if (list.length) globalThis.__nnQiaoQuizBankList = list;
+        } catch { return null; }
+      }
+      if (!list.length) return null;
+      return list[qiaoQuizDailyIndex(dayKey, list.length)];
+    }
+    function qiaoQuizJudge(q, answer) {
+      const type = q.type || 'single';
+      if (type === 'single') return String(answer).trim().toUpperCase() === String(q.answer || '').toUpperCase();
+      if (type === 'multiple') {
+        const picked = [...String(answer).toUpperCase()].filter((c) => c >= 'A' && c <= 'Z').sort().join('');
+        const right = [...String(q.answer || '')].sort().join('');
+        return Boolean(right) && picked === right;
+      }
+      const norm = (v) => String(v ?? '').toLowerCase().replace(/[\s.,，。、\/\\\-年月份日]/g, '');
+      return Boolean(norm(answer)) && norm(answer) === norm(q.answer_text);
+    }
+
+    // 提交答案：后端判题，积分答对 +1 / 答错 -1；会员每天首次答对发放 10 虎粮（写进专属虎虎存档）
+    if (pathname === '/api/member/quiz-answer' && req.method === 'POST') {
+      const actor = await getQuizActor();
+      if (!checkRateLimit(actor.actorKey, 'quiz_answer', 30, 60 * 1000)) {
+        sendJson(res, 429, { error: '提交过于频繁，请稍后再试' }, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
+        return true;
+      }
+      const body = await readJsonBody(req, 4 * 1024);
+      const nowMs = Date.now();
+      const dayKey = beijingDayStr(nowMs);
+      const question = qiaoQuizDailyQuestion(dayKey);
+      if (!question) {
+        sendJson(res, 503, { error: '题库暂不可用，请稍后再试' });
+        return true;
+      }
+      if (body.qid && String(body.qid) !== String(question.id)) {
+        sendJson(res, 409, { error: '今日题目已刷新，请刷新页面后再答', qid: question.id });
+        return true;
+      }
+      const answer = String(body.answer ?? '').trim();
+      if (!answer) {
+        sendJson(res, 400, { error: '请先作答' });
+        return true;
+      }
+      const correct = qiaoQuizJudge(question, answer);
+      const delta = correct ? 1 : -1;
+      // 未登录游客：可答题自测，但不写数据库、不上积分榜、不发虎粮
+      if (!actor.loggedIn) {
+        sendJson(res, 200, {
+          ok: true,
+          correct,
+          delta,
+          score: null,
+          reward: 0,
+          already_rewarded: false,
+          food: null,
+          logged_in: false,
+        }, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
+        return true;
+      }
+      const result = await db.withTx(async (tx) => {
+        // 每位登录会员每个北京时间自然日仅首次作答计入积分（+1 / -1），防止重复提交刷榜
+        const recorded = await tx.qGet(
+          `INSERT INTO member_daily_quiz_answers (actor_key, member_id, day_key, correct, selected, answered_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (actor_key, day_key) DO NOTHING
+           RETURNING actor_key`,
+          actor.actorKey, actor.memberId, dayKey, correct ? 1 : 0, answer.slice(0, 64), nowMs
+        );
+        if (recorded) {
+          await tx.qRun(
+            `INSERT INTO member_quiz_scores (actor_key, member_id, score, right_count, wrong_count, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT (actor_key) DO UPDATE SET
+               score = member_quiz_scores.score + EXCLUDED.score,
+               right_count = member_quiz_scores.right_count + EXCLUDED.right_count,
+               wrong_count = member_quiz_scores.wrong_count + EXCLUDED.wrong_count,
+               member_id = COALESCE(EXCLUDED.member_id, member_quiz_scores.member_id),
+               updated_at = EXCLUDED.updated_at`,
+            actor.actorKey, actor.memberId, delta, correct ? 1 : 0, correct ? 0 : 1, nowMs
+          );
+        }
+        const row = await tx.qGet('SELECT score FROM member_quiz_scores WHERE actor_key = ?', actor.actorKey);
+        let reward = 0, alreadyRewarded = false, food = null;
+        if (correct && actor.memberId) {
+          const grant = await grantDailyQuizReward(tx, actor.memberId);
+          reward = grant.granted;
+          alreadyRewarded = grant.already;
+          food = grant.food;
+        }
+        return { score: Number(row && row.score) || 0, reward, alreadyRewarded, alreadyScored: !recorded, food };
+      });
+      globalThis.__nnQuizScoreLbCache && globalThis.__nnQuizScoreLbCache.clear();
+      sendJson(res, 200, {
+        ok: true,
+        correct,
+        delta,
+        score: result.score,
+        reward: result.reward,
+        already_rewarded: result.alreadyRewarded,
+        food: result.food,
+        logged_in: actor.loggedIn,
+      }, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
+      return true;
+    }
+
+    // 积分榜：按净积分降序，最多 20 人（10s 内存缓存；前端每 60s 自动刷新）
+    if (pathname === '/api/member/quiz-leaderboard' && req.method === 'GET') {
+      if (!checkRateLimit(ip, 'quiz_score_lb', 60, 60 * 1000)) {
+        sendJson(res, 429, { error: '排行榜请求过于频繁，请稍后再试' }); return true;
+      }
+      const limit = Math.max(5, Math.min(20, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
+      const actor = await getQuizActor();
+      const nowMs = Date.now();
+      const cache = globalThis.__nnQuizScoreLbCache || (globalThis.__nnQuizScoreLbCache = new Map());
+      let items = cache.get(limit);
+      if (!items || !items.exp || items.exp <= nowMs) {
+        const rows = await db.qAll(`
+          SELECT s.actor_key, s.score, u.username, u.display_name, u.leaderboard_visibility
+          FROM member_quiz_scores s
+          JOIN member_users u ON u.id = s.member_id
+          WHERE u.disabled = 0
+          ORDER BY s.score DESC, s.updated_at ASC
+          LIMIT ?
+        `, limit);
+        items = {
+          exp: nowMs + 10 * 1000,
+          list: rows.map((r, i) => {
+            const vis = r.leaderboard_visibility || 'anonymous';
+            const name = vis === 'public'
+              ? String(r.display_name || r.username || '')
+              : vis === 'masked'
+                ? (String(r.username || '居民').slice(0, 1) + '***')
+                : '匿名水友';
+            return {
+              rank: i + 1,
+              actor_key: r.actor_key,
+              name,
+              score: Number(r.score) || 0,
+              visibility: vis,
+            };
+          }),
+        };
+        cache.set(limit, items);
+      }
+      const payload = {
+        items: items.list,
+        me_actor: actor.loggedIn ? actor.actorKey : null,
+        logged_in: actor.loggedIn,
+      };
+      sendJson(res, 200, payload, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
+      return true;
+    }
+
     // ===== 牛币排行榜：只展示主动选择公开/匿名展示的会员（30s 内存缓存） =====
     const coinLbCache = globalThis.__nnCoinLbCache || (globalThis.__nnCoinLbCache = new Map());
     if (pathname === '/api/member/coin-leaderboard' && req.method === 'GET') {
