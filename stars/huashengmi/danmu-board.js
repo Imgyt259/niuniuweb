@@ -5,12 +5,15 @@ window.HuashengmiDanmuBoard = (() => {
   const ROOM_ID = '31456621';
   const RANGES = [
     { id: 'today', label: '今日全天' },
-    { id: 'yesterday', label: '昨日全天' }
+    { id: 'yesterday', label: '昨日全天' },
+    { id: '7d', label: '近 7 天' },
+    { id: '30d', label: '近 30 天' },
+    { id: 'all', label: '总榜' }
   ];
 
   const TABS = [
-    { id: 'chatters', label: '🏆 全天话痨榜 TOP 5' },
-    { id: 'words', label: '💬 全天弹幕热词' }
+    { id: 'chatters', label: '🏆 话痨榜 TOP 5' },
+    { id: 'words', label: '💬 弹幕热词榜' }
   ];
 
   const cache = new Map();
@@ -100,14 +103,14 @@ window.HuashengmiDanmuBoard = (() => {
   function renderChatters(pack) {
     const list = (pack?.room?.top_chatters || []).slice(0, 5);
     const totalChats = pack?.room?.stats?.chats ?? pack?.room?.stats?.chat_count ?? null;
-    const dayLabel = curRange === 'yesterday' ? '昨日全天' : '今日全天';
+    const rangeLabel = RANGES.find(r => r.id === curRange)?.label || '今日全天';
     if (!list.length) {
-      return `<div class="dm-empty">${dayLabel}暂时还没有弹幕话痨记录，换到另一个日期看看吧～</div>`;
+      return `<div class="dm-empty">${rangeLabel}暂时还没有弹幕话痨记录，换个时间段看看吧～</div>`;
     }
     const maxCnt = Math.max(1, Number(list[0]?.count) || 1);
     const header = totalChats != null
-      ? `<div class="dm-summary">${dayLabel}累计弹幕 <b>${fmtNum(totalChats)}</b> 条 · 话痨榜 TOP ${list.length}</div>`
-      : `<div class="dm-summary">虎牙 31456621 ${dayLabel}话痨榜 TOP ${list.length}</div>`;
+      ? `<div class="dm-summary">${rangeLabel}累计弹幕 <b>${fmtNum(totalChats)}</b> 条 · 话痨榜 TOP ${list.length}</div>`
+      : `<div class="dm-summary">虎牙 31456621 ${rangeLabel}话痨榜 TOP ${list.length}</div>`;
 
     return header + '<ol class="dm-rank-list">' + list.map((u, idx) => {
       const rank = idx + 1;
@@ -127,16 +130,16 @@ window.HuashengmiDanmuBoard = (() => {
 
   function renderHotWords(pack) {
     const words = computeFullDayHotWords(pack);
-    const dayLabel = curRange === 'yesterday' ? '昨日全天' : '今日全天';
+    const rangeLabel = RANGES.find(r => r.id === curRange)?.label || '今日全天';
     if (!words.length) {
-      return `<div class="dm-empty">${dayLabel}暂无足够的弹幕热词，可以切到「昨日全天」或开播后再来看看～</div>`;
+      return `<div class="dm-empty">${rangeLabel}暂无足够的弹幕热词，可以切到「近 7 天」或「总榜」看看～</div>`;
     }
     const maxCnt = Math.max(1, words[0].count);
-    return `<div class="dm-summary">${dayLabel}直播间弹幕热词榜 🔥</div>` +
+    return `<div class="dm-summary">${rangeLabel}直播间弹幕热词榜 🔥</div>` +
       '<div class="dm-word-cloud">' + words.map((w, idx) => {
         const ratio = w.count / maxCnt;
         const tier = ratio >= 0.7 ? 'is-hot' : (ratio >= 0.35 ? 'is-warm' : '');
-        return `<span class="dm-word-pill ${tier}"><small>#${idx + 1}</small><b>${esc(w.text)}</b><em>热度 ${w.count}</em></span>`;
+        return `<span class="dm-word-pill ${tier}"><small>#${idx + 1}</small><b>${esc(w.text)}</b><em>×${w.count}</em></span>`;
       }).join('') + '</div>';
   }
 
