@@ -331,9 +331,11 @@
     renderHighlights();
     XW.enter($('#homeClips'));
   });
-  setupEncore();
+  const featureMode=new URLSearchParams(location.search).get('mode');
+  if(!featureMode)setupEncore();
 
   function home() {
+    if(featureMode)return;
     renderHighlights();
     const announcement = state.data?.star?.announcement;
     $('#noticeStar').textContent = announcement || '';
@@ -1162,8 +1164,7 @@
   });
   route(true);
   // Parent refreshes live status. Only the letter wall needs the guestbook feed.
-  const mode=new URLSearchParams(location.search).get('mode');
-  if(['cards','club','cheer'].includes(mode))return;
+  if(['cards','club','cheer'].includes(featureMode))return;
   load();
   loadWall();
   setInterval(() => {
