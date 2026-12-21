@@ -16,6 +16,8 @@
     pending: { total: 0, notes: [], memes: [], clips: [], gallery: [] },
     starDetail: null,
     createKind: 'clip', // 'clip' | 'gallery' | 'meme'
+    contentFilter: 'all', // 'all' | 'clip' | 'gallery' | 'meme' | 'note'
+    contentQuery: '',
     users: [],
     logs: [],
     contributors: [],
@@ -312,6 +314,71 @@
     return blocks;
   }
 
+  function renderContentItemsHtml(sd, pr) {
+    var f = state.contentFilter || 'all';
+    var q = String(state.contentQuery || '').trim().toLowerCase();
+    var match = function (parts) {
+      if (!q) return true;
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i] != null && String(parts[i]).toLowerCase().indexOf(q) !== -1) return true;
+      }
+      return false;
+    };
+    var totalAll = sd.clips.length + sd.gallery.length + sd.memes.length + sd.notes.length;
+    if (!totalAll) {
+      return '<div class="a-empty">这个主页目前还是空白的，用上方表单发布第一条内容吧！</div>';
+    }
+    var out = '';
+    if (f === 'all' || f === 'clip') {
+      out += sd.clips.filter(function (c) {
+        return match([c.title, c.platform, c.author_nick, c.status]);
+      }).map(function (c) {
+        return '<div class="a-item"><div class="a-item-main"><div class="a-item-head"><span class="a-chip">切片 · ' + esc(c.platform) + '</span><span class="a-chip">' + esc(c.status) + '</span></div><div class="a-item-txt"><b>' + esc(c.title) + '</b></div></div>' +
+          '<div class="a-item-acts">' +
+            '<a class="a-btn a-btn-soft a-btn-sm" href="/star/' + encodeURIComponent(pr.slug) + '#/clips" target="_blank">去前台看<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a>' +
+            '<button type="button" class="a-btn a-btn-soft a-btn-sm" data-mod="clip|' + c.id + '|' + (c.featured ? 'unfeature' : 'feature') + '">' + (c.featured ? '取消精选' : '设精选') + '</button>' +
+            '<button type="button" class="a-btn a-btn-danger a-btn-sm" data-mod="clip|' + c.id + '|takedown">下架</button>' +
+            '<button type="button" class="a-btn a-btn-soft a-btn-sm" data-mod="clip|' + c.id + '|delete">删除</button>' +
+          '</div></div>';
+      }).join('');
+    }
+    if (f === 'all' || f === 'gallery') {
+      out += sd.gallery.filter(function (g) {
+        return match([g.title, g.kind, g.author_nick, g.status]);
+      }).map(function (g) {
+        var gHash = g.kind === 'sticker' ? '#/clips' : '#/gallery';
+        var thumbSrc = g.thumb_url || g.preview_url || g.image_url;
+        return '<div class="a-item"><img class="a-thumb" src="' + esc(thumbSrc) + '" alt="" loading="lazy" decoding="async"><div class="a-item-main"><div class="a-item-head"><span class="a-chip">' + esc(g.kind) + '</span><span class="a-chip">' + esc(g.status) + '</span></div><div class="a-item-txt"><b>' + esc(g.title) + '</b> · @' + esc(g.author_nick) + '</div></div>' +
+          '<div class="a-item-acts"><a class="a-btn a-btn-soft a-btn-sm" href="/star/' + encodeURIComponent(pr.slug) + gHash + '" target="_blank">去前台看<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a><button type="button" class="a-btn a-btn-danger a-btn-sm" data-mod="gallery|' + g.id + '|takedown">下架</button><button type="button" class="a-btn a-btn-soft a-btn-sm" data-mod="gallery|' + g.id + '|delete">删除</button></div></div>';
+      }).join('');
+    }
+    if (f === 'all' || f === 'meme') {
+      out += sd.memes.filter(function (m) {
+        return match([m.term, m.meaning, m.category, m.status]);
+      }).map(function (m) {
+        return '<div class="a-item"><div class="a-item-main"><div class="a-item-head"><span class="a-chip">梗 · ' + esc(m.category) + '</span><span class="a-chip">' + esc(m.status) + '</span></div><div class="a-item-txt"><b>' + esc(m.term) + '</b>：' + esc(m.meaning) + '</div></div>' +
+          '<div class="a-item-acts"><a class="a-btn a-btn-soft a-btn-sm" href="/star/' + encodeURIComponent(pr.slug) + '#/archive" target="_blank">去前台看<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a><button type="button" class="a-btn a-btn-danger a-btn-sm" data-mod="meme|' + m.id + '|takedown">下架</button><button type="button" class="a-btn a-btn-soft a-btn-sm" data-mod="meme|' + m.id + '|delete">删除</button></div></div>';
+      }).join('');
+    }
+    if (f === 'all' || f === 'note') {
+      out += sd.notes.filter(function (n) {
+        return match([n.nick, n.content, n.status]);
+      }).map(function (n) {
+        return '<div class="a-item"><div class="a-item-main"><div class="a-item-head"><span class="a-chip">留言</span><span class="a-chip">' + esc(n.status) + '</span><span>@' + esc(n.nick) + '</span></div><div class="a-item-txt">' + (n.pinned ? '📌 ' : '') + esc(n.content) + '</div></div>' +
+          '<div class="a-item-acts">' +
+            '<a class="a-btn a-btn-soft a-btn-sm" href="/star/' + encodeURIComponent(pr.slug) + '#/wall" target="_blank">去前台看<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a>' +
+            '<button type="button" class="a-btn a-btn-soft a-btn-sm" data-mod="wall|' + n.id + '|' + (n.pinned ? 'unpin' : 'pin') + '">' + (n.pinned ? '取消置顶' : '置顶') + '</button>' +
+            '<button type="button" class="a-btn a-btn-danger a-btn-sm" data-mod="wall|' + n.id + '|takedown">下架</button>' +
+            '<button type="button" class="a-btn a-btn-soft a-btn-sm" data-mod="wall|' + n.id + '|delete">删除</button>' +
+          '</div></div>';
+      }).join('');
+    }
+    if (!out) {
+      return '<div class="a-empty">' + (q ? '没有找到匹配「' + esc(state.contentQuery) + '」的内容' : '当前分类下暂无内容') + '</div>';
+    }
+    return out;
+  }
+
   function renderContentTab() {
     if (!state.stars.length) {
       return '<div class="a-card"><div class="a-empty">总站长尚未给你分配可管理的主播星球，请联系总站长勾选权限。</div></div>';
@@ -397,40 +464,28 @@
         '</form>' +
       '</div>' +
 
-      '<div class="a-card"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px"><h2 style="margin:0">已收录内容管理（切片 ' + sd.clips.length + ' · 图片 ' + sd.gallery.length + ' · 梗 ' + sd.memes.length + ' · 留言 ' + sd.notes.length + '）</h2>' +
+      '<div class="a-card"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px"><h2 style="margin:0">已收录内容管理</h2>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
           '<button type="button" class="a-btn a-btn-soft a-btn-sm" data-bili-sync="' + esc(pr.slug) + '">同步 TA 的 B站切片</button>' +
           (state.admin && state.admin.role === 'super_admin' ? '<button type="button" class="a-btn a-btn-primary a-btn-sm" data-bili-sync="">同步全站 8 人 B站切片</button>' : '') +
         '</div></div>' +
-        '<div class="a-list">' +
-          sd.clips.map(function (c) {
-            return '<div class="a-item"><div class="a-item-main"><div class="a-item-head"><span class="a-chip">切片 · ' + esc(c.platform) + '</span><span class="a-chip">' + esc(c.status) + '</span></div><div class="a-item-txt"><b>' + esc(c.title) + '</b></div></div>' +
-              '<div class="a-item-acts">' +
-                '<a class="a-btn a-btn-soft a-btn-sm" href="/star/' + encodeURIComponent(pr.slug) + '#/clips" target="_blank">去前台看<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a>' +
-                '<button type="button" class="a-btn a-btn-soft a-btn-sm" data-mod="clip|' + c.id + '|' + (c.featured ? 'unfeature' : 'feature') + '">' + (c.featured ? '取消精选' : '设精选') + '</button>' +
-                '<button type="button" class="a-btn a-btn-danger a-btn-sm" data-mod="clip|' + c.id + '|takedown">下架</button>' +
-                '<button type="button" class="a-btn a-btn-soft a-btn-sm" data-mod="clip|' + c.id + '|delete">删除</button>' +
-              '</div></div>';
-          }).join('') +
-          sd.gallery.map(function (g) {
-            var gHash = g.kind === 'sticker' ? '#/clips' : '#/gallery';
-            return '<div class="a-item"><img class="a-thumb" src="' + esc(g.image_url) + '" alt=""><div class="a-item-main"><div class="a-item-head"><span class="a-chip">' + esc(g.kind) + '</span><span class="a-chip">' + esc(g.status) + '</span></div><div class="a-item-txt"><b>' + esc(g.title) + '</b> · @' + esc(g.author_nick) + '</div></div>' +
-              '<div class="a-item-acts"><a class="a-btn a-btn-soft a-btn-sm" href="/star/' + encodeURIComponent(pr.slug) + gHash + '" target="_blank">去前台看<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a><button type="button" class="a-btn a-btn-danger a-btn-sm" data-mod="gallery|' + g.id + '|takedown">下架</button><button type="button" class="a-btn a-btn-soft a-btn-sm" data-mod="gallery|' + g.id + '|delete">删除</button></div></div>';
-          }).join('') +
-          sd.memes.map(function (m) {
-            return '<div class="a-item"><div class="a-item-main"><div class="a-item-head"><span class="a-chip">梗 · ' + esc(m.category) + '</span><span class="a-chip">' + esc(m.status) + '</span></div><div class="a-item-txt"><b>' + esc(m.term) + '</b>：' + esc(m.meaning) + '</div></div>' +
-              '<div class="a-item-acts"><a class="a-btn a-btn-soft a-btn-sm" href="/star/' + encodeURIComponent(pr.slug) + '#/archive" target="_blank">去前台看<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a><button type="button" class="a-btn a-btn-danger a-btn-sm" data-mod="meme|' + m.id + '|takedown">下架</button><button type="button" class="a-btn a-btn-soft a-btn-sm" data-mod="meme|' + m.id + '|delete">删除</button></div></div>';
-          }).join('') +
-          sd.notes.map(function (n) {
-            return '<div class="a-item"><div class="a-item-main"><div class="a-item-head"><span class="a-chip">留言</span><span class="a-chip">' + esc(n.status) + '</span><span>@' + esc(n.nick) + '</span></div><div class="a-item-txt">' + (n.pinned ? '📌 ' : '') + esc(n.content) + '</div></div>' +
-              '<div class="a-item-acts">' +
-                '<a class="a-btn a-btn-soft a-btn-sm" href="/star/' + encodeURIComponent(pr.slug) + '#/wall" target="_blank">去前台看<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a>' +
-                '<button type="button" class="a-btn a-btn-soft a-btn-sm" data-mod="wall|' + n.id + '|' + (n.pinned ? 'unpin' : 'pin') + '">' + (n.pinned ? '取消置顶' : '置顶') + '</button>' +
-                '<button type="button" class="a-btn a-btn-danger a-btn-sm" data-mod="wall|' + n.id + '|takedown">下架</button>' +
-                '<button type="button" class="a-btn a-btn-soft a-btn-sm" data-mod="wall|' + n.id + '|delete">删除</button>' +
-              '</div></div>';
-          }).join('') +
-          (!sd.clips.length && !sd.gallery.length && !sd.memes.length && !sd.notes.length ? '<div class="a-empty">这个主页目前还是空白的，用上方表单发布第一条内容吧！</div>' : '') +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap" role="group" aria-label="内容分类筛选">' +
+            [
+              ['all', '全部', sd.clips.length + sd.gallery.length + sd.memes.length + sd.notes.length],
+              ['clip', '切片', sd.clips.length],
+              ['gallery', '图片', sd.gallery.length],
+              ['meme', '梗', sd.memes.length],
+              ['note', '留言', sd.notes.length],
+            ].map(function (it) {
+              var on = (state.contentFilter || 'all') === it[0];
+              return '<button type="button" class="a-btn a-btn-sm ' + (on ? 'a-btn-primary' : 'a-btn-soft') + '" data-cfilter="' + it[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + it[1] + ' ' + it[2] + '</button>';
+            }).join('') +
+          '</div>' +
+          '<input type="search" class="a-inp" id="contentFilterSearch" value="' + esc(state.contentQuery || '') + '" placeholder="搜索标题 / 梗名 / 昵称 / 正文…" aria-label="搜索已收录内容" style="max-width:240px;flex:1 1 180px">' +
+        '</div>' +
+        '<div class="a-list" id="contentItemsList">' +
+          renderContentItemsHtml(sd, pr) +
         '</div>' +
       '</div>' +
 
@@ -1198,6 +1253,15 @@
       };
     }
 
+    var cfs = document.getElementById('contentFilterSearch');
+    if (cfs && state.starDetail && state.starDetail.profile) {
+      cfs.oninput = function () {
+        state.contentQuery = cfs.value;
+        var listEl = document.getElementById('contentItemsList');
+        if (listEl) listEl.innerHTML = renderContentItemsHtml(state.starDetail, state.starDetail.profile);
+      };
+    }
+
     root.onclick = async function (e) {
       var delRow = e.target.closest('[data-del-row]');
       if (delRow) { var rowEl = delRow.parentElement; if (rowEl) rowEl.remove(); return; }
@@ -1217,7 +1281,21 @@
         return;
       }
       var sp = e.target.closest('[data-sel-star]');
-      if (sp) { await loadStarDetail(sp.getAttribute('data-sel-star')); return; }
+      if (sp) { state.contentQuery = ''; await loadStarDetail(sp.getAttribute('data-sel-star')); return; }
+
+      var cfBtn = e.target.closest('[data-cfilter]');
+      if (cfBtn && state.starDetail && state.starDetail.profile) {
+        state.contentFilter = cfBtn.getAttribute('data-cfilter');
+        root.querySelectorAll('[data-cfilter]').forEach(function (btn) {
+          var on = btn.getAttribute('data-cfilter') === state.contentFilter;
+          btn.classList.toggle('a-btn-primary', on);
+          btn.classList.toggle('a-btn-soft', !on);
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        var listEl = document.getElementById('contentItemsList');
+        if (listEl) listEl.innerHTML = renderContentItemsHtml(state.starDetail, state.starDetail.profile);
+        return;
+      }
 
       var ck = e.target.closest('[data-ckind]');
       if (ck) { state.createKind = ck.getAttribute('data-ckind'); renderApp(); return; }
