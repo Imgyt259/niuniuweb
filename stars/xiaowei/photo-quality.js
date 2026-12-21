@@ -51,7 +51,7 @@
     if(entry){
       const base=dir+'quality/fast/'+entry[0][0];
       img.sizes=sizes;
-      img.srcset=base+'-960.webp 960w, '+base+'-1440.webp 1440w, '+srcFor(entry)+' '+entry[2][1]+'w';
+      img.srcset=base+'-960.webp 960w, '+base+'-1440.webp 1440w';
       known.set(img,src);
     }
     img.src=src;
@@ -59,6 +59,7 @@
   function refreshDownload(link){
     const href=link.getAttribute('href'),entry=photo(href);
     if(!entry||!link.hasAttribute('download'))return;
+    if(srcFor(entry)===dir+entry[0][0])return;
     link.href=srcFor(entry);
     const filename=href.split('/').pop().split('?')[0].replace(/\.[^.]+$/,'');
     link.download=filename+'-HD.webp';
