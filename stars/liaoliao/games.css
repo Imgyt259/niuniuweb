@@ -1,0 +1,1074 @@
+/* 了了 · 四季来信 — 游乐场小游戏样式（自动继承四季主题变量 --paper/--wash/--tint/--ink/--accent/--muted/--line/--serif） */
+
+.lg-arcade {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.lg-sfx-btn,
+.lg-tab,
+.lg-diff-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  background: #fffefa;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 14px;
+  font-weight: 550;
+  transition: transform 0.18s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.lg-sfx-btn:hover,
+.lg-tab:hover,
+.lg-diff-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.lg-sfx-btn[aria-pressed="true"],
+.lg-tab.active,
+.lg-diff-btn.active {
+  background: var(--accent);
+  color: #fffefa;
+  border-color: var(--accent);
+}
+
+.lg-panel {
+  background: #fffefa;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: clamp(16px, 2.5vw, 28px);
+  box-shadow: 0 4px 22px #4720130d;
+}
+
+.lg-pane {
+  display: none;
+}
+
+.lg-pane.active {
+  display: block;
+}
+
+.lg-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.lg-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
+  background: #fffefa;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  transition: transform 0.18s ease, background 0.2s ease;
+}
+
+.lg-mini-btn:hover {
+  transform: translateY(-1px);
+  background: var(--sm-accent-soft);
+}
+
+.lg-mini-btn.primary {
+  background: var(--accent);
+  color: #fffefa;
+  border-color: var(--accent);
+}
+
+.lg-mini-btn.primary:hover {
+  filter: brightness(1.06);
+}
+
+.lg-tip {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.lg-progress-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  margin-top: 5px;
+}
+
+.lg-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+/* ==================== 四季抽兔签 & 12 兔图鉴 ==================== */
+.lg-fortune-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.72fr) minmax(0, 1.28fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.lg-cylinder {
+  background: linear-gradient(155deg, var(--wash), color-mix(in srgb, var(--tint) 38%, white));
+  border: 1px dashed var(--accent);
+  border-radius: 14px;
+  padding: 30px 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.lg-cylinder.shaking {
+  animation: lgShake 0.44s ease;
+}
+
+@keyframes lgShake {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-6deg); }
+  55% { transform: rotate(6deg); }
+  80% { transform: rotate(-3deg); }
+}
+
+.lg-cyl-icon {
+  font-size: 52px;
+  line-height: 1;
+}
+
+.lg-cyl-title {
+  font: 700 20px/1.3 var(--serif);
+  color: var(--accent);
+}
+
+.lg-fortune-card {
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+}
+
+.lg-fortune-body {
+  display: grid;
+  grid-template-columns: 156px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+
+.lg-rabbit-frame {
+  background: #fffefa;
+  border: 1.5px dashed var(--accent);
+  border-radius: 14px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.lg-rabbit-cap {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  text-align: center;
+}
+
+.lg-yiji {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.lg-yiji > div {
+  background: #fffefa;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.lg-dex {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+}
+
+.lg-dex-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.lg-dex-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.lg-dex-slot {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 4px;
+  background: #fffefa;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.lg-dex-slot.locked {
+  opacity: 0.5;
+  border-style: dashed;
+}
+
+.lg-dex-slot.unlocked {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--ink);
+}
+
+.lg-dex-slot.unlocked:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+/* ==================== 哄了了早睡大作战 ==================== */
+.lg-sleep-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.lg-sleep-meter {
+  flex: 1;
+  min-width: 200px;
+  max-width: 380px;
+}
+
+.lg-sleep-arena {
+  position: relative;
+  height: 390px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--tint) 36%, transparent), transparent 62%),
+    linear-gradient(180deg, #1f2738, #2c354c 68%, #3a4054);
+  color: #fffaf2;
+  user-select: none;
+}
+
+.lg-sleep-character {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.lg-sleep-status-bubble {
+  display: inline-block;
+  background: rgba(255, 250, 242, 0.94);
+  color: #2f2523;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+  white-space: nowrap;
+}
+
+.lg-sleep-item {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(255, 250, 242, 0.95);
+  color: #2c2422;
+  border: 2px solid #88c9a1;
+  font-size: 22px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  animation: lgPopIn 0.2s ease;
+  z-index: 3;
+}
+
+.lg-sleep-item.disturb {
+  border-color: #e2a44c;
+  background: #fff7e6;
+}
+
+.lg-sleep-item.trap {
+  border-color: #d15362;
+  background: #fff0f2;
+}
+
+.lg-sleep-item small {
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ==================== CS2 护肝急停靶场 ==================== */
+.lg-aim-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.lg-hud {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lg-stat {
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 12px;
+  text-align: center;
+  min-width: 68px;
+}
+
+.lg-stat span {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.lg-stat strong {
+  font-size: 15px;
+  color: var(--accent);
+}
+
+.lg-aim-arena {
+  position: relative;
+  height: 380px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(circle at center, color-mix(in srgb, var(--accent) 8%, transparent), transparent 68%),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--ink) 5%, transparent) 0 1px, transparent 1px 32px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 5%, transparent) 0 1px, transparent 1px 32px),
+    var(--wash);
+  overflow: hidden;
+  cursor: crosshair !important;
+  user-select: none;
+}
+
+.lg-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: color-mix(in srgb, #fffefa 88%, transparent);
+  backdrop-filter: blur(4px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  gap: 10px;
+  color: var(--ink);
+}
+
+.lg-overlay h4 {
+  margin: 0;
+  font: 700 22px/1.35 var(--serif);
+  color: var(--accent);
+}
+
+.lg-overlay p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+  max-width: 440px;
+}
+
+.lg-target {
+  position: absolute;
+  border-radius: 50%;
+  background: #fffefa;
+  border: 2px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  box-shadow: 0 8px 18px rgba(45, 28, 22, 0.16);
+  animation: lgPopIn 0.16s ease;
+}
+
+.lg-target.bad {
+  border-color: #c84b61;
+  background: #fff2f4;
+}
+
+.lg-target.gold {
+  border-color: #d49a3a;
+  background: linear-gradient(145deg, #fffdf4, #faebc6);
+  box-shadow: 0 0 0 4px rgba(212, 154, 58, 0.24);
+}
+
+.lg-target small {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+@keyframes lgPopIn {
+  from { transform: scale(0.45); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.lg-pop-score {
+  position: absolute;
+  font-weight: 800;
+  font-size: 14px;
+  pointer-events: none;
+  z-index: 6;
+  animation: lgFloatUp 0.65s ease forwards;
+}
+
+@keyframes lgFloatUp {
+  to { transform: translateY(-28px); opacity: 0; }
+}
+
+.lg-board {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.lg-board-pill {
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 10px;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+/* ==================== 老 i 了浓度测试 ==================== */
+.lg-quiz-wrap {
+  max-width: 740px;
+  margin: 0 auto;
+}
+
+.lg-quiz-opt {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 13px 16px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--wash);
+  font-size: 15px;
+  transition: background 0.18s, border-color 0.18s;
+}
+
+.lg-quiz-opt:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--sm-accent-soft);
+}
+
+.lg-quiz-opt.correct {
+  background: rgba(20, 115, 75, 0.14);
+  border-color: #14734b;
+  color: #0f5a3a;
+  font-weight: 600;
+}
+
+.lg-quiz-opt.wrong {
+  background: rgba(183, 68, 63, 0.14);
+  border-color: #b7443f;
+  color: #8f2d29;
+}
+
+.lg-quiz-explain {
+  margin: 12px 0 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--sm-accent-soft);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.lg-cert {
+  border: 2px double var(--accent);
+  border-radius: 14px;
+  padding: 22px;
+  background: linear-gradient(145deg, #fffefa, var(--wash));
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 900px) {
+  .lg-fortune-layout {
+    grid-template-columns: 1fr;
+  }
+  .lg-dex-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .lg-fortune-body,
+  .lg-yiji {
+    grid-template-columns: 1fr;
+  }
+  .lg-rabbit-frame {
+    max-width: 200px;
+    margin: 0 auto;
+  }
+  .lg-tab {
+    font-size: 13.5px;
+    padding: 8px 12px;
+  }
+  .lg-aim-arena,
+  .lg-sleep-arena {
+    height: 330px;
+  }
+}
+
+/* 直播票旁的独立入口。座舱以悬挂点为原点反向旋转。 */
+#glow85 .actions85 { display:flex; align-items:center; width:max-content; gap:clamp(6px,1vw,18px) }
+.park-entry {
+  pointer-events:auto; display:grid; justify-items:center; align-content:center; gap:3px;
+  color:var(--glow-ink,var(--gold)); min-width:48px; min-height:48px; text-decoration:none;
+  font:600 12px/1.15 var(--serif); letter-spacing:.16em; text-shadow:0 1px 4px #0009;
+}
+.park-entry svg { width:clamp(36px,3.3vw,52px); overflow:visible; filter:drop-shadow(0 1px 3px #0006) }
+.park-rotor { transform-origin:32px 29px; animation:park-turn 42s linear infinite }
+.park-car { fill:var(--bg85,#24202c); animation:park-turn 42s linear infinite reverse }
+.park-entry:is(:hover,:focus-visible) svg { filter:drop-shadow(0 0 5px currentColor) }
+.park-entry:is(:hover,:focus-visible) .park-car { fill:currentColor; transition:fill .22s calc(var(--n)*60ms) }
+@keyframes park-turn { to { transform:rotate(1turn) } }
+@media (max-width:380px),(max-height:500px) {
+  #glow85 .actions85 { gap:3px }
+  .park-entry { font-size:11px; letter-spacing:.08em }
+  .park-entry svg { width:32px }
+}
+@media (prefers-reduced-motion:reduce) {
+  .park-rotor,.park-car { animation:none }
+}
+
+/* 保留游乐场原有的浅色纸张，随首页主题切换墨色。 */
+#games { width:min(93%,1140px); margin:clamp(18px,3vw,40px) auto; min-height:70svh;
+  --accent:#905522; --paper:#fffbf2; --ink:#372922; --muted:#746355;
+  --wash:#f8f0df; --tint:#f6e2bf; --line:#d7c8b7; --sm-accent-soft:var(--tint);
+  color:var(--ink); color-scheme:light; overflow-wrap:anywhere;
+}
+[data-theme=sea] #games { --accent:#27685e; --wash:#e9f4ee; --tint:#cfe8de; --ink:#213c38; --muted:#516963; --line:#bfd4cc }
+[data-theme=sunset] #games { --accent:#984139; --wash:#f9ece6; --tint:#f5d6cb; --ink:#412522; --muted:#805b50; --line:#e1c5bb }
+#games [hidden],#games[hidden] { display:none!important }
+#games h2 { margin:0; font-family:var(--serif) }
+
+/* 知了游乐园 */
+.park-entry svg,.park-entry span { pointer-events:none }
+#games .lg-arcade { position:relative; gap:14px; --sky:#252139; --horizon:#864955; --light:#ffe0a1 }
+[data-theme=sea] #games .lg-arcade { --sky:#153548; --horizon:#447e7b; --light:#fff1c3 }
+[data-theme=sunset] #games .lg-arcade { --sky:#43243c; --horizon:#cb7451; --light:#ffdfac }
+/* 布景只在大厅展开，离开后使用原来的游戏版心。 */
+#games:has(.park-lobby:not([hidden])) { margin:0; width:100%; min-height:0 }
+.park-lobby {
+  --height:max(590px, calc(100svh - 84px)); --wheel:min(53vw, calc(var(--height) * .83), 820px);
+  --zenith:#101534; --mid:#333369; --dawn:#d48280; --cloud:#c8adcd; --mist:.3;
+  --far:#7872a5; --hill:#524e86; --bank:#242544; --tower:#a97b86; --roof:#54375d;
+  --rail:#332849; --lake:#302956; --grass:#151c39; --wire:#ffe0a1; --print:#fff0cf;
+  --ticket:#231c38ed; --waterline:82%;
+  isolation:isolate; position:relative; overflow:hidden; color:var(--light);
+  height:var(--height); background:var(--bank);
+}
+[data-theme=sea] .park-lobby {
+  --zenith:#64c4e0; --mid:#a6e2ea; --dawn:#fff1bf; --cloud:#fff; --mist:.86;
+  --far:#86c8bd; --hill:#61aba0; --bank:#2c7972; --tower:#ffdeb1; --roof:#bb6953;
+  --rail:#805355; --lake:#247c9b; --grass:#2c6758; --wire:#286375; --print:#183e54;
+  --ticket:#164453e8;
+}
+[data-theme=sunset] .park-lobby {
+  --zenith:#633c65; --mid:#cb6c76; --dawn:#ffca81; --cloud:#ffd9ab; --mist:.57;
+  --far:#d57970; --hill:#a05161; --bank:#582f50; --tower:#f49f72; --roof:#843e4d;
+  --rail:#54243c; --lake:#683955; --grass:#392342; --wire:#ffedaf;
+  --ticket:#4a2338ed;
+}
+.fair-land { position:absolute; inset:0 0 auto; height:var(--height); pointer-events:none;
+  background:radial-gradient(ellipse at 72% 79%,#ffcb7c80,transparent 44%),
+    linear-gradient(var(--zenith),var(--mid) 46%,var(--dawn) 78%,var(--lake) 84%) }
+.fair-land svg { display:block; overflow:visible }
+.fair-heavens,.fair-town { position:absolute; inset:0; transition:translate .8s ease-out }
+.fair-heavens { translate:var(--fair-x,0px) var(--fair-y,0px) }
+.fair-town { inset-inline:-12px; translate:calc(-1 * var(--fair-x,0px)) 0 }
+.fair-stars,.fair-clouds { position:absolute; top:0; width:100%; height:80% }
+.fair-clouds { opacity:var(--mist); animation:fair-cloud 36s ease-in-out infinite alternate }
+@keyframes fair-cloud { from { transform:translateX(-4%) } to { transform:translateX(6%) } }
+.fair-orb,.fair-balloon { position:absolute; left:39%; top:14%; width:min(8vw,calc(var(--height)*.15)); max-width:112px }
+.fair-orb { filter:drop-shadow(0 0 23px #ffda8a99) }
+.fair-comet { position:absolute; top:5%; left:85%; width:12%; height:2px; opacity:0;
+  background:linear-gradient(90deg,#fff9cc,transparent); rotate:-24deg; animation:fair-comet 13s ease-in infinite 2s }
+@keyframes fair-comet { 1% {opacity:1} 10%,100% { transform:translateX(-350%); opacity:0 } }
+.fair-land :is(.fair-balloon,.fair-birds,.fair-sun),
+[data-theme=sea] .fair-land :is(.fair-orb,.fair-stars,.fair-comet),
+[data-theme=sunset] .fair-land :is(.fair-moon,.fair-comet) { display:none }
+[data-theme=sea] .fair-land .fair-balloon { display:block; animation:fair-drift 8s ease-in-out infinite alternate }
+[data-theme=sunset] .fair-land .fair-sun { display:block }
+[data-theme=sunset] .fair-orb { left:38%; top:31%; width:11%; max-width:162px }
+[data-theme=sunset] .fair-stars { opacity:.38 }
+[data-theme=sunset] .fair-land .fair-birds { display:block; position:absolute; width:12%; left:37%; top:18%; animation:fair-drift 13s ease-in-out infinite alternate }
+@keyframes fair-drift { to { transform:translate(-18%,19%) rotate(-6deg) } }
+.fair-distance { width:100%; height:39%; position:absolute; bottom:16% }
+.fair-castle { position:absolute; bottom:18%; width:min(20%,calc(var(--height) * .37)); right:-1.7% }
+.fair-strand { position:absolute; top:-12px; width:min(34%,calc(var(--height) * .59)); filter:drop-shadow(0 2px 1px #25192c40) }
+.fair-left { left:-1.5% }
+.fair-right { right:-1.5%; width:min(27%,calc(var(--height) * .55)) }
+.fair-bulb,.fair-prize.lit { filter:drop-shadow(0 0 6px #ffb646) }
+.fair-prize { fill:#523751; transition:fill .7s }
+.fair-prize.lit { fill:#fff498; filter:drop-shadow(0 0 13px #ffc02e) drop-shadow(0 0 4px #ffea81) }
+.fair-flag { transform-box:fill-box; transform-origin:top center; animation:fair-wind 3.1s ease-in-out infinite alternate }
+@keyframes fair-wind { from { transform:skewX(-7deg) } to { transform:skewX(14deg) scaleY(.92) } }
+.fair-water { position:absolute; top:var(--waterline); bottom:0; width:100%; overflow:hidden;
+  background:linear-gradient(180deg,#ffb68747,transparent 40%),
+    repeating-linear-gradient(0deg,#ffffff08 0 1px,transparent 2px 7px),linear-gradient(var(--hill),var(--lake)) }
+.fair-water::before { content:''; position:absolute; inset:0; opacity:.35; filter:blur(5px);
+  background:repeating-linear-gradient(90deg,transparent 0 29px,#ffac67 31px 37px,transparent 39px 49px,#ffdf94 53px 54px,transparent 56px 72px);
+  mask-image:linear-gradient(#000,transparent 88%) }
+.fair-water svg { position:absolute; left:-6%; width:112%; height:100%; animation:fair-ripple 5s ease-in-out infinite alternate }
+@keyframes fair-ripple { to { transform:translateX(3.5%) scaleY(1.08) } }
+.fair-shore { position:absolute; bottom:0; width:100%; height:15% }
+.fair-bunnies { position:absolute; width:min(17vw,calc(var(--height) * .27)); left:5.5%; bottom:6.3%; rotate:4deg; filter:drop-shadow(0 6px 4px #180f2859) }
+.fair-fly { position:absolute; width:4px; height:4px; border-radius:50%; background:#fff6b4;
+  box-shadow:0 0 4px #ffe473,0 0 12px 3px #ffe4538c; animation:fair-flit 5.2s ease-in-out infinite alternate }
+@keyframes fair-flit { 0% { opacity:.35 } 50% { opacity:1; translate:-9px -21px } 100% { opacity:.5; translate:14px -8px } }
+[data-theme=sea] .fair-fly { width:3px; height:10px; background:#583547; box-shadow:none }
+[data-theme=sea] .fair-fly:nth-child(even) { display:none }
+[data-theme=sea] .fair-fly::before,[data-theme=sea] .fair-fly::after {
+  content:''; position:absolute; width:8px; height:10px; top:-3px; right:2px; border-radius:60% 80% 25% 90%;
+  background:#ffe2a0; transform-origin:right; animation:fair-flap .45s ease-in-out infinite alternate }
+[data-theme=sea] .fair-fly::after { right:auto; left:2px; scale:-1 1 }
+@keyframes fair-flap { to { transform:scaleX(.3) rotate(18deg) } }
+.fair-carousel {
+  position:absolute; z-index:2; pointer-events:auto; left:37.8%; bottom:16.8%;
+  width:min(15%,calc(var(--height) * .26),calc(28.6% - var(--wheel) * .34)); padding:0; border:0; background:transparent; filter:drop-shadow(0 4px 6px #271a3955)
+}
+.fair-carousel svg { width:100%; pointer-events:none }
+.fair-carousel:is(:hover,:focus-visible,.turning) { filter:drop-shadow(0 0 10px #ffcb59b0) }
+.fair-runner { animation:fair-gallop 6s linear var(--phase) infinite paused }
+.turning .fair-runner { animation-play-state:running }
+@keyframes fair-gallop {
+  0%,100% { transform:translate(-93px,0) scale(.75) }
+  12.5% { transform:translate(-66px,2px) scale(.84) }
+  25% { transform:translate(0,12px) scale(.94) }
+  37.5% { transform:translate(66px,3px) scale(.84) }
+  50% { transform:translate(93px,0) scale(.75) }
+  62.5% { transform:translate(66px,-6px) scale(.68); opacity:.65 }
+  75% { transform:translate(0,-14px) scale(.6); opacity:.15 }
+  87.5% { transform:translate(-66px,-6px) scale(.68); opacity:.65 }
+}
+.fair-fireworks { position:absolute; z-index:4; inset:0; width:100%; height:100%; pointer-events:none }
+.park-intro { position:absolute; left:22%; top:42%; translate:-50% -100%; width:39%; padding-bottom:clamp(16px,2.6vh,30px);
+  color:var(--print); text-align:center; text-shadow:0 2px 4px #1a142838 }
+.park-intro .lg-kicker { font:12px Georgia,serif; letter-spacing:.23em }
+#games .park-intro h2 { font:600 clamp(34px,min(4.7vw,calc(var(--height) * .085)),76px)/1.55 var(--serif); letter-spacing:.08em; color:inherit; text-shadow:0 2px 14px #eca95744 }
+.park-intro p { font:15px/1.6 var(--serif); letter-spacing:.12em; margin:4px 0 0 }
+.park-wheel { position:absolute; width:var(--wheel); aspect-ratio:1; left:67%; translate:-50% 0;
+  top:calc(var(--height) * .82 - var(--wheel) * .95); color:var(--wire); pointer-events:none }
+.park-wheel .park-cabin { pointer-events:auto }
+.fair-reflection { position:absolute; width:100%; height:56%; top:95%; left:0; transform:scaleY(-1);
+  opacity:.48; filter:blur(2px); mask-image:linear-gradient(transparent 60%,#000 96%); animation:fair-lake 4.2s ease-in-out infinite alternate }
+@keyframes fair-lake { to { transform:scaleY(-1) skewX(2deg) translateX(-1%) } }
+.park-frame { width:100%; height:100%; display:block; filter:drop-shadow(0 0 5px #ffd2814f) }
+.park-lights { filter:drop-shadow(0 0 3px #ffd16e); animation:park-lights 9s linear infinite }
+@keyframes park-lights { to { stroke-dashoffset:-106.8 } }
+.park-cabin {
+  position:absolute; translate:-50% -50%; display:grid; justify-items:center;
+  width:28%; padding:0 0 4px; color:#ffe5ab; text-decoration:none;
+  font:600 clamp(13px,1.22vw,17px)/1.5 var(--serif); transition:scale .2s;
+}
+.park-cabin svg { width:58%; filter:drop-shadow(0 3px 5px #100c21a6); transition:filter .25s }
+.park-cabin span {
+  padding:3px .8em 4px; white-space:nowrap; border-radius:7px; border:1px solid var(--light);
+  box-shadow:0 3px 0 #16132799,inset 0 0 0 3px #ffedaa13;
+  background:#251f33; letter-spacing:.05em; margin-top:-1px;
+}
+.park-cabin:is(:focus-visible,:hover) { scale:1.08; z-index:2 }
+.park-cabin:is(:focus-visible,:hover) svg { filter:drop-shadow(0 0 10px var(--car)) }
+.park-cabin:is(:focus-visible,:hover) span { background:var(--light); color:#251f33 }
+#games .lg-sfx-btn {
+  position:absolute; top:21px; right:22px; z-index:2; border-color:#ffdfa15e;
+  background:#161528b8; color:var(--light); font-size:13px; line-height:1.4; min-height:36px;
+}
+#games .lg-arcade:has(.park-lobby:not([hidden])) .lg-sfx-btn { top:min(7vw,max(92px,13svh)) }
+#games .lg-sfx-btn:hover { border-color:var(--light) }
+.lg-badges-bar {
+  position:absolute; left:22%; top:42%; translate:-50% 0; width:clamp(260px,29%,410px);
+  padding:16px clamp(14px,1.8vw,32px) 16px; color:#ffebc1; background:var(--ticket);
+  border:1px solid #ffda92a8; border-radius:9px; box-shadow:0 6px 22px #19153135,inset 0 0 0 4px #ffd58913;
+  mask:radial-gradient(circle at left 53px,transparent 7px,#000 8px) left/51% 100% no-repeat,
+    radial-gradient(circle at right 53px,transparent 7px,#000 8px) right/51% 100% no-repeat
+}
+.fair-replay { display:block; background:none; border:0; color:#ffea92; font:600 14px var(--serif); margin:10px auto -6px; padding:6px 14px }
+.fair-replay:hover { text-decoration:underline }
+.lg-badges-title { border-bottom:1px dashed #ffe3ac70; padding-bottom:11px; display:flex; align-items:baseline; justify-content:space-between; font:600 17px var(--serif); letter-spacing:.12em; margin-bottom:12px }
+.lg-badges-list { display:grid; grid-template-columns:1fr 1fr; gap:8px 4px; font-size:13px; line-height:1.6 }
+.lg-medal { opacity:.82; filter:grayscale(1); color:#fff6ec }
+.lg-medal:last-child:nth-child(odd) { grid-column:1 / -1; justify-self:center }
+.lg-medal.unlocked { color:var(--light); opacity:1; filter:drop-shadow(0 0 6px #ffce6440) }
+.park-bar { display:flex; gap:22px; align-items:center; padding:20px 155px 20px 22px; min-height:78px; color:var(--light); background:var(--sky); border-radius:14px }
+.park-bar a { color:inherit; font-size:14px; text-decoration:none }
+.park-bar a:hover { text-decoration:underline }
+#games .park-bar h2 { font-size:clamp(18px,2vw,28px); color:#fff3d8 }
+#games h2:focus { outline:none }
+#games .lg-tabs { display:none }
+#games .lg-pane { color:var(--ink) }
+#games .lg-pane .lg-kicker { display:block; font:600 12px/1.4 Georgia,serif; color:var(--accent); letter-spacing:.16em; margin-bottom:4px }
+#games .lg-pane .btn {
+  display:inline-flex; align-items:center; justify-content:center; padding:8px 16px;
+  font-weight:600; border:1px solid var(--accent); border-radius:24px; color:var(--accent); background:var(--paper)
+}
+#games .lg-pane .btn.primary { background:var(--accent); color:var(--paper) }
+#games .lg-pane .btn:hover { filter:brightness(1.09) }
+#games .lg-fortune-layout>* { min-width:0 }
+#games .lg-aim-arena button.lg-target { cursor:crosshair!important }
+@media (max-width:860px) {
+  #games:has(.park-lobby:not([hidden])) { padding-bottom:0 }
+  .park-lobby {
+    --wheel:min(98vw,462px); --height:calc(var(--wheel)*1.18 + clamp(178px,43vw,204px));
+    display:flex; flex-direction:column; align-items:center; height:auto; padding:var(--height) 8px 36px;
+    background:linear-gradient(var(--bank) var(--height),var(--sky))
+  }
+  .park-intro { left:50%; top:56px; translate:-50% 0; width:100%; padding:0 }
+  .park-intro .lg-kicker { font-size:10px }
+  #games .park-intro h2 { font-size:clamp(30px,8vw,40px) }
+  .park-intro p { margin:0; font-size:13px }
+  .park-wheel { left:50% }
+  .park-cabin { font-size:clamp(11px,3.2vw,15px); width:30% }
+  .park-cabin span { padding:2px .38em; letter-spacing:0 }
+  .park-cabin svg { width:60% }
+  .fair-strand { width:min(34%,222px); top:-3px }
+  #games .lg-arcade:has(.park-lobby:not([hidden])) .lg-sfx-btn { top:12px; left:50%; right:auto; translate:-50% 0; white-space:nowrap }
+  .fair-orb,.fair-balloon,[data-theme=sunset] .fair-orb { left:5%; width:min(13%,72px); top:18% }
+  [data-theme=sunset] .fair-land .fair-birds { top:21%; left:79% }
+  .fair-carousel { width:min(21%,132px); left:13%; translate:-50% 0; bottom:8.5% }
+  .fair-carousel::before {
+    content:''; position:absolute; z-index:-1; inset:86% -8% -5% -35%; border-radius:50%;
+    background:var(--bank); box-shadow:0 3px 0 #ffce854d; pointer-events:none
+  }
+  .fair-castle { width:26%; right:-4%; bottom:18% }
+  .fair-distance { height:22% }
+  .fair-bunnies { width:23%; left:auto; right:4%; bottom:4%; rotate:-5deg }
+  .fair-shore { height:11% }
+  .fair-reflection { height:48% }
+  .lg-badges-bar { position:relative; left:auto; top:auto; translate:none; margin:18px auto 0; width:min(94%,400px); padding:16px }
+  .lg-badges-list { font-size:12px }
+  #games .lg-tabs { display:flex; justify-content:center; gap:7px; width:min(96%,465px); flex-wrap:wrap; z-index:1 }
+  #games .lg-tab { flex:0 0 calc((100% - 14px) / 3); min-height:40px; font-size:13px; padding:7px 4px; color:#ffebc8; border-color:#ffe4a559; background:#181329b3; text-decoration:none }
+  #games .lg-sfx-btn { right:15px; top:14px; padding:4px 10px; min-height:32px; font-size:12px }
+  .park-bar { padding:18px 15px 14px; gap:12px; align-items:start; flex-direction:column }
+  #games .lg-panel { padding:12px }
+}
+@media(prefers-reduced-motion:reduce) {
+  #games .park-lobby *,#games .park-lobby *::before,#games .park-lobby *::after { animation:none; transition:none }
+  #games .fair-runner { animation:fair-gallop 6s linear var(--phase) infinite paused }
+}
+
+/* 靶场 / 哄睡二合一模式切换条 */
+.lg-mode-switch {
+  display: inline-flex;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 999px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.lg-mode-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 18px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--muted);
+  background: transparent;
+  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+
+.lg-mode-btn:hover {
+  color: var(--accent);
+}
+
+.lg-mode-btn.active {
+  background: var(--accent);
+  color: #fffefa;
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+/* 12 兔图鉴网格 */
+.lg-dex-12 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .lg-dex-12 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .lg-dex-12 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* CS2 多形状几何靶标 */
+.lg-shape-target {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0;
+  filter: drop-shadow(0 6px 12px rgba(45, 28, 22, 0.2));
+}
+
+.lg-shape-target.gold {
+  filter: drop-shadow(0 0 10px rgba(212, 154, 58, 0.55));
+}
+
+.lg-shape-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.lg-shape-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  pointer-events: none;
+}
+
+.lg-shape-inner b {
+  font-size: 21px;
+  font-weight: 400;
+}
+
+.lg-shape-inner small {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--ink);
+  margin-top: 1px;
+}
+
+/* 多选题样式 */
+.lg-multi-badge {
+  display: inline-block;
+  font-size: 12px;
+  font-family: sans-serif;
+  background: var(--accent);
+  color: #fffefa;
+  padding: 2px 8px;
+  border-radius: 999px;
+  vertical-align: 2px;
+}
+
+.lg-quiz-opt.selected {
+  border-color: var(--accent);
+  background: var(--sm-accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.lg-opt-mark {
+  display: inline-block;
+  min-width: 22px;
+  font-weight: 700;
+}
+
+/* 草莓晴天接接乐 */
+.lg-berry-wrap {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #e6f3fb;
+}
+
+/* 说明与画布叠在同一格，窄屏由说明撑高，开局后恢复画布比例。 */
+.lg-berry-wrap .lg-overlay {
+  position: relative;
+  grid-area: 1 / 1;
+}
+
+.lg-berry-canvas {
+  grid-area: 1 / 1;
+  align-self: center;
+  min-width: 0;
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 760 / 400;
+  touch-action: none;
+  cursor: ew-resize !important;
+}
+
+/* 白月光胶片翻翻乐 */
+.lg-mem-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.lg-mem-card {
+  position: relative;
+  aspect-ratio: 3 / 3.4;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  perspective: 700px;
+}
+
+.lg-mem-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  backface-visibility: hidden;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.lg-mem-back {
+  background: linear-gradient(145deg, var(--wash), color-mix(in srgb, var(--tint) 55%, white));
+  border: 1.5px solid var(--line);
+  box-shadow: 0 4px 12px rgba(72, 46, 40, 0.08);
+}
+
+.lg-mem-back i {
+  font: 700 10px/1 Georgia, serif;
+  letter-spacing: 0.16em;
+  color: var(--muted);
+}
+
+.lg-mem-back b {
+  font-size: 28px;
+}
+
+.lg-mem-front {
+  background: #fffefa;
+  border: 2px solid var(--accent);
+  transform: rotateY(180deg);
+  padding: 6px;
+}
+
+.lg-mem-card.flipped .lg-mem-back {
+  transform: rotateY(180deg);
+}
+
+.lg-mem-card.flipped .lg-mem-front {
+  transform: rotateY(0deg);
+}
+
+.lg-mem-card.matched .lg-mem-front {
+  border-color: #14734b;
+  background: #f4fcf7;
+}
+
+.lg-mem-emoji {
+  font-size: clamp(28px, 4.5vw, 40px);
+  line-height: 1.1;
+}
+
+.lg-mem-front img {
+  width: 100%;
+  height: 76%;
+  object-fit: cover;
+  border-radius: 7px;
+  display: block;
+}
+
+.lg-mem-front small {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.lg-mem-banner {
+  margin-top: 16px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--sm-accent-soft);
+  border: 1px dashed var(--accent);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+
+@media (max-width: 560px) {
+  .lg-mem-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .lg-mem-grid.cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+}

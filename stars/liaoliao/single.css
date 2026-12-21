@@ -1,0 +1,34 @@
+html body[data-page=home]{padding:0!important;margin:0;background:#121316;overflow:hidden}
+body[data-page=home] :is(#bbView,footer,.scroll-hint){display:none!important}
+html body[data-page=home] #home:not([hidden]){mask-image:none!important}
+html body[data-page=home] #home #glow85{height:100dvh;min-height:0}
+html body[data-page=home] #home #glow85:after{background:linear-gradient(#0007,transparent 23%,transparent 66%,var(--bg85) 100%)}
+#broadcast{font:12px/1.3 var(--serif);letter-spacing:.055em}
+#broadcast.on:before{content:"";display:inline-block;width:6px;height:6px;background:#ffa787;box-shadow:0 0 7px #ff9c63;border-radius:100%;margin-right:6px;vertical-align:2px}
+.memory{position:absolute;bottom:7.5%;left:calc(9% + 258px);z-index:3;display:flex;align-items:center;height:52px;gap:14px;font:14px var(--serif);letter-spacing:.09em;color:var(--gold)}
+.memory:before{content:"";width:46px;height:1px;background:linear-gradient(90deg,transparent,currentColor)}
+#stay:not(:empty):before{content:"✦";margin-right:14px;font-size:10px}
+@media(max-width:860px){
+ html body[data-page=home] #home #glow85{height:calc(100dvh - var(--bar,64px))}
+ .memory{left:auto;right:6%;bottom:5.8%;height:46px;flex-direction:column;justify-content:center;align-items:end;gap:4px;font-size:12px}
+ .memory:before,#stay:before,#stay:empty{display:none}
+ #stay{font-size:11px;letter-spacing:0}
+ #broadcast{font-size:10px}
+}
+@media(max-width:349px){.memory{right:4%;font-size:11px}html body[data-page=home] #home #glow85 .switch85{scale:.78}}
+@media(max-height:480px) and (orientation:landscape){.memory{bottom:3%;right:14%;left:auto}}
+
+html body[data-page=home] #home #glow85{overflow:hidden}
+html body[data-page=home] #bbView{display:none!important}
+.memory{pointer-events:none;white-space:nowrap;text-shadow:0 1px 5px #0007}
+@media(max-width:400px) and (orientation:portrait){
+ html body[data-page=home] #home #glow85 .switch85{scale:.8;left:4%}
+ .memory{right:5%;font-size:11.5px}
+}
+@media(max-width:349px) and (orientation:portrait){
+ html body[data-page=home] #home #glow85 .switch85{scale:.72}
+ .memory{right:4%;font-size:11px;letter-spacing:0}
+}
+@media(orientation:landscape) and (max-height:480px){
+ .memory{right:10%;bottom:5%;height:40px}
+}

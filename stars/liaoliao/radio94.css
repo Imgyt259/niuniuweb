@@ -1,0 +1,47 @@
+#radio94{
+ --paper:#faf4e6;--text:#422921;--foil:#a54829;
+ --rule:color-mix(in srgb,var(--text) 15%,transparent);
+ --dim:color-mix(in srgb,var(--text) 73%,var(--paper));
+ position:fixed;z-index:9999;right:var(--right);top:var(--top);width:min(370px,calc(100vw - 24px));max-height:calc(100dvh - var(--top) - 14px);padding:12px 22px 14px;
+ display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;
+ background:radial-gradient(ellipse at 3% 6%,color-mix(in srgb,var(--foil) 15%,transparent),transparent 45%),var(--paper);
+ border:1px solid var(--rule);border-radius:22px 5px 22px 5px;box-shadow:0 18px 64px #0c091447,inset 0 0 0 4px var(--paper),inset 0 0 0 5px var(--rule);
+ color:var(--text);font-size:15px;line-height:1.4;animation:rOpen .32s ease-out
+}
+[data-theme=night] #radio94{--paper:#1c1b29;--text:#fff6e6;--foil:#ffd38a}
+[data-theme=sea] #radio94{--paper:#edf4e9;--text:#15392f;--foil:#136953}
+#radio94[hidden]{display:none}
+#radio94>*{flex:none}
+#radio94 button{display:flex;align-items:center;justify-content:center;gap:10px;border:0;color:inherit;border-radius:8px;background:none;padding:0;font:inherit;letter-spacing:.04em;transition:background .2s,color .2s}
+#radio94 button:hover,#radio94 button:focus-visible{background:var(--rule)}
+#radio94 svg{width:19px;height:19px}
+#radio94 :is(.rHead,.rTools){display:flex;align-items:center}
+#radio94 .rHead{gap:10px;color:var(--foil);font-size:12px}
+#radio94 .rHead b{font-size:17px;letter-spacing:.2em;color:var(--text)}
+#radio94 .rHead i{flex:1;height:1px;background:linear-gradient(90deg,var(--rule),var(--foil))}
+#radio94 .rHead button{width:32px;height:32px;margin-right:-6px;color:var(--dim)}
+#radio94 input{margin:0;padding:0;appearance:none;cursor:pointer;height:32px;border:none;background:none;box-shadow:none}
+#radio94 input::-webkit-slider-thumb{appearance:none;width:10px;height:10px;border-radius:50%;background:var(--foil)}
+#radio94 .rTools{gap:10px;padding:0 7px 7px;color:var(--dim);font-size:14px}
+#radio94 .rTools input{flex:1;min-width:0;background:linear-gradient(90deg,var(--foil) var(--vol),var(--rule) var(--vol)) center/100% 3px no-repeat}
+#radio94 button[aria-pressed=true]{color:var(--foil)}
+#radio94 .rScene{border-top:1px solid var(--rule);border-radius:0;justify-content:flex-start;height:43px;padding:6px 7px 0;color:var(--dim);font-size:14px}
+#radio94 .rScene i{margin-left:auto;width:32px;border:1px solid currentColor;border-radius:16px;padding:3px}
+#radio94 .rScene i:before{content:'';display:block;width:10px;height:10px;border-radius:50%;background:currentColor;transition:transform .25s}
+#radio94 .rScene[aria-pressed=true] i:before{transform:translateX(14px)}
+@keyframes rOpen{from{opacity:0;transform:translateY(-7px)}}
+@keyframes rBeat{to{transform:scaleY(.32)}}
+@media(max-width:860px){#radio94{top:auto;bottom:calc(78px + env(safe-area-inset-bottom));right:12px;max-height:calc(100dvh - 102px - env(safe-area-inset-bottom));padding-inline:18px}}
+@media(prefers-reduced-motion:reduce){#radio94,#radio94 *{animation:none!important}}
+
+#radio94 .rScene[aria-pressed=true] i{background:color-mix(in srgb,var(--foil) 18%,transparent)}
+@media(max-width:860px){#radio94{max-height:calc(100dvh - 144px - env(safe-area-inset-bottom))}}
+
+#radio94 .rScore{display:flex;align-items:center;gap:24px;position:relative;margin:10px 0 12px;overflow:hidden;background:linear-gradient(115deg,var(--rule),transparent);border-radius:50px 0 0 6px}
+#radio94 .rScore img{width:43%;height:140px;object-fit:cover;object-position:center 37%;border-radius:50px 0 50px 6px}
+#radio94 .rScore b{display:block;font-size:21px;font-weight:500;letter-spacing:.12em;margin:8px 0}
+#radio94 .rScore small{font-size:11px;letter-spacing:.3em;color:var(--foil)}
+#radio94 .rBars{display:flex;gap:2px;align-items:center;height:25px}
+#radio94:not(.scoring) .rBars i{animation-play-state:paused}
+#radio94 .rBars i{width:1px;background:var(--foil);animation:rBeat 1.55s ease-in-out infinite alternate}
+@media(max-width:360px){#radio94 .rScore{gap:14px}#radio94 .rScore b{font-size:18px}}

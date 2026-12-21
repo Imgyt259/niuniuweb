@@ -1,0 +1,69 @@
+html body header nav.orbit91 a[data-route] .tab-ico{
+ width:clamp(24px,2vw,29px);height:clamp(24px,2vw,29px);flex:none;overflow:visible;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65;
+}
+html body header nav.orbit91 a[data-route]:hover .tab-ico{rotate:0;translate:0 0}
+nav.orbit91 .wash95{fill:var(--orbit);opacity:.26;stroke:none}
+nav.orbit91 .solid95,nav.orbit91 .spark95{fill:var(--orbit);stroke:none}
+nav.orbit91 .paper95{fill:color-mix(in srgb,var(--orbit) 9%,transparent)}
+nav.orbit91 .spark95{transform-origin:26px 4px}
+nav.orbit91 [data-route=wall] .solid95{fill:var(--rose95,#ce624b)}
+html[data-theme=night] nav.orbit91,body:not(.inside,.past) nav.orbit91{--rose95:#ffae97}
+nav.orbit91 [data-route=clips] .part95{transform-origin:4px 13px;transform:rotate(-14deg)}
+nav.orbit91 [data-route=gallery] .part95{transform-origin:13px 24px}
+nav.orbit91 [data-route=archive] .part95{transform-origin:16px 16px}
+html body header nav.orbit91 a[data-route]>span{letter-spacing:.065em;transition:translate .32s ease-out}
+@media(min-width:1100px){
+ html body header nav.orbit91 a[data-route]{gap:8px;padding-inline:14px}
+ html body header nav.orbit91 a[data-route]>span{font-size:clamp(15px,1.13vw,18px)}
+}
+@media(max-width:860px){
+ html body header nav.orbit91 a[data-route] .tab-ico{width:23px;height:23px}
+}
+@media(prefers-reduced-motion:no-preference){
+ nav.orbit91 .part95,nav.orbit91 .spark95{transition:transform .44s cubic-bezier(.21,.87,.24,1.28)}
+ nav.orbit91 a:is(:hover,:focus-visible,[aria-current=page]) .spark95{transform:scale(1.32) rotate(90deg)}
+ nav.orbit91 [data-route=home]:is(:hover,:focus-visible) .part95{transform:translateY(-3px)}
+ nav.orbit91 [data-route=archive]:is(:hover,:focus-visible) .part95{transform:scaleX(.55) skewY(-6deg)}
+ nav.orbit91 [data-route=clips]:is(:hover,:focus-visible) .part95{animation:clap95 .66s ease-in-out}
+ nav.orbit91 [data-route=gallery]:is(:hover,:focus-visible) .part95{transform:rotate(-13deg) translateY(-2px)}
+ nav.orbit91 [data-route=wall]:is(:hover,:focus-visible) .part95{transform:translateY(-5px) scale(1.18);transform-origin:16px 14px}
+ nav.orbit91 a:is(:hover,:focus-visible)>span{translate:0 -1px}
+}
+@keyframes clap95{0%,100%{transform:rotate(-14deg)}35%{transform:rotate(-23deg)}60%{transform:rotate(0)}}
+
+/* Shared editorial scale, with the same fallback order on all routes. */
+html body.inside #bbView,html body header nav.orbit91,html body #home{
+ --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong",SimSun,serif;
+ --num95:Georgia,"Times New Roman",serif;
+ --reading95:clamp(16px,1.16vw,18px);
+}
+html body header nav.orbit91 a[data-route]>span{font-family:var(--serif);font-weight:600}
+html body.inside #bbView .m-h2,body #home .m-h2{
+ font-family:var(--serif);font-weight:500;letter-spacing:.095em;
+ font-size:clamp(32px,3.55vw,62px);line-height:1.32;text-wrap:balance
+}
+body.inside #bbView :is(.subjects87,.filter84,.tools90) button{
+ font-family:var(--serif);font-weight:500;letter-spacing:.055em;
+ font-size:clamp(14px,1.12vw,17px);
+}
+body.inside #bbView :is(.subjects87,.filter84,.tools90) button[aria-pressed=true]{font-weight:700}
+body.inside #bbView :is(.identity87,.notes87) p{
+ font-size:var(--reading95);line-height:1.95;letter-spacing:.035em;text-wrap:pretty;line-break:strict
+}
+body.inside #bbView .stories87 h3{font:500 clamp(21px,1.84vw,32px)/1.58 var(--serif);letter-spacing:.045em;text-wrap:balance}
+body.inside #bbView .w-note .w-text{line-height:1.85;letter-spacing:.025em;text-wrap:pretty;overflow-wrap:anywhere}
+body.inside #bbView .take88 b{font-family:var(--serif);font-weight:600;text-wrap:pretty}
+body.inside #bbView :is(.take88 time,.w-note time,.by87 a){font-family:var(--num95);font-variant-numeric:tabular-nums;letter-spacing:.045em}
+@media(max-width:600px){
+ html body.inside #bbView{--reading95:15px}
+ body.inside #bbView :is(.subjects87,.filter84,.tools90) button{letter-spacing:.02em}
+ body.inside #bbView .stories87 h3{font-size:20px}
+ body.inside #bbView :is(.identity87,.notes87) p{line-height:1.86}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ body #bbView :is(.filter84,.subjects87,.tools90) button,body #bbView .note87 summary svg{
+ transition:translate .28s ease,color .22s,background-color .28s!important
+ }
+ body #bbView :is(.filter84,.subjects87,.tools90) button:hover{translate:0 -2px}
+ body #bbView .note87 summary:hover svg{translate:3px -2px}
+}

@@ -1,0 +1,165 @@
+/* 浮光 · 导航及主站水友入口 */
+body header .nav-submit { min-width:max-content; padding-inline:14px }
+@media(min-width:861px) {
+  /* 长昵称可省略，投稿按钮和登录文字都保留完整宽度。 */
+  body header { grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr) auto minmax(4em,max-content) }
+}
+@media(min-width:861px) and (max-width:1460px) {
+  body header { padding-inline:16px; gap:10px }
+  html body header nav.orbit91 a[data-route] { padding-inline:clamp(7px,5vw - 55px,14px); gap:5px }
+}
+@media(min-width:861px) and (max-width:1320px) {
+  body header nav [data-route=guides] i { display:none }
+}
+@media(min-width:861px) and (max-width:1150px) {
+  body header { gap:7px; padding-inline:10px }
+  html body header nav.orbit91 a[data-route] { padding-inline:4px; font-size:13px }
+  html body header nav.orbit91 a[data-route] .tab-ico { width:20px; height:20px }
+}
+@media(min-width:861px) and (max-width:975px) {
+  body header .nav-submit { font-size:13px; padding-inline:12px; gap:3px }
+  html body header nav.orbit91 { gap:1px }
+  html body header nav.orbit91 a[data-route] { padding-inline:2px; gap:3px }
+  html body header nav.orbit91 a[data-route]>span { letter-spacing:0 }
+}
+@media(max-width:860px) {
+  body header nav.orbit91 { grid-template-columns:repeat(6,minmax(0,1fr)) }
+  body header .nav-submit { padding-inline:12px }
+  #memberNavSlot { font-size:13px }
+}
+@media(max-width:440px) {
+  body header { padding-inline:9px; gap:6px }
+  /* 右侧预留桌宠，按底栏可用宽度为六个栏目留出间隔。 */
+  body header nav.orbit91 { container-type:inline-size }
+  html body header nav.orbit91 a[data-route]>span {
+    font-size:clamp(10px,4vw - 4.8px,12px);
+    font-size:clamp(10px,4.1667cqi - 1px,12px);
+    letter-spacing:0
+  }
+}
+@media(max-width:356px) {
+  html body header nav.orbit91 a[data-route]>span { scale:.84 1 }
+}
+@media(max-width:410px) {
+  #memberNavSlot #nnmLoginBtn { font-size:0 }
+  #memberNavSlot #nnmLoginBtn::after { content:"登录"; font-size:13px }
+}
+@media(max-width:460px) {
+  #memberNavSlot .nnm-trigger.is-logged { gap:3px }
+  #memberNavSlot .nnm-name { position:absolute; width:1px; height:1px; clip-path:inset(50%) }
+}
+#memberNavSlot .nnm-name { max-width:clamp(3em,6vw,5em) }
+#memberNavSlot { white-space:nowrap; font-family:var(--serif); pointer-events:auto }
+#memberNavSlot .nnm-trigger { max-width:100%; padding:0; background:none; border:none; color:inherit; font-size:inherit }
+#memberNavSlot .nnm-menu { width:230px; max-width:86vw; white-space:normal }
+#nnMemberDialog .nnm-input { min-width:0; font-size:16px }
+body:has(#nnMemberDialog:not([hidden]),#guide-dialog[open]) { overflow:hidden }
+
+/* 将主站入口放在原有站标下方，保留点击站标的明信片彩蛋。 */
+.star-brand { display:grid; justify-items:start; gap:2px; flex:none; color:inherit }
+.cosmos-links { display:flex; white-space:nowrap; align-items:center; font:12px/1.5 var(--serif); gap:6px }
+.cosmos-links a { color:inherit; text-decoration:none; padding-block:2px }
+.cosmos-links a:hover,.cosmos-links a:focus-visible { text-decoration:underline; text-underline-offset:3px }
+.cosmos-links a+a { border-left:1px solid currentColor; padding-left:6px }
+body:not(.inside,.past) .cosmos-links { color:#fff9ea; text-shadow:0 1px 4px #000 }
+@media(max-width:460px), (min-width:861px) and (max-width:1024px) {
+  .cosmos-links { gap:4px; font-size:11px }
+  .cosmos-links a+a { padding-left:4px }
+}
+
+/* 在小课堂范围复用当前主题，避免覆盖写真、应援墙等栏目。 */
+#guides,#guide-dialog {
+  --accent:var(--accent-strong); --muted:var(--ink-dim); --sm-card:var(--surface);
+  --paper:var(--bg); --wash:color-mix(in srgb,var(--accent-strong) 9%,var(--bg));
+  --tint:var(--accent-soft); --line:color-mix(in srgb,var(--ink) 18%,transparent);
+  color:var(--ink); overflow-wrap:anywhere;
+}
+#guides { width:min(92%,1160px); margin:clamp(18px,4vw,54px) auto; min-height:70svh }
+#guides h2 { font-family:var(--serif); margin:0 }
+#guides .icon,#guide-dialog .icon { width:1.22em; height:1.22em; flex:none; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+#guide-dialog { max-height:90svh; overflow:auto; overscroll-behavior:contain }
+#guide-dialog [hidden] { display:none!important }
+#guide-dialog :is(input,textarea),.g-search input { font-family:inherit }
+#guides .loading { text-align:center; padding:36px 0 }
+#guides .loading button { margin-left:1em; color:var(--accent); text-decoration:underline }
+.g-row,.g-search,.g-category { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+.g-between { justify-content:space-between }
+.g-link,.g-category,.g-open>.g-row:last-child { color:var(--accent); font-weight:600 }
+.g-link { font-size:15px; padding:7px 0 }
+.g-link:hover,#memberNavSlot .nnm-trigger:hover { text-decoration:underline; text-underline-offset:4px }
+.g-button,.g-tabs button { padding:9px 18px; min-height:40px; border:1px solid var(--line); border-radius:24px; font-weight:600; font-size:15px }
+.g-button:not(.primary) { background:var(--sm-card) }
+.g-button:hover,.g-tabs button:hover { border-color:var(--accent) }
+.g-cover { position:relative; isolation:isolate; overflow:hidden; padding:34px 29% 36px 4%; border-radius:18px; background:linear-gradient(105deg,var(--wash) 30%,color-mix(in srgb,var(--tint) 55%,var(--paper))); border:1px solid var(--line) }
+.g-cover::before { content:""; position:absolute; z-index:-2; inset:0; opacity:.28; background:repeating-linear-gradient(-8deg,transparent 0 26px,var(--line) 26px 27px); mask-image:linear-gradient(90deg,transparent 45%,#000) }
+.g-cover img { pointer-events:none; position:absolute; z-index:-1; width:22%; height:94%; object-fit:contain; right:4%; top:4%; transform:rotate(-6deg) }
+#guides .g-cover h2 { font-size:clamp(28px,3vw,42px) }
+.g-cover p,.g-summary,.g-paper p,#guide-dialog p { color:var(--muted); line-height:1.75 }
+.g-cover p { margin:8px 0 20px }
+.g-search { flex-wrap:nowrap; max-width:600px; gap:12px; color:var(--accent); padding:0 18px; border:1px solid color-mix(in srgb,var(--accent) 38%,transparent); border-radius:28px; background:var(--sm-card); box-shadow:0 5px 16px #60341909 }
+.g-search input { flex:1; min-width:0; height:52px; border:0; background:none; color:var(--ink); font-size:16px }
+.g-search input:focus-visible { outline:0 }
+.g-search:focus-within { outline:2px solid var(--accent) }
+.g-tabs { margin:26px 0 20px; gap:6px }
+.g-tabs button { border-color:transparent; color:var(--muted) }
+.g-button.primary,.g-tabs button[aria-pressed=true] { background:var(--accent); color:var(--bg) }
+.g-tabs span { margin-left:auto; color:var(--muted); font-size:14px }
+.g-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px }
+.g-empty { grid-column:1/-1; text-align:center; padding:40px 0 }
+.g-card,.g-paper { position:relative; border-radius:12px; border:1px solid var(--line); background:var(--sm-card) }
+.g-card:hover { border-color:color-mix(in srgb,var(--accent) 55%,transparent); box-shadow:0 6px 18px #6735100a }
+.g-open { display:flex; flex-direction:column; text-align:left; width:100%; height:100%; padding:24px; border-radius:inherit; overflow-wrap:anywhere }
+.g-category { gap:7px; font-size:14px }
+.g-open strong { margin:16px 0 8px; font-size:19px; line-height:1.5 }
+.g-summary { font-size:15px; margin-bottom:22px }
+.g-open>.g-row:last-child { margin-top:auto; font-size:14px }
+.g-card .g-link { position:absolute; bottom:16px; right:24px }
+.g-detail { max-width:820px; margin:auto }
+.g-paper { margin-top:22px; padding:clamp(22px,5vw,60px) }
+.g-paper h2 { margin:16px 0 0 }
+.g-paper ol { list-style:none; counter-reset:step; padding:0; margin:26px 0 }
+.g-paper li { counter-increment:step; display:grid; grid-template-columns:34px 1fr; gap:14px; white-space:pre-wrap; padding:20px 0; border-top:1px dashed var(--line); line-height:1.95; font-size:17px }
+.g-paper li::before { content:counter(step); text-align:center; font-weight:700; color:var(--accent); background:var(--wash); height:34px; border-radius:50% }
+#guide-dialog { width:430px; border-radius:18px; padding:28px; background:var(--paper); overflow-wrap:anywhere }
+#guide-dialog.g-wide { width:720px }
+#guide-heading { font:700 25px var(--serif); margin:0 }
+.g-close { font-size:26px; width:34px; border-radius:50%; background:var(--wash) }
+#guide-dialog form,#guide-dialog label,[data-steps] { display:grid; gap:16px; min-width:0 }
+#guide-dialog form { margin-top:20px }
+#guide-dialog label { font-size:15px; font-weight:600; gap:7px }
+#guide-dialog input,#guide-dialog textarea { padding:11px 12px; width:100%; min-width:0; resize:vertical; border:1px solid var(--line); border-radius:9px; background:var(--sm-card); font-size:16px; font-weight:400; line-height:1.5 }
+#guide-dialog .g-row input { flex:1 }
+#guide-dialog button:disabled { opacity:.45; cursor:default }
+#guide-dialog small,.g-paper small,.g-card small { color:var(--muted); line-height:1.65 }
+.g-local { display:block; margin-top:12px }
+.g-feedback { color:var(--accent); padding:12px; border-radius:9px; background:var(--wash); white-space:pre-wrap }
+#guide-dialog details { margin-top:16px }
+#guide-dialog summary { color:var(--accent); cursor:pointer }
+#guide-dialog [role=alert]:not(:empty) { margin-top:14px; color:var(--accent) }
+.g-member { padding:10px 0; border-bottom:1px dashed var(--line) }
+.g-tools { position:sticky; bottom:-28px; background:var(--paper); padding:14px 0; border-top:1px solid var(--line); justify-content:flex-end }
+.g-tools .g-link { margin-right:auto }
+[data-steps] .g-row { justify-content:flex-end; color:var(--accent); font-size:14px; padding-top:6px }
+[data-proof] { margin-top:16px }
+@media(max-width:960px) {
+  .g-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .g-cover { padding-right:24% }
+  .g-cover img { right:1% }
+}
+@media(max-width:680px) {
+  .g-grid { grid-template-columns:1fr; gap:12px }
+  .g-cover { padding:22px 16px }
+  .g-cover img { top:7px; right:8px; width:19%; height:64px }
+  .g-cover p { font-size:14px; margin:10px 0 14px; max-width:82% }
+  .g-cover>.g-row { display:block }
+  .g-cover .g-row .g-row:has(button) { margin-top:14px }
+  .g-search { padding:0 12px; gap:7px }
+  .g-search input { height:46px; font-size:14px }
+  .g-tabs { margin:18px 0 12px; gap:3px }
+  .g-tabs button,.g-button { padding:8px 10px; font-size:14px }
+  .g-open { padding:18px }
+  .g-card .g-link { bottom:11px }
+  .g-paper li { gap:10px; font-size:16px }
+  #guide-dialog { padding:18px; max-width:94vw }
+  .g-tools { bottom:-18px; gap:6px }
+}

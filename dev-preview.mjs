@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { starterGuides } from './liaoliao-guides.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -318,6 +319,16 @@ async function proxyUpstream(req, res, pathname, urlPath) {
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
   const p = u.pathname;
+
+  // 只读预览使用公开示例，避免缓存私人草稿或转发审核请求。
+  if (p === '/api/liaoliao/guides') {
+    const read = req.method === 'GET';
+    res.writeHead(read ? 200 : 405, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(read
+      ? { readOnly: true, articles: starterGuides().map(({ id, published }) => ({ id, published })) }
+      : { error: '本地预览仅供阅读' }));
+    return;
+  }
 
   if (p.startsWith('/api/') || p.startsWith('/uploads/')) {
     await proxyUpstream(req, res, p, p + u.search);

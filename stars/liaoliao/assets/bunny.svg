@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 64 64">
+  <!-- The white tip of the left ear is the cursor hot spot. -->
+  <path id="bun" fill="#fffdf6" stroke="#614035" stroke-width="3.2" stroke-linejoin="round"
+    d="M18 27C10 20 4 8 5 5c1-3 7-2 12 1 6 4 11 11 13 16l5-1C34 11 38 3 43 3c7 0 8 12 3 22 8 4 13 12 13 20 0 10-10 15-25 15C18 60 8 55 8 45c0-7 3-13 10-18Z"/>
+  <path fill="#ffafaf" d="M13 10q7 3 13 13l-4 2q-7-7-9-15Zm30-1q4 3-1 14l-4-1q1-10 5-13Z"/>
+  <path fill="#f5dfcf" d="M11 46c5 13 39 14 45-1-1 9-10 13-22 13S13 55 11 46Z"/>
+  <g fill="#ffb1ac">
+    <ellipse cx="17.5" cy="46" rx="5.3" ry="3.4"/>
+    <ellipse cx="48.5" cy="46" rx="5.3" ry="3.4"/>
+  </g>
+  <g fill="#492f29">
+    <ellipse cx="22.5" cy="39.6" rx="3.1" ry="4"/>
+    <ellipse cx="43.5" cy="39.6" rx="3.1" ry="4"/>
+    <path d="M30.5 42q2.5-1.2 5 0-.4 2-2.5 3-2-1-2.5-3Z"/>
+  </g>
+  <path d="M28.5 45q2 4 4.5-.7 2.5 4.7 4.5.7" fill="none" stroke="#59362e" stroke-width="2.1" stroke-linecap="round"/>
+  <g fill="white"><circle cx="21.6" cy="38.2" r="1"/><circle cx="42.6" cy="38.2" r="1"/></g>
+</svg>

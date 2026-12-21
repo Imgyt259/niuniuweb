@@ -1,0 +1,15 @@
+/* 原生光标以左耳尖定位，保留文本编辑和禁用状态的系统光标。 */
+@media (any-pointer:fine) and (forced-colors:none) {
+  :root { --bunny:url("assets/bunny.svg") 3 3; cursor:var(--bunny),auto }
+  dialog,dialog::backdrop { cursor:var(--bunny),auto }
+  :root :is(a[href],button:enabled,[role=button],[data-sm-lb],summary) { cursor:var(--bunny),pointer }
+  :root #companion :is(.pet-menu,.pet-actor):enabled { cursor:var(--bunny),pointer }
+  :root #companion.carried :is(.pet-menu,.pet-actor):enabled { cursor:var(--bunny),grabbing }
+  :is(input,textarea,[contenteditable=true]) { cursor:text }
+  input[type=file],select { cursor:auto }
+}
+.bib-pop {
+  position:fixed; z-index:10000; width:40px; height:36px; margin:-18px 0 0 -20px;
+  pointer-events:none; user-select:none; background:url("assets/bib.svg") center/contain no-repeat;
+  filter:drop-shadow(0 3px 3px #70390b38);
+}

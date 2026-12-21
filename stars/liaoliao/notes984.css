@@ -1,0 +1,66 @@
+.letters90{--paper984:#fcfff9;--wash984:#cee7da;--tape984:#94bea6;--shadow984:#24432e12}
+[data-theme=sunset] .letters90{--paper984:#fffbef;--wash984:#f6debd;--tape984:#e0ab76;--shadow984:#6b312210}
+[data-theme=night] .letters90{--paper984:#292737;--wash984:#45354a;--tape984:#9984ad;--shadow984:#05010f40}
+.trail984{position:relative;flex:1;max-width:520px;margin-inline:5%;color:var(--accent-strong)}
+.trail984 svg{display:block;width:100%}
+.trail984 .fly984{position:absolute;width:9%;top:27%;left:57%;rotate:48deg}
+.letters90 .write90 svg{color:var(--accent-strong)}
+.letters90 .tools90{border-top:0;margin:14px 0 36px}
+.board984{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:28px;grid-auto-rows:4px;align-items:start}
+.board984 .empty90{grid-column:1/-1;grid-row:span 34}
+#bbView .letters90 .board984 .w-note{
+ --tint984:12%;position:relative;border:0;border-radius:2px;min-width:0;overflow:visible;
+ background:linear-gradient(132deg,color-mix(in srgb,var(--wash984) var(--tint984),var(--paper984)),var(--paper984));
+ box-shadow:0 9px 24px -6px var(--shadow984),0 1px 2px var(--shadow984),inset 0 0 0 1px var(--hair);
+ padding:26px 24px 13px;transform:none;transition:translate .35s,box-shadow .35s
+}
+#bbView .board984 .w-note:is(.kind1,.kind4){--tint984:79%;border-radius:1px 1px 24px 1px}
+#bbView .board984 .w-note:is(.kind2,.kind5){--tint984:44%}
+#bbView .letters90 .board984 .w-note:before{display:none}
+.board984 .trim984{position:absolute;pointer-events:none;top:-8px;left:calc(50% - 35px);width:70px;height:18px;rotate:-5deg;background:repeating-linear-gradient(120deg,#fff2 0 2px,transparent 2px 7px),var(--tape984);opacity:.68;clip-path:polygon(0 0,100% 0,97% 20%,100% 44%,98% 62%,100% 100%,0 100%,3% 70%,0 43%,2% 22%)}
+.board984 .kind3 .trim984{left:12%;rotate:5deg}
+.board984 :is(.kind1,.kind4) .trim984{clip-path:none;background:var(--motif982) center/contain no-repeat;left:auto;right:18px;top:12px;width:62px;height:33px;opacity:.77}
+.board984 :is(.kind2,.kind5) .trim984{clip-path:none;left:auto;right:22px;top:-8px;width:17px;height:17px;rotate:10deg;border-radius:50%;opacity:1;background:radial-gradient(circle at 36% 27%,#fffbe2 0 6%,#eec689 23%,#ab7044 78%);box-shadow:2px 4px 5px #45201133}
+#bbView .letters90 .board984 .w-note .w-text{font:500 18px/1.8 KaiTi,STKaiti,var(--serif);min-height:0;background:none;margin:0 0 10px;padding:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#bbView .letters90 .board984 .w-note:is(.kind1,.kind4) .w-text{padding-top:19px}
+#bbView .letters90 .board984 .w-note.long984 .w-text{line-height:34px;background:repeating-linear-gradient(transparent 0 33px,var(--hair) 33px 34px) bottom left}
+#bbView .board984 .w-note .w-foot{margin:0;padding:0;border:0;gap:10px}
+.board984 .w-who{min-width:0;overflow-wrap:anywhere}
+.board984 .w-who b{font-weight:500}
+.board984 .w-who small{font-size:12px}
+.board984 .w-like{position:relative;overflow:visible;min-height:42px;flex:none}
+#bbView .board984 .w-note .w-pin{position:static;align-self:start;margin-bottom:8px}
+#bbView .letters90 .paper90{--ink:inherit;--ink-dim:inherit;--hair:inherit;--accent:inherit;--accent-strong:inherit;--line:var(--hair);--card:var(--paper984);color:var(--ink);background:linear-gradient(148deg,color-mix(in srgb,var(--wash984) 45%,var(--paper984)),var(--paper984) 64%);border-radius:2px 24px 2px 2px;border:1px solid var(--hair)}
+#bbView .paper90 :is(input,textarea,.w-close,.w-hint,label){color:var(--ink);border-color:var(--hair)}
+#bbView .paper90 :is(input,textarea):focus{outline:none;border-color:var(--accent-strong);box-shadow:none}
+#bbView .paper90 textarea{resize:none}
+#bbView .letters90 .send90{background:var(--accent-strong);color:var(--bg)}
+.seal984{position:absolute;right:9%;top:22px;width:51px;height:51px;padding:6px;border:1px solid;border-radius:50%;outline:1px dashed;outline-offset:3px;color:var(--accent-strong);rotate:17deg}
+.flash984{pointer-events:none;position:absolute;left:0;top:0;width:36px;height:32px;color:#d59c3f;animation:rise984 1.28s both}
+.flash984 .fly984{width:100%!important;height:100%!important;fill:none!important;stroke:currentColor!important;animation:beat984 .18s alternate infinite}
+.flash984 i{position:absolute;left:-8px;top:16px;font-size:12px}
+.flash984 i:last-child{left:35px;top:3px}
+@keyframes rise984{0%{opacity:0;transform:translateY(5px) scale(.35)}24%{opacity:1}65%{opacity:1;transform:translate(-12px,-45px) rotate(-15deg)}100%{opacity:0;transform:translate(0,-78px) rotate(15deg)}}
+@keyframes beat984{to{scale:.6 1}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ #bbView .letters90 .board984 .w-note:hover{translate:0 -4px;box-shadow:0 12px 24px var(--shadow984),inset 0 0 0 1px var(--hair)}
+ .head90:hover .fly984{animation:beat984 .22s alternate 6}
+ #bbView .letters90 .board984 .w-note:hover:after{display:block;content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 40%,#fff2,transparent 60%) 100% 0/300% 100%;animation:gleam984 .85s forwards}
+}
+@keyframes gleam984{to{background-position:0 0}}
+@media(max-width:940px){.board984{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}}
+@media(max-width:620px){
+ .board984{grid-template-columns:minmax(0,1fr)}
+ #bbView .letters90 .board984 .w-note{padding:20px 18px 9px}
+ #bbView .letters90 .board984 .w-note .w-text{font-size:17px;margin-bottom:4px}
+ #bbView .letters90 .board984 .w-note:is(.kind1,.kind4){margin-left:6%;width:94%}
+ #bbView .letters90 .board984 .w-note:is(.kind2,.kind5){margin-right:5%;width:95%}
+ .trail984{display:none}.seal984{width:36px;height:36px;top:19px}
+ .letters90 .tools90{margin:10px 0 26px}
+}
+#bbView .board984 .w-who .w-fan{margin:0;padding:0;align-self:center;transform:none;display:inline-grid;place-items:center;width:16px;height:16px;font:700 11px/1 system-ui;border:1px solid currentColor;border-radius:50%;color:var(--accent-strong)}
+#bbView .board984 .w-who .w-tip{font-size:13px}
+#bbView .board984 .w-like .flash984{display:block;overflow:visible;z-index:3}
+#bbView .board984 .w-like .flash984 .fly984{display:block;max-width:none}
+#bbView .letters90 .board984 .w-note:is(.kind1,.kind4) .w-text{padding-top:23px}
+@media(max-width:620px){.board984 :is(.kind1,.kind4) .trim984{top:8px;width:52px}}

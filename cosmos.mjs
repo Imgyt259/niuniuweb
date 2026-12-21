@@ -7,6 +7,7 @@ import { createMediaPipeline } from './media-pipeline.mjs';
 import crypto from 'node:crypto';
 import { readPet, actOnPet, insertSubmission, grantDailyQuizReward } from './qiaoqiao-pet.mjs';
 import { weeklyBallot } from './qiaoqiao-week.mjs';
+import { createGuideHandler, postgresGuides } from './liaoliao-guides.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -2596,8 +2597,29 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     starCache.clear(); // sibling navigation also uses the roster
   }
 
+  // 小课堂首次访问时建表。并发请求共享同一次初始化，失败后可重试。
+  let guideHandler;
+  function getGuideHandler() {
+    guideHandler ??= postgresGuides(db)
+      .then(store => createGuideHandler(store, { getAdminFromReq, getMemberFromReq, verifySameOriginPost, readJsonBody }))
+      .catch(err => { guideHandler = undefined; throw err; });
+    return guideHandler;
+  }
+
   // ---------- HTTP 路由分发（返回 true 表示已处理） ----------
   async function handleRequest(req, res, url, pathname, sendJson) {
+    if (pathname === '/api/liaoliao/guides') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const write = req.method === 'POST';
+      if (!checkRateLimit(getClientIp(req), write ? 'liaoliao_guides_write' : 'liaoliao_guides_read', write ? 60 : 180, 60000)) {
+        sendJson(res, 429, { error: '操作太频繁，请稍后再试' });
+        return true;
+      }
+      const handleGuides = await getGuideHandler();
+      await handleGuides(req, res, sendJson);
+      return true;
+    }
+
     if (pathname === '/api/bili-cover') {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         sendJson(res, 405, { error: 'method not allowed' });

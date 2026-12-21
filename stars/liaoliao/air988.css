@@ -1,0 +1,73 @@
+/* 三组轮廓只在签名一侧展开。 */
+#glow85 .dust85{overflow:hidden;mask:linear-gradient(90deg,black 26%,transparent 48%);pointer-events:none}
+.air988,.rim988{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.air988{opacity:0;visibility:hidden;transition:opacity .85s,visibility 0s .85s;color:var(--gold)}
+#glow85[data-id="0"] .sky0,#glow85[data-id="1"] .sky1,#glow85[data-id="2"] .sky2{opacity:1;visibility:visible;transition-delay:.12s,0s}
+.detail988{position:absolute;left:0;top:10%;width:min(33vw,48vh);overflow:visible;opacity:.54;translate:calc(var(--x)*7px) calc(var(--y)*5px)}
+.sky0 .detail988{mask-image:linear-gradient(90deg,#000 45%,transparent)}
+.sky1 .detail988{opacity:.23;filter:blur(1.2px);transform-origin:0 10%;color:#dceaa3;animation:sway988 10s ease-in-out infinite alternate}
+.sky2 .detail988{opacity:.62;transform-origin:15.55% 0;animation:sway988 6s ease-in-out infinite alternate;mask-image:linear-gradient(transparent,#000 34%)}
+.lamp988{position:absolute;left:min(5.14vw,7.47vh);top:calc(10% + min(8.25vw,12vh));width:min(30vw,40vh);aspect-ratio:1;translate:-50% -50%;background:radial-gradient(circle,#ffdc9866, #ffb56022 33%,transparent 68%);animation:breathe988 4.8s ease-in-out infinite alternate}
+.shoot988{position:absolute;width:62px;height:1px;background:linear-gradient(90deg,transparent,#ffebbb);filter:drop-shadow(0 0 4px #ffda96);offset-path:path('M-15 124Q86 17 346 22');top:10%;left:0;opacity:0;animation:comet988 12s ease-in-out infinite -2s}
+.shoot988:after{content:"";position:absolute;right:-2px;top:-2px;width:5px;height:5px;background:#fff1be;border-radius:50%}
+.air988 span{position:absolute;width:var(--size);height:var(--size);background:currentColor;border-radius:50%;box-shadow:0 0 8px currentColor;animation:twinkle988 var(--life) ease-in-out var(--lag) infinite alternate}
+.sky0 span:nth-child(4n+3){clip-path:polygon(50% 0,60% 39%,100% 50%,60% 61%,50% 100%,40% 61%,0 50%,40% 39%)}
+.sky1 span{border-radius:100% 0 100% 0;color:#e4efb6;animation-name:leaf988}
+.sky2 span{background:radial-gradient(closest-side,#ffe3ae,#ffb76d66 72%,transparent);box-shadow:none;animation-name:rise988}
+.sky2 span:nth-child(odd){filter:blur(2px)}
+@keyframes comet988{0%,34%,70%,100%{opacity:0}34%{offset-distance:0%}48%{opacity:.72}70%,100%{offset-distance:100%}}
+@keyframes twinkle988{from{opacity:.12;transform:scale(.6)}to{opacity:.9;transform:translate(5px,-9px) scale(1.12)}}
+@keyframes leaf988{0%,100%{opacity:0}0%{transform:translate(-16px,-26px) rotate(-46deg)}45%{opacity:.48;transform:translate(14px,0) rotate(32deg)}100%{transform:translate(30px,33px) rotate(96deg)}}
+@keyframes rise988{0%,100%{opacity:0}0%{transform:translate(-6px,35px) scale(.4)}55%{opacity:.52}100%{transform:translate(9px,-45px) scale(1.14)}}
+@keyframes sway988{from{rotate:-3deg}to{rotate:4deg}}
+@keyframes breathe988{from{opacity:.54;scale:.94}to{opacity:1;scale:1.09}}
+body>.rim988{position:fixed;z-index:-1;mask:linear-gradient(90deg,#000,transparent 12%,transparent 90%,#000)}
+body[data-page=home]>.rim988{display:none}
+.rim988:before,.rim988:after{content:"";position:absolute;top:12%;left:-6%;width:22%;height:52%;background:radial-gradient(ellipse,var(--edge982),transparent 68%);animation:edge988 15s ease-in-out infinite alternate}
+.rim988:after{top:49%;left:86%;animation-delay:-8s;background:radial-gradient(ellipse,var(--haze982),transparent 68%)}
+@keyframes edge988{from{transform:translateY(-12%);opacity:.4}to{transform:translateY(15%);opacity:1}}
+#dust92 i.leaf988{border-radius:95% 0 95% 0;box-shadow:none}
+#dust92 i.glow988{background:radial-gradient(closest-side,currentColor,transparent);box-shadow:none}
+#dust92 i.ray988{height:1px!important;background:linear-gradient(90deg,transparent,currentColor);transform-origin:right}
+@media(max-width:860px){
+ #home #glow85 .dust85{mask:linear-gradient(90deg,#000,transparent 32%,transparent 80%,#000)}
+ .air988 .detail988{width:55vw;top:11%}
+ .sky1 .detail988{opacity:.32}
+ .lamp988{top:calc(11% + 13.75vw);left:8.55vw}
+ .air988 span:nth-child(2n){left:94%!important}
+ .air988 span:nth-child(3n){left:5%!important}
+ .shoot988,.rim988{display:none}
+}
+.rest988 .air988 *,.rest988 .rim988:before,.rest988 .rim988:after,.rest988 .light96 i{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){
+ html:not([data-preview-motion]) .air988,html:not([data-preview-motion]) .air988 *{transition:none!important;animation:none!important}
+ html:not([data-preview-motion]) :is(.air988 span,.rim988,.shoot988){display:none}
+}/* 让光源和枝干在视差运动时仍接到屏幕边缘 */
+#home #glow85 .dust85{translate:none}
+.air988 span{translate:calc(-17px * var(--x)) calc(-10px * var(--y))}
+.sky1 .detail988{left:-16px}
+.sky0 .detail988{left:-10px}
+.sky2 .detail988{translate:0 0}
+#glow85:not([data-id="0"]) :is(.sky0 *,.light96 i:first-child),
+#glow85:not([data-id="1"]) :is(.sky1 *,.light96 i:nth-child(2)),
+#glow85:not([data-id="2"]) :is(.sky2 *,.light96 i:last-child){animation-play-state:paused}
+.rest988 .rim988:before,.rest988 .rim988:after{animation-play-state:paused}
+@media(max-width:860px) and (orientation:landscape){
+ html body[data-page=home] #home #glow85:after{background:linear-gradient(#0007,transparent 23%,transparent 88%,var(--bg85)),linear-gradient(90deg,transparent 69%,#0006)}
+ html body[data-page=home] #home #glow85 .shot85{mask:linear-gradient(90deg,transparent,#000 28%,#000 85%,transparent)}
+ html body[data-page=home] #home #glow85 .shot85 img[data-id="1"]{object-position:50% 31%}
+ html body[data-page=home] #home #glow85 .memory{right:5%;text-shadow:0 1px 4px #000}
+ .air988 .detail988{width:29vw;top:12%;opacity:.29}
+ .air988 .lamp988{top:calc(12% + 7.25vw);left:4.5vw}
+ .air988 .detail988,.air988 .lamp988{mask-image:linear-gradient(black,transparent 89%)}
+ .sky1 .detail988{opacity:.16}
+}
+@media(min-width:731px) and (max-height:720px){
+ html body #petPanel{padding-block:15px}
+ #petPanel .rail986{margin-bottom:9px}
+ html body #petPanel .choices .looks986 button:nth-child(n) span{width:82px}
+ html body #petPanel .choices .portraits986 button:nth-child(n) span{width:55px}
+ #petPanel .choices details{padding-top:2px;margin-top:0}
+ #petPanel .pet-options{margin:7px 0 0}
+ #petPanel .choices h3,#petPanel #poseTitle{margin-bottom:4px}
+}

@@ -1,0 +1,60 @@
+/* 浮光 · 首页 */
+.shot85 .reveal86{display:block;position:absolute;inset:0;mask-size:400% 100%;mask-position:50%;mask-repeat:no-repeat}
+#glow85 .wash85{background:linear-gradient(109deg,transparent 27%,color-mix(in srgb,var(--gold) 45%,transparent) 44%,var(--gold) 49%,transparent 56%)}
+#glow85 .copy85 h1:before{content:"";position:absolute;inset:-22%;pointer-events:none;background:radial-gradient(ellipse 26% 38% at calc(49% + var(--x)*50%) calc(50% + var(--y)*40%),var(--gold),transparent 97%);opacity:.075}
+#glow85 .sig85 svg{filter:drop-shadow(0 0 12px color-mix(in srgb,var(--gold) 17%,transparent))}
+#glow85 .dust85{opacity:calc(1 - var(--sy));transform-origin:center}
+#home #glow85 .room84{
+ --foil:28%;--pass:var(--gold);--print84:var(--gold);
+ color:var(--gold);border-radius:3px;
+ background:linear-gradient(115deg,transparent 32%,#fff3 45%,transparent 56%) 0 0/260% 100%,linear-gradient(110deg,#ffffff0c,transparent),color-mix(in srgb,var(--bg85) 72%,transparent);
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold) 76%,transparent),inset 0 0 0 5px var(--bg85),inset 0 0 0 6px color-mix(in srgb,var(--gold) 24%,transparent);
+ transition:box-shadow .4s,color .6s,translate .4s,background-color .7s
+}
+#home #glow85 .room84:before{background:radial-gradient(ellipse 35% 130% at var(--foil) 20%,#fff4,transparent);opacity:0;translate:0;transition:opacity .36s}
+#home #glow85 .room84:is(:hover,:focus-visible){translate:0 -2px;box-shadow:inset 0 0 0 1px var(--gold),inset 0 0 0 4px var(--bg85),inset 0 0 0 5px color-mix(in srgb,var(--gold) 55%,transparent)}
+#home #glow85 .room84:hover:before{opacity:1}
+#home #glow85 .room84:active{translate:0 1px}
+#home #glow85 .play84:after{transition:rotate .52s}
+#home #glow85 .room84:hover .play84:after{rotate:135deg}
+#glow85 .switch85{isolation:isolate}
+#glow85 .switch85 button{position:relative;transition:transform .38s cubic-bezier(.2,.9,.3,1)}
+#glow85 .switch85 button svg{transform-origin:10% 50%;transition:transform .4s}
+#glow85 .switch85 button:is(:hover,:focus-visible) svg{transform:scaleX(1.18)}
+#glow85 .switch85 button:after{content:'';position:absolute;width:31px;height:31px;border:1px solid currentColor;border-radius:54% 46% 52% 48%;top:50%;right:0;translate:0 -50%;transform:rotate(-38deg) scale(.6);opacity:0;transition:.38s}
+#glow85 .switch85 button:is(:hover,:focus-visible):after{opacity:.48;transform:rotate(16deg) scale(1)}
+.peek86{display:none}
+@media(min-width:861px) and (hover:hover){
+.peek86{display:block;position:absolute;pointer-events:none;left:calc(100% + 44px);bottom:-9px;width:83px;height:104px;opacity:0;transform-origin:bottom left;transform:translateY(9px) rotate(9deg) scale(.83);transition:opacity .2s,transform .38s cubic-bezier(.17,.85,.26,1.1);background:#161719;box-shadow:0 7px 20px #0006;overflow:hidden;border:1px solid currentColor;border-radius:48% 48% 3px 3px}
+.peek86 img{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:cover;object-position:50% 28%;opacity:0;border-radius:inherit}
+.peek86 img.chosen{opacity:1}
+.switch85[data-peek] .peek86{opacity:1;transform:translateY(-2px) rotate(4deg)}
+.switch85[data-peek="-1"] .peek86{transform:translateY(-2px) rotate(-5deg)}
+}
+@media(max-width:860px){#home #glow85 .room84{padding:7px 0 7px 12px;scale:1}#glow85 .copy85{bottom:14%}}
+@media(max-width:860px) and (orientation:landscape){#glow85 .copy85{bottom:auto}}
+@media(prefers-reduced-motion:no-preference){
+#bbView .m-row .m-shot.rise{transition-delay:calc(var(--i) * 105ms)}
+#bbView .m-photos .m-h2:after{content:"";display:block;margin-top:.25em;height:5px;background:currentColor;width:2.2em;clip-path:polygon(0 88%,22% 25%,83% 0,100% 24%,72% 34%,30% 67%);transform-origin:left;transform:scaleX(0);transition:transform .75s .12s}
+#bbView .m-photos .m-h2.is-in:after{transform:scaleX(1)}
+}
+@media(min-width:861px){
+html body #home:not([hidden]){mask-image:linear-gradient(black 89%,#000e 92%,transparent 100%)}
+#glow85 .switch85{bottom:9%}
+}
+@media(max-width:860px) and (orientation:portrait){#glow85 .switch85{bottom:6%}}
+
+#bbView [data-photo=braids] .m-frame img{scale:1.26;transform-origin:78% 40%}
+#bbView [data-photo=profile] .m-frame img{transform-origin:65% 40%}
+html[data-preview-motion] #glow85 .ink85{animation:write85 1s ease both!important}
+html[data-preview-motion] #glow85 .ink85.second{animation-delay:.38s!important}
+html[data-preview-motion] #glow85 .ink85.tail{animation-delay:.83s!important}
+html[data-preview-motion] #glow85 .sig85{animation:sway85 6s ease-in-out infinite alternate!important}
+html[data-preview-motion] #glow85 .seal85{animation:press85 .4s 1.15s both!important}
+html[data-preview-motion] #glow85 .dust85 i{animation:light85 var(--dur) var(--wait) infinite alternate!important}
+html[data-preview-motion] #glow85{transition:color .7s,background-color .85s!important}
+html[data-preview-motion] #glow85 .peek86{transition:opacity .2s,transform .4s!important}
+html[data-preview-motion] #glow85 .switch85 button,html[data-preview-motion] #glow85 .switch85 button svg{transition:transform .34s!important}
+html[data-preview-motion] #glow85 .room84{transition:color .6s,translate .38s,box-shadow .4s!important}
+html[data-preview-motion] #glow85 .room84:before{transition:opacity .32s!important}
+@media(max-width:860px) and (orientation:portrait){#glow85 .copy85{top:auto;bottom:14%}}

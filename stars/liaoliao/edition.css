@@ -1,0 +1,112 @@
+html{--serif:"Noto Serif SC","Songti SC",SimSun,serif}
+html:not(.holiday):not([data-theme=christmas]) :is(.tree-player,[data-choice=christmas]),header .site-links a:nth-child(2),#bbView a[href^="#/submit?kind"],#home h1 em,#home .reel:before,#home .reel:after{display:none!important}
+#home .intro h1{margin-bottom:26px}
+#home .name-cn{font-size:1.04em}
+#home .thread{translate:var(--inkshift,0px) 0;transition:translate .14s ease-out}
+#home .pointer-glow{mask-image:radial-gradient(closest-side,black,transparent)}
+#home .actions .primary{border-radius:32px;box-shadow:none}
+#home .reel{display:flex;align-items:center;gap:0;border-top:1px solid #fff6;padding:0;background:none;box-shadow:none;width:max-content}
+#home .reel button{display:flex;align-items:center;justify-content:center;gap:7px;width:clamp(76px,8vw,114px);height:64px;padding:6px 0;margin:0;transform:none!important;rotate:none;translate:none;background:transparent!important;border:0;border-radius:0;box-shadow:none!important;color:inherit;opacity:.68;transition:opacity .2s;position:relative}
+#home .reel button img{height:32px;width:32px;border-radius:50%;object-fit:cover;transform:none}
+#home .reel button span{position:static;font:500 14px/1.4 var(--serif);color:inherit;letter-spacing:.03em;background:none;transform:none}
+#home .reel button:is(:hover,.current,[aria-pressed=true]){opacity:1}
+#home .reel button:after{content:"";position:absolute;inset:-2px 8px auto;height:3px;background:currentColor;transform:scaleX(0);transition:transform .24s;border:0;box-shadow:none}
+#home .reel button:is(.current,[aria-pressed=true]):after{transform:scaleX(1)}
+header #ambience{display:inline-flex;align-items:center;gap:6px;width:auto;border-radius:28px;padding:0 12px}
+#ambience label{cursor:pointer;font:500 13px/1.4 sans-serif;white-space:nowrap;max-width:7em;overflow:hidden;text-overflow:ellipsis}
+#listening{width:min(278px,92vw);max-height:calc(100dvh - 95px);overflow:auto;background:linear-gradient(150deg,#40384c,#201e2a 65%);color:#fff5e4;box-shadow:0 14px 60px #130c1b55}
+#listening button{padding:8px 13px;font-size:14px}
+#listening button:is(:hover,[aria-pressed=true]){background:#fff2;color:#ffddb2}
+.disc{display:flex;align-items:center;gap:12px;padding:5px 10px}
+.disc i{width:76px;aspect-ratio:1;flex:none;border-radius:50%;background:center 32% /cover url(assets/hero-night-thumb.webp);box-shadow:0 0 0 3px #fff2,0 0 0 6px #fff1}
+.disc canvas{width:134px;background:linear-gradient(#fff4,#fff4) center/100% 1px no-repeat}
+#seek{width:92%;margin:12px 4% 4px;accent-color:#ecc397}
+#petPanel{width:min(510px,95vw);max-height:90dvh;overflow-y:auto}
+.tryon{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:17px;background:linear-gradient(130deg,#f8f3e7,#e5e9e1);color:#34382e;margin:8px 0 13px;padding:7px;overflow:hidden}
+#outfit{width:48%;max-width:180px;aspect-ratio:1;background-size:300% 200%;background-repeat:no-repeat}
+#petPanel .tryon button{display:block;padding:6px 14px;font-size:13px;color:inherit;border-radius:22px;border:1px solid #303f3130;margin:3px auto}
+#petPanel #wear{background:#2e4943;color:white}
+.tryon p{margin:4px 0;font-size:13px;text-align:center}
+#petPanel .pet-list button{position:relative}
+#petPanel .pet-list .liked:after{content:"♥";position:absolute;right:4px;top:3px;color:#a74047}
+#petPanel summary{margin:18px 0 6px;cursor:pointer}
+#petPanel .pet-poses button[aria-pressed=true]{outline:2px solid var(--accent-strong)}
+#bbView .m-h2,#bbView .g-top h3{font-family:var(--serif);letter-spacing:.055em;font-weight:600}
+#bbView .m-h2 svg{display:none}
+#bbView .g-top{border-top:1px solid #8885;padding-top:22px}
+#bbView .g-set{counter-increment:chapter}
+#bbView .g-top:before{content:counter(chapter,decimal-leading-zero);font:italic 24px Georgia;opacity:.65}
+#bbView :is(.g-shot,.m-shot,.c-clip,.w-note):hover,#bbView .c-clip:hover .c-cover img,#bbView .g-shot:hover img{transform:none!important;scale:1;translate:none}
+#bbView :is(.m-shot,.g-shot):hover img{filter:brightness(1.04);outline:1px solid #fffc;outline-offset:-7px}
+#bbView .c-clip .c-cover:before{content:"";position:absolute;inset:auto 0 0;height:3px;z-index:3;background:#ffdeb1;transform:scaleX(0);transform-origin:left;transition:transform .35s}
+#bbView .c-clip:hover .c-cover:before{transform:scaleX(1)}
+#bbView .longform .c-time:before{content:"长片 · "}
+#bbView .w-note:hover{box-shadow:inset -7px -7px 0 #c89b6526,0 6px 18px #28201818}
+@media(min-width:861px){
+#home .intro{max-width:48vw}
+#home .scene .portrait{left:30%;width:70%;mask-image:linear-gradient(90deg,transparent,#000 33%)}
+#home .scene{background:var(--paper,#183932)}
+html[data-theme=summer] #home .scene{background:#173e38}
+html[data-theme=sea] #home .scene{background:#233f53}
+html[data-theme=sunset] #home .scene{background:#713d32}
+html[data-theme=night] #home .scene{background:#272336}
+#home .reel{bottom:7vh}
+#bbView .wall-submit{display:none}
+}
+@media(max-width:860px){
+#home .reel{width:calc(100% - 36px);justify-content:space-around;margin-inline:auto}
+#home .reel button{width:auto;flex:1;gap:4px;height:57px}
+#home .reel button img{width:25px;height:25px}
+header #ambience{padding:0 8px}
+#ambience label{max-width:3em}
+#home .intro h1{margin-bottom:14px}
+#petPanel .pet-list button{font-size:11px}
+#petPanel .tryon button{padding:5px 10px}
+}
+@media(max-width:365px){#home .reel button img{display:none}header time{display:none}}
+@media(prefers-reduced-motion:reduce){#home .thread{translate:none}#bbView .c-cover:before{transition:none!important}}
+#home .reel button:not(:focus-visible){outline:0!important}
+#home .reel button:after{display:block!important;inset:0 9% auto!important;width:82%!important;height:2px!important;pointer-events:none;opacity:1!important;rotate:none;background:currentColor!important}
+#home .reel button img{margin:0!important;position:static!important;flex:none}
+#home .reel button span{display:block!important;width:auto!important;margin:0!important;padding:0!important;flex:none}
+#bbView .g-shot{rotate:0;padding:0;background:none;box-shadow:none;color:inherit}
+#bbView .g-shot span{text-align:left;padding:9px 0;font:500 15px/1.6 var(--serif);letter-spacing:.06em}
+#bbView .g-top svg{display:none}
+#bbView .g-top:before{border-right:1px solid #8886;padding-right:14px}
+#bbView .g-shot img{border-radius:2px}
+#bbView .g-cols{gap:0 clamp(12px,2vw,28px)}
+#bbView .g-cols>div:nth-child(even){padding-top:30px}
+#bbView .g-top time{font:italic 16px Georgia;background:none}
+#bbView .g-set{margin-top:36px}
+#bbView .g-top h3{font-size:clamp(24px,3vw,36px)}
+#bbView .g-top p{font-size:14px;letter-spacing:.05em}
+#bbView .c-cover img{transition:filter .24s}
+#bbView .c-clip:hover img{filter:brightness(.85)}
+#bbView .c-clip .c-play{transition:opacity .2s}
+#bbView .c-clip:hover .c-play{opacity:1}
+#bbView .c-clip .cue{position:absolute;inset:auto auto 10px 10px;color:white;background:#18151bc9;font-size:13px;padding:4px 9px;border-radius:3px}
+#petPanel .tryon{position:sticky;top:0;z-index:2}
+#petPanel button[data-mode]{line-height:1.3}
+#petPanel #expression{min-height:1.3em}
+#petPanel .tryon strong{font-size:16px}
+#petPanel .tryon>div+div{text-align:center}
+@media(max-height:600px){#petPanel .tryon{position:static}}
+@media(max-width:860px){
+#companion .pet-fold{display:none!important}
+#companion:not(.mini) .pet-menu{height:50px!important}
+#home .reel button{justify-content:center}
+#home .reel button span{font-size:13px}
+#home .reel{overflow:visible}
+}
+@media(min-width:861px){
+#bbView .g-page{max-width:1120px;margin:auto}
+#bbView .g-top{padding-bottom:12px}
+#bbView .g-cols>div:nth-child(2){padding-top:46px}
+}
+@media(prefers-reduced-motion:no-preference){
+#bbView>.g-page,#bbView>.w-wall,#bbView>.c-page{animation:paperin .32s ease-out}
+@keyframes paperin{from{opacity:0;transform:translateY(7px)}}
+}
+
+@media(max-width:860px){#home .reel button{opacity:.93;text-shadow:0 1px 4px #102334}#home .reel{background:linear-gradient(#14263722,#14263742);border-radius:0 0 12px 12px}#home .reel button:is(.current,[aria-pressed=true]) span{font-weight:700}}
+#bbView .g-cols .g-shot{rotate:0!important;transform:none!important}#bbView .g-cols .g-shot:before{display:none}
