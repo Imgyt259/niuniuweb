@@ -1,0 +1,30 @@
+/* Preserve the old page's feature CSS inside its own document. Hide only unrelated page sections. */
+html[data-embed] #mast,html[data-embed] #skip,html[data-embed] #foot{display:none!important}
+html[data-embed] body{padding-top:0!important}
+html[data-embed] #main{margin:0!important;padding:0!important;max-width:none!important}
+html[data-embed] .backline{display:none!important}
+html[data-embed="cards"] #wonderland>:not(#club):not(#collector){display:none!important}
+html[data-embed="club"] #wonderland>:not(#ticket):not(#club){display:none!important}
+html[data-embed="cheer"] #wonderland{display:none!important}
+html[data-embed="cheer"] #main{min-height:100dvh}
+html[data-embed="cheer"] body{background:radial-gradient(ellipse at 50% 52%,#622150,#160921 70%);color:white}
+html[data-embed="cheer"] #cheer-launch{display:grid;min-height:100dvh;place-content:center;gap:24px;text-align:center;padding:24px}
+#cheer-launch{display:none}
+#cheer-launch h2{font:italic clamp(40px,7vw,80px) Georgia;margin:0}
+#cheer-launch button{border:1px solid #ffc7e4;border-radius:40px;background:#ffffff17;color:white;padding:14px 36px;font-weight:700}
+html[data-embed="cards"] #collector{min-height:calc(100dvh - 110px);border:0;margin:0}
+html[data-embed="cards"] #club,html[data-embed="club"] #club{margin-top:0}
+html[data-embed="wall"] #inner{padding-top:12px!important}
+html[data-embed="wall"] #view{margin-top:0!important}
+html[data-embed] .storageHint{margin-inline:20px}
+@media(max-width:800px){html[data-embed="cards"] #collector{min-height:auto}}
+html[data-embed] body{--sky:#fbf0f4!important;--haze:#fffafb!important;--letter:#483942!important;--accent:#98516b!important;--rose:#98516b;--ink:#483942;--soft:#fff8fa;--border:#ecdee4}
+html[data-embed]:not([data-embed="cheer"]) body,html[data-embed] #ticket{background:#fffafb;color:#483942}
+html[data-embed] #club{background:#fbf0f4;color:#483942;border-color:#ecdee4}
+html[data-embed] #club>div{border-color:#e8d9df}
+html[data-embed] :is(#collector,.pearl){background:radial-gradient(ellipse at 23% 45%,#fff,transparent 52%),linear-gradient(125deg,#f7e9ef,#fffafb 55%,#f9eef2);color:#483942}
+html[data-embed] #collector .dark{background:#91516a;color:white}
+html[data-embed] #concert{background:radial-gradient(ellipse at 50% 78%,#aa758c,transparent 70%),#493344;color:white}
+html[data-embed] #concert .beams,html[data-embed] #sea{filter:saturate(.55)}
+
+#concert .concertTop{justify-content:space-between}
