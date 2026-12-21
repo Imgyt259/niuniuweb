@@ -43,12 +43,70 @@
         }
     }
 
-    @static path /assets/* /stars/* /uploads/*
-    log_skip @static
-
     log {
-        output stdout
-        format console
+        output file /data/logs/access.log {
+            roll_size 20MiB
+            roll_keep 10
+            roll_keep_for 72h
+            mode 0640
+        }
+        format filter {
+            wrap json
+            fields {
+                request>tls delete
+                request>remote_port delete
+                request>remote_ip ip_mask {
+                    ipv4 24
+                    ipv6 48
+                }
+                request>client_ip ip_mask {
+                    ipv4 24
+                    ipv6 48
+                }
+                request>uri query {
+                    replace token REDACTED
+                    replace code REDACTED
+                    replace key REDACTED
+                    replace secret REDACTED
+                    replace password REDACTED
+                    replace sig REDACTED
+                    replace auth REDACTED
+                    replace cookie REDACTED
+                }
+                request>headers>Cookie delete
+                request>headers>Authorization delete
+                request>headers>Proxy-Authorization delete
+                request>headers>X-Api-Key delete
+                request>headers>X-Auth-Token delete
+                request>headers>Sec-Ch-Ua delete
+                request>headers>Sec-Ch-Ua-Mobile delete
+                request>headers>Sec-Ch-Ua-Platform delete
+                request>headers>Sec-Fetch-Site delete
+                request>headers>Sec-Fetch-Mode delete
+                request>headers>Sec-Fetch-Dest delete
+                request>headers>Sec-Fetch-User delete
+                request>headers>Accept delete
+                request>headers>Accept-Language delete
+                request>headers>Priority delete
+                request>headers>Upgrade-Insecure-Requests delete
+                request>headers>If-None-Match delete
+                request>headers>If-Modified-Since delete
+                request>headers>Pragma delete
+                request>headers>Cache-Control delete
+                resp_headers>Set-Cookie delete
+                resp_headers>Content-Security-Policy delete
+                resp_headers>Permissions-Policy delete
+                resp_headers>X-Content-Type-Options delete
+                resp_headers>X-Frame-Options delete
+                resp_headers>Referrer-Policy delete
+                resp_headers>Alt-Svc delete
+                resp_headers>Via delete
+                resp_headers>Date delete
+                resp_headers>X-Robots-Tag delete
+                resp_headers>Vary delete
+                resp_headers>Etag delete
+            }
+        }
     }
 }
 

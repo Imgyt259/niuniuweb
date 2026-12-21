@@ -56,7 +56,7 @@ function workLine(d,w) {
   const unit = image ? ' 次下载' : ' 赞'
   const save = kind === 'sticker' ? `<a class="rank-save" href="${esc(item.image_url)}" download data-save-sticker="${id}">保存 ↓</a>` : ''
   const thumb = image ? `<button class="work-thumb" data-sm-lb="${id}" aria-label="看大图">
-    <img loading="lazy" decoding="async" src="${esc(item.image_url)}" alt="${name}"></button>` : ''
+    <img loading="lazy" decoding="async" src="${esc(item.thumb_url || item.preview_url || item.image_url)}" alt="${name}"></button>` : ''
   const credit = kind === 'meme' && !id ? '' : `<small>@${esc(author || '水友投稿')}</small>`
   return `<div class="work-line">${thumb}<div>${label}${credit}</div>
     <div class="work-count"><b>${countLabel(score,unit)}</b>${save}</div></div>`

@@ -2,6 +2,7 @@ import { LEVELS, prerequisites, draw, grade, normalizeResponse, responseCorrect,
 import { passwordStatus, publicQuestions, pendingMetadata, publicHistoryResult, loadPrivateExamPool, isCurrentQuestion } from './exam-beta.mjs';
 import { SnapshotCache, errorCode } from './runtime.mjs';
 import { AnalysisBusy } from './analysis-control.mjs';
+import { createMediaPipeline } from './media-pipeline.mjs';
 // 牛牛宇宙 · NIUNIU COSMOS 社区后端模块（PostgreSQL 16 异步连接池 + 本地图片/视频上传托管 + 多水友管理员 RBAC 协作）
 import crypto from 'node:crypto';
 import { readPet, actOnPet, insertSubmission, grantDailyQuizReward } from './qiaoqiao-pet.mjs';
@@ -599,6 +600,13 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   const uploadsDir = path.join(dataDir, 'uploads');
   fs.mkdirSync(dataDir, { recursive: true });
   fs.mkdirSync(uploadsDir, { recursive: true });
+  const mediaPipeline = createMediaPipeline({
+    uploadsDir,
+    log,
+    onDerivativeReady: () => {
+      try { invalidateHomeCache(); } catch {}
+    },
+  });
 
   const biliCacheDir = path.join(uploadsDir, 'bili_cache');
   fs.mkdirSync(biliCacheDir, { recursive: true });
@@ -1277,6 +1285,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
     const fname = `${Date.now().toString(36)}-${crypto.randomBytes(6).toString('hex')}${info.ext}`;
     fs.writeFileSync(path.join(uploadsDir, fname), buf);
+    mediaPipeline.enqueue(fname, buf);
     return { url: `/uploads/${fname}`, bytes: buf.length, ct: info.ct };
   }
 
@@ -1322,6 +1331,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       persona: Array.isArray(parsedPersona) && parsedPersona.length ? parsedPersona : defs.persona,
       milestones: Array.isArray(parsedMilestones) && parsedMilestones.length ? parsedMilestones : defs.milestones,
       cover_url: customCover || defaultCover,
+      cover_preview_url: mediaPipeline.resolveVariants(customCover || defaultCover).preview_url,
+      cover_thumb_url: mediaPipeline.resolveVariants(customCover || defaultCover).thumb_url,
       default_cover_url: defaultCover,
       has_custom_cover: !!customCover,
       avatar_proxy: `/api/room-avatar/${encodeURIComponent(row.room_id)}`,
@@ -1439,10 +1450,21 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const c = perStarCount.get(r.star_slug) || 0;
       if (c >= 6) continue;
       perStarCount.set(r.star_slug, c + 1);
-      latestClips.push({ ...r, cover_url: resolveClipCoverUrl(r.cover_url), star: starNameMap.get(r.star_slug) || null });
+      const resolvedCover = resolveClipCoverUrl(r.cover_url);
+      const coverVar = mediaPipeline.resolveVariants(resolvedCover);
+      latestClips.push({
+        ...r,
+        cover_url: resolvedCover,
+        cover_preview_url: coverVar.preview_url,
+        cover_thumb_url: coverVar.thumb_url,
+        star: starNameMap.get(r.star_slug) || null,
+      });
     }
 
-    const latestGallery = latestGalleryRaw.map((r) => ({ ...r, star: starNameMap.get(r.star_slug) || null }));
+    const latestGallery = latestGalleryRaw.map((r) => ({
+      ...mediaPipeline.attachGalleryVariants(r),
+      star: starNameMap.get(r.star_slug) || null,
+    }));
     const latestNotes = latestNotesRaw.map((r) => ({ ...r, star: starNameMap.get(r.star_slug) || null }));
 
     const T = (overview && overview.totals) || {};
@@ -1615,13 +1637,18 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       live_status: (byRoom.get(String(s.room_id)) || {}).live_status || 'OFF',
     }));
 
+    const galleryWithVariants = gallery.map((g) => mediaPipeline.attachGalleryVariants(g));
     const detail = {
       star,
       memes,
-      clips: clips.map((c) => ({ ...c, cover_url: resolveClipCoverUrl(c.cover_url) })),
-      wallpapers: gallery.filter((g) => g.kind === 'wallpaper'),
-      stickers: gallery.filter((g) => g.kind === 'sticker'),
-      fanart: gallery.filter((g) => g.kind === 'fanart'),
+      clips: clips.map((c) => {
+        const resolvedCover = resolveClipCoverUrl(c.cover_url);
+        const cv = mediaPipeline.resolveVariants(resolvedCover);
+        return { ...c, cover_url: resolvedCover, cover_preview_url: cv.preview_url, cover_thumb_url: cv.thumb_url };
+      }),
+      wallpapers: galleryWithVariants.filter((g) => g.kind === 'wallpaper'),
+      stickers: galleryWithVariants.filter((g) => g.kind === 'sticker'),
+      fanart: galleryWithVariants.filter((g) => g.kind === 'fanart'),
       notes,
       siblings: allStars,
     };
@@ -1878,7 +1905,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   // ---------- 静态上传文件出流（支持图片与 MP3/MP4/WebM HTTP Range 流式播放） ----------
   function serveUpload(req, res, filename) {
     const clean = String(filename || '').trim();
-    if (!/^(?:bili_cache\/[0-9a-f]{40}\.(?:webp|jpg|jpeg|png|gif)|[a-z0-9_-]+\.(?:png|jpg|gif|webp|mp3|mp4|webm))$/i.test(clean)) {
+    if (!/^(?:bili_cache\/[0-9a-f]{40}\.(?:webp|jpg|jpeg|png|gif)|(?:thumbs|previews)\/[a-z0-9_-]+\.webp|[a-z0-9_-]+\.(?:png|jpg|gif|webp|mp3|mp4|webm))$/i.test(clean)) {
       res.writeHead(404, { 'Cache-Control': 'no-store' });
       res.end();
       return;
@@ -2383,6 +2410,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         freedBytes += st.size;
       } catch {}
     }
+    const derivClean = mediaPipeline.cleanupOrphanDerivatives(used, minAgeMs);
+    removed += derivClean.removed;
+    freedBytes += derivClean.freed_bytes;
     return { scanned: files.length, removed, freed_bytes: freedBytes };
   }
   const orphanCleanTimer = setInterval(() => {

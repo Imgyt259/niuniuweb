@@ -420,7 +420,7 @@
       }
       img.onload = function () { finish(img.naturalHeight > img.naturalWidth ? 'mobile' : 'desktop'); };
       img.onerror = function () { finish(photo.aspect === 'mobile' ? 'mobile' : 'desktop'); };
-      img.src = url;
+      img.src = photo.thumb_url || photo.preview_url || url;
     });
   }
 

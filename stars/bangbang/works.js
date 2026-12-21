@@ -38,7 +38,7 @@ window.BangbangWorks = (() => {
           ${list.length > shown ? '<button type="button" class="a-btn c-more" data-more>再看一些</button>' : ''}</div></section>
       <section class="a-sec" id="smStickersSec">${heading('表情包', `<p>存下来，去群里用</p><a class="m-link" href="#/submit?kind=sticker">投一张表情包${arrow}</a>`)}
         <div class="c-stickers">${stickers.length ? stickers.map((g, i) => `<article class="c-sticker rise" style="--i:${i % 5}">
-          <button type="button" class="c-look" data-sm-lb="${Number(g.id)}" aria-label="看大图：${esc(g.title)}"><img src="${esc(g.image_url)}" alt="${esc(g.title)}" loading="lazy" decoding="async"></button>
+          <button type="button" class="c-look" data-sm-lb="${Number(g.id)}" aria-label="看大图：${esc(g.title)}"><img src="${esc(g.thumb_url || g.preview_url || g.image_url)}" alt="${esc(g.title)}" loading="lazy" decoding="async"></button>
           <b>${esc(g.title)}</b><small>${esc(g.author_nick || '水友')}</small>
           <div><button type="button" data-sm-copy="${esc(g.image_url)}">复制</button><a href="${esc(g.image_url)}" download data-sm-dl="${Number(g.id)}">保存</a></div></article>`).join('')
         : empty(['表情包还空着，', '来投第一张'], '#/submit?kind=sticker', '投一张表情包')}</div></section>`;
@@ -72,7 +72,7 @@ window.BangbangWorks = (() => {
     <img src="${small(id)}" width="640" height="${Math.round(640 * (photos[id].ratio || 1.333))}" alt="${photos[id].text}" ${first.includes(id) ? 'fetchpriority="high"' : 'loading="lazy" fetchpriority="low"'} decoding="async"><span>${photos[id].text}</span></button>`});
   const more = {ratio: .75, html: `<a class="g-more rise" style="--i:2" href="#/submit?kind=gallery"><b>深夜的照片<wbr>还不多</b><span>手里有好看的，贴一张上来</span><i aria-hidden="true"></i></a>`};
   const work = g => ({ratio: g.aspect === 'mobile' ? 1.5 : g.aspect === 'square' ? 1 : .62, html: `<article class="g-shot rise">
-    <button type="button" class="c-look" data-sm-lb="${Number(g.id)}" aria-label="看大图：${esc(g.title)}"><img src="${esc(g.image_url)}" alt="${esc(g.title)}" loading="lazy" decoding="async"></button>
+    <button type="button" class="c-look" data-sm-lb="${Number(g.id)}" aria-label="看大图：${esc(g.title)}"><img src="${esc(g.preview_url || g.thumb_url || g.image_url)}" alt="${esc(g.title)}" loading="lazy" decoding="async"></button>
     <div class="g-by"><b>${esc(g.title)}</b><small>${esc(g.author_nick || '水友')}${g.kind === 'fanart' ? ' · 二创' : ''}</small><a href="${esc(g.image_url)}" download data-sm-dl="${Number(g.id)}">存原图</a></div></article>`});
 
   function gallery(data, ui) {

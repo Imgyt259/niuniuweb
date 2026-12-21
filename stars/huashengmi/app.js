@@ -139,7 +139,11 @@
 
   function photoList(value) {
     return records(value).map(g => ({
-      ...g, image_url: safeImage(g.image_url), likes: Math.max(0, Number(g.likes) || 0)
+      ...g,
+      image_url: safeImage(g.image_url),
+      thumb_url: safeImage(g.thumb_url),
+      preview_url: safeImage(g.preview_url),
+      likes: Math.max(0, Number(g.likes) || 0)
     })).filter(g => g.image_url && /^\d+$/.test(String(g.id)));
   }
 
@@ -897,7 +901,7 @@
           const rIco = rTag === 'UR' ? '🌟' : (rTag === 'SSR' ? '💜' : '🩵');
           return '<article class="polaroid-card" style="--rot:' + rots[idx % rots.length] + '">' +
             '<span class="polaroid-rarity-tag r-' + esc(rTag) + '">' + rIco + ' 小卡 ' + esc(rTag) + '</span>' +
-            '<img src="' + esc(g.image_url) + '" alt="' + esc(g.title) + '" data-sm-lb="' + esc(g.id) + '" loading="lazy">' +
+            '<img src="' + esc(g.preview_url || g.thumb_url || g.image_url) + '" alt="' + esc(g.title) + '" data-sm-lb="' + esc(g.id) + '" loading="lazy" decoding="async">' +
             '<div class="polaroid-cap"><div><strong>' + esc(g.title) + '</strong><span>@' + esc(g.author_nick || '水友分享') + verifiedBadge(g.member_verified) + '</span></div></div>' +
             '<div class="polaroid-acts">' +
               '<button type="button" class="polaroid-like-btn' + (visitLikedPhotos.has(String(g.id)) ? ' is-liked' : '') + '" data-hm-glike="' + esc(g.id) + '" title="' + (visitLikedPhotos.has(String(g.id)) ? '本次访问已给这张照片点过赞' : '给这张照片点赞（提升 3D 小卡稀有度）') + '">♥ ' + g.likes + (visitLikedPhotos.has(String(g.id)) ? ' 已赞' : ' 赞') + '</button>' +
@@ -926,7 +930,7 @@
           const liked = visitLikedPhotos.has(String(g.id));
           return '<article class="sticker-item">' +
             '<span class="sticker-rarity-tag r-' + esc(srTag) + '">' + srIco + ' 小卡 ' + esc(srTag) + '</span>' +
-            '<img src="' + esc(g.image_url) + '" alt="' + esc(g.title) + '" data-sm-lb="' + esc(g.id) + '" loading="lazy">' +
+            '<img src="' + esc(g.thumb_url || g.preview_url || g.image_url) + '" alt="' + esc(g.title) + '" data-sm-lb="' + esc(g.id) + '" loading="lazy" decoding="async">' +
             '<div class="sticker-name">' + esc(g.title) + '</div>' +
             '<div class="sticker-btns">' +
               '<button type="button" class="polaroid-like-btn' + (liked ? ' is-liked' : '') + '" data-hm-glike="' + esc(g.id) + '" title="' + (liked ? '本次访问已给这张表情包点过赞' : '给这张表情包点赞（提升 3D 小卡稀有度）') + '">♥ ' + Number(g.likes || 0) + (liked ? ' 已赞' : ' 赞') + '</button>' +
@@ -1068,7 +1072,7 @@
     document.getElementById('photoTitle').textContent = title;
     document.getElementById('count').textContent = (photoIndex + 1) + ' / ' + photos.length;
     photo.alt = title;
-    photo.src = item.image_url;
+    photo.src = item.preview_url || item.image_url;
     document.getElementById('save').href = item.image_url;
   }
 

@@ -146,7 +146,7 @@
   }
   function galleryCards(items) {
     state.galleryPhotos = items;
-    return `<div class="gallery">${items.map((g, i) => `<article class="gallery-card"><button data-photo="${i}" aria-label="查看 ${esc(g.title || '图片')}"><img src="${esc(g.image_url)}" alt="${esc(g.title || '粉丝作品')}" loading="lazy" decoding="async"></button><div class="gallery-caption"><h3>${esc(g.title || '云朵收藏')}</h3><p class="meta">${esc(g.author_nick || '水友分享')}</p></div></article>`).join('')}</div>`;
+    return `<div class="gallery">${items.map((g, i) => `<article class="gallery-card"><button data-photo="${i}" aria-label="查看 ${esc(g.title || '图片')}"><img src="${esc(g.preview_url || g.thumb_url || g.image_url)}" alt="${esc(g.title || '粉丝作品')}" loading="lazy" decoding="async"></button><div class="gallery-caption"><h3>${esc(g.title || '云朵收藏')}</h3><p class="meta">${esc(g.author_nick || '水友分享')}</p></div></article>`).join('')}</div>`;
   }
 
   const XW = window.XW,
@@ -795,11 +795,12 @@
     state.photos = items;
     state.photoIndex = (index + items.length) % items.length;
     const g = items[state.photoIndex],
-      src = safeUrl(g.image_url);
+      src = safeUrl(g.image_url),
+      viewSrc = safeUrl(g.preview_url || g.image_url);
     if (!src) return;
     $('#lightboxTitle').textContent = g.title || '小唯写真集';
     XW.enter($('#lightboxImage'));
-    $('#lightboxImage').src = src;
+    $('#lightboxImage').src = viewSrc || src;
     $('#lightboxImage').alt = g.title || '小唯写真集图片';
     $('#imageDownload').href = src;
     $('#imageCount').textContent = `${state.photoIndex + 1} / ${items.length}`;

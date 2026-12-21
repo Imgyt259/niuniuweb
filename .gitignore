@@ -12,6 +12,7 @@ data-board/deploy/.env
 data-board/data/
 
 # Local private assets & agent tooling
+.dev-preview-cache/
 sucai/
 SUCAI/
 .agents/

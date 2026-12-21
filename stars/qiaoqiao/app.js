@@ -1037,7 +1037,7 @@
     return `<div class="${route === 'gallery' ? 'album-grid' : 'stickers'}">${items
       .map(
         (g) => `<article class="photo">
-      <button data-sm-lb="${Number(g.id)}" aria-label="查看大图 ${esc(g.title)}">${img(g.image_url, g.title)}</button>
+      <button data-sm-lb="${Number(g.id)}" aria-label="查看大图 ${esc(g.title)}">${img(sticker ? (g.thumb_url || g.preview_url || g.image_url) : (g.preview_url || g.thumb_url || g.image_url), g.title)}</button>
       <div><span><b>${esc(g.title)}</b><small>@${esc(g.author_nick || '水友')}${g.member_verified ? ' ✓' : ''}</small></span>
         ${sticker || g.kind === 'sticker' ? `<button data-sm-copy="${esc(url(g.image_url))}">复制</button>` : ''}
         <a href="${esc(url(g.image_url))}" download ${g.fromShow ? '' : `data-sm-dl="${Number(g.id)}"`}>${g.fromShow ? '存封面' : '保存'} ↓</a>${g.fromShow ? `<a href="${esc(g.source_url)}" ${external}>原帖 ↗</a>` : ''}
@@ -1101,7 +1101,7 @@
           return (
             !g.fromShow &&
             g.kind === 'wallpaper' &&
-            (orientations.get(url(g.image_url)) || g.aspect) ===
+            (orientations.get(url(g.preview_url || g.thumb_url || g.image_url)) || orientations.get(url(g.image_url)) || g.aspect) ===
               (ui.album === '竖屏写真' ? 'mobile' : 'desktop')
           );
         default:
@@ -1158,7 +1158,8 @@
     $('photoOrigin').href = source;
     $('download').textContent = item.fromShow ? '保存封面 ↓' : '保存原图 ↓';
     $('download').hidden = false;
-    $('full').src = $('download').href = url(item.image_url, fallback);
+    $('full').src = url(item.preview_url || item.image_url, fallback);
+    $('download').href = url(item.image_url, fallback);
     if (item.id > 0) $('download').dataset.smDl = Number(item.id);
     else delete $('download').dataset.smDl;
     $('prev').disabled = $('next').disabled = list.length < 2;

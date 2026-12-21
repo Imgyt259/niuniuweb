@@ -9,7 +9,8 @@ window.BangbangLightbox = (() => {
 
   function show(from = 0) {
     const item = list[at], many = list.length > 1;
-    img.src = save.href = item.image_url;
+    img.src = item.preview_url || item.image_url;
+    save.href = item.image_url;
     img.alt = title.textContent = item.title || '写真';
     if (item.id) save.setAttribute('data-sm-dl', item.id); else save.removeAttribute('data-sm-dl');
     count.textContent = many ? `${at + 1} / ${list.length}` : '';
@@ -17,7 +18,7 @@ window.BangbangLightbox = (() => {
     img.style.translate = '';
     if (from && !reduced.matches) img.animate([{translate: `${from * 70}px 0`, opacity: 0}, {translate: '0 0', opacity: 1}], {duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)'});
     // 前后两张先取好，翻的时候不用等
-    if (many) for (const d of [1, -1]) new Image().src = list[(at + d + list.length) % list.length].image_url;
+    if (many) for (const d of [1, -1]) { const n = list[(at + d + list.length) % list.length]; new Image().src = n.preview_url || n.image_url; }
   }
   function step(d) {
     if (list.length < 2) return;
