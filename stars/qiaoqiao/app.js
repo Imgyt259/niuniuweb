@@ -1381,7 +1381,7 @@
           .join('')}</div>`
       : empty('还没有便签，来写第一张吧。');
   }
-  let starView = true,
+  let starView = false,
     starId = 0;
   // 每页固定星位，窄屏上触摸区域也不会叠在一起。置顶消息单列。
   const skyPoints = [
@@ -1425,23 +1425,48 @@
     </section>`;
   }
   function skyControls() {
-    return `<div class="filters sky-tabs"><button data-sky-view="stars" aria-pressed="${starView}">✦ 星空来信</button><button data-sky-view="notes" aria-pressed="${!starView}">便签墙</button></div>`;
+    return `<div class="filters sky-tabs"><button data-sky-view="notes" aria-pressed="${!starView}">全部留言</button><button data-sky-view="stars" aria-pressed="${starView}">✦ 星空来信</button></div>`;
   }
-  function wallPost() {
-    const pinned = data.notes.filter((n) => n.pinned);
-    return starView && skyEntries().length ? (pinned.length ? notes(pinned) : '') : notes(data.notes);
+  function fillWall() {
+    if (!ready) return;
+    const query = $('wallQuery').value.trim().normalize('NFKC').toLowerCase();
+    const terms = query.split(/\s+/);
+    const hot = $('wallOrder').value === 'hot';
+    const list = data.notes.filter((n) => {
+      if (starView) return n.pinned;
+      const text = ('@' + n.nick + ' ' + n.content).normalize('NFKC').toLowerCase();
+      return terms.every((t) => text.includes(t));
+    });
+    list.sort((a, b) =>
+      Number(!!b.pinned) - Number(!!a.pinned) ||
+      (hot ? b.likes - a.likes : 0) ||
+      b.created_at - a.created_at || b.id - a.id,
+    );
+    $('wallCount').textContent = query ? `找到 ${list.length} / ${data.notes.length} 条` : `已加载 ${list.length} 条`;
+    $('wallPost').innerHTML = starView && !list.length ? '' :
+      !list.length && query ? empty('没有匹配的留言，试试别的昵称或关键词。') : notes(list);
+    if (!starView && starId) $('note-' + starId)?.classList.add('chosen');
+  }
+  function showWall() {
+    $('wallFilter').hidden = starView;
+    $('skyHost').innerHTML = starView && ready ? sky() || empty('还没有星空来信。') : '';
+    fillWall();
   }
   function wall() {
     return (
-      title('ihu 应援墙', '今天想对乔乔说什么？', skyControls()) +
-      club.links() +
-      `<div id="skyHost">${starView ? sky() : ''}</div>` +
-      `<form id="smWallForm" class="paper">
+      title('ihu 应援墙', '', `<div class="wall-links"><a href="#/journey">陪伴足迹</a><a href="#/vote">每周选角</a><button class="btn primary" id="writeNote" aria-expanded="false" aria-controls="smWallForm">＋ 写留言</button></div>`) +
+      `<form id="smWallForm" class="paper" hidden>
         <input name="nick" aria-label="昵称" maxlength="24" placeholder="你的昵称" required>
         <textarea name="content" aria-label="给乔乔的便签" placeholder="写下想和乔乔分享的心情…" maxlength="240" rows="3" required></textarea>
         <div class="row"><small>发布后，昵称和留言将公开展示。</small><button class="btn primary">贴上便签</button></div>
       </form>` +
-      `<div id="wallPost">${wallPost()}</div>`
+      `<div class="wall-tools">${skyControls()}
+        <div id="wallFilter" class="filters">
+          <input type="search" id="wallQuery" aria-label="搜索昵称或留言" placeholder="搜昵称或留言内容" maxlength="80">
+          <select id="wallOrder" aria-label="留言排序"><option value="new">最新发布</option><option value="hot">最多点赞</option></select>
+          <span id="wallCount" role="status"></span>
+        </div>
+      </div><div id="skyHost"></div><div id="wallPost">${ready ? '' : empty('正在读取留言…')}</div>`
     );
   }
   function submission() {
@@ -1498,7 +1523,7 @@
             .map((m) => `<a href="#/memes?entry=${Number(m.id)}"># ${esc(m.term)}</a>`)
             .join('')}</div>`
         : '') +
-      heading('ihu 应援墙', '<a href="#/wall">写张便签 →</a>') +
+      heading('ihu 应援墙', '<a href="#/wall">全部留言 →</a>') +
       notes(data.notes.filter((n) => !n.pinned).slice(0, 3))
     );
   }
@@ -1530,6 +1555,7 @@
     view.innerHTML = pages[route]();
     daily.mount();
     club.mount(route);
+    if (route === 'wall') showWall();
     if (route === 'home') {
       syncSideNotes();
       if (window.DailyQuiz) window.DailyQuiz.mount();
@@ -1564,7 +1590,10 @@
     }
     const sharedId = query.get('work');
     const requestedNote = Number(new URLSearchParams(params).get('note'));
-    if (route === 'wall' && requestedNote) starId = requestedNote;
+    if (route === 'wall') {
+      starView = false;
+      starId = requestedNote || 0;
+    }
     const sharedWork = route === 'works' && works.find((w) => w.id === sharedId && w.src);
     if (sharedWork) {
       focusId = sharedWork.id;
@@ -1613,6 +1642,7 @@
   }
   view.addEventListener('input', (e) => {
     const target = e.target;
+    if (target.id === 'wallQuery') fillWall();
     if (target.id === 'search') {
       ui.q = target.value;
       updateList();
@@ -1635,6 +1665,7 @@
   });
   view.addEventListener('change', (e) => {
     const el = e.target;
+    if (el.id === 'wallOrder') fillWall();
     if (el.id === 'period') {
       ui.period = el.value;
       updateList();
@@ -1765,22 +1796,31 @@
       button.textContent = active ? '♥' : '♡';
     }
   }
+  const pendingLikes = new Set();
   async function like(button) {
-    button.disabled = true;
     const id = Number(button.dataset.like);
+    if (pendingLikes.has(id)) return;
+    pendingLikes.add(id);
+    button.disabled = true;
     try {
       const res = await fetch('/api/cosmos/wall/' + id + '/like', { method: 'POST' });
       const result = await res.json();
       if (!res.ok || !result.ok) throw new Error(result.error || '点赞失败');
       const note = data.notes.find((n) => Number(n.id) === id);
       if (note) Object.assign(note, { liked: true, likes: result.likes });
-      button.textContent = '♥ ' + num(result.likes);
+      const current = view.querySelector(`[data-like="${id}"]`);
+      if (current) {
+        current.textContent = '♥ ' + num(result.likes);
+        current.disabled = true;
+      }
       const star = view.querySelector('[data-star="' + id + '"]');
       if (star && !reduceMotion.matches)
         star.animate([{ scale: 1 }, { scale: 1.6 }, { scale: 1 }], { duration: 620 });
     } catch (error) {
       button.disabled = false;
       toast(error.message);
+    } finally {
+      pendingLikes.delete(id);
     }
   }
   view.addEventListener('click', (e) => {
@@ -1809,14 +1849,18 @@
       history.replaceState(history.state, '', '#/clips');
       render();
       $('search').focus({ preventScroll: true });
+    } else if (b.id === 'writeNote') {
+      const form = $('smWallForm');
+      form.hidden = !form.hidden;
+      b.setAttribute('aria-expanded', String(!form.hidden));
+      b.textContent = form.hidden ? '＋ 写留言' : '收起输入框';
+      if (!form.hidden) form.elements.nick.focus();
     } else if (d.skyView) {
       starView = d.skyView === 'stars';
       view
         .querySelectorAll('[data-sky-view]')
         .forEach((btn) => btn.setAttribute('aria-pressed', String(btn === b)));
-      $('skyHost').innerHTML = starView ? sky() : '';
-      $('wallPost').innerHTML = wallPost();
-      if (!starView) $('note-' + starId)?.classList.add('chosen');
+      showWall();
     } else if (d.star || d.skyStep) {
       const entries = skyEntries();
       const index = entries.findIndex((n) => n.id === starId);
@@ -1930,9 +1974,7 @@
         ready = true;
         // 首次响应到达前，用户可能已开始填写表单。
         if (route === 'wall') {
-          const form = $('smWallForm');
-          render();
-          $('smWallForm').replaceWith(form);
+          showWall();
           jumpToNote();
         } else if (!['submit', 'works', 'journey', 'vote'].includes(route)) render();
       } else {

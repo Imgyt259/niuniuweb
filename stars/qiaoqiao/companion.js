@@ -913,7 +913,7 @@
     overlapFrame = requestAnimationFrame(() => {
       overlapFrame = 0;
       const areas = document.querySelectorAll(
-        '#view form, #view .letter-tools, .issue-jump, .issue-actions, .issue-counts, .issue-print, .peak-list, .clip-browser, .issue-mail, #results .clip-summary, .album-tools, .term-foot, .lex-tools, .club-links, .club-tools, .form-grid, .vote-actions, .paw-calendar, #clubBody .club-minor, .log-day a, footer a, footer button',
+        '#view form, #view .letter-tools, .wall-links, .wall-tools, .issue-jump, .issue-actions, .issue-counts, .issue-print, .peak-list, .clip-browser, .issue-mail, #results .clip-summary, .album-tools, .term-foot, .lex-tools, .club-links, .club-tools, .form-grid, .vote-actions, .paw-calendar, #clubBody .club-minor, .log-day a, footer a, footer button',
       );
       const gutter = document.querySelector('header .shell').getBoundingClientRect().left;
       const dock = !drag && state.x === 1 && gutter >= 72;
@@ -944,9 +944,11 @@
         return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
       };
       const album = $('albumRows');
+      const wall = $('wallPost');
       const overlaps =
         !drag &&
         ([...areas].some(intersects) ||
+          (wall && intersects(wall) && [...wall.querySelectorAll('[data-like]')].some(intersects)) ||
           (album && intersects(album) && [...album.querySelectorAll('.photo>div')].some(intersects)));
       // 操作区相邻时优先停到页边，不写回账号中保存的坐标。
       const side = overlaps && gutter >= 72;
