@@ -438,7 +438,8 @@
           var scene = scenes[reflectionIndex];
           var nextScene = scenes[reflectionIndex + 1];
           var current = queued || Promise.all(scene.photos.map(preloadPhoto));
-          queued = nextScene ? Promise.all(nextScene.photos.map(preloadPhoto)) : null;
+          var nextReady = nextScene ? Promise.all(nextScene.photos.map(preloadPhoto)) : null;
+          queued = nextReady;
           current.then(function (loaded) {
             if (generation !== photoTowGeneration || !host.isConnected || state.route !== 'home') return;
             if (loaded.some(function (ok) { return !ok; })) {
@@ -452,12 +453,19 @@
               if (!entered || generation !== photoTowGeneration) return;
               track.dataset.phase = 'rest';
               schedulePhotoTow(function () {
-                animatePhotoTow(track, 'exit', generation).then(function (exited) {
-                  if (!exited || generation !== photoTowGeneration) return;
-                  detachTow();
-                  track.remove();
-                  advanceScene();
-                });
+                // Keep the current photo on screen until the next scene is decoded.
+                // This avoids a blank pond when a large portrait is still loading.
+                function leaveCurrentScene() {
+                  if (generation !== photoTowGeneration || !track.isConnected) return;
+                  animatePhotoTow(track, 'exit', generation).then(function (exited) {
+                    if (!exited || generation !== photoTowGeneration) return;
+                    detachTow();
+                    track.remove();
+                    advanceScene();
+                  });
+                }
+                if (nextReady) nextReady.then(leaveCurrentScene);
+                else leaveCurrentScene();
               }, photoTowDuration('hold'), generation);
             });
           });
@@ -495,7 +503,7 @@
     controls.enterOutput.textContent = config.enter.toFixed(1) + ' 秒';
     controls.holdOutput.textContent = config.hold.toFixed(1) + ' 秒';
     controls.exitOutput.textContent = config.exit.toFixed(1) + ' 秒';
-    controls.summary.textContent = '入场 ' + config.enter.toFixed(1) + ' 秒 · 停留 ' + config.hold.toFixed(1) + ' 秒 · 出场 ' + config.exit.toFixed(1) + ' 秒 · 速度 ' + config.speed.toFixed(1) + '×';
+    controls.summary.textContent = '实际入场 ' + (config.enter / config.speed).toFixed(1) + ' 秒 · 停留 ' + (config.hold / config.speed).toFixed(1) + ' 秒 · 出场 ' + (config.exit / config.speed).toFixed(1) + ' 秒';
   }
   function readRotationControls() {
     var controls = rotationControlElements();
