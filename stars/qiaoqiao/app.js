@@ -1571,7 +1571,7 @@
         </div>
         <div id="roles" class="contact-sheet home-sheet">${castOfDay().map(printCard).join('')}</div>
         <div id="snaps" class="contact-sheet home-sheet" hidden>${data.wallpapers.slice(0, 3).map((g) =>
-          `<article class="print-card"><button data-sm-lb="${Number(g.id)}" aria-label="查看大图 ${esc(g.title)}">${img(g.image_url, g.title)}</button></article>`,
+          `<article class="print-card"><button data-sm-lb="${Number(g.id)}" aria-label="查看大图 ${esc(g.title)}">${img(g.preview_url || g.thumb_url || g.image_url, g.title)}</button></article>`,
         ).join('')}</div>
       </section>` +
       `<div class="home-actions">
