@@ -365,6 +365,7 @@
     // 每 60 秒自动刷新积分榜；跨过 0 点自动切到新一天的题目（只启动一个定时器）
     if (!lbTimer) {
       lbTimer = setInterval(() => {
+        if (document.hidden) return;
         const b = document.getElementById('dailyQuizBoard');
         if (!b) return;
         const today = beijingDayKey();

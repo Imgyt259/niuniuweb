@@ -1,5 +1,5 @@
 /* 特别鸣谢 · 导航入口与弹窗
- * 弹窗以猛虎王插画（assets/thanks-bg.jpg）为顶部主视觉，内容区为暖色纸张底色。
+ * 弹窗以猛虎王插画（assets/thanks-bg.webp）为顶部主视觉，内容区为暖色纸张底色。
  */
 :root {
   --thx-ink: #4a2414;
@@ -9,7 +9,7 @@
   --thx-gutter: clamp(18px, 5vw, 40px);
   --thx-serif: 'Songti SC', 'STSong', 'Noto Serif SC', 'SimSun', serif;
   --thx-paper: #fff8ec;
-  --thx-hero: url('/stars/qiaoqiao/assets/thanks-bg.jpg');
+  --thx-hero: url('/stars/qiaoqiao/assets/thanks-bg.webp');
 }
 
 html:has(#thanksDialog[open]) {

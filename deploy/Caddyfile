@@ -20,11 +20,11 @@
     handle_path /stars/* {
         root * /srv/stars
         @star_assets_unversioned {
-            path /*/assets/*
+            path_regexp ^/[^/]+/assets/.+
             not query v=*
         }
         @star_other_unversioned {
-            not path /*/assets/*
+            not path_regexp ^/[^/]+/assets/.+
             not query v=*
         }
         header @versioned Cache-Control "public, max-age=31536000, immutable"

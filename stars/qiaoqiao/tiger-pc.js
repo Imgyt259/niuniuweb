@@ -13,7 +13,7 @@
   var autoTimer = null;
   var SIT_MS = 8000, LIE_MS = 5000;
   // 切到躺姿（截图里带「直播真好做呀」气泡的状态）时播放 10 号音频（10.mp3）
-  var LIE_VOICE = '/stars/qiaoqiao/assets/audio/care-voice-9.mp3';
+  var LIE_VOICE = '/stars/qiaoqiao/assets/audio/care-voice-9.m4a';
   var lieAudio = null;
   var lieAudioWatch = false;
 

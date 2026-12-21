@@ -1084,20 +1084,20 @@
   // 正在完整播放期间再次点击不会中断当前播放（本次点击被忽略），播完后点击才会播下一段；
   // 以后新增音频只需把路径加到 CARE_VOICES 里。若声音开关关着则取消待播并不播放。
   const CARE_VOICES = [
-    '/stars/qiaoqiao/assets/audio/care-voice.mp3',
-    '/stars/qiaoqiao/assets/audio/care-voice-2.mp3',
-    '/stars/qiaoqiao/assets/audio/care-voice-3.mp3',
-    '/stars/qiaoqiao/assets/audio/care-voice-4.mp3',
-    '/stars/qiaoqiao/assets/audio/care-voice-5.mp3',
-    '/stars/qiaoqiao/assets/audio/care-voice-6.mp3',
-    '/stars/qiaoqiao/assets/audio/care-voice-7.mp3',
-    '/stars/qiaoqiao/assets/audio/care-voice-8.mp3',
-    '/stars/qiaoqiao/assets/audio/care-voice-9.mp3',
-    '/stars/qiaoqiao/assets/audio/care-voice-10.mp3',
-    '/stars/qiaoqiao/assets/audio/care-voice-11.mp3',
-    '/stars/qiaoqiao/assets/audio/care-voice-12.mp3',
-    '/stars/qiaoqiao/assets/audio/care-voice-13.mp3',
-    '/stars/qiaoqiao/assets/audio/care-voice-14.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-2.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-3.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-4.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-5.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-6.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-7.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-8.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-9.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-10.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-11.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-12.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-13.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-14.m4a',
   ];
   const CARE_VOICE_WAIT = 220;
   let careVoiceTimer = 0;

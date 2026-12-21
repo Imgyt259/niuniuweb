@@ -1,15 +1,15 @@
 /* 乔乔首页进入语音
  * ------------------------------------------------------------------
- * 打开 /stars/qiaoqiao/ 页面时播放一次 assets/audio/entry-voice.mp3。
+ * 打开 /stars/qiaoqiao/ 页面时播放一次 assets/audio/entry-voice.m4a。
  * 受右上角声音开关（window.QiaoSound）控制：关闭时不播放，播放中途关闭会立即停掉。
  * 浏览器默认禁止「无交互自动播放」：能自动播就直接播；
  * 被拦截时，等用户第一次点击 / 按键 / 滚动页面再播放（只播一次）。
- * 想换音频：替换 assets/audio/entry-voice.mp3；想临时停用：注释掉 index.html 里引用本文件的脚本标签。
+ * 想换音频：替换 assets/audio/entry-voice.m4a；想临时停用：注释掉 index.html 里引用本文件的脚本标签。
  */
 (() => {
   'use strict';
 
-  const SRC = '/stars/qiaoqiao/assets/audio/entry-voice.mp3';
+  const SRC = '/stars/qiaoqiao/assets/audio/entry-voice.m4a';
   const VOLUME = 0.8; // 0~1，可按需调整音量
   const GESTURES = ['click', 'keydown', 'scroll'];
 
