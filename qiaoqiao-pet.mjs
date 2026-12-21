@@ -57,7 +57,7 @@ function advance(s, now) {
   }
 }
 function result(id, s, revision, earned = 0) {
-  const { started, capsule, ...state } = s;
+  const { started, capsule, footprints, ...state } = s;
   // 只在到期后把正文交给当前会员；所有读写响应都经这一处投影。
   if (capsule) state.capsule = capsule.opens <= Date.now() ? capsule : { opens: capsule.opens };
   return {
@@ -65,6 +65,7 @@ function result(id, s, revision, earned = 0) {
     revision,
     roomVersion: 1,
     journalVersion: 1,
+    trailVersion: 1,
     state,
     level: level(s),
     earned,
@@ -212,6 +213,7 @@ export async function readPet(db, id, journal = false) {
   advance(s, now);
   const snapshot = result(id, s, row?.revision ?? 0);
   if (journal) {
+    snapshot.footprints = (s.footprints || []).filter((row) => row.date >= day(now - 89 * dayMs));
     snapshot.entries = await db.qAll(
       `SELECT * FROM (
         SELECT 'note' AS kind, id, content AS title, created_at FROM wall_notes WHERE star_slug='qiaoqiao' AND member_id=? AND status='approved'
@@ -227,6 +229,25 @@ export async function readPet(db, id, journal = false) {
   }
   return snapshot;
 }
+// 仅保留最近 90 天有互动的日期。每个自然日一条，不保存投稿、信件正文或浏览内容。
+function recordDay(s, now, action, earned, previousLevel) {
+  if (!earned && !['pat', 'play', 'feed', 'furnish', 'wear'].includes(action)) return;
+  const first = day(now - 89 * dayMs);
+  const rows = (s.footprints || []).filter((row) => row.date >= first && row.date <= s.date);
+  let row = rows.at(-1);
+  if (row?.date !== s.date) {
+    row = { date: s.date };
+    rows.push(row);
+  }
+  row.feed = s.counts.feed;
+  row.pat = !!s.counts.pat;
+  row.play = !!s.counts.play;
+  if (action === 'furnish') row.room = true;
+  if (action === 'wear') row.wear = true;
+  if (earned) row.earned = (row.earned || 0) + earned;
+  if (level(s) > previousLevel) row.level = level(s);
+  s.footprints = rows;
+}
 // 必须在同一事务内调用。首次并发创建也走同一把行锁。
 async function mutate(tx, id, body, submission) {
   await tx.qRun('INSERT INTO qiaoqiao_pets(member_id) VALUES (?) ON CONFLICT DO NOTHING', id);
@@ -235,6 +256,7 @@ async function mutate(tx, id, body, submission) {
   let s = row.state ?? fresh(now),
     earned = 0;
   advance(s, now);
+  const previousLevel = level(s);
   if (submission) earned = credit(s, submission);
   else {
     const { action, task, slot, index } = body;
@@ -309,6 +331,7 @@ async function mutate(tx, id, body, submission) {
         requirePet(false, '无效的养成操作');
     }
   }
+  recordDay(s, now, body?.action, earned, previousLevel);
   const saved = await tx.qGet(
     'UPDATE qiaoqiao_pets SET state=?::jsonb, revision=revision+1, updated_at=? WHERE member_id=? RETURNING revision',
     JSON.stringify(s),

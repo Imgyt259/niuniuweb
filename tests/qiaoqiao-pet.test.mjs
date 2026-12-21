@@ -87,6 +87,76 @@ test('乔乔猫 · 跨设备养成', { skip: !connectionString }, async (t) => {
     return { ...(await response.json()), status: response.status };
   }
   const action = (token, action, extra = {}) => request(token, { memberId: a, action, ...extra });
+  await t.test('每周选角 · 访客只读、同源校验、双端并发改投、撤票及换期', async () => {
+    const path = '/api/member/qiaoqiao-week';
+    const round = await request('', null, path);
+    assert.equal(round.status, 200);
+    const [x, y] = round.choices.map((c) => c.id);
+    const vote = (token, choice, more = {}) =>
+      request(token, { week: round.week, memberId: a, choice, ...more }, path);
+    assert.equal((await vote('', x)).status, 401);
+    assert.equal((await vote(other, x)).status, 409);
+    assert.equal((await vote(phone, 'no')).status, 400);
+    assert.equal((await vote(phone, x, { week: '2001-01-01' })).status, 409);
+    assert.equal(
+      (await request(phone, { memberId: a, week: round.week, choice: x }, path, 'https://other.example'))
+        .status,
+      403,
+    );
+    await Promise.all([vote(phone, x), vote(desktop, x), vote(phone, y)]);
+    assert.equal(
+      (await request(desktop, null, path)).choices.reduce((n, c) => n + c.votes, 0),
+      1,
+    );
+    assert.equal((await vote(phone, y)).choice, y);
+    assert.equal((await request(desktop, null, path)).choice, y);
+    assert.equal((await vote(other, x, { memberId: b })).choice, x);
+    const viewer = await request('', null, path);
+    assert.equal(viewer.choice, null);
+    assert.equal(viewer.memberId, null);
+    assert.deepEqual(
+      viewer.choices.map((c) => c.votes),
+      [1, 1, 0],
+    );
+    assert.equal((await vote(desktop, null)).choice, null);
+    const real = Date.now;
+    try {
+      Date.now = () => round.ends;
+      const { weeklyBallot } = await import('../qiaoqiao-week.mjs');
+      const next = await weeklyBallot(db, b);
+      assert.equal(next.choice, null);
+      assert.notEqual(next.week, round.week);
+      assert.deepEqual(
+        next.previous.map((c) => c.votes),
+        [1, 0, 0],
+      );
+    } finally {
+      Date.now = real;
+    }
+  });
+  await t.test('足迹 · 跨设备同日合并、升级、隔离与过期', async () => {
+    const id = await account('history');
+    const x = await session(id),
+      y = await session(id);
+    const act = (action) => request(x, { memberId: id, action });
+    await act('pat');
+    await act('play');
+    await Promise.all([act('feed'), act('feed'), act('feed')]);
+    const history = await request(y, null, endpoint + '?journal=1');
+    assert.equal(history.footprints.length, 1);
+    assert.equal(history.footprints[0].feed, 3);
+    assert.equal(history.footprints[0].level, 2);
+    assert.equal(history.footprints[0].play, true);
+    assert.equal((await request(x)).state.footprints, undefined);
+    assert.deepEqual((await request(other, null, endpoint + '?journal=1')).footprints, []);
+    const real = Date.now;
+    try {
+      Date.now = () => real() + 90 * 86400000;
+      assert.deepEqual((await readPet(db, id, true)).footprints, []);
+    } finally {
+      Date.now = real;
+    }
+  });
   await t.test('登录、同源、账号隔离，禁止伪造奖励和越级装扮', async () => {
     assert.equal((await request('')).status, 401);
     assert.equal(

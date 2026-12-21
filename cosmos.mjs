@@ -5,6 +5,7 @@ import { AnalysisBusy } from './analysis-control.mjs';
 // 牛牛宇宙 · NIUNIU COSMOS 社区后端模块（PostgreSQL 16 异步连接池 + 本地图片/视频上传托管 + 多水友管理员 RBAC 协作）
 import crypto from 'node:crypto';
 import { readPet, actOnPet, insertSubmission } from './qiaoqiao-pet.mjs';
+import { weeklyBallot } from './qiaoqiao-week.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -3121,6 +3122,32 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       }
       const cookie = buildCookie('nn_member_sid', '', 0, req);
       sendJson(res, 200, { ok: true }, { 'Set-Cookie': cookie });
+      return true;
+    }
+
+    if (pathname === '/api/member/qiaoqiao-week') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const write = req.method === 'POST';
+      if (!write && req.method !== 'GET') {
+        sendJson(res, 405, { error: 'method not allowed' });
+        return true;
+      }
+      const member = await getMemberFromReq(req);
+      if (write && !member) {
+        sendJson(res, 401, { error: '请先登录水友账号' });
+        return true;
+      }
+      if (!checkRateLimit(member ? 'm:' + member.id : getClientIp(req), 'qiaoqiao_week', 60, 60000)) {
+        sendJson(res, 429, { error: '请稍后再操作' });
+        return true;
+      }
+      try {
+        const body = write ? await readJsonBody(req, 1024) : undefined;
+        sendJson(res, 200, await weeklyBallot(db, member?.id ?? null, body));
+      } catch (err) {
+        if (!err.ballotStatus) throw err;
+        sendJson(res, err.ballotStatus, { error: err.message });
+      }
       return true;
     }
 
