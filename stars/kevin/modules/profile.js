@@ -1,12 +1,14 @@
 import { albumPhotos as portraits, photoFrame, drawFrame } from './portraits.js'
 import { base, esc, safeUrl, page, title, icon, modal, download, toast } from './ui.js'
-import { photoStrip } from './contributions.js'
+import { photoStrip, stickerCredit } from './contributions.js'
 import { warm } from './home.js'
 
-export function lightbox(item) {
+export function lightbox(item,sticker=false) {
   const url = esc(safeUrl(item.image_url))
   if (!url) return
-  modal(item.title || '帮主相册', `<img class="full" src="${url}" alt="${esc(item.title)}"><a class="btn" download href="${url}">下载原图</a>`)
+  const attr = sticker ? 'data-save-sticker="'+item.id+'"' : ''
+  modal(item.title || '帮主相册', `<img class="full" src="${url}" alt="${esc(item.title)}">
+    ${sticker ? stickerCredit(item) : ''}<a class="btn" download ${attr} href="${url}">下载原图</a>`)
 }
 
 export function openPortrait(index) {

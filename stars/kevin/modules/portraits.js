@@ -1,4 +1,4 @@
-import { base } from './ui.js'
+import { displayAsset } from './ui.js'
 
 // Real camera frames. The outline controls which parts of the source are visible.
 // Coordinates are in the original frame so the caption editor can use the same
@@ -37,12 +37,12 @@ albumPhotos[2] = {
 }
 
 export function photoFrame(p,id) {
-  if (!p.outline) return `<img src="${base+p.file}" width="${p.width}" height="${p.height}" alt="${p.alt}" draggable="false">`
+  if (!p.outline) return `<img decoding="async" src="${displayAsset(p.file)}" width="${p.width}" height="${p.height}" alt="${p.alt}" draggable="false">`
   const layer = (file, path, key, cls = '') => `<svg class="frame-defs" width="0" height="0" aria-hidden="true"><defs>
     <clipPath id="${key}" clipPathUnits="objectBoundingBox">
       <path transform="scale(${1/p.width} ${1/p.height})" d="${path}"/>
     </clipPath></defs></svg>
-    <img src="${base+file}" class="${cls}" width="${p.width}" height="${p.height}" alt="${cls ? '' : p.alt}"
+    <img decoding="async" src="${displayAsset(file)}" class="${cls}" width="${p.width}" height="${p.height}" alt="${cls ? '' : p.alt}"
       draggable="false" style="clip-path:url(#${key});margin-top:${-(p.trim || 0)*100/p.width}%">`
   return (p.body ? layer(p.body,p.bodyOutline,id+'-body','sweatshirt') : '') + layer(p.file,p.outline,id)
 }

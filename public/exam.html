@@ -15,11 +15,17 @@
  <div id="memberNavSlot" class="tb-member-slot"></div>
 </header>
 <main class="exam-shell">
- <section class="exam-hero">
+ <section class="exam-hero" id="examHero">
   <div class="exam-hero-copy">
-   <h1>牛牛宇宙<wbr>居民认证考试</h1><p>看过不算懂，答对才算数。来证明你是真正的牛牛宇宙居民。</p>
-   <div class="exam-hero-meta"><span>60 道全新切片题</span><span>四档认证等级</span><span>通过考试赢取牛币</span></div>
-  </div><div class="dual-mascots" aria-label="铁蛋与牛人原创吉祥物"><div class="mascot-side"><div class="mascot egg"><i></i><b></b><em></em></div><strong>DANK1NG</strong><small>铁蛋阵营</small></div><div class="mascot-side"><div class="mascot bull"><i></i><b></b><em></em></div><strong>苏弟</strong><small>牛人阵营</small></div></div>
+   <p class="hero-channel"><i aria-hidden="true"></i> 牛牛传媒 · 户外联考 <span class="beta-pill">内测版 · 测试中</span></p><h1>蛋牛联考<span>牛牛宇宙居民认证考试</span></h1><p>从经典切片到户外节目效果，答完一场，解锁你的粉丝画像。</p>
+   
+  </div><div class="lobby-mascot-deck" aria-label="蛋牛吉祥物互动"><div class="lobby-orbit" aria-hidden="true"></div><div class="lobby-viewfinder" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="lobby-location"><span aria-hidden="true">◉</span> 虚拟户外集合点</div>
+   <div class="dual-mascots lobby-duo">
+    <button type="button" class="mascot-side lobby-mascot" id="greetEgg" aria-label="与铁蛋吉祥物打招呼"><span class="lobby-character"><span class="mascot egg" aria-hidden="true"><i></i><b></b><em></em></span></span><strong>DANK1NG</strong><small>铁蛋阵营</small></button>
+    <button type="button" class="mascot-side lobby-mascot" id="greetBull" aria-label="与牛人吉祥物打招呼"><span class="lobby-character"><span class="mascot bull" aria-hidden="true"><i></i><b></b><em></em></span></span><strong>苏弟</strong><small>牛人阵营</small></button>
+   </div>
+   <p class="lobby-reaction" id="lobbyReaction" role="status" aria-live="polite">点一下蛋或牛，跟你的户外陪考搭子集合。</p>
+  </div>
  </section>
 
  <section class="exam-auth-gate" id="examAuthGate" hidden><div class="gate-emblem" aria-hidden="true">牛</div><h2>登录后开启认证之旅</h2><p>考试记录、认证证书和牛币奖励都会绑定你的水友账号。</p><button class="exam-primary" id="examLoginBtn">登录 / 注册水友账号</button></section>
@@ -32,41 +38,104 @@
   </section>
 
   <section id="examLobby"><div id="resumeBanner" class="resume-banner" hidden><span>你还有一场未完成的考试</span><button class="exam-primary" id="resumeBtn">继续答题 →</button></div>
-   <div class="section-heading"><div><span class="exam-kicker">CHOOSE YOUR CERTIFICATION</span><h2>选择你的认证等级</h2><p>围绕 DANK1NG 与 Karsamzing苏弟的出圈切片、名场面和互动梗。每场随机抽题，正确率达到 80% 即可通过；四级考试必须逐级解锁。</p></div><span class="question-pool">双核题库 · 60 题</span></div>
+   <div class="section-heading"><div><h2>选择本场认证</h2><p>围绕 DANK1NG 与 Karsamzing苏弟的出圈切片、名场面和互动梗。随机抽题，正确率 ≥ 80% 通过；逐级解锁。</p></div><span class="question-pool" id="journeyProgress">已认证 0 / 4</span></div>
    <div class="exam-level-grid">
-    <article class="level-card level-calf"><div class="level-top"><span class="level-number">01 / BEGINNER</span><span class="level-stamp">入门</span></div><div class="level-icon" aria-hidden="true">犊</div><h3>初级牛犊认证</h3><p>成为牛牛宇宙的正式居民</p><div class="level-spec"><span>10 道题</span><span>通过奖励 <b>10 牛币</b></span></div><div class="level-cert">认证证件 · 牛牛宇宙居住证</div><button class="level-start" data-level="calf">开始考试 <span>→</span></button></article>
-    <article class="level-card level-satellite"><div class="level-top"><span class="level-number">02 / SATELLITE</span><span class="level-stamp">进阶</span></div><div class="level-icon" aria-hidden="true">卫</div><h3>卫星通行证</h3><p>你已经开始熟悉这里的轨道</p><div class="level-spec"><span>20 道题</span><span>通过奖励 <b>20 牛币</b></span></div><div class="level-cert">认证证件 · 卫星通行证</div><button class="level-start" data-level="satellite">开始考试 <span>→</span></button></article>
-    <article class="level-card level-planet"><div class="level-top"><span class="level-number">03 / PLANET</span><span class="level-stamp">高阶</span></div><div class="level-icon" aria-hidden="true">行</div><h3>行星通行证</h3><p>名场面记忆已经形成自己的引力</p><div class="level-spec"><span>40 道题</span><span>通过奖励 <b>40 牛币</b></span></div><div class="level-cert">认证证件 · 行星通行证</div><button class="level-start" data-level="planet">开始考试 <span>→</span></button></article>
-    <article class="level-card level-star"><div class="level-top"><span class="level-number">04 / STELLAR</span><span class="level-stamp">大师</span></div><div class="level-icon" aria-hidden="true">星</div><h3>恒星通行证</h3><p>牛牛宇宙的终极考古挑战</p><div class="level-spec"><span>50 道题</span><span>通过奖励 <b>50 牛币</b></span></div><div class="level-cert">认证证件 · 恒星通行证</div><button class="level-start" data-level="star">开始考试 <span>→</span></button></article>
+    <article class="level-card level-calf"><div class="level-top"><span class="level-stamp">入门</span></div><div class="level-icon" aria-hidden="true">犊</div><h3>初级牛犊认证</h3><p>成为牛牛宇宙的正式居民</p><div class="level-spec"><span>10 道题</span><span>通过奖励 <b>10 牛币</b></span></div><div class="level-cert">认证证件 · 牛牛宇宙居住证</div><button class="level-start" data-level="calf">开始考试 <span>→</span></button></article>
+    <article class="level-card level-satellite"><div class="level-top"><span class="level-stamp">进阶</span></div><div class="level-icon" aria-hidden="true">卫</div><h3>卫星通行证</h3><p>你已经开始熟悉这里的轨道</p><div class="level-spec"><span>20 道题</span><span>通过奖励 <b>20 牛币</b></span></div><div class="level-cert">认证证件 · 卫星通行证</div><button class="level-start" data-level="satellite">开始考试 <span>→</span></button></article>
+    <article class="level-card level-planet"><div class="level-top"><span class="level-stamp">高阶</span></div><div class="level-icon" aria-hidden="true">行</div><h3>行星通行证</h3><p>名场面记忆已经形成自己的引力</p><div class="level-spec"><span>40 道题</span><span>通过奖励 <b>40 牛币</b></span></div><div class="level-cert">认证证件 · 行星通行证</div><button class="level-start" data-level="planet">开始考试 <span>→</span></button></article>
+    <article class="level-card level-star"><div class="level-top"><span class="level-stamp">大师</span></div><div class="level-icon" aria-hidden="true">星</div><h3>恒星通行证</h3><p>牛牛宇宙的终极考古挑战</p><div class="level-spec"><span>50 道题</span><span>通过奖励 <b>50 牛币</b></span></div><div class="level-cert">认证证件 · 恒星通行证</div><button class="level-start" data-level="star">开始考试 <span>→</span></button></article>
    </div>
    <div class="exam-rules"><div class="rules-title">认证规则</div><div class="rules-grid"><span><b>80%–99%</b> 首次通关发基础牛币（重考不重复发）</span><span><b>100%</b> 首次满分可拿 1.5 倍（已领首通补差额）</span><span><b>低于 80%</b> 不发放牛币与证件</span><span><b>答题记录</b> 自动保存，刷新页面可继续</span></div></div>
-   <section class="exam-history-panel"><div class="history-head"><div><span class="exam-kicker">YOUR JOURNEY</span><h2>我的认证档案</h2></div><span id="historyCount">最近 0 场考试</span></div><div id="examHistory" class="history-list"><div class="history-empty">完成第一场考试后，你的认证档案会显示在这里。</div></div></section>
+   <section class="exam-history-panel"><div class="history-head"><div><h2>我的认证档案</h2></div><span id="historyCount">最近 0 场考试</span></div><div id="examHistory" class="history-list"><div class="history-empty">完成第一场考试后，你的认证档案会显示在这里。</div></div></section>
   </section>
 
   <section id="examPlay" hidden>
    <div class="play-toolbar"><button class="text-back" id="backLobby">← 返回考试大厅</button><span id="playLevelLabel">认证考试</span><span class="play-time-note">本场答题有效期 4 小时</span></div>
-   <div class="play-progress"><div><span id="progressText" aria-live="polite">第 1 / 10 题</span><b id="progressPercent">0%</b></div><div class="progress-track"><i id="progressBar"></i></div></div>
-   <article class="question-card">
-    <div class="question-meta"><span id="questionPerson">DANK1NG</span><span id="questionIndex">QUESTION 01</span></div>
-    <h2 id="questionText">题目加载中…</h2>
+   <div class="exam-arena" id="examArena">
+    <div class="arena-header"><div><span class="arena-live"><i></i> 蛋牛户外联考</span><strong id="arenaStage">开场热身</strong></div><div class="arena-controls"><button type="button" id="companionSwitch" class="arena-toggle" aria-pressed="true">陪考弹幕：开</button><button type="button" id="rapidSwitch" class="arena-toggle" aria-pressed="false">连答：关</button></div></div>
+    <div class="arena-interactive">
+     <div class="play-progress fuse-progress" id="fuseProgress" data-phase="waiting">
+      <div class="fuse-top"><span id="progressText" aria-live="polite">第 1 / 10 题</span><b id="progressPercent">0%</b></div>
+      <div class="fuse-ring-scene">
+       <div class="fuse-ring" id="fuseRing" role="progressbar" aria-label="已答题进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="fuse-ring-track" aria-hidden="true"></div><div class="fuse-ring-burn" id="progressBar" aria-hidden="true"></div>
+        <div class="runner-path" aria-hidden="true"></div>
+        <div class="fuse-ring-inner"><span>户外节目效果</span><strong id="ringCount">0 / 10</strong><small>答题燃烧引线</small></div>
+        <div class="ring-origin" aria-hidden="true">起点</div>
+        <div class="ring-marker spark-marker" id="fuseSpark" aria-hidden="true"><span class="ring-flame"></span></div>
+        <div class="ring-target" aria-hidden="true"><span class="fuse-dung"><i></i><i></i><i></i></span><span class="fuse-target-label">牛粪</span><div class="explosion-effects"><span class="explosion-wave"></span><span class="explosion-wave two"></span><span class="explosion-smoke"></span><span class="explosion-core"></span><i class="explosion-chip" style="--i:0"></i><i class="explosion-chip" style="--i:1"></i><i class="explosion-chip" style="--i:2"></i><i class="explosion-chip" style="--i:3"></i><i class="explosion-chip" style="--i:4"></i><i class="explosion-chip" style="--i:5"></i><i class="explosion-chip" style="--i:6"></i><i class="explosion-chip" style="--i:7"></i><i class="explosion-chip" style="--i:8"></i><i class="explosion-chip" style="--i:9"></i><i class="explosion-chip" style="--i:10"></i><i class="explosion-chip" style="--i:11"></i><i class="explosion-chip" style="--i:12"></i><i class="explosion-chip" style="--i:13"></i></div></div>
+        <div class="ring-marker runner-marker" id="fuseRunner"><div class="runner-token"><img src="/assets/exam-sudi.webp" alt="苏弟" width="72" height="72"><span>苏弟</span><i aria-hidden="true"></i></div></div>
+        <div class="ring-reveal" aria-hidden="true">节目效果拉满！</div>
+       </div>
+      </div>
+      <p id="fuseStatus" role="status" aria-live="polite">苏弟就位 · 答题点亮引线</p>
+     </div>
+   <article class="question-card" id="activeQuestion">
+    <div class="question-meta"><span id="questionPerson">DANK1NG</span><span id="questionIndex">第 1 题</span></div>
+    <h2 id="questionText" tabindex="-1">题目加载中…</h2>
     <div id="questionOptions" role="group" aria-labelledby="questionText" class="question-options"></div>
-    <div class="question-footer"><button class="exam-secondary" id="prevQuestion">上一题</button><span id="answeredCount" aria-live="polite">已答 0 题</span><button class="exam-primary" id="nextQuestion">下一题 →</button><button class="exam-submit" id="submitExam" hidden>提交试卷</button></div>
+    <div class="arena-question-actions"><button type="button" id="markQuestion" aria-pressed="false">☆ 暂存存疑</button><button type="button" id="skipQuestion">跳到下一道未答题 ↗</button></div>
+    <div class="question-footer"><button type="button" class="exam-secondary" id="prevQuestion">上一题</button><span id="answeredCount" aria-live="polite">已答 0 题</span><button type="button" class="exam-primary" id="nextQuestion">下一题 →</button><button type="button" class="exam-submit" id="submitExam" hidden>确认交卷</button></div>
    </article>
-   <div id="answerMap" class="answer-map" aria-label="答题卡"></div>
-   <p class="play-tip">提示：选项会即时保存；你可以返回修改答案。交卷后将显示正确答案与逐题复盘。</p>
+    </div>
+    <div class="arena-teams">
+     <div class="arena-team arena-egg" id="eggTeam"><div class="arena-mascot"><div class="mascot egg" aria-hidden="true"><i></i><b></b><em></em></div></div><div class="arena-team-body"><strong>铁蛋线 <small>DANK1NG</small></strong><div class="arena-meter" role="progressbar" aria-label="铁蛋题目完成进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="eggMeter"></i></div><span id="eggCount">0 / 0 已答</span></div></div>
+     <div class="arena-team arena-bull" id="bullTeam"><div class="arena-mascot"><div class="mascot bull" aria-hidden="true"><i></i><b></b><em></em></div></div><div class="arena-team-body"><strong>牛人线 <small>苏弟</small></strong><div class="arena-meter" role="progressbar" aria-label="牛人题目完成进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="bullMeter"></i></div><span id="bullCount">0 / 0 已答</span></div></div>
+    </div>
+    <div class="arena-comment" id="arenaComment" role="status" aria-live="polite"><span aria-hidden="true">▸</span><span id="arenaMessage">蛋牛双线已就位，准备开播！</span></div>
+    
+   </div>
+   <div class="arena-sheet"><div class="arena-sheet-heading"><strong>本场答题卡</strong><button type="button" id="jumpMarked">存疑题 <b id="markedCount">0</b> 道 ↗</button></div><div id="answerMap" class="answer-map" aria-label="答题卡"></div><p><span class="sheet-done">■</span> 已答 <span class="sheet-mark">★</span> 存疑 <span class="sheet-current">□</span> 当前题 · 点击题号可跳转</p></div>
+   <p class="play-tip">连答开启后，首次选题会自动跳到下一道未答题；随时可关闭。陪考反馈与答案正误无关。答题与标记会保存在本机，交卷后才公布答案。键盘 A–D 选项，←/→ 切题，M 标记。</p>
   </section>
 
   <section id="examResult" hidden>
-   <article class="result-hero" id="resultHero"><span class="result-kicker">CERTIFICATION RESULT</span><div class="result-medal" id="resultMedal">牛</div><div class="result-score" id="resultScore">80<span>%</span></div><h2 id="resultFeedback">你真会啊</h2><p id="resultSub">本次认证考试成绩</p><div class="result-tags"><span id="resultPersonality">切片考古员</span><span id="resultCertificate">牛牛宇宙居住证</span></div></article>
+   <article class="result-hero" id="resultHero"><div class="result-live"><i aria-hidden="true"></i> 本场收麦 · 认证报告</div><div class="result-score" id="resultScore">80<span>%</span></div><div class="result-summary"><div class="result-heading"><span class="result-medal" id="resultMedal">牛</span><h2 id="resultFeedback" tabindex="-1">你真会啊</h2></div><p id="resultSub">本次认证考试成绩</p><div class="result-tags"><span id="resultPersonality">切片考古员</span><span id="resultCertificate">牛牛宇宙居住证</span></div></div></article>
    <div class="result-stats"><article><span>答对</span><strong id="resultCorrect">0</strong></article><article><span>答错</span><strong id="resultWrong">0</strong></article><article><span>本场获得牛币</span><strong id="resultReward">0</strong></article></div>
-   <section class="exam-panel"><div class="panel-title"><div><span class="exam-kicker dark">FAN PROFILE</span><h2>本场粉丝人格分析</h2></div></div><p id="personalityCopy" class="personality-copy"></p><div id="personStats" class="person-stats"></div><div id="topicStats" class="person-stats topic-stats"></div><button id="openPortrait" class="exam-secondary">查看我的蛋牛画像</button></section>
-   <section class="exam-panel review-panel"><div class="panel-title"><div><span class="exam-kicker dark">ANSWER REVIEW</span><h2>逐题复盘</h2></div><div><button class="exam-secondary" id="wrongOnly">只看错题</button> <span id="reviewCount">0 题</span></div></div><div id="reviewList" class="review-list"></div></section>
+   <section class="exam-panel"><div class="panel-title"><div><h2>本场粉丝人格分析</h2></div></div><p id="personalityCopy" class="personality-copy"></p><div id="resultPortraitPanel" class="result-portrait-panel" hidden><img id="resultPortraitImage" alt="本场专属粉丝画像"><button class="exam-secondary" id="viewPortraitArt">放大画像</button></div><div id="fanTypeCard" class="fan-type-card" hidden></div><div class="fan-debrief" id="fanDebrief" aria-label="本场蛋牛战报"></div><div id="personStats" class="person-stats"></div><div id="topicStats" class="person-stats topic-stats"></div><button id="openPortrait" class="exam-secondary">查看我的蛋牛画像</button></section>
+   <section class="exam-panel" id="clipRecap" hidden><div class="panel-title"><div><h2 id="clipRecapTitle">补档放映室</h2><p class="personality-copy">从本场错题挑选的切片，补完再挑战。</p></div></div><div class="clip-recap-list" id="clipRecapList"></div></section>
+   <section class="exam-panel review-panel"><div class="panel-title"><div><h2>逐题复盘</h2></div><div><button class="exam-secondary" id="wrongOnly">只看错题</button> <span id="reviewCount">0 题</span></div></div><div id="reviewList" class="review-list"></div></section>
    <div class="result-actions"><button class="exam-primary" id="resultBack">返回考试大厅</button><button class="exam-secondary" id="nextLevel" hidden>挑战下一级 →</button><a class="exam-secondary" href="/wallet">查看牛币账本</a></div>
   </section>
  </div>
- <dialog id="portraitDialog" class="portrait-dialog"><button id="closePortrait" class="portrait-close" aria-label="关闭">×</button><div id="portraitArt" class="portrait-art"><div class="mascot egg"><i></i><b></b><em></em></div><div class="mascot bull"><i></i><b></b><em></em></div></div><p class="portrait-eyebrow">本场娱乐画像</p><h2 id="portraitTitle"></h2><p id="portraitCopy"></p><div id="portraitScore"></div><p class="portrait-note">仅代表本场答题表现，不代表真实粉丝牌、身份或心理测评。</p><button class="exam-primary" id="sharePortrait">复制我的画像</button><button class="exam-secondary" id="savePortrait">保存分享图</button></dialog><div id="examToast" class="exam-toast" role="status" aria-live="polite"></div>
+ <dialog id="betaDialog" class="exam-submit-dialog beta-dialog" aria-labelledby="betaTitle">
+ <form id="betaForm"><div class="beta-emblem" aria-hidden="true">🥚 <span>×</span> 🐮</div><p class="beta-pill">牛牛考试 · 内测版</p><h2 id="betaTitle">双核内测通行证</h2><p id="betaDescription">当前为内测版本，请输入内测密码进入答题。请勿外传试题。</p>
+ <label for="betaPassword">内测密码</label><div class="beta-input"><input id="betaPassword" type="password" maxlength="128" required autocomplete="off" placeholder="请输入内测密码"><button id="betaToggle" type="button" aria-label="显示密码">显示</button></div><p id="betaError" role="alert" class="beta-error"></p>
+ <div class="submit-dialog-actions"><button type="button" class="exam-secondary" id="betaCancel">取消</button><button type="submit" class="exam-primary" id="betaConfirm">验证并进入</button></div></form></dialog>
+ <dialog class="exam-submit-dialog" id="reviewSubmitDialog" aria-labelledby="submitDialogTitle">
+  <div class="submit-dialog-art" aria-hidden="true"><span class="fuse-dung"><i></i><i></i><i></i></span></div><h2 id="submitDialogTitle">引线已到终点，准备炸牛粪！</h2><p id="submitDialogSummary">全部作答完毕，确定交卷后不能修改。</p>
+  <div class="submit-dialog-actions"><button type="button" class="exam-secondary" id="cancelSubmit">返回检查</button><button type="button" class="exam-primary" id="confirmSubmit">确认交卷 · 炸牛粪</button></div>
+ </dialog>
+ <dialog id="betelDialog" class="betel-dialog" aria-labelledby="betelTitle">
+  <div class="betel-stage" aria-hidden="true">
+   <div class="betel-room"><div class="betel-room-panel"></div><div class="betel-room-light"></div></div>
+   <div class="betel-speedlines"></div>
+   <div class="betel-actor">
+    <img class="betel-portrait" src="/assets/exam-danking.webp" alt="" width="800" height="800" decoding="async">
+    <div class="betel-reach-sleeve"></div>
+    <div class="betel-pinch">
+     <div class="betel-palm"><i></i><b></b></div>
+     <span class="betel-finger finger-index"></span><span class="betel-finger finger-middle"></span><span class="betel-finger finger-ring"></span><span class="betel-finger finger-thumb"></span>
+     <span class="betel-prop"><i></i></span>
+    </div>
+   </div>
+   <div class="betel-projectiles"><span class="betel-projectile betel-hero-shot" style="--tx:0vw;--ty:0vh;--spin:24deg;--delay:1.27s"><i></i></span><span class="betel-projectile" style="--tx:-43vw;--ty:-28vh;--spin:-24deg;--delay:1.69s"><i></i></span><span class="betel-projectile" style="--tx:-22vw;--ty:28vh;--spin:37deg;--delay:1.77s"><i></i></span><span class="betel-projectile" style="--tx:39vw;--ty:-25vh;--spin:65deg;--delay:1.8s"><i></i></span><span class="betel-projectile" style="--tx:42vw;--ty:26vh;--spin:-41deg;--delay:1.92s"><i></i></span><span class="betel-projectile" style="--tx:-39vw;--ty:29vh;--spin:20deg;--delay:2.0s"><i></i></span><span class="betel-projectile" style="--tx:13vw;--ty:-36vh;--spin:-54deg;--delay:2.02s"><i></i></span><span class="betel-projectile" style="--tx:0vw;--ty:0vh;--spin:40deg;--delay:2.12s"><i></i></span><span class="betel-projectile" style="--tx:28vw;--ty:13vh;--spin:24deg;--delay:2.05s"><i></i></span></div>
+   <div class="betel-lens-glint"></div><div class="betel-hit-ring"></div><div class="betel-lens-flecks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+   <div class="betel-splash"></div><div class="betel-impact"></div>
+  </div>
+  <div class="betel-copy"><span>DANK1NG · 槟榔闪光</span><h2 id="betelTitle">槟榔闪光！</h2><p>看镜头，给你补个闪！</p></div>
+  <button type="button" id="betelSkip" class="betel-skip">跳过动画 →</button>
+ </dialog>
+ <dialog id="portraitDialog" class="portrait-dialog"><button id="closePortrait" class="portrait-close" aria-label="关闭">×</button><img id="portraitImage" class="portrait-rendered" alt="本场专属粉丝画像" hidden><div id="portraitArt" class="portrait-art" aria-hidden="true"><div class="mascot egg"><i></i><b></b><em></em><span class="avatar-accessory"><span></span></span></div><div class="mascot bull"><i></i><b></b><em></em><span class="avatar-accessory"><span></span></span></div></div><p class="portrait-eyebrow" id="portraitType">本场娱乐画像</p><h2 id="portraitTitle"></h2><p id="portraitCopy"></p><div id="portraitScore"></div><div id="portraitEvidence" class="portrait-evidence"></div><div id="portraitMotif" class="portrait-motif" hidden></div><p id="portraitOutfit" class="portrait-outfit" hidden></p><p class="portrait-note">仅代表本场答题表现，不代表真实粉丝牌、身份或心理测评。</p><button class="exam-primary" id="sharePortrait">复制我的画像</button><button class="exam-secondary" id="savePortrait">保存分享图</button></dialog><div id="examToast" class="exam-toast" role="status" aria-live="polite"></div>
 </main>
-<footer class="exam-footer"><span>牛牛宇宙 · NIUNIU COSMOS</span><span>设计与开发署名：整个长沙我是老大</span><a href="/">返回星图首页 ↗</a></footer>
+<footer class="exam-footer" aria-label="考试中心制作信息">
+ <div class="exam-footer-content">
+  <p class="exam-footer-disclaimer">本考试中心由粉丝自发制作，属于非官方项目，仅供牛牛传媒粉丝交流与娱乐。</p>
+  <p class="exam-footer-credit">设计与开发：<strong>整个长沙我是老大</strong></p>
+  <p class="exam-footer-note">考试成绩与人格画像仅供娱乐，不代表真实身份或官方认证。</p>
+  <nav class="exam-footer-links" aria-label="考试中心底部导航"><a href="/">返回牛牛宇宙</a><span aria-hidden="true">·</span><a href="/wallet">牛币中心</a></nav>
+ </div>
+</footer>
 <script defer src="/assets/member-ui.js?v=__V_MEMBER_UI_JS__"></script>
 <script defer src="/assets/exam.js?v=__V_EXAM_JS__"></script>
 </body></html>

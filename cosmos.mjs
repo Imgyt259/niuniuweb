@@ -1,4 +1,5 @@
-import { LEVELS, prerequisites, validateBank, draw, grade } from './exam-engine.mjs';
+import { LEVELS, prerequisites, draw, grade } from './exam-engine.mjs';
+import { passwordStatus, publicQuestions, pendingMetadata, publicHistoryResult, loadPrivateExamPool, isCurrentQuestion } from './exam-beta.mjs';
 import { SnapshotCache, errorCode } from './runtime.mjs';
 import { AnalysisBusy } from './analysis-control.mjs';
 // 牛牛宇宙 · NIUNIU COSMOS 社区后端模块（PostgreSQL 16 异步连接池 + 本地图片/视频上传托管 + 多水友管理员 RBAC 协作）
@@ -1110,6 +1111,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   }
 
   function invalidatePrivacyState(opts = {}) {
+    globalThis.__nnCoinLbCache?.clear();
     if (opts.displayUid) {
       privacyCache.delete('members');
       invalidateHomeCache(); // Public pulse and support notes contain projected cosmetics.
@@ -2895,9 +2897,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         'INSERT INTO member_wallets (member_id, balance, total_earned, total_spent, updated_at) VALUES (?, 0, 0, 0, ?) ON CONFLICT (member_id) DO NOTHING',
         member.id, Date.now()
       );
-      const [wallet, transactions] = await Promise.all([
+      const todayKey = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+      const [wallet, transactions, claimToday] = await Promise.all([
         db.qGet('SELECT balance, total_earned, total_spent, updated_at FROM member_wallets WHERE member_id = ?', member.id),
         db.qAll('SELECT id, delta, balance_after, kind, title, created_at FROM member_wallet_transactions WHERE member_id = ? ORDER BY id DESC LIMIT 50', member.id),
+        db.qGet('SELECT id FROM member_wallet_transactions WHERE member_id = ? AND reference_key = ?',member.id,'daily-checkin:'+todayKey),
       ]);
       sendJson(res, 200, {
         wallet: {
@@ -2908,6 +2912,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         },
         transactions,
         daily_checkin_reward: 5,
+        checked_in_today: Boolean(claimToday),
       });
       return true;
     }
@@ -2949,6 +2954,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         );
         return { claimed: true, reward, balance };
       });
+      coinLbCache.clear();
       sendJson(res, 200, result.claimed
         ? { ok: true, ...result, message: '签到成功，获得 5 牛币' }
         : { ok: true, ...result, message: '今天已经签到过啦，明天再来' });
@@ -2956,7 +2962,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     // ===== 牛币商城：服务端扣款、库存与装扮管理 =====
-    const shopCatalog = [{"id":"title-niuniu-veteran","category":"title","name":"牛牛老住户","subtitle":"在牛牛宇宙留下足迹","description":"专属会员称号，展示你的老住户身份。","price":35,"rarity":"普通","icon":"✦"},{"id":"title-meme-scholar","category":"title","name":"名场面研究员","subtitle":"梗点捕捉能力认证","description":"献给认真补课、熟悉名场面的水友。","price":75,"rarity":"稀有","icon":"⌘"},{"id":"title-cosmos-legend","category":"title","name":"牛牛宇宙传说","subtitle":"星际级收藏称号","description":"高阶收藏称号，彰显你的宇宙资历。","price":160,"rarity":"典藏","icon":"♛"},{"id":"frame-golden-orbit","category":"frame","name":"鎏金轨道","subtitle":"暖金星环头像框","description":"金色星环环绕头像，低调闪耀。","price":65,"rarity":"普通","icon":"◎"},{"id":"frame-nebula","category":"frame","name":"星云漫游","subtitle":"紫蓝星云头像框","description":"带有星云层次感的专属头像框。","price":115,"rarity":"稀有","icon":"✧"},{"id":"frame-supernova","category":"frame","name":"超新星","subtitle":"高亮爆发头像框","description":"为你的头像加上一圈耀眼星芒。","price":220,"rarity":"典藏","icon":"✹"},{"id":"badge-first-light","category":"badge","name":"初见星光","subtitle":"牛牛宇宙启程纪念","description":"记录你成为牛牛宇宙水友的第一枚勋章。","price":25,"rarity":"普通","icon":"★"},{"id":"badge-exam-master","category":"badge","name":"名场面通关者","subtitle":"居民认证考试纪念勋章","description":"纪念你在牛牛宇宙居民认证考试中的成绩。","price":65,"rarity":"稀有","icon":"◆"},{"id":"badge-double-core","category":"badge","name":"双核见证者","subtitle":"双核恒星特别纪念","description":"献给见证牛牛传媒双核故事的水友。","price":120,"rarity":"典藏","icon":"✪"},{"id":"frame-egg","category":"frame","name":"铁蛋·紫焰","subtitle":"金紫珐琅蛋壳","description":"双层紫金光环与蛋壳高光。","price":80,"rarity":"稀有","icon":"🥚"},{"id":"frame-bull","category":"frame","name":"牛人·翡翠角","subtitle":"青金牛角星环","description":"翡翠星环配一对立体金角。","price":80,"rarity":"稀有","icon":"🐮"},{"id":"frame-dual","category":"frame","name":"蛋牛·双核共振","subtitle":"双阵营交错光环","description":"金紫与翡翠双核交织，典藏款。","price":240,"rarity":"典藏","icon":"✦"},{"id":"nick-egg","category":"nickname","name":"铁蛋紫金","subtitle":"紫金渐变昵称","description":"紫罗兰至金色渐变，带细微光泽。","price":55,"rarity":"稀有","icon":"🥚"},{"id":"nick-bull","category":"nickname","name":"牛人翡翠","subtitle":"翡翠青绿昵称","description":"深绿到青金渐变，辨识度清晰。","price":55,"rarity":"稀有","icon":"🐮"},{"id":"nick-rose","category":"nickname","name":"星河玫瑰","subtitle":"玫瑰紫蓝昵称","description":"亮玫红至蓝紫的双色昵称。","price":85,"rarity":"稀有","icon":"✦"},{"id":"nick-dual","category":"nickname","name":"双核虹彩","subtitle":"双核炫彩昵称","description":"金、紫、青绿三段变色，典藏昵称。","price":160,"rarity":"典藏","icon":"✧"},{"id":"nick-gold","category":"nickname","name":"恒星鎏金","subtitle":"金属金昵称","description":"深金与浅金的金属渐变。","price":110,"rarity":"稀有","icon":"★"}];
+    const shopCatalog = [{"id":"title-niuniu-veteran","category":"title","name":"牛牛老住户","subtitle":"在牛牛宇宙留下足迹","description":"专属会员称号，展示你的老住户身份。","price":35,"rarity":"普通","icon":"✦"},{"id":"title-meme-scholar","category":"title","name":"名场面研究员","subtitle":"梗点捕捉能力认证","description":"献给认真补课、熟悉名场面的水友。","price":75,"rarity":"稀有","icon":"⌘"},{"id":"title-cosmos-legend","category":"title","name":"牛牛宇宙传说","subtitle":"星际级收藏称号","description":"高阶收藏称号，彰显你的宇宙资历。","price":160,"rarity":"典藏","icon":"♛"},{"id":"frame-golden-orbit","category":"frame","name":"鎏金轨道","subtitle":"暖金星环头像框","description":"多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。","price":65,"rarity":"普通","icon":"◎"},{"id":"frame-nebula","category":"frame","name":"星云漫游","subtitle":"紫蓝星云头像框","description":"多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。","price":115,"rarity":"稀有","icon":"✧"},{"id":"frame-supernova","category":"frame","name":"超新星","subtitle":"高亮爆发头像框","description":"多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。","price":220,"rarity":"典藏","icon":"✹"},{"id":"badge-first-light","category":"badge","name":"初见星光","subtitle":"牛牛宇宙启程纪念","description":"记录你成为牛牛宇宙水友的第一枚勋章。","price":25,"rarity":"普通","icon":"★"},{"id":"badge-exam-master","category":"badge","name":"名场面通关者","subtitle":"居民认证考试纪念勋章","description":"纪念你在牛牛宇宙居民认证考试中的成绩。","price":65,"rarity":"稀有","icon":"◆"},{"id":"badge-double-core","category":"badge","name":"双核见证者","subtitle":"双核恒星特别纪念","description":"献给见证牛牛传媒双核故事的水友。","price":120,"rarity":"典藏","icon":"✪"},{"id":"frame-egg","category":"frame","name":"铁蛋·紫焰","subtitle":"金紫珐琅蛋壳","description":"多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。","price":80,"rarity":"稀有","icon":"🥚"},{"id":"frame-bull","category":"frame","name":"牛人·翡翠角","subtitle":"青金牛角星环","description":"多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。","price":80,"rarity":"稀有","icon":"🐮"},{"id":"frame-dual","category":"frame","name":"蛋牛·双核共振","subtitle":"双阵营交错光环","description":"多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。","price":240,"rarity":"典藏","icon":"✦"},{"id":"nick-egg","category":"nickname","name":"铁蛋紫金","subtitle":"紫金渐变昵称","description":"专属渐变字色与轻微流光，站内数据查询与应援同步展示。","price":55,"rarity":"稀有","icon":"🥚"},{"id":"nick-bull","category":"nickname","name":"牛人翡翠","subtitle":"翡翠青绿昵称","description":"专属渐变字色与轻微流光，站内数据查询与应援同步展示。","price":55,"rarity":"稀有","icon":"🐮"},{"id":"nick-rose","category":"nickname","name":"星河玫瑰","subtitle":"玫瑰紫蓝昵称","description":"专属渐变字色与轻微流光，站内数据查询与应援同步展示。","price":85,"rarity":"稀有","icon":"✦"},{"id":"nick-dual","category":"nickname","name":"双核虹彩","subtitle":"双核炫彩昵称","description":"专属渐变字色与轻微流光，站内数据查询与应援同步展示。","price":160,"rarity":"典藏","icon":"✧"},{"id":"nick-gold","category":"nickname","name":"恒星鎏金","subtitle":"金属金昵称","description":"专属渐变字色与轻微流光，站内数据查询与应援同步展示。","price":110,"rarity":"稀有","icon":"★"},{"id":"frame-egg-crown","category":"frame","name":"铁蛋·冠冕","subtitle":"紫晶鎏金双层皇冠","description":"紫晶、金丝与星钻构成的典藏蛋壳星环。","price":175,"rarity":"典藏","icon":"♛"},{"id":"frame-bull-crown","category":"frame","name":"牛人·翡翠王座","subtitle":"碧玉金角双层星环","description":"翡翠、香槟金和琉璃高光，牛系收藏款。","price":175,"rarity":"典藏","icon":"♜"},{"id":"nick-aurora","category":"nickname","name":"蛋牛·极光流彩","subtitle":"晨金、紫晶与翡翠流光","description":"三色流光缓慢过渡，双核收藏昵称。","price":180,"rarity":"典藏","icon":"✦"}];
     if (pathname === '/api/member/shop' && req.method === 'GET') {
       const member = await getMemberFromReq(req);
       if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
@@ -2993,6 +2999,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         return { ok: true, item, balance };
       });
       if (result.error) { sendJson(res, result.status || 400, result); return true; }
+      coinLbCache.clear();
       sendJson(res, 200, result);
       return true;
     }
@@ -3026,17 +3033,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const member = await getMemberFromReq(req);
       if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
       const row = await db.qGet(
-        "SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v3-%' ORDER BY started_at DESC LIMIT 1",
+        "SELECT id, level, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v4-%' ORDER BY started_at DESC LIMIT 1",
         member.id, Date.now()
       );
-      if (!row) { sendJson(res, 200, { attempt: null }); return true; }
-      const stored = JSON.parse(row.questions_json || '[]');
-      sendJson(res, 200, {
-        attempt: {
-          id: row.id, level: row.level, started_at: Number(row.started_at), expires_at: Number(row.expires_at),
-          questions: stored.map((q) => ({ id: q.id, person: q.person, question: q.question, options: q.options, topic:q.topic }))
-        }
-      });
+      sendJson(res, 200, { attempt: pendingMetadata(row), beta: true });
       return true;
     }
 
@@ -3051,45 +3051,63 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       sendJson(res, 200, { passed_levels: passedRows.map(r=>r.level), history: rows.map((r) => ({
         id: r.id, level: r.level, score: Number(r.score), correct_count: Number(r.correct_count),
         total_count: Number(r.total_count), reward: Number(r.reward), started_at: Number(r.started_at),
-        completed_at: Number(r.completed_at), result: safeJsonParse(r.result_json, {})
+        completed_at: Number(r.completed_at), result: publicHistoryResult(safeJsonParse(r.result_json, {}))
       })) });
       return true;
+    }
+
+    function allowBetaPassword(member, body) {
+      const status = passwordStatus(body?.password);
+      if(status===503){sendJson(res,503,{error:'牛牛考试内测尚未配置，请联系维护者'});return false;}
+      // Enforce throttling before successful access too; never log submitted passwords.
+      const memberOk=checkRateLimit(`m:${member.id}`,'exam_beta_verify',12,15*60*1000);
+      const ipOk=checkRateLimit(ip,'exam_beta_verify_ip',40,15*60*1000);
+      if(!memberOk||!ipOk){sendJson(res,429,{error:'验证过于频繁，请15分钟后重试'});return false;}
+      if(status!==200){
+        const m=checkRateLimit(`m:${member.id}`,'exam_beta_failed',5,15*60*1000);
+        const i=checkRateLimit(ip,'exam_beta_failed_ip',20,15*60*1000);
+        sendJson(res,m&&i?403:429,{error:m&&i?'内测密码不正确':'尝试次数过多，请15分钟后重试'});return false;
+      }
+      return true;
+    }
+    if (pathname === '/api/member/exam/review' && req.method === 'POST') {
+      const member=await getMemberFromReq(req);
+      if(!member){sendJson(res,401,{error:'请先登录水友账号'});return true;}
+      const body=await readJsonBody(req,8*1024);
+      if(!allowBetaPassword(member,body))return true;
+      const row=await db.qGet("SELECT result_json FROM member_exam_attempts WHERE id = ? AND member_id = ? AND status = 'completed'",String(body.attempt_id||''),member.id);
+      if(!row){sendJson(res,404,{error:'考试记录不存在'});return true;}
+      sendJson(res,200,{result:safeJsonParse(row.result_json,{})});return true;
     }
 
     if (pathname === '/api/member/exam/start' && req.method === 'POST') {
       const member = await getMemberFromReq(req);
       if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
-      if (!checkRateLimit(`m:${member.id}`, 'exam_start', 10, 60 * 60 * 1000)) {
-        sendJson(res, 429, { error: '考试开启过于频繁，请稍后再试' }); return true;
-      }
       const body = await readJsonBody(req, 8 * 1024);
+      if(!allowBetaPassword(member,body))return true;
       const key = String(body.level || '');
       const level = Object.hasOwn(LEVELS,key) ? LEVELS[key] : null;
       if (!level) { sendJson(res, 400, { error: '考试等级无效' }); return true; }
       const passedRows = await db.qAll("SELECT DISTINCT level FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' AND score >= 80", member.id);
       if (!prerequisites(key, passedRows.map(r=>r.level))) { sendJson(res,403,{error:'请先通过前一级认证'}); return true; }
       const current = await db.qGet(
-        "SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v3-%' ORDER BY started_at DESC LIMIT 1",
+        "SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v4-%' ORDER BY started_at DESC LIMIT 1",
         member.id, Date.now()
       );
       if (current) {
         const stored = JSON.parse(current.questions_json || '[]');
         sendJson(res, 200, { attempt: {
           id: current.id, level: current.level, started_at: Number(current.started_at), expires_at: Number(current.expires_at),
-          questions: stored.map((q) => ({ id: q.id, person: q.person, question: q.question, options: q.options, topic:q.topic }))
+          questions: publicQuestions(stored)
         }, resumed: true });
         return true;
       }
-      let pool = globalThis.__nnExamBankPool;
-      if (!Array.isArray(pool) || !pool.length) {
-        try {
-          const bank = JSON.parse(fs.readFileSync(path.join(__cosmosDir, 'exam-bank.json'), 'utf8'));
-          pool = validateBank(bank);
-          globalThis.__nnExamBankPool = pool;
-        } catch {
-          sendJson(res, 503, { error: '考试题库暂不可用，请稍后再试' }); return true;
-        }
+      if (!checkRateLimit(`m:${member.id}`, 'exam_start', 6, 60 * 60 * 1000) || !checkRateLimit(ip,'exam_start_ip',30,60*60*1000)) {
+        sendJson(res, 429, { error: '新开考试过于频繁，请稍后再试' }); return true;
       }
+      let pool;
+      try { pool=loadPrivateExamPool(process.env.NNCM_EXAM_BANK_PATH,__cosmosDir,[uploadsDir]); }
+      catch { sendJson(res,503,{error:'内测题库尚未配置或校验失败，请联系维护者'});return true; }
       let chosen;
       try { chosen = draw(pool, level.count); }
       catch { sendJson(res,503,{error:'有效题目数量不足'}); return true; }
@@ -3098,10 +3116,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const expiresAt = nowMs + 4 * 60 * 60 * 1000;
       const started = await db.withTx(async tx=>{
         await tx.qGet('SELECT id FROM member_users WHERE id = ? FOR UPDATE', member.id);
-        const pending = await tx.qGet("SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v3-%' ORDER BY started_at DESC LIMIT 1",member.id,nowMs);
-        if(pending) return {attempt:{id:pending.id,level:pending.level,started_at:Number(pending.started_at),expires_at:Number(pending.expires_at),questions:JSON.parse(pending.questions_json).map(q=>({id:q.id,person:q.person,question:q.question,options:q.options,topic:q.topic}))},resumed:true};
+        const pending = await tx.qGet("SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v4-%' ORDER BY started_at DESC LIMIT 1",member.id,nowMs);
+        if(pending) return {attempt:{id:pending.id,level:pending.level,started_at:Number(pending.started_at),expires_at:Number(pending.expires_at),questions:publicQuestions(JSON.parse(pending.questions_json))},resumed:true};
         await tx.qRun("INSERT INTO member_exam_attempts (id, member_id, level, questions_json, status, total_count, started_at, expires_at) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)",attemptId,member.id,key,JSON.stringify(chosen),level.count,nowMs,expiresAt);
-        return {attempt:{id:attemptId,level:key,started_at:nowMs,expires_at:expiresAt,questions:chosen.map(q=>({id:q.id,person:q.person,question:q.question,options:q.options,topic:q.topic}))},resumed:false};
+        return {attempt:{id:attemptId,level:key,started_at:nowMs,expires_at:expiresAt,questions:publicQuestions(chosen)},resumed:false};
       });
       sendJson(res,200,started);
       return true;
@@ -3116,6 +3134,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const body = await readJsonBody(req, 64 * 1024);
       const attemptId = String(body.attempt_id || '').trim();
       if (!/^[0-9a-f-]{36}$/i.test(attemptId)) { sendJson(res, 400, { error: '考试记录无效' }); return true; }
+      if(passwordStatus(body.password)!==200){sendJson(res,403,{error:'请返回大厅重新验证内测密码'});return true;}
       const result = await db.withTx(async (tx) => {
         const attempt = await tx.qGet('SELECT * FROM member_exam_attempts WHERE id = ? AND member_id = ? FOR UPDATE', attemptId, member.id);
         if (!attempt) return { error: '找不到这场考试，请重新进入考试大厅', status: 404 };
@@ -3125,7 +3144,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         const answers = body.answers && typeof body.answers === 'object' ? body.answers : {};
         const meta = LEVELS[attempt.level];
         if (!meta || !questions.length) return { error: '考试数据异常，请联系管理员', status: 500 };
-        if (questions.some(q=>!String(q.id).startsWith('v3-'))) return {error:'题库已更新，请返回大厅重新开始',status:410};
+        if (questions.some(q=>!isCurrentQuestion(q))) return {error:'题库已更新，请返回大厅重新开始',status:410};
         if (questions.some(q=>!['A','B','C','D'].includes(String(answers[q.id]||'').toUpperCase()))) return {error:'请完成全部题目后交卷',status:400};
         const review = questions.map((q) => {
           const selected = String(answers[q.id] || '').toUpperCase();
@@ -3199,6 +3218,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         return { result: resultPayload, already_completed: false };
       });
       if (result.error) { sendJson(res, result.status || 400, { error: result.error }); return true; }
+      coinLbCache.clear();
       sendJson(res, 200, { ok: true, ...result });
       return true;
     }

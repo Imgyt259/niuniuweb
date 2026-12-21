@@ -71,7 +71,7 @@
       <div class="shop-tabs" role="group" aria-label="奖励分类">
         <button class="shop-tab active" data-shop-filter="all" aria-pressed="true">全部奖励</button><button class="shop-tab" data-shop-filter="title" aria-pressed="false">专属称号</button><button class="shop-tab" data-shop-filter="frame" aria-pressed="false">高级头像框</button><button class="shop-tab" data-shop-filter="nickname" aria-pressed="false">彩色昵称</button><button class="shop-tab" data-shop-filter="badge" aria-pressed="false">纪念勋章</button>
       </div>
-      <div class="shop-preview" id="shopPreview"><span class="shop-avatar" id="shopPreviewAvatar">牛</span><div><strong id="shopPreviewName">我的居民昵称</strong><small>我的当前佩戴效果</small></div></div><div class="shop-grid" id="shopGrid"><div class="ledger-empty">正在加载商城…</div></div>
+      <div class="shop-preview" id="shopPreview"><span class="shop-avatar" id="shopPreviewAvatar">牛</span><div><strong id="shopPreviewName">我的居民昵称</strong><small id="shopPreviewStatus">当前佩戴效果</small></div><button class="shop-tab" id="shopReset">恢复已佩戴</button></div><div class="shop-grid" id="shopGrid"><div class="ledger-empty">正在加载商城…</div></div>
       <div class="shop-inventory"><div class="inventory-heading"><div><span class="panel-kicker">MY COLLECTION</span><h3>我的收藏与装扮</h3></div><span id="inventoryCount">0 件已拥有</span></div><div class="inventory-list" id="inventoryList"><div class="ledger-empty">加载收藏中…</div></div></div>
     </section>
 
@@ -86,9 +86,9 @@
     </section>
     <p class="wallet-note">牛币为牛牛宇宙站内虚拟积分，不可提现、转让或兑换现金。积分余额以服务器账本为准。</p>
   </div>
-  <div class="wallet-toast" id="walletToast" role="status" aria-live="polite"></div>
+  <dialog class="shop-dialog" id="shopDialog" aria-labelledby="shopDialogTitle"><h2 id="shopDialogTitle">确认兑换</h2><p id="shopDialogItem"></p><p id="shopDialogBalance"></p><div><button class="shop-tab" id="shopCancel">取消</button><button class="shop-buy" id="shopConfirm">确认兑换</button></div></dialog><div class="wallet-toast" id="walletToast" role="status" aria-live="polite"></div>
 </main>
-<p class="coin-section-credit">本板块设计与开发：<strong>整个长沙我是老大</strong></p>
+<p class="coin-section-credit">本站为粉丝自发制作的非官方娱乐项目 · 本板块设计与开发：<strong>整个长沙我是老大</strong></p>
 <footer class="wallet-footer"><span>牛牛宇宙 · NIUNIU COSMOS</span><a href="/">返回星图首页 ↗</a></footer>
 <script defer src="/assets/member-ui.js?v=__V_MEMBER_UI_JS__"></script>
 <script defer src="/assets/wallet.js?v=__V_WALLET_JS__"></script>

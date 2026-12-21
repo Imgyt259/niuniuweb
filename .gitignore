@@ -24,3 +24,7 @@ Thumbs.db
 *.log
 .vscode/
 .idea/
+
+# Private exam content
+/exam-bank.json
+/exam-private/
