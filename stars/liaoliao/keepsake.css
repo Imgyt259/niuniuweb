@@ -1,0 +1,46 @@
+@media(min-width:861px){
+header nav{position:relative}
+body nav a.is-on:after{display:none}
+.navInk{display:block;position:absolute;left:0;bottom:-9px;height:2px;background:currentColor;pointer-events:none;transition:transform .27s cubic-bezier(.22,.66,.22,1),width .27s;border-radius:4px}
+#home[data-lit] .pointer-glow{opacity:calc(.23 * var(--shine,0));width:360px;height:360px;top:-180px;left:-180px;background:radial-gradient(closest-side,#ffdfa2,transparent)}
+}
+#bbView>.g-page,#bbView>.w-wall,#bbView>.c-page{animation:none}
+#bbView .g-shot.mouseOn:before,#bbView .m-shot.mouseOn:after,.c-cover.mouseOn:after{
+ content:"";display:block!important;position:absolute;inset:0;z-index:2;pointer-events:none;padding:2px;background:radial-gradient(circle 110px at var(--mx) var(--my),#ffedb4,transparent);mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);mask-composite:exclude;transform:none;rotate:none;width:auto;height:auto
+}
+#bbView .c-cover:before{display:none}
+#bbView .w-note.mouseOn{box-shadow:0 6px 14px #402b1717,inset 0 -2px #c5996777}
+.cueRow{display:flex;gap:6px;flex-wrap:wrap;padding:0 4px;margin-top:8px}
+.cueRow a{font-size:12px;line-height:2.4;color:var(--ink);padding:1px 6px;border:1px solid #99867755;border-radius:5px}
+.cueRow time{font-variant-numeric:tabular-nums;color:var(--accent-strong)}
+.cueRow a:hover{background:var(--accent-soft)}
+#bbView .c-clip{rotate:0}
+#bbView .c-clip:before{display:none}
+#bbView [data-shot][hidden],#bbView .g-set[hidden],#keepPhoto[hidden],#keptOnly[hidden]{display:none!important}
+#keepPhoto{font:26px/1 Georgia;color:inherit;min-width:36px;height:40px}
+#keepPhoto[aria-pressed=true]{color:#f08c80}
+#keptOnly{background:var(--card);border:1px solid #957f6655;color:var(--ink);padding:6px 15px;font-size:14px;border-radius:22px}
+#bbView .g-shot.kept:after{content:"♥";display:block;position:absolute;top:8px;right:9px;color:white;background:#913633d9;border-radius:50%;width:26px;height:26px;font:16px/26px Georgia;text-align:center}
+#bbView .filtered .g-cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,44%),1fr))}
+#bbView .filtered .g-cols>div{display:contents}
+#bbView .filtered .g-shot{opacity:1;translate:none}
+#liaoCard{padding:18px 20px 17px;max-height:90dvh;overflow:auto}
+#liaoCard #postprint{display:block;width:100%;height:min(33dvh,265px);object-fit:cover;object-position:50% 33%;margin-bottom:20px;border-radius:4px}
+#liaoCard form button{background:#1514128c;color:white;border-radius:50%;top:24px;right:27px;height:34px;z-index:1}
+#liaoCard h2{font-size:22px;margin:12px 0 7px}
+#liaoCard p{line-height:1.85;font-size:15px}
+.memoryPC{display:none;position:absolute;bottom:25px;right:70%;width:73px;height:48px;background:linear-gradient(155deg,#394467,#23223a);border:3px solid #353440;border-radius:6px;color:white;pointer-events:none;box-shadow:0 5px 8px #15142133}
+[data-laptop] .memoryPC{display:grid;justify-items:center;align-content:center;gap:4px}
+.memoryPC:after{content:"";position:absolute;inset:auto -9px -6px;height:5px;background:linear-gradient(#fbfbfa,#a1a3ac);border-radius:0 0 8px 8px}
+.memoryPC i{width:12px;height:10px;background:#ffe2a3;border-radius:2px;position:relative}
+.memoryPC i:after{content:"";position:absolute;left:2px;top:-6px;border:2px solid #ffe2a3;border-bottom:0;border-radius:6px 6px 0 0;width:8px;height:7px;box-sizing:border-box}
+.memoryPC b{font:10px/1 monospace;letter-spacing:1px}
+.memoryPC span,[data-laptop=open] .memoryPC :is(i,b){display:none}
+[data-laptop=open] .memoryPC span{display:block;font-size:20px}
+[data-laptop=open] .memoryPC{background:#357965}
+@media(max-width:860px){.memoryPC{bottom:3px;right:99%}.navInk{display:none}#lightboxDialog .lb-foot{gap:10px}}
+@media(prefers-reduced-motion:reduce){.navInk{transition:none}#home[data-lit] .pointer-glow{opacity:calc(.14 * var(--shine,0))}}
+@media(prefers-reduced-motion:no-preference){[data-laptop=locked] .memoryPC{animation:nudge .3s ease-in-out 2}@keyframes nudge{30%{rotate:-5deg}70%{rotate:4deg}}}
+
+#home:not([data-lit]) .pointer-glow{opacity:0!important}
+#home[data-lit].light-motion .pointer-glow{opacity:calc(.1 * var(--shine,0))}

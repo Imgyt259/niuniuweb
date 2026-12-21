@@ -1,0 +1,37 @@
+#bbView .album89{display:grid;gap:clamp(44px,7vw,110px)}
+#bbView .leaf89{display:grid;grid-template-columns:41fr 23fr 29fr;gap:3.5%;align-items:center;margin:0;position:relative}
+#bbView .leaf89:nth-child(even){grid-template-columns:26fr 40fr 27fr}
+#bbView .leaf89:nth-child(3){grid-template-columns:30fr 24fr 39fr}
+#bbView .leaf89:last-child{grid-template-columns:45fr 25fr 23fr}
+.portrait89{display:block;background:transparent;color:white;position:relative;overflow:hidden;cursor:pointer;isolation:isolate;border:0;padding:0;width:100%;box-shadow:0 10px 26px #140e191a}
+.portrait89 img{display:block;width:100%;height:auto}
+.portrait89 svg,.replay89{position:absolute;top:10px;left:10px;color:white;filter:drop-shadow(0 1px 3px #18181c);z-index:2}
+.portrait89.kept:after{content:'♥';position:absolute;right:12px;top:10px;text-shadow:0 1px 6px #0007}
+.album89:not(.filtered) .leaf89:nth-child(odd) .portrait89:nth-child(2){align-self:end;margin-bottom:6%}
+.album89:not(.filtered) .leaf89:nth-child(odd) .portrait89:last-child{align-self:start;margin-top:6%}
+.album89:not(.filtered) .leaf89:nth-child(even) .portrait89:first-child{align-self:start}
+.album89:not(.filtered) .leaf89:nth-child(even) .portrait89:last-child{align-self:end}
+.album89:not(.filtered) .leaf89:first-child .portrait89:first-child{border-radius:0 28% 0 0}
+.album89:not(.filtered) .leaf89:nth-child(3) .portrait89:last-child{border-radius:0 0 0 28%}
+.leaf89:first-child:before{content:'✦';color:var(--accent);position:absolute;left:53%;top:12%;font-size:clamp(24px,3vw,44px)}
+#bbView .album89.filtered{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:center}
+#bbView .filtered .leaf89:not([hidden]){display:contents}
+.filtered .leaf89:before{display:none}
+.motion89{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;object-fit:cover;opacity:0;transition:opacity .22s}
+.motion89.lit{opacity:1}
+#lbBody{position:relative}
+#lbBody .motion89{object-fit:contain}
+#lbBody .replay89{padding:8px;background:none;border:0;cursor:pointer;line-height:0}
+#lbBody .replay89[hidden]{display:none}
+@media(max-width:680px){
+#bbView .album89 .leaf89{grid-template-columns:1fr 1fr;gap:14px}
+#bbView .album89:not(.filtered) .leaf89 .portrait89{margin:0;align-self:center}
+.leaf89 .portrait89:first-child{grid-column:1/-1}
+.leaf89:first-child:before{display:none}
+#bbView .album89.filtered{grid-template-columns:1fr 1fr;gap:12px}
+.filtered .leaf89 .portrait89{grid-column:auto}
+}
+@media(prefers-reduced-motion:no-preference){
+.portrait89 img{transition:transform .75s}
+.portrait89:hover:not(:has(svg)) img{transform:scale(1.035)}
+}

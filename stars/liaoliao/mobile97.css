@@ -1,0 +1,73 @@
+/* Keep the stage between the status area and the actual bottom navigation. */
+@media(max-width:860px){
+ html body #home #glow85{
+   height:calc(100svh - var(--bar,64px));min-height:0;
+   overflow-anchor:none;touch-action:pan-y pinch-zoom;
+ }
+ #home #glow85 .shot85{touch-action:pan-y pinch-zoom}
+ #home #glow85 .switch85 button{touch-action:manipulation}
+ #home #glow85 .switch85 button svg{pointer-events:none}
+ html body #home #glow85 .switch85{bottom:max(5.8%,24px)}
+ #home #glow85 .copy85 .sig85{translate:none}
+ #home #glow85 .dust85{pointer-events:none}
+}
+@media(max-width:860px) and (orientation:portrait){
+ html body #home #glow85{min-height:455px}
+ html body #home #glow85 .copy85{
+  bottom:max(16%,97px);width:min(62vw,29svh);left:7.4%
+ }
+ html body #home #glow85 .switch85{left:6%;scale:.92}
+ html body #home #glow85 .shot85{height:82%;mask:linear-gradient(0deg,transparent,#000 38%)}
+ #home #glow85 .shot85 img[data-id="0"]{object-position:46% 35%;mask:linear-gradient(90deg,black 61%,transparent 72%)}
+ #home #glow85 .shot85 img[data-id="1"]{object-position:48% 12%}
+ #home #glow85 .shot85 img[data-id="2"]{object-position:52% 23%}
+ #home #glow85 .copy85 h1:before{inset:-24%;background:radial-gradient(ellipse,#0f101359,transparent 70%);opacity:1}
+ #home #glow85 .actions85{margin-top:clamp(8px,1.8svh,18px)}
+ #home #glow85 .switch85 .thread96{opacity:.9}
+}
+@media(max-width:860px) and (orientation:landscape){
+ html body #home #glow85{min-height:250px}
+ html body #home #glow85 .copy85{top:calc(50% - 2px);bottom:auto;left:max(6%,env(safe-area-inset-left));width:min(33vw,47svh);translate:0 -52%}
+ html body #home #glow85 .actions85{margin:0}
+ html body #home #glow85 .room84{scale:.85;transform-origin:left}
+ html body #home #glow85 .switch85{left:max(5%,env(safe-area-inset-left));bottom:3%;scale:.79;transform-origin:left bottom}
+ html body #home #glow85 .shot85{width:65%;height:100%;right:0}
+ #home #glow85 .shot85 img[data-id="0"]{object-position:50% 28%}
+ #home #glow85 .shot85 img[data-id="1"]{object-position:50% 21%}
+ #home #glow85 .shot85 img[data-id="2"]{object-position:50% 25%}
+ html body #home #glow85:after{background:linear-gradient(#0007,transparent 30%,transparent 76%,var(--bg85) 98%)}
+}
+@media(max-width:860px) and (orientation:landscape) and (max-height:365px){
+ html body #home #glow85 .copy85{width:38svh}
+ html body #home #glow85 .switch85{bottom:1%}
+}
+html body .cross92{pointer-events:none;background:linear-gradient(108deg,transparent 28%,color-mix(in srgb,var(--accent-strong) 26%,transparent) 47%,transparent 67%)}
+
+/* Only fade the last strip below the theme switch. */
+html body #home:not([hidden]){mask-image:linear-gradient(black 95%,transparent 100%)}
+@media(min-width:861px){
+ html body #home #glow85:after{background:linear-gradient(180deg,#0008,transparent 20%,transparent 70%,var(--bg85) 94%,transparent),linear-gradient(transparent 90%,var(--bg85) 95%,var(--bg) 100%)}
+ html body #home #glow85 .switch85{bottom:7.5%}
+}
+@media(min-width:861px) and (max-height:530px){
+ html body #home #glow85{height:100svh;min-height:370px}
+ html body #home #glow85 .copy85{width:min(36vw,51svh);top:48%}
+ html body #home #glow85 .switch85{bottom:5%;scale:.81;transform-origin:left bottom}
+ html body #home #glow85 .actions85{margin-top:0}
+ html body #home #glow85 .room84{scale:.86;transform-origin:left}
+}
+@media(max-width:860px) and (orientation:landscape){
+ html body #home #glow85 .switch85{bottom:5%}
+ html body #home #glow85 .actions85{margin-top:5px}
+}
+@media(max-width:860px) and (orientation:landscape) and (max-height:365px){
+ html body #home #glow85 .switch85{bottom:3%}
+ html body #home #glow85 .copy85{top:47%}
+ html body #home #glow85 .actions85{margin-top:0}
+}
+
+#home #glow85 .seal85{white-space:nowrap}
+@media(max-width:860px) and (orientation:landscape){
+ html body #home #glow85:after{background:linear-gradient(#0007,transparent 27%,transparent 86%,var(--bg85) 100%)}
+ #home #glow85 .seal85{font-size:10px;top:50%}
+}

@@ -1,0 +1,83 @@
+/* 衣橱 · 两层陈列，选中的造型用金线和星记标出 */
+html body #petPanel{width:min(940px,95vw);max-height:93dvh;padding:24px 32px;border-radius:4px 36px 4px 4px;background:radial-gradient(ellipse at top left,var(--edge982),transparent 60%),var(--bg);overscroll-behavior:contain;scrollbar-width:thin}
+body:has(#petPanel[open]){overflow:hidden}
+#petPanel .closet{grid-template-columns:40% minmax(0,1fr);gap:5%}
+#petPanel .choices{min-width:0}
+#petPanel .mirror{border-radius:50% 50% 3px 3px/38% 38% 3px 3px;background:radial-gradient(ellipse at 50% 43%,#fff8ea 3%,#f4e9dc 39%,color-mix(in srgb,var(--rim985) 74%,#fff6dc));outline:1px solid var(--hair);outline-offset:4px}
+#petPanel .mirror:after{content:"";position:absolute;inset:11px;border:1px solid #ffffff96;border-radius:inherit;pointer-events:none;z-index:-1}
+#petPanel #moment{background:color-mix(in srgb,var(--bg) 28%,#0b0a0f)}
+#petPanel .mirror:has(video:not([hidden])){border-radius:4px}
+#petPanel .rail986 h3,#petPanel #poseTitle{display:flex;align-items:center;gap:14px;margin:0 0 9px;color:var(--ink);font:500 17px/1.5 var(--serif);letter-spacing:.12em}
+#petPanel .rail986 h3:after,#petPanel #poseTitle:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--hair),transparent)}
+#petPanel .rail986{margin-bottom:14px}
+#petPanel .rail986 .pet-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:stretch}
+#petPanel .rail986 .portraits986{grid-template-columns:repeat(5,minmax(0,1fr))}
+html body #petPanel .choices .pet-list button:nth-child(n),html body #petPanel .choices .pet-poses button:nth-child(n){
+ position:relative;isolation:isolate;grid-column:auto;min-width:0;min-height:0;overflow:visible;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;padding:4px 0 9px;color:var(--ink-dim);letter-spacing:.02em;font:500 14px/1.35 var(--serif);border:0;border-bottom:1px solid var(--hair);border-radius:0;box-shadow:none;background:transparent;transition:color .3s,background .35s
+}
+html body #petPanel .choices .pet-list button:nth-child(n) span{display:block;width:min(100%,108px);height:auto;aspect-ratio:1;margin:0;transition:translate .35s}
+html body #petPanel .choices .portraits986 button:nth-child(n) span{width:min(92%,70px)}
+html body #petPanel .choices .looks986 button:nth-child(n){background:linear-gradient(0deg,var(--edge982),transparent);border-radius:60% 60% 0 0/45% 45% 0 0}
+html body #petPanel .choices :is(.pet-list,.pet-poses) button[aria-pressed=true]:nth-child(n){color:var(--accent-strong);border-bottom-color:currentColor;background:linear-gradient(to top,var(--rim985),transparent 96%);box-shadow:none}
+#petPanel .choices .pet-list button[aria-pressed=true]:before{content:"✦";position:absolute;bottom:-8px;left:50%;translate:-50% 0;font:15px/1 Georgia;color:var(--accent-strong)}
+html body #petPanel .choices .pet-poses button:nth-child(n){flex-direction:row;gap:6px;padding:4px 0;min-height:45px}
+html body #petPanel .choices .pet-poses button:nth-child(n) span{display:block;width:43px;aspect-ratio:1;height:auto;margin:0;flex:none}
+#petPanel .pet-options{display:flex;gap:0;justify-content:space-around;margin:14px 0 4px}
+html body #petPanel .choices .pet-options button:nth-child(n){border:none;background:none;box-shadow:none;color:var(--ink-dim);font:14px var(--serif);display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;flex:1}
+#petPanel .pet-options button svg{width:18px;height:18px;color:var(--accent-strong)}
+html body #petPanel .choices .pet-options button:nth-child(n):is(:hover,[aria-pressed=true]){color:var(--accent-strong)}
+#petPanel .choices details{border-top:1px solid var(--hair);padding-top:8px}
+#petPanel .choices summary{font:15px/1.8 var(--serif);color:var(--ink-dim)}
+#petPanel .origin{gap:13px}
+#petPanel .origin #replay{color:var(--accent-strong)}
+#petPanel #replay:before{content:"▷";margin-right:4px}
+#petPanel .mirror:has(video:not([hidden]))~.origin #replay:before{content:"↶"}
+html body #petPanel .decision #heart{border:none;background:none;font:15px var(--serif);color:var(--ink)}
+html body #petPanel .decision #heart[aria-pressed=true]{color:var(--accent-strong)}
+html body #petPanel .decision #wear{font:500 16px var(--serif);letter-spacing:.12em}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ html body #petPanel .choices .pet-list button:nth-child(n):hover span{translate:0 -4px}
+ html body #petPanel .choices :is(.pet-list,.pet-poses) button:nth-child(n):hover{color:var(--accent-strong);background-color:var(--edge982)}
+}
+@media(max-width:900px){
+ html body #petPanel{padding:18px}
+ html body #petPanel .choices .portraits986 button:nth-child(n){font-size:12px}
+}
+@media(max-width:730px){
+ html body #petPanel{width:min(96vw,485px);padding:14px 16px;max-height:94dvh;border-radius:3px 24px 3px 3px}
+ #petPanel #petTitle{font-size:20px;margin-bottom:8px}
+ #petPanel .closet{display:block}
+ #petPanel .fitting{margin:0 0 9px;grid-template-columns:48% minmax(0,1fr);gap:2px 11px}
+ #petPanel .mirror{height:clamp(152px,23dvh,208px);outline-offset:2px}
+ #petPanel .origin{gap:0;flex-wrap:wrap}
+ #petPanel .origin>*{font-size:12px;line-height:25px;padding:0 3px}
+ #petPanel .rail986{margin-bottom:12px}
+ #petPanel .rail986 h3,#petPanel #poseTitle{font-size:15px;margin:0 0 4px}
+ #petPanel .rail986 .pet-list{gap:4px}
+ html body #petPanel .choices .pet-list button:nth-child(n),html body #petPanel .choices .pet-poses button:nth-child(n){font-size:13px;letter-spacing:0;gap:2px;padding:2px 0 7px}
+ html body #petPanel .choices .looks986 button:nth-child(n) span{width:min(100%,80px)}
+ html body #petPanel .choices .portraits986 button:nth-child(n) span{width:min(98%,56px)}
+ html body #petPanel .choices .pet-poses button:nth-child(n) span{width:36px}
+ #petPanel .pet-options{margin-top:6px}
+ html body #petPanel .choices .pet-options button:nth-child(n){font-size:13px;gap:4px}
+ html body #petPanel .decision :is(#wear,#heart){min-height:33px;font-size:14px}
+}
+@media(max-width:365px){
+ html body #petPanel{padding:12px}
+ html body #petPanel .choices .portraits986 button:nth-child(n){font-size:11px;letter-spacing:-.4px}
+ #petPanel .rail986 .portraits986{gap:2px}
+ #petPanel .look-caption{font-size:15px}
+ #petPanel .fitting{position:static}
+}
+@media(max-height:540px){#petPanel .fitting{position:static}}
+
+#petPanel .choices details{margin-top:6px}
+#petPanel .choices details summary{min-height:34px}
+#petPanel .choices .pet-list button.liked:after{content:"♥";position:absolute;top:3px;right:4%;color:var(--accent-strong);font:12px Georgia}
+#petPanel .origin #replay:before{content:"";display:inline-block;background:currentColor;width:9px;height:10px;clip-path:polygon(0 0,100% 50%,0 100%)}
+#petPanel .mirror:has(video:not([hidden]))~.origin #replay:before{content:"";clip-path:polygon(0 0,38% 0,38% 100%,0 100%,0 0,62% 0,100% 0,100% 100%,62% 100%,62% 0)}
+@media(max-width:365px){
+ html body #petPanel .choices .portraits986 button:nth-child(n){font-size:11px;letter-spacing:-.55px}
+ #petPanel .fitting{position:sticky;top:-13px}
+}
+@media(max-height:490px){#petPanel .fitting{position:static}}
