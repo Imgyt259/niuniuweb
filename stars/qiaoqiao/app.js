@@ -92,11 +92,13 @@
       href: 'https://www.douyin.com/' + (daily ? 'note/' : 'video/') + id,
     };
   });
-  const dailyPhotos = works
-    .filter((w) => w.daily && w.src)
+  const showPhotos = works
+    .filter((w) => w.src)
     .map((w) => ({
       id: -works.indexOf(w) - 1,
-      title: w.subtitle,
+      title: w.daily ? w.subtitle : w.name + ' · ' + w.subtitle,
+      daily: w.daily,
+      tags: w.series,
       image_url: w.src,
       kind: 'wallpaper',
       aspect: 'mobile',
@@ -104,14 +106,20 @@
       source_url: w.href,
       fromShow: true,
     }));
+  const dailyPhotos = showPhotos.filter((g) => g.daily);
+  const albums = ['全部', '竖屏写真', '横屏壁纸', 'Cos 封面', '小王的日常', '粉丝二创', '表情包'];
 
   const labels = {
     home: '首页',
+    daily: '乔乔日报',
+    journey: '我的陪伴足迹',
+    vote: '每周选角',
     works: 'Cos 作品',
     clips: '直播切片',
     stickers: '表情包',
     gallery: '写真相册',
     archive: '认识乔乔',
+    memes: '直播间梗百科',
     wall: 'ihu 应援墙',
     submit: '水友投稿',
   };
@@ -120,11 +128,14 @@
   const ui = {
     submitKind: 'clip',
     q: '',
+    period: '',
+    topic: '',
     sort: 'new',
     plat: '',
     limit: 12,
     series: '全部',
     album: '全部',
+    photoQuery: '',
     fav: false,
   };
   const favKey = 'qiaoqiao.favorites.v1';
@@ -246,6 +257,19 @@
     .filter((w) => !w.daily && w.src)
     .map((w) => ({ image_url: w.src, title: w.name + ' · ' + w.subtitle }));
   const photoDay = window.QiaoPet.photoDay;
+  const club = window.createQiaoClub({ works, esc, view, pet: window.QiaoPet });
+  const daily = window.createQiaoDaily({
+    data,
+    esc,
+    img,
+    clip,
+    heading,
+    num,
+    duration,
+    photoDay,
+    room,
+    external,
+  });
   const programDay = () => Math.floor(Date.parse(photoDay()) / 86400000);
   // 按北京时间轮换，不在刷新页面时重新抽签。一个角色每天最多出现一次。
   function castOfDay() {
@@ -760,7 +784,9 @@
   }
   enableReveals();
   const pagesInOrder = Array.from(document.querySelectorAll('.nav a'), (a) => a.hash.slice(2));
-  const pageIndex = (page) => pagesInOrder.indexOf(page === 'stickers' ? 'clips' : page);
+  const parentPage = (page) =>
+    ({ stickers: 'clips', memes: 'archive', journey: 'wall', vote: 'wall' })[page] || page;
+  const pageIndex = (page) => pagesInOrder.indexOf(parentPage(page));
   function cycle(n, pick) {
     const list = previews();
     if (list.length < 2) return;
@@ -841,7 +867,9 @@
         else if (el.closest('#full')) go = step;
         else if (
           root === view &&
-          !el.closest('a,button,video,input,select,textarea,summary,.filters,.filmstrip,[contenteditable]')
+          !el.closest(
+            'a,button,video,input,select,textarea,summary,.filters,.filmstrip,.issue-photos,[contenteditable]',
+          )
         ) {
           const i = pageIndex(route);
           if (i >= 0)
@@ -911,14 +939,18 @@
     const caption = esc(c.title);
     const action = isVideo ? 'download' : external;
     const cover = c.cover_url || data.star.cover_url;
+    const date = daily.dayOf(daily.when(c));
+    const summary = daily.summary(c);
     const media = isVideo
       ? `<video controls playsinline preload="none" poster="${esc(url(cover, fallback))}" src="${href}"></video>`
       : `<a href="${href}" ${external} aria-label="播放 ${caption}">${img(cover)}${c.duration ? `<time>${esc(c.duration)}</time>` : ''}</a>`;
     return `<article class="clip" data-clip-key="${esc(videoKey(c))}">
       <div class="thumb">${media}${tag ? `<span class="program-tag">${tag}</span>` : ''}${starButton(videoKey(c))}</div>
       <div class="caption">
+        ${date && route !== 'home' ? `<div class="clip-stamp">${date.replaceAll('-', '.')} ${Number(c.pub_ts) > 0 ? '发布' : '收录'}</div>` : ''}
         <a href="${href}" ${action} title="${caption}">${esc(short || c.title)}${isVideo ? ' ↓' : ''}</a>
         <small>${esc(platforms[c.platform] || '视频')} · ${esc(c.author_nick || '水友')}${c.member_verified ? ' ✓' : ''}${c.play_count ? ' · ' + num(c.play_count) + ' 播放' : ''}</small>
+        ${route !== 'home' && summary && summary !== c.title ? `<details class="clip-summary"><summary>切片简介</summary><p>${esc(summary)}</p></details>` : ''}
       </div>
     </article>`;
   }
@@ -953,38 +985,42 @@
     const tabs = `<div class="row tabs"><div><a href="#/clips" ${!stickers ? 'aria-current="page"' : ''}>直播切片</a><a href="#/stickers" ${stickers ? 'aria-current="page"' : ''}>表情包</a></div>
       ${submit(stickers ? 'sticker' : 'clip')}</div>`;
     if (stickers) return tabs + galleryGrid(data.stickers, true);
+    const available = [...new Set(data.clips.map((c) => daily.dayOf(daily.when(c))).filter(Boolean))]
+      .sort()
+      .reverse();
+    if (ui.period && ui.period !== 'week' && !available.includes(ui.period)) available.unshift(ui.period);
     return (
       tabs +
-      `<div class="filters">
-      <input id="search" type="search" placeholder="搜标题或作者" aria-label="搜索切片" value="${esc(ui.q)}">
+      `<section class="clip-browser" aria-label="检索切片">
+      <div class="clip-topics">${['', ...Object.keys(daily.topics)].map((t) => `<button data-topic="${t}" aria-pressed="${ui.topic === t}">${t || '全部主题'}</button>`).join('')}</div>
+      <div class="filters">
+      <input id="search" type="search" maxlength="100" placeholder="搜标题、简介、标签或作者" aria-label="搜索切片" value="${esc(ui.q)}">
+      <select id="period" aria-label="切片日期"><option value="">全部日期</option><option value="week" ${ui.period === 'week' ? 'selected' : ''}>近七天</option>${available.map((day) => `<option value="${day}" ${ui.period === day ? 'selected' : ''}>${day}</option>`).join('')}</select>
       ${sources.length > 1 ? `<select id="platform" aria-label="选择平台"><option value="">全部平台</option>${sources.map((p) => `<option value="${esc(p)}" ${ui.plat === p ? 'selected' : ''}>${esc(platforms[p] || p)}</option>`).join('')}</select>` : ''}
       <select id="sort" aria-label="切片排序"><option value="new">最新发布</option><option value="hot" ${ui.sort === 'hot' ? 'selected' : ''}>播放最多</option></select>
       <button id="favorites" aria-pressed="${ui.fav}">♡ 我的收藏</button><button id="random">随机看一条</button>
-    </div><div id="results"></div>`
+    </div><div class="clip-info"><span id="clipCount" role="status"></span><button id="resetClips">清除筛选</button></div></section><div id="results"></div>`
     );
   }
   function matches() {
-    const q = ui.q.trim().toLowerCase();
     return data.clips
       .filter(
         (c) =>
-          (!ui.plat || c.platform === ui.plat) &&
-          (!ui.fav || saved.has(videoKey(c))) &&
-          [c.title, c.author_nick].some((x) =>
-            String(x || '')
-              .toLowerCase()
-              .includes(q),
-          ),
+          (!ui.plat || c.platform === ui.plat) && (!ui.fav || saved.has(videoKey(c))) && daily.fits(c, ui),
       )
       .sort((a, b) =>
-        ui.sort === 'hot'
-          ? b.play_count - a.play_count
-          : (b.pub_ts || b.created_at) - (a.pub_ts || a.created_at),
+        ui.sort === 'hot' ? (b.play_count || 0) - (a.play_count || 0) : daily.when(b) - daily.when(a),
       );
   }
   function results() {
     const list = matches();
+    $('clipCount').textContent = ready ? `${list.length} 条切片 · 按发布或收录日期` : '正在读取切片…';
+    $('resetClips').disabled = !(ui.q || ui.plat || ui.topic || ui.period || ui.fav || ui.sort === 'hot');
     $('random').disabled = !list.length;
+    if (!ready) {
+      $('results').replaceChildren();
+      return;
+    }
     $('results').innerHTML = list.length
       ? `<div class="grid">${list
           .slice(0, ui.limit)
@@ -997,13 +1033,13 @@
   function galleryGrid(items, sticker = false) {
     if (!items.length)
       return empty('这里还没有作品。', '#/submit?type=' + (sticker ? 'sticker' : 'gallery'), '来投第一张');
-    return `<div class="${sticker ? 'stickers' : 'masonry'}">${items
+    return `<div class="${route === 'gallery' ? 'album-grid' : 'stickers'}">${items
       .map(
         (g) => `<article class="photo">
       <button data-sm-lb="${Number(g.id)}" aria-label="查看大图 ${esc(g.title)}">${img(g.image_url, g.title)}</button>
       <div><span><b>${esc(g.title)}</b><small>@${esc(g.author_nick || '水友')}${g.member_verified ? ' ✓' : ''}</small></span>
-        ${sticker ? `<button data-sm-copy="${esc(url(g.image_url))}">复制</button>` : ''}
-        <a href="${esc(url(g.image_url))}" download ${g.fromShow ? '' : `data-sm-dl="${Number(g.id)}"`}>保存 ↓</a>${g.fromShow ? `<a href="${esc(g.source_url)}" ${external}>原帖 ↗</a>` : ''}
+        ${sticker || g.kind === 'sticker' ? `<button data-sm-copy="${esc(url(g.image_url))}">复制</button>` : ''}
+        <a href="${esc(url(g.image_url))}" download ${g.fromShow ? '' : `data-sm-dl="${Number(g.id)}"`}>${g.fromShow ? '存封面' : '保存'} ↓</a>${g.fromShow ? `<a href="${esc(g.source_url)}" ${external}>原帖 ↗</a>` : ''}
       </div></article>`,
       )
       .join('')}</div>`;
@@ -1023,44 +1059,104 @@
       const aspect = orientation(el);
       orientations.set(el.src, aspect);
       if (route === 'gallery' && before !== aspect && ['横屏壁纸', '竖屏写真'].includes(ui.album)) {
-        if (!photos().some((g) => url(g.image_url) === el.src)) render();
+        if (!$('light').open && !photos().some((g) => url(g.image_url) === el.src)) refreshGallery();
       }
     },
     true,
   );
   function photos() {
+    if (route === 'daily') return daily.story(daily.selected()).photos;
     if (route === 'stickers') return data.stickers;
     if (route === 'home')
       return [
         ...pictures,
         ...data.wallpapers.filter((g) => !pictures.some((p) => p.image_url === g.image_url)),
       ];
-    const album = [...data.wallpapers, ...dailyPhotos, ...data.fanart];
-    if (ui.album === '小王的日常') return dailyPhotos;
-    return album.filter(
-      (g) =>
-        ui.album === '全部' ||
-        (ui.album === '粉丝二创'
-          ? g.kind === 'fanart'
-          : g.kind !== 'fanart' &&
-            ((orientations.get(url(g.image_url)) || g.aspect) === 'mobile') === (ui.album === '竖屏写真')),
-    );
+    const pool = [...data.wallpapers, ...data.fanart, ...data.stickers, ...showPhotos];
+    const words = ui.photoQuery.trim().normalize('NFKC').toLowerCase().split(/\s+/);
+    return pool.filter((g) => {
+      const meta = [
+        g.title,
+        g.tags,
+        g.author_nick,
+        g.kind === 'sticker' ? '表情包' : '',
+        g.fromShow && !g.daily ? 'Cos 封面' : '',
+      ]
+        .join(' ')
+        .normalize('NFKC')
+        .toLowerCase();
+      if (!words.every((w) => meta.includes(w))) return false;
+      switch (ui.album) {
+        case 'Cos 封面':
+          return g.fromShow && !g.daily;
+        case '小王的日常':
+          return g.daily;
+        case '粉丝二创':
+          return g.kind === 'fanart';
+        case '表情包':
+          return g.kind === 'sticker';
+        case '横屏壁纸':
+        case '竖屏写真':
+          return (
+            !g.fromShow &&
+            g.kind === 'wallpaper' &&
+            (orientations.get(url(g.image_url)) || g.aspect) ===
+              (ui.album === '竖屏写真' ? 'mobile' : 'desktop')
+          );
+        default:
+          return true;
+      }
+    });
+  }
+  function refreshGallery() {
+    const items = photos();
+    $('albumRows').dataset.shape =
+      ui.album === '横屏壁纸' ? 'wide' : ui.album === '表情包' ? 'square' : 'portrait';
+    $('albumCount').textContent =
+      `${items.length} 张${ui.album === 'Cos 封面' || ui.album === '小王的日常' ? ' · 作品封面，原帖可看完整内容' : ''}`;
+    $('drawPhoto').disabled = items.length === 0;
+    $('albumReset').hidden = ui.album === '全部' && !ui.photoQuery;
+    $('albumRows').innerHTML = items.length
+      ? galleryGrid(items, ui.album === '表情包')
+      : empty('没有匹配的图片，试试其他关键词或分类。');
+  }
+  function filterAlbum() {
+    const params = new URLSearchParams();
+    if (ui.album !== '全部') params.set('album', ui.album);
+    if (ui.photoQuery) params.set('q', ui.photoQuery);
+    history.replaceState(history.state, '', '#/gallery' + (params.size ? '?' + params : ''));
+    view
+      .querySelectorAll('[data-album]')
+      .forEach((el) => el.setAttribute('aria-pressed', String(el.dataset.album === ui.album)));
+    refreshGallery();
   }
   function galleryPage() {
     return (
-      title('乔乔的相册', '照片、壁纸，还有 ihu 的二创。', submit('gallery')) +
-      filters(['全部', '小王的日常', '横屏壁纸', '竖屏写真', '粉丝二创'], ui.album, 'album') +
-      galleryGrid(photos())
+      title('乔乔的相册', '找一张喜欢的照片，留在今天。', submit('gallery')) +
+      `<section class="album-tools"><div class="album-pick"><input id="photoQuery" maxlength="80" type="search" aria-label="搜索相册" placeholder="搜角色、照片标题、标签或投稿人" value="${esc(ui.photoQuery)}">
+        <button id="drawPhoto">✦ 随机一张</button></div>` +
+      filters(albums, ui.album, 'album') +
+      `<div class="clip-info"><span id="albumCount" role="status"></span><button id="albumReset">清除筛选</button></div></section><div id="albumRows"></div>`
     );
   }
+  let lightItems = [];
   function lightbox(item, direction = 0) {
-    const list = photos();
+    if (!direction) lightItems = photos();
+    const list = lightItems;
     photoIndex = list.findIndex((g) => g.image_url === item.image_url);
     if (photoIndex < 0) return;
     $('caption').textContent = item.title || '乔乔的相册';
     const previous = direction ? $('full').cloneNode(false) : null;
     if (previous) previous.removeAttribute('id');
     $('full').alt = $('caption').textContent;
+    $('photoPosition').textContent =
+      `${photoIndex + 1} / ${list.length}${item.author_nick ? '　@' + item.author_nick : ''}`;
+    $('photoSize').textContent = '';
+    const source = url(item.source_url);
+    $('photoOrigin').hidden = !source;
+    $('photoOrigin').href = source;
+    $('download').textContent = item.fromShow ? '保存封面 ↓' : '保存原图 ↓';
+    $('download').hidden = false;
     $('full').src = $('download').href = url(item.image_url, fallback);
     if (item.id > 0) $('download').dataset.smDl = Number(item.id);
     else delete $('download').dataset.smDl;
@@ -1070,12 +1166,31 @@
     if (direction) appear($('caption'), direction * 10);
   }
   function step(offset) {
-    const list = photos();
+    const list = lightItems;
     if (list.length > 1) {
       lightbox(list[(photoIndex + list.length + offset) % list.length], offset);
     }
   }
   $('prev').onclick = () => step(-1);
+  $('full').onload = () => {
+    const { naturalWidth: w, naturalHeight: h } = $('full');
+    $('photoSize').textContent = `${w} × ${h} · ${w === h ? '方图' : w > h ? '横图' : '竖图'}`;
+  };
+  $('full').onerror = () => {
+    $('photoSize').textContent = '原图暂时不可用';
+    $('download').hidden = true;
+  };
+  $('light').addEventListener('close', () => {
+    if ($('light').open) return;
+    lightItems = [];
+    if (
+      route === 'gallery' &&
+      ['横屏壁纸', '竖屏写真'].includes(ui.album) &&
+      $('albumRows') &&
+      photos().length !== $('albumRows').querySelectorAll('article').length
+    )
+      refreshGallery();
+  });
   $('next').onclick = () => step(1);
   $('close').onclick = () => $('light').close();
   $('light').addEventListener('keydown', (e) => {
@@ -1105,6 +1220,33 @@
         .join('') || empty('暂时没有新公告。')
     );
   }
+  function glossary() {
+    const entry = Number(new URLSearchParams(location.hash.split('?')[1]).get('entry'));
+    const words = data.memes.slice().sort((a, b) => Number(b.id === entry) - Number(a.id === entry));
+    if (!words.length)
+      return ready ? empty('还没有词条。', '#/submit?type=meme', '来补一条') : empty('正在翻开梗百科…');
+    return `<div class="lex-tools"><input id="memeSearch" type="search" placeholder="搜索梗名、分类、释义或例句" aria-label="搜索梗百科">
+    <span id="termCount" role="status">${words.length} 个词条</span></div><div id="glossary">${words
+      .map((m) => {
+        const query = String(m.term || '').trim();
+        const matched = query ? data.clips.filter((c) => daily.fits(c, { q: query })) : [];
+        const related = matched.length
+          ? `<a href="#/clips?q=${encodeURIComponent(query)}">相关切片 · ${matched.length} →</a>`
+          : '<a href="#/submit?type=clip">补充相关切片 →</a>';
+        return `<details class="term" ${entry === m.id ? 'open' : ''} data-index="${esc([m.term, m.category, m.meaning, m.example].join(' ').toLowerCase())}">
+      <summary><span>${esc(m.term)}</span><small>${esc(m.category || '直播间用语')}</small></summary>
+      <p>${esc(m.meaning)}</p>${m.example ? `<blockquote>${esc(m.example)}</blockquote>` : ''}
+      <div class="term-foot"><small>投稿 · ${esc(m.author_nick || 'ihu')}</small>${related}<button data-link-term="${Number(m.id)}">复制词条链接</button></div></details>`;
+      })
+      .join('')}</div><p hidden id="noMeme">没有匹配的词条。试试短一点的关键词。</p>`;
+  }
+  function memePage() {
+    return (
+      title('直播间梗百科', '来自 ihu 的投稿。相关切片按关键词匹配。', submit('meme')) +
+      glossary() +
+      '<a class="back-bio" href="#/archive">← 回到乔乔档案</a>'
+    );
+  }
   function archive() {
     const s = data.star;
     return (
@@ -1119,11 +1261,8 @@
     </section><div class="social">${social(true)}</div>` +
       heading('小站公告') +
       notices() +
-      heading('直播间梗百科', submit('meme')) +
-      (data.memes.length
-        ? `<input id="memeSearch" type="search" placeholder="搜索梗名、分类或释义" aria-label="搜索梗百科">
-      <div id="glossary">${data.memes.map((m) => `<details><summary>${esc(m.term)} <small>${esc(m.category)}</small></summary><p>${esc(m.meaning)}</p><p>${esc(m.example)}</p></details>`).join('')}</div><p hidden id="noMeme">没有匹配的词条。</p>`
-        : empty('还没有人写下第一个梗。', '#/submit?type=meme', '补充一条')) +
+      heading('直播间梗百科', '<a href="#/memes">打开梗百科 →</a>') +
+      glossary() +
       (s.milestones?.length
         ? heading('一路走来') +
           `<div class="grid">${s.milestones.map((x) => `<div class="milestone"><small>${esc(x.date)}</small><h3>${esc(x.title)}</h3><p>${esc(x.desc)}</p></div>`).join('')}</div>`
@@ -1196,6 +1335,7 @@
   function wall() {
     return (
       title('ihu 应援墙', '今天想对乔乔说什么？', skyControls()) +
+      club.links() +
       `<div id="skyHost">${starView ? sky() : ''}</div>` +
       `<form id="smWallForm" class="paper">
         <input name="nick" aria-label="昵称" maxlength="24" placeholder="你的昵称" required>
@@ -1237,8 +1377,10 @@
     return (
       bulletin() +
       hero() +
+      `<section class="issue-ticket" aria-label="今日乔乔">${ready ? daily.ticket() : '正在整理日报…'}</section>` +
       `<div class="row tabs"><div><h2>今日放映 <small class="program-date">${photoDay().slice(5).replace('-', ' / ')}</small></h2><a href="#/stickers">表情包</a></div><a href="#/clips">全部切片 →</a></div>
       <div class="grid">${selectedClips() || empty('暂时没有可用切片。')}</div>` +
+      club.links() +
       heading('今日角色', '<a href="#/works">全部 Cos 作品 →</a>') +
       `<div class="contact-sheet home-sheet">${castOfDay().map(printCard).join('')}</div>` +
       (data.wallpapers.length
@@ -1246,6 +1388,13 @@
           `<div class="grid snaps">${data.wallpapers
             .slice(0, 3)
             .map((g) => `<button data-sm-lb="${Number(g.id)}">${img(g.image_url, g.title)}</button>`)
+            .join('')}</div>`
+        : '') +
+      (data.memes.length
+        ? heading('直播间梗百科', '<a href="#/memes">全部词条 →</a>') +
+          `<div class="quick-terms">${data.memes
+            .slice(0, 5)
+            .map((m) => `<a href="#/memes?entry=${Number(m.id)}"># ${esc(m.term)}</a>`)
             .join('')}</div>`
         : '') +
       heading('ihu 应援墙', '<a href="#/wall">写张便签 →</a>') +
@@ -1262,8 +1411,12 @@
     releaseImage();
     const pages = {
       home,
+      journey: () => club.page('journey'),
+      vote: () => club.page('vote'),
+      daily: () => (ready ? daily.page() : empty('正在整理日报…')),
       works: worksPage,
       archive,
+      memes: memePage,
       wall,
       submit: submission,
       clips: () => clipsPage(),
@@ -1273,9 +1426,12 @@
     slideRequest++;
     view.dataset.page = route;
     view.innerHTML = pages[route]();
+    daily.mount();
+    club.mount(route);
     if (route === 'home') syncSideNotes();
     autoRoll();
     if (route === 'clips') results();
+    if (route === 'gallery') refreshGallery();
     if (route === 'works') searchWorks();
     liveStatus();
     if (route === 'submit' && $('smSubmitForm').elements.kind) {
@@ -1293,8 +1449,15 @@
     if (exhibit.open) exhibit.close();
     if ($('light').open) $('light').close();
     const [path, params] = location.hash.replace(/^#\/?/, '').split('?');
-    route = path === 'memes' ? 'archive' : Object.hasOwn(labels, path) ? path : 'home';
-    const sharedId = new URLSearchParams(params).get('work');
+    route = Object.hasOwn(labels, path) ? path : 'home';
+    const query = new URLSearchParams(params);
+    if (route === 'daily') daily.select(query.get('day'));
+    if (route === 'clips') readFilters(query);
+    if (route === 'gallery') {
+      ui.album = albums.includes(query.get('album')) ? query.get('album') : '全部';
+      ui.photoQuery = (query.get('q') || '').slice(0, 80);
+    }
+    const sharedId = query.get('work');
     const requestedNote = Number(new URLSearchParams(params).get('note'));
     if (route === 'wall' && requestedNote) starId = requestedNote;
     const sharedWork = route === 'works' && works.find((w) => w.id === sharedId && w.src);
@@ -1310,16 +1473,36 @@
       ' · 乔乔乔大王 | ' +
       (document.documentElement.dataset.scene === 'cinema' ? '惜乔放映室' : '乔乔猫咖');
     document.querySelectorAll('header a').forEach((a) => {
-      if (a.hash === '#/' + (route === 'stickers' ? 'clips' : route)) a.setAttribute('aria-current', 'page');
+      if (a.hash === '#/' + parentPage(route)) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     });
     render();
     window.scrollTo(0, 0);
     jumpToNote();
     if (sharedWork) theater();
-    if (path === 'memes') $('memeSearch')?.scrollIntoView();
+  }
+  function readFilters(query) {
+    const period = query.get('day') || '';
+    ui.period = /^(week|\d{4}-\d\d-\d\d)$/.test(period) ? period : '';
+    ui.q = (query.get('q') || '').slice(0, 100);
+    ui.sort = query.get('sort') === 'hot' ? 'hot' : 'new';
+    ui.topic = Object.hasOwn(daily.topics, query.get('topic')) ? query.get('topic') : '';
+    ui.plat = (query.get('platform') || '').slice(0, 40);
+    ui.fav = query.get('fav') === '1';
+    ui.limit = 12;
   }
   function updateList() {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries({
+      day: ui.period,
+      q: ui.q,
+      topic: ui.topic,
+      platform: ui.plat,
+      sort: ui.sort === 'hot' ? 'hot' : '',
+      fav: ui.fav ? '1' : '',
+    }))
+      if (value) query.set(key, value);
+    history.replaceState(history.state, '', '#/clips' + (query.size ? '?' + query : ''));
     ui.limit = 12;
     results();
   }
@@ -1329,21 +1512,28 @@
       ui.q = target.value;
       updateList();
     }
+    if (target.id === 'photoQuery') {
+      ui.photoQuery = target.value;
+      filterAlbum();
+    }
     if (target.id === 'roleSearch') {
       solo = '';
       roleQuery = target.value;
       searchWorks();
     }
     if (target.id === 'memeSearch') {
-      const items = [...view.querySelectorAll('details')];
-      items.forEach(
-        (d) => (d.hidden = !d.textContent.toLowerCase().includes(target.value.trim().toLowerCase())),
-      );
+      const items = [...view.querySelectorAll('#glossary .term')];
+      items.forEach((d) => (d.hidden = !d.dataset.index.includes(target.value.trim().toLowerCase())));
+      $('termCount').textContent = items.filter((d) => !d.hidden).length + ' 个词条';
       $('noMeme').hidden = items.some((d) => !d.hidden);
     }
   });
   view.addEventListener('change', (e) => {
     const el = e.target;
+    if (el.id === 'period') {
+      ui.period = el.value;
+      updateList();
+    }
     if (el.id === 'sort') {
       ui.sort = el.value;
       updateList();
@@ -1492,7 +1682,29 @@
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
-    if (d.skyView) {
+    if (d.linkTerm) {
+      const link = location.origin + location.pathname + '#/memes?entry=' + d.linkTerm;
+      navigator.clipboard?.writeText
+        ? navigator.clipboard
+            .writeText(link)
+            .then(() => toast('已复制词条链接'))
+            .catch(() => window.prompt('复制词条链接', link))
+        : window.prompt('复制词条链接', link);
+    } else if (d.jump) {
+      const target = $(d.jump);
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ behavior: reduceMotion.matches ? 'instant' : 'smooth' });
+    } else if ('reloadPeaks' in d) daily.mount();
+    else if ('topic' in d) {
+      ui.topic = d.topic;
+      view.querySelectorAll('[data-topic]').forEach((n) => n.setAttribute('aria-pressed', String(n === b)));
+      updateList();
+    } else if (b.id === 'resetClips') {
+      readFilters(new URLSearchParams());
+      history.replaceState(history.state, '', '#/clips');
+      render();
+      $('search').focus({ preventScroll: true });
+    } else if (d.skyView) {
       starView = d.skyView === 'stars';
       view
         .querySelectorAll('[data-sky-view]')
@@ -1511,7 +1723,7 @@
       view.querySelector(target)?.focus({ preventScroll: true });
       appear(view.querySelector('.letter-text'));
     } else if (d.smLb && Number(d.smLb) < 0) {
-      const photo = dailyPhotos.find((g) => g.id === Number(d.smLb));
+      const photo = showPhotos.find((g) => g.id === Number(d.smLb));
       if (photo) lightbox(photo);
     } else if (d.save) save(b);
     else if (d.like) like(b);
@@ -1532,10 +1744,14 @@
       ui.series = d.series;
       render();
       appear($('wallOfPrints'));
-    } else if (d.album) {
-      ui.album = d.album;
-      render();
-      appear(view.querySelector('.masonry'));
+    } else if (d.album || b.id === 'albumReset') {
+      ui.album = d.album || '全部';
+      if (!d.album) ui.photoQuery = $('photoQuery').value = '';
+      filterAlbum();
+      appear($('albumRows'));
+    } else if (b.id === 'drawPhoto') {
+      const items = photos();
+      if (items.length) lightbox(items[Math.floor(Math.random() * items.length)]);
     } else if (d.reel) {
       const n = Number(d.reel);
       showSlide((slide + n + pictures.length) % pictures.length, n);
@@ -1613,7 +1829,7 @@
           render();
           $('smWallForm').replaceWith(form);
           jumpToNote();
-        } else if (route !== 'submit' && route !== 'works') render();
+        } else if (!['submit', 'works', 'journey', 'vote'].includes(route)) render();
       } else {
         data.star.live = fresh.star.live;
         const changed = JSON.stringify(data.star.notices) !== JSON.stringify(fresh.star.notices);
@@ -1623,7 +1839,24 @@
           if (!previous) view.insertAdjacentHTML('afterbegin', bulletin());
           else if (!previous.open) previous.outerHTML = bulletin();
         }
+        if (route === 'daily' && !$('light').open) {
+          const previous = daily.selected(),
+            snapshot = JSON.stringify(daily.story(previous));
+          Object.assign(data, fresh);
+          daily.select(new URLSearchParams(location.hash.split('?')[1]).get('day'));
+          if (previous !== daily.selected() || snapshot !== JSON.stringify(daily.story(daily.selected())))
+            render();
+          else if (previous === photoDay() && $('issueTime')) {
+            daily.updateStatus();
+          }
+        }
         if (route !== 'clips' && Array.isArray(fresh.clips)) data.clips = fresh.clips;
+        if (route === 'home' && !$('light').open) {
+          for (const type of ['wallpapers', 'fanart', 'stickers', 'notes', 'memes'])
+            if (Array.isArray(fresh[type])) data[type] = fresh[type];
+          const ticket = view.querySelector('.issue-ticket');
+          if (ticket && !ticket.contains(document.activeElement)) ticket.innerHTML = daily.ticket();
+        }
         if (route === 'home' && !$('light').open && !exhibit.open && currentDay !== photoDay()) {
           data.wallpapers = fresh.wallpapers || [];
           data.fanart = fresh.fanart || [];
@@ -1642,6 +1875,8 @@
       $('retry').onclick = refresh;
       data.star.live = null;
       liveStatus();
+      if (route === 'daily') daily.updateStatus();
+      if (route === 'home' && ready) view.querySelector('.issue-ticket').innerHTML = daily.ticket();
     } finally {
       loading = false;
     }

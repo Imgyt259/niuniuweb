@@ -49,6 +49,7 @@
         ['星夜守护者', s.level === 30, '达到 30 级'],
       ];
       return `<div class="book-badges">${badges.map(([name, on, desc]) => `<div class="${on ? 'earned' : ''}"><b>${on ? '✦ ' : '◇ '}${name}</b><small>${desc}</small></div>`).join('')}</div>
+   <a class="trail-open" href="#/journey" data-inside>打开陪伴时间轴　→</a>
    <h3>最近打开 · 仅本机</h3>${list(library.recent, '从作品展或切片里，选一段喜欢的回忆吧。')}`;
     }
     function letterBox() {
