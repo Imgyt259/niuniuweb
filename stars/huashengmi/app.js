@@ -1138,7 +1138,7 @@
           '</button>' +
           '<button type="button" class="arcade-card is-danmu" data-open-danmu>' +
             '<span class="ac-ico">🔥</span>' +
-            '<span class="ac-body"><strong>虎牙弹幕榜单</strong><span>31456621 话痨榜 TOP 5 与弹幕热词榜，支持今日 / 昨日 / 近 7 天 / 近 30 天 / 总榜！</span></span>' +
+            '<span class="ac-body"><strong>虎牙弹幕榜单</strong><span>31456621 话痨榜 TOP 5 与弹幕热词榜，支持今日 / 昨日 / 近 7 天 / 近 30 天！</span></span>' +
             '<span class="ac-go">看榜单 →</span>' +
           '</button>' +
           '<button type="button" class="arcade-card is-rand" data-random-dance>' +
