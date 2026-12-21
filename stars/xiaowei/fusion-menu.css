@@ -192,12 +192,11 @@ body:not(.home) .solid,body:not(.home) output{background:#91516a}
 body.fusion-cheer,body.fusion-cheer header{background:#493344}
 body.fusion-cheer #menu .glass{background:#41263950}
 
-/* Footer extends the exact lower edge of the current photo, not a fixed pink palette. */
-.home #page{position:relative;min-height:100vh;min-height:100dvh}
-.home .scene{position:relative;height:100vh;height:100dvh}
-.home aside{position:absolute;bottom:auto;top:calc(100dvh - 7vh);transform:translateY(-100%)}
+/* Continuous photo-edge extension; native reversible scrolling, no scroll-linked resizing. */
+.home #page{position:relative;min-height:100vh;min-height:100svh}
+.home .scene{position:relative;height:100vh;height:100svh}
+.home aside{position:absolute;bottom:auto;top:calc(100svh - 7vh);transform:translateY(-100%)}
 body.home{background:#393332}
-.home.credit-header:not(.opened) header{color:#fff;filter:none;background:linear-gradient(#303030d9,#30303000)}
 body.fusion-page #page{height:100dvh}
 body.fusion-page .site-credit{display:none}
 .site-credit{
@@ -208,11 +207,7 @@ body.fusion-page .site-credit{display:none}
 .home .site-credit{background:#393332;color:#eee}
 .home .credit-echo{display:block;position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-2}
 .home .credit-tail{display:block;position:absolute;inset:0;width:100%;height:100%;animation:fade .8s both}
-.home .site-credit:before{
-  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:linear-gradient(90deg,#120a122b,transparent 25%,transparent 55%,#0a070b57),linear-gradient(#100a1340,#100a1340);
-  mask-image:linear-gradient(#000,transparent 64%);
-}
+.home .site-credit:before{content:none}
 .credit-inner{position:relative;width:min(1180px,calc(100% - 2 * var(--edge)));margin:auto;padding:16px 0 14px}
 .home .credit-inner{padding-top:clamp(140px,18dvh,200px);padding-bottom:24px}
 .credit-line{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:4px 19px;margin-bottom:5px}
@@ -229,8 +224,7 @@ body.fusion-page .site-credit{display:none}
 .home .credit-inner{text-shadow:0 1px 2px #0003}
 html:has(body.home){scrollbar-width:thin;scrollbar-color:#9b9b9ba0 transparent}
 @media(max-width:800px){
-  .home aside{top:calc(100dvh - 6dvh)}
-  .home .site-credit:before{background:linear-gradient(#160e13a6,#160e13a6);mask-image:linear-gradient(#000,transparent 64%)}
+  .home aside{top:calc(100svh - 6svh)}
   .credit-inner{padding:13px 0 11px}
   .home .credit-inner{padding-top:100px;padding-bottom:18px}
   .credit-line{gap:4px;margin-bottom:6px}
@@ -241,16 +235,23 @@ html:has(body.home){scrollbar-width:thin;scrollbar-color:#9b9b9ba0 transparent}
   .credit-actions{gap:12px}
 }
 
-/* Overlap only while scrolling, leaving the untouched first viewport intact. */
-.home .site-credit{overflow:visible}
+/* A fixed-size, soft cross-fade spans the actual seam.
+   Only its alpha is revealed during the first 28px of scrolling;
+   no geometry or background scaling changes with scroll direction. */
+.home .site-credit{--credit-overlap:clamp(105px,13vh,160px);isolation:isolate;overflow:visible;background:transparent;z-index:2}
 .home .credit-echo{
-  overflow:hidden;top:calc(-1 * var(--seam-overlap,0px));
-  mask-image:linear-gradient(to bottom,transparent 0px,#000 var(--seam-overlap,0px),#000 100%);
+  inset:calc(-1 * var(--credit-overlap)) 0 0;
+  mask-image:linear-gradient(to bottom,
+    transparent 0,
+    rgba(0,0,0,calc(var(--credit-reveal,0)*.14)) calc(var(--credit-overlap)*.28),
+    rgba(0,0,0,calc(var(--credit-reveal,0)*.78)) calc(var(--credit-overlap)*.73),
+    rgba(0,0,0,var(--credit-reveal,0)) calc(var(--credit-overlap) - 1px),
+    #000 var(--credit-overlap), #000 100%);
 }
-.home .site-credit:before{
-  top:calc(-1 * var(--seam-overlap,0px));
-  mask-image:linear-gradient(to bottom,transparent 0px,#000 var(--seam-overlap,0px),transparent 72%);
-}
+.home .credit-tail{inset:0;width:100%;height:100%;pointer-events:none}
+.home .scene{overflow:visible}
+.home .identity,.home .switch{z-index:3}
+@media(max-width:800px){.home .site-credit{--credit-overlap:clamp(78px,15svh,120px)}}
 /* No shared unrelated picture on inaccessible videos. */
 .original-cover-missing{
   display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;
@@ -264,14 +265,6 @@ html:has(body.home){scrollbar-width:thin;scrollbar-color:#9b9b9ba0 transparent}
 .strip .original-cover-missing small{font-size:9px}
 .strip .media:has(.original-cover-missing:not([hidden])) .triangle{width:24px;height:24px;font-size:10px}
 
-/* Wider, eased cross-fade on scroll: only the bottom edge dissolves. */
-.home .site-credit{background:transparent}
-.home .credit-echo{
-  mask-image:linear-gradient(to bottom,transparent 0px,rgba(0,0,0,.13) calc(var(--seam-overlap,0px)*.25),rgba(0,0,0,.8) calc(var(--seam-overlap,0px)*.75),#000 var(--seam-overlap,0px));
-}
-.home .site-credit:before{
-  mask-image:linear-gradient(to bottom,transparent 0px,rgba(0,0,0,.22) calc(var(--seam-overlap,0px)*.55),#000 var(--seam-overlap,0px),transparent 72%);
-}
 .live[data-live-state] strong:before{
   content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;
   background:#d8d2d6;box-shadow:0 0 0 3px #ffffff20;vertical-align:1px;
@@ -280,3 +273,5 @@ html:has(body.home){scrollbar-width:thin;scrollbar-color:#9b9b9ba0 transparent}
 .live[data-live-state=off] strong:before{background:#d5cdd3}
 .live[data-live-state=unknown] strong:before{background:#ffdab2}
 .live[data-live-state=pending] strong:before{background:#eee}
+
+@media(prefers-reduced-motion:reduce){.home .credit-tail{animation:none}}

@@ -26,6 +26,7 @@
   const landscape = matchMedia('(min-aspect-ratio: 6/5)');
   const frames = [5,1,3,6,8].map(id=>asset('frame-'+id+'.webp'));
   let revision=0;
+  let lastTailLayer=null, lastTailSize='';
   // Sample the visible bottom edge of each actual photograph. Extend only its
   // colors, not mirrored faces or objects, and leave the hero itself untouched.
   function paintCreditTail(layer){
@@ -33,6 +34,9 @@
     if(!echo||!layer?.isConnected)return;
     const box=layer.getBoundingClientRect();
     if(!box.width||!box.height)return;
+    const key=Math.round(box.width)+'x'+Math.round(box.height);
+    if(layer===lastTailLayer&&lastTailSize===key)return;
+    lastTailLayer=layer;lastTailSize=key;
     const width=Math.max(1,Math.round(Math.min(1600,box.width)));
     const strip=document.createElement('canvas');
     strip.width=width;strip.height=1;
@@ -49,7 +53,7 @@
         const [px='50%',py='50%']=style.objectPosition.split(/\s+/);
         const x=Math.max(0,(iw-rect.width)*fraction(px)/zoom);
         const bottom=Math.min(img.naturalHeight,(rect.height+(ih-rect.height)*fraction(py))/zoom);
-        const sh=Math.max(1,Math.min(3/zoom,bottom));
+        const sh=Math.max(1,Math.min(1/zoom,bottom));
         const sw=Math.min(img.naturalWidth-x,rect.width/zoom);
         const dx=Math.round((rect.left-box.left)/box.width*width);
         const end=Math.round((rect.right-box.left)/box.width*width);
@@ -58,6 +62,23 @@
       }
       sample.filter='none';
       const pixels=sample.getImageData(0,0,width,1).data;
+      // Composite the exact final bottom-edge overlays from .scene:after.
+      // The first footer pixel now matches the rendered photo, not its unshaded source.
+      const narrow=matchMedia('(max-width:800px)').matches;
+      const tint=(i,r,g,b,a)=>{
+        pixels[i]=Math.round(pixels[i]*(1-a)+r*a);
+        pixels[i+1]=Math.round(pixels[i+1]*(1-a)+g*a);
+        pixels[i+2]=Math.round(pixels[i+2]*(1-a)+b*a);
+      };
+      for(let x=0;x<width;x++){
+        const i=x*4,p=x/Math.max(1,width-1);
+        if(narrow)tint(i,22,14,19,166/255);
+        else{
+          tint(i,16,10,19,64/255);
+          if(p<.25)tint(i,18,10,18,43/255*(1-p/.25));
+          if(p>.55)tint(i,10,7,11,87/255*((p-.55)/.45));
+        }
+      }
       const mean=[0,0,0];
       for(let i=0;i<pixels.length;i+=4){mean[0]+=pixels[i];mean[1]+=pixels[i+1];mean[2]+=pixels[i+2]}
       for(let i=0;i<3;i++)mean[i]/=width;
@@ -78,8 +99,8 @@
       const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
       for(let y=0;y<canvas.height;y++){
         const t=y/(canvas.height-1);
-        const blur=Math.round(width*.24*smooth(t/.26));
-        const mix=smooth(t/.75);
+        const blur=Math.round(width*.22*smooth(t/.30));
+        const mix=smooth(t/.78);
         for(let x=0;x<width;x++){
           const l=Math.max(0,x-blur),r=Math.min(width,x+blur+1),i=(y*width+x)*4;
           for(let c=0;c<3;c++){
@@ -90,9 +111,9 @@
         }
       }
       ctx.putImageData(output,0,0);
+      if(!echo.children.length)echo.style.backgroundColor='rgb('+color.join(',')+')';
       echo.append(canvas);
       while(echo.children.length>2)echo.firstChild.remove();
-      echo.style.backgroundColor='rgb('+color.join(',')+')';
     }catch(err){console.warn('Photo edge unavailable',err)}
   }
   let tailResize;
@@ -130,7 +151,7 @@
   const deck = [...classic,...looks,...cats];
   let liveConnection='pending';
   let route, timer, toastTimer, slide=0, paused=false, album=0, sheet=0, track=0, featured=0, order='newest';
-  let pictures=[], photo=0, loaded=false;
+  let pictures=[], photo=0, loaded=false, readingCredit=false;
   function toast(text){
     const out=$('output');
     out.textContent=text;
@@ -302,12 +323,17 @@
   }
   toggle.onclick=()=>openMenu(menu.hidden);
   function syncCreditView(){
-    const onHome=route==='home';
-    const bottom=onHome?page.getBoundingClientRect().bottom:Infinity;
-    const overlap=onHome?Math.min(innerWidth<800?112:154,Math.max(0,window.scrollY*.95)):0;
-    document.body.style.setProperty('--seam-overlap',overlap+'px');
-    document.body.classList.toggle('credit-header',onHome&&bottom<72);
-    document.body.classList.toggle('credit-area',onHome&&bottom<innerHeight*.48);
+    // A normal document scroll: never resize or reposition the transition.
+    // Freeze the current photograph while the reader is below the first screen.
+    const distance=route==='home'?Math.max(0,window.scrollY):0;
+    const reveal=Math.min(1,distance/28);
+    const eased=reveal*reveal*(3-2*reveal);
+    document.body.style.setProperty('--credit-reveal',eased.toFixed(3));
+    const away=route==='home'&&distance>4;
+    if(away!==readingCredit){
+      readingCredit=away;
+      schedule();
+    }
   }
   window.addEventListener('scroll',syncCreditView,{passive:true});
   window.addEventListener('resize',syncCreditView,{passive:true});
@@ -319,7 +345,7 @@
   menu.onclick=e=>{if(e.target===menu || e.target.closest('a'))openMenu(false)};
   function schedule(){
     clearTimeout(timer);
-    if(route==='home' && menu.hidden && !paused && !document.hidden)
+    if(route==='home' && menu.hidden && !paused && !readingCredit && !document.hidden)
       timer=setTimeout(()=>change(1),3000);
   }
   document.addEventListener('visibilitychange',schedule);
@@ -550,7 +576,7 @@
     page.innerHTML=route==='home'?home():`
       <div class="rail">${pad(index)}<i></i>${title.toUpperCase()}</div>
       <section class="${route}">${route==='archive'?'':`<h1>${title.toUpperCase()}</h1>`}${build()}</section>`;
-    if(route==='home')change(0);
+    if(route==='home'){readingCredit=false;lastTailLayer=null;$('.credit-echo').replaceChildren();change(0)}
     if(route==='dance')paintDance();
     if(route==='wall'&&$('#smWallForm'))$('#smWallForm').oninput=()=>{page.dataset.dirty='1'};
   }
