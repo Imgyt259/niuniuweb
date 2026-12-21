@@ -304,7 +304,7 @@
       '</div>' +
       (stickers.length ? '<div class="sm-sticker-board"><div class="sm-sticker-grid">' + stickers.map(function (g) {
         return '<article class="sm-sticker">' +
-          '<img src="' + esc(g.image_url) + '" alt="' + esc(g.title) + '" data-sm-lb="' + g.id + '" loading="lazy">' +
+          '<img src="' + esc(g.thumb_url || g.preview_url || g.image_url) + '" alt="' + esc(g.title) + '" data-sm-lb="' + g.id + '" loading="lazy" decoding="async">' +
           '<div class="sm-st-name">' + esc(g.title) + '</div>' +
           '<div class="sm-st-acts"><button type="button" data-sm-copy="' + esc(g.image_url) + '">复制</button><a href="' + esc(g.image_url) + '" download data-sm-dl="' + g.id + '">保存</a></div>' +
         '</article>';
@@ -340,7 +340,7 @@
       '</div>' +
       (list.length ? '<div class="sm-gal-masonry">' + list.map(function (g) {
         return '<article class="sm-gal-card">' +
-          '<img src="' + esc(g.image_url) + '" alt="' + esc(g.title) + '" data-sm-lb="' + g.id + '" loading="lazy">' +
+          '<img src="' + esc(g.preview_url || g.thumb_url || g.image_url) + '" alt="' + esc(g.title) + '" data-sm-lb="' + g.id + '" loading="lazy" decoding="async">' +
           '<div class="sm-gal-cap">' +
             '<div style="min-width:0"><div class="sm-gal-t">' + esc(g.title) + '</div><div class="sm-gal-sub">@' + esc(g.author_nick || '水友分享') + verifiedBadge(g.member_verified) + (g.kind === 'fanart' ? ' · 粉丝二创' : '') + '</div></div>' +
             '<a class="sm-gal-dl" href="' + esc(g.image_url) + '" download data-sm-dl="' + g.id + '">原图<svg class="ni-ico ni-ico-d" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.2v6.6"/><path d="M5 7.2l3 3 3-3"/><path d="M3.2 12.6h9.6"/></svg></a>' +

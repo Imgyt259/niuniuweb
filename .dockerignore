@@ -1,4 +1,5 @@
 node_modules
+.dev-preview-cache
 *.db*
 deploy/.env
 deploy/.env.release.*

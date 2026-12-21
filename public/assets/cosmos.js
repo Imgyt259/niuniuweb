@@ -345,7 +345,7 @@
     var col = s.card_accent_color || WORLD_ACCENT[s.slug] || s.accent_color || '#18181B';
     var szCls = MASONRY_SIZE[s.slug] || 'is-med';
     var live = s.live && s.live.live_status === 'ON';
-    var coverSrc = s.cover_url || ('/stars/' + encodeURIComponent(s.slug) + '/cover.jpg');
+    var coverSrc = s.cover_preview_url || s.cover_url || ('/stars/' + encodeURIComponent(s.slug) + '/cover.jpg');
     var coverPosStyle = s.cover_position ? (' style="object-position:' + esc(s.cover_position) + '"') : '';
     var cleanName = s.name.replace(/【牛牛】/g, '');
     var cnt = s.counts || {};
@@ -388,7 +388,7 @@
           '</div>' +
         '</div>' +
         '<a class="tw-art" href="/star/' + encodeURIComponent(s.slug) + '" aria-label="进入' + esc(cleanName) + '独立主页">' +
-          '<img src="' + esc(coverSrc) + '" alt="' + esc(cleanName) + '"' + coverPosStyle + ' loading="lazy">' +
+          '<img src="' + esc(coverSrc) + '" alt="' + esc(cleanName) + '"' + coverPosStyle + ' loading="lazy" decoding="async">' +
           (live ? '<span class="tw-live-tag">● LIVE</span>' : '') +
           '<div class="tw-av-chip"><img src="' + esc(s.avatar_proxy) + '" alt=""><span>' + esc(cleanName) + (s.badge_name ? ' · ' + esc(s.badge_name) : '') + '</span></div>' +
         '</a>' +
@@ -593,7 +593,7 @@
     var sl = document.getElementById('dialogStarLink');
     if (img) { img.src = opts.src; img.alt = opts.title || '大图预览'; }
     if (ttl) ttl.textContent = opts.title || '大图预览';
-    if (dl) { dl.href = opts.src; dl.setAttribute('download', opts.filename || 'niuniu.jpg'); }
+    if (dl) { dl.href = opts.downloadUrl || opts.src; dl.setAttribute('download', opts.filename || 'niuniu.jpg'); }
     if (sl) {
       if (opts.starHref) { sl.href = opts.starHref; sl.textContent = '逛 ' + (opts.starName || 'TA') + ' 主页'; sl.hidden = false; }
       else sl.hidden = true;
@@ -607,14 +607,14 @@
       ? c.description.trim()
       : ('UP主 ' + (c.author_nick || '水友') + ' 分享的 ' + sn + ' 精选切片，点击直接前往观看。');
     var playTxt = fmtPlay(c.play_count);
-    var cover = c.cover_url || ('/stars/' + encodeURIComponent(c.star_slug) + '/cover.jpg');
+    var cover = c.cover_thumb_url || c.cover_preview_url || c.cover_url || ('/stars/' + encodeURIComponent(c.star_slug) + '/cover.jpg');
     var isBili = (c.platform || '').toLowerCase() === 'bilibili';
     return '<a class="bili-card" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">' +
       '<div class="bc-title">' + esc(c.title) + '</div>' +
       '<div class="bc-body">' +
         '<div class="bc-desc">' + esc(desc) + '</div>' +
         '<div class="bc-thumb">' +
-          '<img src="' + esc(cover) + '" alt="' + esc(c.title) + '" loading="lazy">' +
+          '<img src="' + esc(cover) + '" alt="' + esc(c.title) + '" loading="lazy" decoding="async">' +
           (c.duration ? '<span class="bc-dur">' + esc(c.duration) + '</span>' : '') +
         '</div>' +
       '</div>' +
@@ -794,8 +794,9 @@
       if (gal.length) {
         galStrip.innerHTML = gal.slice(0, 6).map(function (g, idx) {
           var sn = g.star ? g.star.name.replace(/【牛牛】/g, '') : g.star_slug;
+          var thumbSrc = g.thumb_url || g.preview_url || g.image_url;
           return '<button type="button" class="cg-thumb" data-gal-idx="' + idx + '" title="' + esc(sn + ' · ' + g.title) + '">' +
-            '<img src="' + esc(g.image_url) + '" alt="' + esc(g.title) + '" loading="lazy">' +
+            '<img src="' + esc(thumbSrc) + '" alt="' + esc(g.title) + '" loading="lazy" decoding="async">' +
           '</button>';
         }).join('');
         galStrip.onclick = function (e) {
@@ -805,9 +806,10 @@
           if (!item) return;
           var sn = item.star ? item.star.name.replace(/【牛牛】/g, '') : item.star_slug;
           openPhotoLightbox({
-            src: item.image_url,
+            src: item.preview_url || item.image_url,
+            downloadUrl: item.image_url,
             title: sn + ' · ' + (item.title || '高清写真'),
-            filename: (sn || 'niuniu') + '_' + item.id + '.jpg',
+            filename: (sn || 'niuniu') + '_' + item.id + (String(item.image_url || '').match(/\.(?:gif|png|webp|jpg|jpeg)(?:\?|$)/i)?.[0]?.split('?')[0] || '.jpg'),
             starHref: '/star/' + encodeURIComponent(item.star_slug) + '#/gallery',
             starName: sn,
           });

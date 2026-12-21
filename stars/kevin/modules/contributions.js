@@ -152,7 +152,7 @@ function collection(items,heading,sticker,extra) {
   if (!items.length) return ''
   const frame = document.createElement('template')
   frame.innerHTML = title(heading,extra) + `<div class="album ${sticker ? 'sticker-bank' : ''}">${items.map(g => {
-    const preview = `<button data-sm-lb="${g.id}" aria-label="查看${esc(g.title)}"><img loading="lazy" decoding="async" src="${esc(g.image_url)}" alt="${esc(g.title)}">
+    const preview = `<button data-sm-lb="${g.id}" aria-label="查看${esc(g.title)}"><img loading="lazy" decoding="async" src="${esc(sticker ? (g.thumb_url || g.preview_url || g.image_url) : (g.preview_url || g.thumb_url || g.image_url))}" alt="${esc(g.title)}">
       ${sticker ? '' : '<span>'+esc(g.title)+'</span>'}</button>`
     return !sticker ? preview : `<div>${preview}${stickerCredit(g)}<div class="row">
       <button data-sm-copy="${esc(g.image_url)}">复制</button>
