@@ -35,11 +35,32 @@
   var state = { data: null, route: 'home', realLoaded: false };
   var avatarUrl = '/stars/liyuxuan/assets/liyuxuan-avatar.jpg';
   var galleryLabels = { desktop: '横屏壁纸', mobile: '竖屏写真', fanart: '粉丝二创', stickers: '表情包' };
+  var PHOTO_TOW_CONFIG_KEY = 'ly-photo-tow-config-v1';
+  var PHOTO_TOW_DEFAULTS = { speed: 1, enter: 6, hold: 7, exit: 5.5 };
+  var photoTowConfig = loadPhotoTowConfig();
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
   function fmtDur(sec) { var s = Math.max(0, Math.round(Number(sec) || 0)); if (s <= 0) return '未开播'; if (s < 60) return '1 分钟'; var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h > 0 ? (m > 0 ? h + '小时' + m + '分' : h + '小时') : (m + ' 分钟'); }
   function fmtInt(n) { return (Number(n) || 0).toLocaleString('zh-CN'); }
   function toast(msg) { if (!toastEl) return; toastEl.textContent = msg; toastEl.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.hidden = true; }, 3200); }
+  function clampPhotoTow(value, min, max, fallback) { var n = Number(value); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback; }
+  function normalizePhotoTowConfig(raw) {
+    raw = raw && typeof raw === 'object' ? raw : {};
+    return {
+      speed: clampPhotoTow(raw.speed, .5, 2, PHOTO_TOW_DEFAULTS.speed),
+      enter: clampPhotoTow(raw.enter, .5, 12, PHOTO_TOW_DEFAULTS.enter),
+      hold: clampPhotoTow(raw.hold, 1, 30, PHOTO_TOW_DEFAULTS.hold),
+      exit: clampPhotoTow(raw.exit, .5, 12, PHOTO_TOW_DEFAULTS.exit),
+    };
+  }
+  function loadPhotoTowConfig() {
+    try { return normalizePhotoTowConfig(JSON.parse(localStorage.getItem(PHOTO_TOW_CONFIG_KEY) || 'null')); }
+    catch (_) { return normalizePhotoTowConfig(PHOTO_TOW_DEFAULTS); }
+  }
+  function savePhotoTowConfig() {
+    try { localStorage.setItem(PHOTO_TOW_CONFIG_KEY, JSON.stringify(photoTowConfig)); } catch (_) { /* Private browsing may disable local storage. */ }
+  }
+  function photoTowDuration(key) { return Math.max(200, Number(photoTowConfig[key]) * 1000 / photoTowConfig.speed); }
   function fallbackData() { return { star: { slug: SLUG, name: '鲤鱼炫', role: '牛牛传媒主播', badge_name: '电饭煲', room_id: '25294100', huya_url: 'https://www.huya.com/25294100', cover_url: '/stars/liyuxuan/cover.jpg', avatar_proxy: '/stars/liyuxuan/assets/liyuxuan-mascot.png', bio: '把直播间的高光、鱼塘里的水纹和水友写下的信，放进一座会呼吸的蓝色鱼塘。', live: { live_status: 'OFF', live_seconds: 0, chats: 0 } }, wallpapers: [], fanart: [], clips: [], stickers: [], memes: [], notes: [], notices: [], milestones: [], persona: [] }; }
   function normalizeData(d) { var base = fallbackData(); d = d && typeof d === 'object' ? d : {}; d.star = Object.assign(base.star, d.star || {}); d.star.avatar_proxy = avatarUrl; ['wallpapers', 'fanart', 'clips', 'stickers', 'memes', 'notes', 'notices', 'milestones', 'persona'].forEach(function (key) { d[key] = Array.isArray(d[key]) ? d[key] : []; }); return d; }
   function parseRoute() {
@@ -330,7 +351,7 @@
     var frames = [{ transform: offscreen }, { transform: 'translateX(0)' }];
     var pace = Math.max(.74, Math.min(1.6, Math.sqrt(window.innerWidth / 1440)));
     var animation = track.animate(entering ? frames : frames.reverse(), {
-      duration: (entering ? 6000 : 5500) * pace,
+      duration: photoTowDuration(entering ? 'enter' : 'exit') * pace,
       easing: entering ? 'cubic-bezier(.33,.4,.67,1)' : 'cubic-bezier(.33,0,.67,.6)',
       fill: 'forwards'
     });
@@ -417,7 +438,8 @@
           var scene = scenes[reflectionIndex];
           var nextScene = scenes[reflectionIndex + 1];
           var current = queued || Promise.all(scene.photos.map(preloadPhoto));
-          queued = nextScene ? Promise.all(nextScene.photos.map(preloadPhoto)) : null;
+          var nextReady = nextScene ? Promise.all(nextScene.photos.map(preloadPhoto)) : null;
+          queued = nextReady;
           current.then(function (loaded) {
             if (generation !== photoTowGeneration || !host.isConnected || state.route !== 'home') return;
             if (loaded.some(function (ok) { return !ok; })) {
@@ -431,13 +453,20 @@
               if (!entered || generation !== photoTowGeneration) return;
               track.dataset.phase = 'rest';
               schedulePhotoTow(function () {
-                animatePhotoTow(track, 'exit', generation).then(function (exited) {
-                  if (!exited || generation !== photoTowGeneration) return;
-                  detachTow();
-                  track.remove();
-                  advanceScene();
-                });
-              }, 7000, generation);
+                // Keep the current photo on screen until the next scene is decoded.
+                // This avoids a blank pond when a large portrait is still loading.
+                function leaveCurrentScene() {
+                  if (generation !== photoTowGeneration || !track.isConnected) return;
+                  animatePhotoTow(track, 'exit', generation).then(function (exited) {
+                    if (!exited || generation !== photoTowGeneration) return;
+                    detachTow();
+                    track.remove();
+                    advanceScene();
+                  });
+                }
+                if (nextReady) nextReady.then(leaveCurrentScene);
+                else leaveCurrentScene();
+              }, photoTowDuration('hold'), generation);
             });
           });
         }
@@ -445,6 +474,69 @@
       }).catch(function () { /* A missing gallery image leaves the pond and page usable. */ });
     }
     startSceneCycle(0);
+  }
+
+  function rotationControlElements() {
+    return {
+      dialog: document.getElementById('lyRotationDialog'),
+      form: document.getElementById('lyRotationForm'),
+      speed: document.getElementById('lyRotationSpeed'),
+      enter: document.getElementById('lyRotationEnter'),
+      hold: document.getElementById('lyRotationHold'),
+      exit: document.getElementById('lyRotationExit'),
+      speedOutput: document.getElementById('lyRotationSpeedOutput'),
+      enterOutput: document.getElementById('lyRotationEnterOutput'),
+      holdOutput: document.getElementById('lyRotationHoldOutput'),
+      exitOutput: document.getElementById('lyRotationExitOutput'),
+      summary: document.getElementById('lyRotationSummary'),
+    };
+  }
+  function syncRotationControls(config) {
+    var controls = rotationControlElements();
+    if (!controls.form) return;
+    config = normalizePhotoTowConfig(config);
+    controls.speed.value = String(config.speed);
+    controls.enter.value = String(config.enter);
+    controls.hold.value = String(config.hold);
+    controls.exit.value = String(config.exit);
+    controls.speedOutput.textContent = config.speed.toFixed(1) + '×';
+    controls.enterOutput.textContent = config.enter.toFixed(1) + ' 秒';
+    controls.holdOutput.textContent = config.hold.toFixed(1) + ' 秒';
+    controls.exitOutput.textContent = config.exit.toFixed(1) + ' 秒';
+    controls.summary.textContent = '实际入场 ' + (config.enter / config.speed).toFixed(1) + ' 秒 · 停留 ' + (config.hold / config.speed).toFixed(1) + ' 秒 · 出场 ' + (config.exit / config.speed).toFixed(1) + ' 秒';
+  }
+  function readRotationControls() {
+    var controls = rotationControlElements();
+    return normalizePhotoTowConfig({ speed: controls.speed.value, enter: controls.enter.value, hold: controls.hold.value, exit: controls.exit.value });
+  }
+  function applyRotationControls() {
+    photoTowConfig = readRotationControls();
+    savePhotoTowConfig();
+    var controls = rotationControlElements();
+    syncRotationControls(photoTowConfig);
+    if (controls.dialog && controls.dialog.open) controls.dialog.close();
+    if (state.route === 'home' && state.data) {
+      startReflectionCarousel(state.data);
+      toast('照片轮换已更新');
+    }
+  }
+  function bindRotationControls() {
+    var controls = rotationControlElements();
+    var trigger = document.getElementById('lyRotationTrigger');
+    var close = document.getElementById('lyRotationClose');
+    var reset = document.getElementById('lyRotationReset');
+    var apply = document.getElementById('lyRotationApply');
+    if (!controls.dialog || !controls.form || !trigger) return;
+    syncRotationControls(photoTowConfig);
+    [controls.speed, controls.enter, controls.hold, controls.exit].forEach(function (input) {
+      input.addEventListener('input', function () { syncRotationControls(readRotationControls()); });
+    });
+    trigger.addEventListener('click', function () { syncRotationControls(photoTowConfig); controls.dialog.showModal(); });
+    if (close) close.addEventListener('click', function () { controls.dialog.close(); });
+    if (reset) reset.addEventListener('click', function () { syncRotationControls(PHOTO_TOW_DEFAULTS); });
+    if (apply) apply.addEventListener('click', applyRotationControls);
+    controls.form.addEventListener('submit', function (event) { event.preventDefault(); applyRotationControls(); });
+    controls.dialog.addEventListener('click', function (event) { if (event.target === controls.dialog) controls.dialog.close(); });
   }
 
   function loadSongs() {
@@ -1115,6 +1207,7 @@
   thanksDialog.addEventListener('click', function (event) {
     if (event.target === thanksDialog) thanksDialog.close();
   });
+  bindRotationControls();
   window.addEventListener('hashchange', function () { if (thanksDialog.open) thanksDialog.close(); });
   // 筛选仍由公共模块处理，地址同步后可直接分享或刷新当前分类。
   view.addEventListener('click', function (event) {

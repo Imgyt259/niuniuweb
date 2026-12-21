@@ -282,7 +282,7 @@ a { color: inherit; }
 
 .ly-footer { position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 18px; width: min(1560px, calc(100% - 32px)); margin: 0 auto; padding: 18px 0 28px; color: rgba(169, 201, 215, .68); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .07em; }
 .ly-footer a { color: var(--pond-gold); text-decoration: none; }
-html:has(.ly-thanks[open]) { overflow: hidden; }
+html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidden; }
 .ly-thanks {
   --thanks-gutter: clamp(18px, 5vw, 40px);
   --thanks-ink: #09283a;
@@ -437,6 +437,50 @@ html:has(.ly-thanks[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .ly-thanks[open] { animation: lyThanksIn .32s ease-out; }
   @keyframes lyThanksIn { from { opacity: 0; transform: translateY(12px); } }
+}
+
+.ly-rotation-dialog {
+  width: min(560px, calc(100% - 28px));
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+  color: var(--pond-text);
+  border: 1px solid rgba(202, 232, 221, .45);
+  border-radius: 24px;
+  background:
+    linear-gradient(180deg, #092f43 0%, #082538 58%, #061d31 100%),
+    url('/stars/liyuxuan/assets/ink-pond.webp') center / cover;
+  box-shadow: 0 28px 96px #00112199, inset 0 0 0 5px #bcedec08;
+}
+.ly-rotation-dialog::backdrop { background: rgba(1, 18, 32, .62); backdrop-filter: blur(6px); }
+.ly-rotation-content { position: relative; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--pond-line) transparent; }
+.ly-rotation-close { position: absolute; z-index: 2; top: 13px; right: 15px; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid #e8f8ed55; border-radius: 50%; color: #fff8df; background: #06253b80; cursor: pointer; font-size: 24px; line-height: 1; }
+.ly-rotation-close:hover { border-color: var(--pond-gold); background: #123d4e; }
+.ly-rotation-close:focus-visible { outline: 2px solid var(--pond-gold); outline-offset: 2px; }
+.ly-rotation-head { padding: 32px clamp(20px, 5vw, 38px) 22px; background: linear-gradient(135deg, rgba(8, 61, 78, .92), rgba(6, 33, 51, .72)); }
+.ly-rotation-head > span { color: var(--pond-gold); font: 11px/1.4 'DM Mono', monospace; letter-spacing: .2em; }
+.ly-rotation-head h2 { margin: 9px 0 6px; color: #fff9e9; font: 600 clamp(24px, 4vw, 31px)/1.3 'Songti SC', 'Noto Serif SC', serif; letter-spacing: .08em; text-shadow: 0 2px 12px #032538; }
+.ly-rotation-head p { max-width: 38em; margin: 0; color: #cce1e7; font-size: 13px; line-height: 1.7; }
+.ly-rotation-form { display: grid; gap: 14px; padding: 23px clamp(20px, 5vw, 38px) 30px; }
+.ly-rotation-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 14px 15px 12px; border: 1px solid rgba(169, 220, 235, .18); border-radius: 15px; background: rgba(3, 27, 45, .55); }
+.ly-rotation-label { display: grid; gap: 3px; min-width: 0; }
+.ly-rotation-label b { color: #fff7dc; font-size: 14px; font-weight: 600; }
+.ly-rotation-label small { color: var(--pond-muted); font-size: 11px; line-height: 1.5; }
+.ly-rotation-field output { color: var(--pond-gold); font: 13px 'DM Mono', monospace; white-space: nowrap; }
+.ly-rotation-field input[type='range'] { grid-column: 1 / -1; width: 100%; height: 5px; margin: 2px 0 0; accent-color: var(--pond-gold); cursor: pointer; }
+.ly-rotation-field input[type='range']:focus-visible { outline: 2px solid var(--pond-glow); outline-offset: 5px; }
+.ly-rotation-summary { padding: 10px 13px; border-left: 2px solid var(--pond-gold); color: #cce1e7; background: rgba(246, 212, 139, .07); font: 11px/1.6 'DM Mono', monospace; }
+.ly-rotation-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 2px; }
+.ly-rotation-trigger { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: #d2f4f3; cursor: pointer; }
+.ly-rotation-trigger svg { color: var(--pond-glow); }
+.ly-rotation-trigger:hover { color: #fff9e9; }
+@media (max-width: 520px) {
+  .ly-rotation-dialog { border-radius: 19px; }
+  .ly-rotation-head { padding-block: 25px 19px; }
+  .ly-rotation-head h2 { letter-spacing: .04em; }
+  .ly-rotation-field { padding-inline: 12px; }
+  .ly-rotation-actions { flex-direction: column-reverse; }
+  .ly-rotation-actions .ly-btn { width: 100%; }
 }
 
 .k-dialog { border: 1px solid var(--pond-line); border-radius: 20px; color: var(--pond-text); background: rgba(7, 31, 53, .94); box-shadow: 0 30px 90px rgba(0,0,0,.42); }
