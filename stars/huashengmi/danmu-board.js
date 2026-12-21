@@ -1,19 +1,16 @@
-/* 花生米的练舞室 · 虎牙直播间 31456621 弹幕榜单（话痨榜 TOP 5 + 热词快览） */
+/* 花生米的练舞室 · 虎牙直播间 31456621 全天弹幕榜单（今日/昨日全天话痨榜 TOP 5 + 全天弹幕热词） */
 window.HuashengmiDanmuBoard = (() => {
   'use strict';
 
   const ROOM_ID = '31456621';
   const RANGES = [
-    { id: 'today', label: '今日' },
-    { id: 'yesterday', label: '昨日' },
-    { id: '7d', label: '近 7 天' },
-    { id: '30d', label: '近 30 天' },
-    { id: 'all', label: '总榜' }
+    { id: 'today', label: '今日全天' },
+    { id: 'yesterday', label: '昨日全天' }
   ];
 
   const TABS = [
-    { id: 'chatters', label: '🏆 话痨榜 TOP 5' },
-    { id: 'words', label: '💬 热词快览' }
+    { id: 'chatters', label: '🏆 全天话痨榜 TOP 5' },
+    { id: 'words', label: '💬 全天弹幕热词' }
   ];
 
   const cache = new Map();
@@ -52,40 +49,65 @@ window.HuashengmiDanmuBoard = (() => {
     const hit = cache.get(range);
     if (!force && hit && (Date.now() - hit.at < CACHE_TTL)) return hit.data;
 
-    const roomData = await fetchJson(`/api/room/${ROOM_ID}?range=${encodeURIComponent(range)}`);
+    const [roomRes, hlRes] = await Promise.allSettled([
+      fetchJson(`/api/room/${ROOM_ID}?range=${encodeURIComponent(range)}`),
+      fetchJson(`/api/highlights?room=${ROOM_ID}&range=${encodeURIComponent(range)}&limit=40&sort=peak`)
+    ]);
+
+    const roomData = roomRes.status === 'fulfilled' ? roomRes.value : null;
+    const hlData = hlRes.status === 'fulfilled' ? hlRes.value : null;
     if (!roomData) throw new Error('弹幕数据暂时无法连接，请稍后重试');
 
-    const pack = { room: roomData, loadedAt: Date.now() };
+    const pack = { room: roomData, highlights: hlData, loadedAt: Date.now() };
     cache.set(range, { at: Date.now(), data: pack });
     return pack;
   }
 
-  function computeHotWords(pack) {
+  function computeFullDayHotWords(pack) {
     const counts = new Map();
-    const recent = pack?.room?.recent_chats || [];
-    for (const c of recent) {
-      const text = String(c?.content || '').trim();
-      if (!text || text.length < 2) continue;
-      const norm = text.replace(/\s+/g, ' ').slice(0, 26);
-      if (/^[\p{P}\p{S}\s]+$/u.test(norm)) continue;
-      counts.set(norm, (counts.get(norm) || 0) + 1);
+    const bump = (raw, weight = 1) => {
+      const text = String(raw || '').trim();
+      if (!text || text.length < 2) return;
+      const norm = text.replace(/\s+/g, ' ').slice(0, 24);
+      if (/^[\p{P}\p{S}\s]+$/u.test(norm)) return;
+      counts.set(norm, (counts.get(norm) || 0) + weight);
+    };
+
+    // 汇总全天所有高光时段提取的热词与样本弹幕
+    const hlItems = pack?.highlights?.items || [];
+    for (const ev of hlItems) {
+      const kws = Array.isArray(ev?.keywords) ? ev.keywords : [];
+      for (const kw of kws) {
+        if (typeof kw === 'string') bump(kw, Math.max(2, Math.round((Number(ev.count) || 20) / 40)));
+        else if (kw && typeof kw === 'object') {
+          bump(kw.word || kw.text || kw.term, Math.max(1, Number(kw.count) || 2));
+        }
+      }
+      if (typeof ev?.sample === 'string') bump(ev.sample, 2);
+      else if (ev?.sample && typeof ev.sample === 'object') bump(ev.sample.content || ev.sample.text, 2);
     }
+
+    // 补充当日实时弹幕样本
+    const recent = pack?.room?.recent_chats || [];
+    for (const c of recent) bump(c?.content, 1);
+
     return [...counts.entries()]
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 24)
+      .slice(0, 30)
       .map(([text, count]) => ({ text, count }));
   }
 
   function renderChatters(pack) {
     const list = (pack?.room?.top_chatters || []).slice(0, 5);
     const totalChats = pack?.room?.stats?.chats ?? pack?.room?.stats?.chat_count ?? null;
+    const dayLabel = curRange === 'yesterday' ? '昨日全天' : '今日全天';
     if (!list.length) {
-      return '<div class="dm-empty">该时间段暂时还没有弹幕话痨记录，换个时间段看看吧～</div>';
+      return `<div class="dm-empty">${dayLabel}暂时还没有弹幕话痨记录，换到另一个日期看看吧～</div>`;
     }
     const maxCnt = Math.max(1, Number(list[0]?.count) || 1);
     const header = totalChats != null
-      ? `<div class="dm-summary">该时段直播间累计弹幕 <b>${fmtNum(totalChats)}</b> 条 · 话痨榜 TOP ${list.length}</div>`
-      : `<div class="dm-summary">虎牙 31456621 弹幕话痨榜 TOP ${list.length}</div>`;
+      ? `<div class="dm-summary">${dayLabel}累计弹幕 <b>${fmtNum(totalChats)}</b> 条 · 话痨榜 TOP ${list.length}</div>`
+      : `<div class="dm-summary">虎牙 31456621 ${dayLabel}话痨榜 TOP ${list.length}</div>`;
 
     return header + '<ol class="dm-rank-list">' + list.map((u, idx) => {
       const rank = idx + 1;
@@ -104,16 +126,17 @@ window.HuashengmiDanmuBoard = (() => {
   }
 
   function renderHotWords(pack) {
-    const words = computeHotWords(pack);
+    const words = computeFullDayHotWords(pack);
+    const dayLabel = curRange === 'yesterday' ? '昨日全天' : '今日全天';
     if (!words.length) {
-      return '<div class="dm-empty">该时间段暂无足够的弹幕样本，切到「近 7 天」或开播后再来看看～</div>';
+      return `<div class="dm-empty">${dayLabel}暂无足够的弹幕热词，可以切到「昨日全天」或开播后再来看看～</div>`;
     }
     const maxCnt = Math.max(1, words[0].count);
-    return '<div class="dm-summary">直播间近期热门刷屏弹幕词 🔥</div>' +
+    return `<div class="dm-summary">${dayLabel}直播间弹幕热词榜 🔥</div>` +
       '<div class="dm-word-cloud">' + words.map((w, idx) => {
         const ratio = w.count / maxCnt;
         const tier = ratio >= 0.7 ? 'is-hot' : (ratio >= 0.35 ? 'is-warm' : '');
-        return `<span class="dm-word-pill ${tier}"><small>#${idx + 1}</small><b>${esc(w.text)}</b><em>×${w.count}</em></span>`;
+        return `<span class="dm-word-pill ${tier}"><small>#${idx + 1}</small><b>${esc(w.text)}</b><em>热度 ${w.count}</em></span>`;
       }).join('') + '</div>';
   }
 
@@ -121,13 +144,13 @@ window.HuashengmiDanmuBoard = (() => {
     if (!bodyEl || !dialogEl) return;
     dialogEl.querySelectorAll('[data-dm-range]').forEach(b => b.classList.toggle('is-on', b.dataset.dmRange === curRange));
     dialogEl.querySelectorAll('[data-dm-tab]').forEach(b => b.classList.toggle('is-on', b.dataset.dmTab === curTab));
-    if (statusEl) statusEl.textContent = '正在读取虎牙 31456621 实时弹幕数据…';
-    bodyEl.innerHTML = '<div class="dm-loading">🐾 正在翻阅练舞室弹幕记录…</div>';
+    if (statusEl) statusEl.textContent = '正在读取虎牙 31456621 全天弹幕数据…';
+    bodyEl.innerHTML = '<div class="dm-loading">🐾 正在整理一整天的弹幕记录…</div>';
 
     try {
       const pack = await loadRange(curRange, force);
       if (statusEl) {
-        const rangeName = RANGES.find(r => r.id === curRange)?.label || curRange;
+        const rangeName = RANGES.find(r => r.id === curRange)?.label || '今日全天';
         statusEl.textContent = `虎牙 31456621 · ${rangeName}弹幕榜单`;
       }
       if (curTab === 'chatters') bodyEl.innerHTML = renderChatters(pack);
@@ -177,7 +200,7 @@ window.HuashengmiDanmuBoard = (() => {
       if (rb) { curRange = rb.dataset.dmRange; renderCurrent(false); return; }
       const tb = e.target.closest('[data-dm-tab]');
       if (tb) { curTab = tb.dataset.dmTab; renderCurrent(false); return; }
-      if (e.target.closest('#dmRefreshBtn')) { renderCurrent(true); toastFn('已刷新最新弹幕榜'); }
+      if (e.target.closest('#dmRefreshBtn')) { renderCurrent(true); toastFn('已刷新最新全天弹幕榜'); }
     });
 
     document.addEventListener('click', e => {

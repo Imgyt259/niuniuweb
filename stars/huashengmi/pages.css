@@ -366,6 +366,16 @@
   border-color: transparent;
 }
 
+.footer-contact {
+  display: block;
+  margin-top: 4px;
+  font-size: 12.5px;
+}
+.footer-contact a {
+  color: inherit;
+  text-decoration: underline;
+  font-weight: 700;
+}
 .footer-disclaimer {
   display: block;
   margin-top: 4px;
