@@ -2823,7 +2823,42 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     // ===== 你就不会（每日一考）：每天 0 点换题、全员同题；会员每天首次答对 +10 虎粮 =====
-    // 选题算法与前端 daily-quiz.js 完全一致（同一题库 + 同一北京时间日期种子），保证前后端判的是同一题
+    // 选题算法与前端 daily-quiz.js 完全一致（同一题库 + 按周期洗牌轮换），保证前后端判的是同一题
+    // 每 len 天为一轮：用轮次号做种子做 Fisher-Yates 洗牌，轮内每天按顺序取一题；
+    // 一轮内每题恰好一次、相邻两天不重复（含两轮交界处）。
+    function qiaoQuizShuffle(cycle, len) {
+      let s = (Math.imul(cycle, 0x9E3779B1) + 0x85EBCA6B) >>> 0;
+      const rand = () => {
+        s = (s + 0x6D2B79F5) | 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const order = Array.from({ length: len }, (_, i) => i);
+      for (let i = len - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+      }
+      return order;
+    }
+    function qiaoQuizCycleOrder(cycle, len) {
+      if (len <= 1) return [0];
+      if (len === 2) return [0, 1];
+      const order = qiaoQuizShuffle(cycle, len);
+      const prevLast = qiaoQuizShuffle(cycle - 1, len)[len - 1];
+      if (order[0] === prevLast) {
+        const tmp = order[0]; order[0] = order[1]; order[1] = tmp;
+      }
+      return order;
+    }
+    function qiaoQuizDailyIndex(dayKey, len) {
+      if (!len || len < 1) return 0;
+      const parts = String(dayKey).split('-').map(Number);
+      const dayNum = Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86400000);
+      const cycle = Math.floor(dayNum / len);
+      const pos = dayNum - cycle * len;
+      return qiaoQuizCycleOrder(cycle, len)[pos];
+    }
     function qiaoQuizDailyQuestion(dayKey) {
       let bank;
       try {
@@ -2831,9 +2866,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       } catch { return null; }
       const list = Array.isArray(bank && bank.questions) ? bank.questions : [];
       if (!list.length) return null;
-      let seed = 0;
-      for (const ch of dayKey) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-      return list[seed % list.length];
+      return list[qiaoQuizDailyIndex(dayKey, list.length)];
     }
     function qiaoQuizJudge(q, answer) {
       const type = q.type || 'single';

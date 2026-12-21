@@ -1,7 +1,7 @@
 /* 你就不会（每日一考）· 题库答题 + 排行榜
  * ------------------------------------------------------------------
  * 题库：/stars/qiaoqiao/quiz-bank.json（仅服务 qiaoqiao，独立于全站题库）
- * 规则：每天北京时间 0 点换一题，全员同题（按日期种子从题库确定性抽题）；选好后点「提交答案」。
+ * 规则：每天北京时间 0 点换一题，全员同题（每 10 天一轮，按轮次种子洗牌后按顺序轮换）；选好后点「提交答案」。
  * 积分：答对 +1 分、答错 -1 分；答错不锁定，可重答（每次答错都扣分）。
  * 虎粮：仅登录会员每天首次答对可领 10 份虎粮，写入专属虎虎存档（游客答对不发放）。
  * 榜单：仅登录会员上榜（游客答题不写入数据库、不上榜）；未登录时只显示登录提示。
@@ -90,11 +90,43 @@
   function beijingDayKey(ms = Date.now()) {
     return new Date(ms + 8 * 3600 * 1000).toISOString().slice(0, 10);
   }
-  // 全员同题：按日期种子从题库确定性抽题（与后端 qiaoQuizDailyQuestion 算法一致，改一边要同步另一边）
+  // 全员同题：题库先按周期洗牌再轮换（与后端 qiaoQuizDailyQuestion 算法一致，改一边要同步另一边）
+  // 每 len 天为一轮：用轮次号做种子对题库做 Fisher-Yates 洗牌，轮内每天按洗好的顺序取一题；
+  // 保证一轮内每题恰好出现一次、相邻两天不重复（含两轮交界处）。
+  function quizShuffle(cycle, len) {
+    let s = (Math.imul(cycle, 0x9E3779B1) + 0x85EBCA6B) >>> 0;
+    const rand = () => {
+      s = (s + 0x6D2B79F5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const order = Array.from({ length: len }, (_, i) => i);
+    for (let i = len - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+    }
+    return order;
+  }
+  function quizCycleOrder(cycle, len) {
+    if (len <= 1) return [0];
+    if (len === 2) return [0, 1]; // 两题时固定交替，避免跨轮同题
+    const order = quizShuffle(cycle, len);
+    // 本轮第一题若和上一轮最后一题相同，则与第 2 个位置交换；
+    // 只交换前两个位置，不改变本轮最后一题，下一轮仍可直接用洗牌结果判断交界重复。
+    const prevLast = quizShuffle(cycle - 1, len)[len - 1];
+    if (order[0] === prevLast) {
+      const tmp = order[0]; order[0] = order[1]; order[1] = tmp;
+    }
+    return order;
+  }
   function dailyIndex(dayKey, len) {
-    let seed = 0;
-    for (const ch of dayKey) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-    return seed % len;
+    if (!len || len < 1) return 0;
+    const parts = String(dayKey).split('-').map(Number);
+    const dayNum = Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86400000);
+    const cycle = Math.floor(dayNum / len);
+    const pos = dayNum - cycle * len;
+    return quizCycleOrder(cycle, len)[pos];
   }
 
   // 文本答案归一化：去空白、标点、年月日，忽略大小写（兼容 2026-8-13 / 2026.8.13、I M S B / IMSB）
