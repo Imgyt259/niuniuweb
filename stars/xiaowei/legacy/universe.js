@@ -1161,6 +1161,9 @@
     }
   });
   route(true);
+  // Parent refreshes live status. Only the letter wall needs the guestbook feed.
+  const mode=new URLSearchParams(location.search).get('mode');
+  if(['cards','club','cheer'].includes(mode))return;
   load();
   loadWall();
   setInterval(() => {

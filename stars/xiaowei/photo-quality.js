@@ -31,17 +31,29 @@
     const isHero=options.hero||Boolean(img.closest('#photos'));
     const rows=(view||isHero)?[entry[2]]:[entry[0],entry[2]];
     const candidates=[...new Map(rows.map(row=>[row[0],row])).values()].map(row=>dir+row[0]+' '+row[1]+'w').join(', ');
-    if(img.getAttribute('srcset')!==candidates)img.setAttribute('srcset',candidates);
+
     const sz=view?'100vw':sizesFor(img,entry,options);
     if(img.getAttribute('sizes')!==sz)img.setAttribute('sizes',sz);
+    if(img.getAttribute('srcset')!==candidates)img.setAttribute('srcset',candidates);
     known.set(img,src);
     if(isHero)img.fetchPriority='high';
     else if(!img.hasAttribute('decoding'))img.decoding='async';
     // Keep the canonical source intact for the old card album and original-photo links.
     // If an optimized rendition fails to decode, the image can still load the source.
   }
-  function hero(img,src,width){
-    apply(img,src,{hero:true,width});
+  function thumb(src){
+    const entry=photo(src);
+    return entry?dir+'quality/fast/'+entry[0][0]+'-480.webp':src;
+  }
+  function hero(img,src,sizes){
+    const entry=photo(src);
+    img.fetchPriority='high';img.decoding='async';
+    if(entry){
+      const base=dir+'quality/fast/'+entry[0][0];
+      img.sizes=sizes;
+      img.srcset=base+'-960.webp 960w, '+base+'-1440.webp 1440w, '+srcFor(entry)+' '+entry[2][1]+'w';
+      known.set(img,src);
+    }
     img.src=src;
   }
   function refreshDownload(link){
@@ -95,7 +107,7 @@
       }
     },true);
   }
-  window.XiaoweiPhotoQuality={hero,apply,hd};
+  window.XiaoweiPhotoQuality={hero,apply,hd,thumb};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
   else init();
 })();

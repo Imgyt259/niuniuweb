@@ -129,12 +129,14 @@
   const focus11 = { 1: 66, 5: 62, 8: 59, 10: 42, 16: 60, 23: 59 };
   const vertical11 = { 9: 76, 11: 66, 10: 38, 8: 26, 7: 28, 2: 27, 5: 25, 23: 26 };
   let edit11 = 0;
+  const embedMode=new URLSearchParams(location.search).get('mode');
   function cover(step) {
     const list = pairs11[edit11];
     n = (n + step + list.length) % list.length;
     const pair = list[n],
       tw = $('#twins');
-    if (tw.dataset.pair !== pair.join('-')) {
+    if (embedMode && embedMode!=='cheer')return;
+    if (!embedMode && tw.dataset.pair !== pair.join('-')) {
       tw.dataset.pair = pair.join('-');
       pair.forEach((id, i) => {
         const image = $(i ? '#night' : '#sugar'),
@@ -186,7 +188,8 @@
     const id = pair[+$('#split').value >= 50 ? 0 : 1];
     if ($('#cover').dataset.look !== String(id)) {
       $('#cover').dataset.look = id;
-      $('#cover').src = looks[id];
+      if(embedMode)$('#cover').dataset.source=looks[id];
+      else $('#cover').src = looks[id];
       $('#count').textContent = '0' + (n + 1) + ' / 03　' + names11[id - 1];
     }
   }
@@ -210,6 +213,7 @@
     if (!d.open) d.showModal();
   }
   function edition11(index) {
+    if(embedMode)return;
     const items = index === 4 ? original11 : series11[index].map(look11);
     const grid = $('#book .grid');
     grid.replaceChildren();
@@ -579,7 +583,9 @@
       prior = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
       $('#portrait').fetchPriority='high';
-      $('#portrait').src = $('#cover').src;
+      const src=$('#cover').dataset.source||$('#cover').src;
+      window.XiaoweiPhotoQuality.apply($('#portrait'),src,{hd:true});
+      $('#portrait').src=src;
       $('#portrait').style.objectPosition = '';
       concert.hidden = false;
       $('#ruan14').replaceChildren('♛', kitty.querySelector('svg').cloneNode(true));
@@ -1638,7 +1644,7 @@
       wake: ['醒啦', '摸摸软软', '软软醒来了，蹭蹭你的手。'],
     };
     const petURL = (name) => '/stars/xiaowei/assets/ruanruan-' + name + '.webp';
-    XW.prime(['idle', 'sleep', 'yawn', 'letter'].map(petURL));
+    if(!embedMode)XW.prime(['idle', 'sleep', 'yawn', 'letter'].map(petURL));
     pet.querySelector('.flowers').innerHTML = Array.from(
       { length: 9 },
       (_, i) => '<i style="--petal:' + i + '"></i>',
@@ -2626,7 +2632,7 @@
           let thumb = new Image();
           thumb.style.objectPosition = '50% ' + (vertical11[catalog11[id]?.id] || 23) + '%';
           thumb.alt = catalog11[id]?.title || '软软';
-          thumb.loading='lazy';thumb.decoding='async';thumb.src=src;
+          thumb.loading='lazy';thumb.decoding='async';thumb.src=window.XiaoweiPhotoQuality.thumb(src);
           b.append(thumb);
         },
       );
