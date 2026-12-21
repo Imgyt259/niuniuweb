@@ -18,16 +18,49 @@
   var refreshTimer = null;
   var reflectionTimer = null;
   var reflectionIndex = 0;
+  var photoTowAnimation = null;
+  var photoTowObserver = null;
+  var playerSpaceObserver = null;
+  var towMotion = null;
+  var photoTowGeneration = 0;
+  var photoTowHost = null;
+  var photoTowReadyHandler = null;
+  var photoTowTimerStartedAt = 0;
+  var photoTowRemaining = 0;
+  var photoTowCallback = null;
+  var photoTowPaused = false;
+  var photoTowPauseReasons = { hover: false, focus: false, dialog: false, hidden: false };
   var songState = { songs: [], activeId: '', ready: false, error: '', serverActiveId: '' };
   var ui = { clipPlat: 'all', galFilter: null, memeQ: '', memeCat: 'all', openMemeId: 0, submitKind: 'clip', selectedNoteId: 0, wallPage: 0 };
   var state = { data: null, route: 'home', realLoaded: false };
   var avatarUrl = '/stars/liyuxuan/assets/liyuxuan-avatar.jpg';
   var galleryLabels = { desktop: '横屏壁纸', mobile: '竖屏写真', fanart: '粉丝二创', stickers: '表情包' };
+  var PHOTO_TOW_CONFIG_KEY = 'ly-photo-tow-config-v1';
+  var PHOTO_TOW_DEFAULTS = { speed: 1, enter: 6, hold: 7, exit: 5.5 };
+  var photoTowConfig = loadPhotoTowConfig();
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
   function fmtDur(sec) { var s = Math.max(0, Math.round(Number(sec) || 0)); if (s <= 0) return '未开播'; if (s < 60) return '1 分钟'; var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h > 0 ? (m > 0 ? h + '小时' + m + '分' : h + '小时') : (m + ' 分钟'); }
   function fmtInt(n) { return (Number(n) || 0).toLocaleString('zh-CN'); }
   function toast(msg) { if (!toastEl) return; toastEl.textContent = msg; toastEl.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.hidden = true; }, 3200); }
+  function clampPhotoTow(value, min, max, fallback) { var n = Number(value); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback; }
+  function normalizePhotoTowConfig(raw) {
+    raw = raw && typeof raw === 'object' ? raw : {};
+    return {
+      speed: clampPhotoTow(raw.speed, .5, 2, PHOTO_TOW_DEFAULTS.speed),
+      enter: clampPhotoTow(raw.enter, .5, 12, PHOTO_TOW_DEFAULTS.enter),
+      hold: clampPhotoTow(raw.hold, 1, 30, PHOTO_TOW_DEFAULTS.hold),
+      exit: clampPhotoTow(raw.exit, .5, 12, PHOTO_TOW_DEFAULTS.exit),
+    };
+  }
+  function loadPhotoTowConfig() {
+    try { return normalizePhotoTowConfig(JSON.parse(localStorage.getItem(PHOTO_TOW_CONFIG_KEY) || 'null')); }
+    catch (_) { return normalizePhotoTowConfig(PHOTO_TOW_DEFAULTS); }
+  }
+  function savePhotoTowConfig() {
+    try { localStorage.setItem(PHOTO_TOW_CONFIG_KEY, JSON.stringify(photoTowConfig)); } catch (_) { /* Private browsing may disable local storage. */ }
+  }
+  function photoTowDuration(key) { return Math.max(200, Number(photoTowConfig[key]) * 1000 / photoTowConfig.speed); }
   function fallbackData() { return { star: { slug: SLUG, name: '鲤鱼炫', role: '牛牛传媒主播', badge_name: '电饭煲', room_id: '25294100', huya_url: 'https://www.huya.com/25294100', cover_url: '/stars/liyuxuan/cover.jpg', avatar_proxy: '/stars/liyuxuan/assets/liyuxuan-mascot.png', bio: '把直播间的高光、鱼塘里的水纹和水友写下的信，放进一座会呼吸的蓝色鱼塘。', live: { live_status: 'OFF', live_seconds: 0, chats: 0 } }, wallpapers: [], fanart: [], clips: [], stickers: [], memes: [], notes: [], notices: [], milestones: [], persona: [] }; }
   function normalizeData(d) { var base = fallbackData(); d = d && typeof d === 'object' ? d : {}; d.star = Object.assign(base.star, d.star || {}); d.star.avatar_proxy = avatarUrl; ['wallpapers', 'fanart', 'clips', 'stickers', 'memes', 'notes', 'notices', 'milestones', 'persona'].forEach(function (key) { d[key] = Array.isArray(d[key]) ? d[key] : []; }); return d; }
   function parseRoute() {
@@ -103,6 +136,21 @@
     card.querySelectorAll('[data-live-value]').forEach(function (el) { var key = el.getAttribute('data-live-value'); if (values[key] != null) el.textContent = values[key]; });
   }
 
+  // Only dock the player if the entire notice list fits above it.
+  function syncHomePlayer() {
+    if (playerSpaceObserver) playerSpaceObserver.disconnect();
+    playerEl.classList.remove('ly-has-space');
+    if (state.route !== 'home') return;
+    var bank = view.querySelector('.ly-home-right');
+    var header = document.getElementById('lyTopbar');
+    playerSpaceObserver = new ResizeObserver(function () {
+      if (!bank.isConnected) return;
+      var bottom = bank.getBoundingClientRect().bottom + window.scrollY;
+      playerEl.classList.toggle('ly-has-space', bottom + playerEl.offsetHeight + 34 <= window.innerHeight);
+    });
+    [bank, header, playerEl, document.documentElement].forEach(function (el) { playerSpaceObserver.observe(el); });
+  }
+
   function syncPlayerCollapse() {
     if (!playerEl) return;
     var collapsed = playerEl.classList.contains('is-collapsed');
@@ -112,72 +160,383 @@
     if (expand) expand.hidden = !collapsed;
   }
 
-  function reflectionImages(d) {
-    var remote = [].concat(Array.isArray(d.wallpapers) ? d.wallpapers : [], Array.isArray(d.fanart) ? d.fanart : []).map(function (x) { return x && x.image_url; }).filter(Boolean);
-    var local = [
-      '/stars/liyuxuan/assets/xuan/13442150756345319.webp',
-      '/stars/liyuxuan/assets/xuan/13442150799361294.webp',
-      '/stars/liyuxuan/assets/xuan/13442150816587100.webp',
-      '/stars/liyuxuan/assets/xuan/13442150825096785.webp',
-      '/stars/liyuxuan/assets/xuan/13442150831490544.webp'
-    ];
-    return remote.length ? remote.concat(local) : local;
+  function reflectionPhotos(d) {
+    var seen = new Set();
+    var legacyFanart = typeof fanartFiles !== 'undefined' ? fanartFiles : new Set();
+    return (Array.isArray(d.wallpapers) ? d.wallpapers : []).filter(function (photo) {
+      if (!photo || !photo.image_url || (photo.kind && photo.kind !== 'wallpaper')) return false;
+      if (photo.tags !== galleryLabels.desktop && photo.tags !== galleryLabels.mobile) return false;
+      var filename = String(photo.image_url).split(/[?#]/)[0].split('/').pop();
+      if (legacyFanart.has(filename) || seen.has(photo.image_url)) return false;
+      seen.add(photo.image_url);
+      return true;
+    });
   }
 
-  function stopReflectionCarousel() { if (reflectionTimer) { clearInterval(reflectionTimer); reflectionTimer = null; } }
+  function reflectionOrientation(photo) {
+    if (photo.tags === galleryLabels.desktop) return Promise.resolve('landscape');
+    if (photo.tags === galleryLabels.mobile) return Promise.resolve('portrait');
+    return Promise.resolve(null);
+  }
+
+  async function reflectionScenes(d, cycleIndex) {
+    var candidates = reflectionPhotos(d);
+    var resolved = await Promise.all(candidates.map(async function (photo) {
+      return { photo: photo, orientation: await reflectionOrientation(photo) };
+    }));
+    var landscape = [], portrait = [];
+    resolved.forEach(function (item) {
+      if (item.orientation === 'landscape') landscape.push(item.photo);
+      else if (item.orientation === 'portrait') portrait.push(item.photo);
+    });
+    if (portrait.length % 2) portrait.splice((Number(cycleIndex) || 0) % portrait.length, 1);
+    var scenes = [], portraitIndex = 0, landscapeIndex = 0;
+    while (landscapeIndex < landscape.length || portraitIndex + 1 < portrait.length) {
+      if (landscapeIndex < landscape.length) {
+        scenes.push({ orientation: 'landscape', photos: [landscape[landscapeIndex++]] });
+      }
+      if (portraitIndex + 1 < portrait.length) {
+        var first = portrait[portraitIndex++];
+        var second = portrait[portraitIndex++];
+        scenes.push({ orientation: 'portrait', photos: [first, second] });
+      }
+    }
+    return scenes;
+  }
+
+  function clearReflectionTimer() {
+    if (reflectionTimer) window.clearTimeout(reflectionTimer);
+    reflectionTimer = null;
+    photoTowCallback = null;
+    photoTowRemaining = 0;
+  }
+
+  function stopReflectionCarousel() {
+    photoTowGeneration++;
+    if (photoTowReadyHandler) {
+      document.removeEventListener('ly-pond-ready', photoTowReadyHandler);
+      photoTowReadyHandler = null;
+    }
+    clearReflectionTimer();
+    if (photoTowAnimation) {
+      try { photoTowAnimation.cancel(); } catch (_) { /* The browser may already have finished it. */ }
+    }
+    photoTowAnimation = null;
+    detachTow();
+    if (photoTowHost) photoTowHost.replaceChildren();
+    photoTowHost = null;
+    photoTowPaused = false;
+    photoTowPauseReasons = { hover: false, focus: false, dialog: false, hidden: !!document.hidden };
+  }
+
+  function schedulePhotoTow(callback, delay, generation) {
+    clearReflectionTimer();
+    photoTowCallback = callback;
+    photoTowRemaining = delay;
+    if (photoTowPaused || generation !== photoTowGeneration) return;
+    photoTowTimerStartedAt = performance.now();
+    reflectionTimer = window.setTimeout(function () {
+      reflectionTimer = null;
+      photoTowCallback = null;
+      photoTowRemaining = 0;
+      if (generation === photoTowGeneration && !photoTowPaused) callback();
+    }, delay);
+  }
+
+  function syncPhotoTowPause() {
+    var shouldPause = Object.keys(photoTowPauseReasons).some(function (key) { return photoTowPauseReasons[key]; });
+    if (shouldPause === photoTowPaused) return;
+    photoTowPaused = shouldPause;
+    if (towMotion) towMotion.paused = shouldPause;
+    if (shouldPause) {
+      if (reflectionTimer) {
+        photoTowRemaining = Math.max(0, photoTowRemaining - (performance.now() - photoTowTimerStartedAt));
+        window.clearTimeout(reflectionTimer);
+        reflectionTimer = null;
+      }
+      if (photoTowAnimation && photoTowAnimation.playState === 'running') photoTowAnimation.pause();
+      return;
+    }
+    if (photoTowAnimation && photoTowAnimation.playState === 'paused') photoTowAnimation.play();
+    if (photoTowCallback) schedulePhotoTow(photoTowCallback, photoTowRemaining, photoTowGeneration);
+  }
+
+  function setPhotoTowPause(reason, paused) {
+    if (!(reason in photoTowPauseReasons)) return;
+    photoTowPauseReasons[reason] = paused;
+    syncPhotoTowPause();
+  }
+
+  function preloadPhoto(photo) {
+    return new Promise(function (resolve) {
+      var image = new Image();
+      image.decoding = 'async';
+      image.onload = async function () {
+        if (image.decode) await image.decode().catch(function () {});
+        resolve(image.naturalHeight ? image : null);
+      };
+      image.onerror = function () { resolve(null); };
+      image.src = photo.image_url;
+    });
+  }
+
+  function detachTow() {
+    if (photoTowObserver) photoTowObserver.disconnect();
+    photoTowObserver = null;
+    if (window.LyPondScene && window.LyPondScene.setTow) window.LyPondScene.setTow(null);
+    towMotion = null;
+  }
+
+  function buildTowTrack(host, scene, images) {
+    var track = document.createElement('div');
+    track.className = 'ly-tow-track';
+    var board = document.createElement('div');
+    board.className = 'ly-tow-board';
+    board.setAttribute('role', 'group');
+    board.setAttribute('aria-label', scene.orientation === 'landscape' ? '锦鲤牵引的横屏壁纸' : '锦鲤牵引的两张竖屏写真');
+    scene.photos.forEach(function (photo, index) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ly-tow-photo';
+      button.setAttribute('aria-label', '查看原图 ' + (photo.title || (index + 1)));
+      images[index].alt = '';
+      images[index].draggable = false;
+      button.appendChild(images[index]);
+      button.addEventListener('click', function () { openLightbox(photo); });
+      board.appendChild(button);
+    });
+    var school = document.createElement('canvas');
+    school.className = 'ly-tow-koi';
+    school.setAttribute('aria-hidden', 'true');
+    track.append(board, school);
+    host.replaceChildren(track);
+
+    // The lane is symmetric. Only the board is centered, with space for fish on its right.
+    var ratios = images.map(function (img) { return img.naturalWidth / img.naturalHeight; });
+    var combinedRatio = ratios.reduce(function (sum, ratio) { return sum + ratio; }, 0);
+    var motion = {
+      paused: photoTowPaused,
+      get speed() {
+        if (!photoTowAnimation) return 0;
+        var t = photoTowAnimation.currentTime / photoTowAnimation.effect.getTiming().duration;
+        return Math.min(1, (track.dataset.phase === 'enter' ? 1 - t : t) * 3);
+      }
+    };
+    towMotion = motion;
+    function layout() {
+      if (!track.isConnected || motion !== towMotion) return;
+      var style = getComputedStyle(board);
+      var gaps = parseFloat(style.columnGap) * (images.length - 1);
+      var width = host.clientWidth - 2 * parseFloat(style.paddingLeft) - gaps;
+      var height = host.clientHeight - 2 * parseFloat(style.paddingTop);
+      var imageHeight = Math.max(1, Math.min(height, width / combinedRatio));
+      images.forEach(function (img, index) {
+        img.style.width = (imageHeight * ratios[index]) + 'px';
+        img.style.height = imageHeight + 'px';
+      });
+      if (window.LyPondScene && window.LyPondScene.setTow) window.LyPondScene.setTow(school, motion);
+    }
+    layout();
+    photoTowObserver = new ResizeObserver(layout);
+    photoTowObserver.observe(host);
+    return track;
+  }
+
+  function animatePhotoTow(track, phase, generation) {
+    if (generation !== photoTowGeneration || !track.isConnected) return Promise.resolve(false);
+    var entering = phase === 'enter';
+    track.dataset.phase = phase;
+    // Relative distances follow the viewport and board even during a rotation.
+    var offscreen = entering ? 'translateX(calc(-50vw - 50% - var(--school) - 24px))' : 'translateX(calc(50vw + 50% + 24px))';
+    var frames = [{ transform: offscreen }, { transform: 'translateX(0)' }];
+    var pace = Math.max(.74, Math.min(1.6, Math.sqrt(window.innerWidth / 1440)));
+    var animation = track.animate(entering ? frames : frames.reverse(), {
+      duration: photoTowDuration(entering ? 'enter' : 'exit') * pace,
+      easing: entering ? 'cubic-bezier(.33,.4,.67,1)' : 'cubic-bezier(.33,0,.67,.6)',
+      fill: 'forwards'
+    });
+    photoTowAnimation = animation;
+    if (photoTowPaused) animation.pause();
+    return animation.finished.then(function () {
+      if (photoTowAnimation === animation) photoTowAnimation = null;
+      return generation === photoTowGeneration;
+    }).catch(function () {
+      if (photoTowAnimation === animation) photoTowAnimation = null;
+      return false;
+    });
+  }
+
   function startReflectionCarousel(d) {
     stopReflectionCarousel();
     if (state.route !== 'home') return;
-    var images = reflectionImages(d), frame = document.querySelector('.ly-reflection-frame'), img = document.getElementById('lyReflectionImage');
-    if (!img || !images.length) return;
-    var count = frame && frame.querySelector('[data-reflection-count]');
-    var setImage = function (nextIndex, animate) {
-      reflectionIndex = (nextIndex + images.length) % images.length;
-      img.classList.remove('is-changing');
-      if (animate) {
-        void img.offsetWidth;
-        var reveal = function () { img.classList.remove('is-changing'); };
-        img.addEventListener('load', reveal, { once: true });
-        setTimeout(reveal, 1200);
-      }
-      img.src = images[reflectionIndex];
-      if (animate) img.classList.add('is-changing');
-      if (count) count.textContent = String(reflectionIndex + 1).padStart(2, '0') + ' / ' + String(images.length).padStart(2, '0');
-    };
-    var step = function (delta) { setImage(reflectionIndex + delta, true); };
-    setImage(reflectionIndex, false);
-    if (frame) {
-      var previous = frame.querySelector('[data-reflection-prev]');
-      var next = frame.querySelector('[data-reflection-next]');
-      if (previous) previous.addEventListener('click', function (event) { event.stopPropagation(); step(-1); });
-      if (next) next.addEventListener('click', function (event) { event.stopPropagation(); step(1); });
-      var dragStart = null;
-      frame.addEventListener('pointerdown', function (event) {
-        if (event.target.closest('button') || (event.pointerType === 'mouse' && event.button !== 0)) return;
-        event.preventDefault();
-        dragStart = { x: event.clientX, id: event.pointerId };
-        frame.classList.add('is-dragging');
-        if (frame.setPointerCapture) frame.setPointerCapture(event.pointerId);
-      });
-      frame.addEventListener('pointerup', function (event) {
-        if (!dragStart) return;
-        var distance = event.clientX - dragStart.x;
-        dragStart = null;
-        frame.classList.remove('is-dragging');
-        if (Math.abs(distance) >= 42) step(distance < 0 ? 1 : -1);
-      });
-      frame.addEventListener('pointercancel', function () { dragStart = null; frame.classList.remove('is-dragging'); });
-    }
-    function beginRotation() {
-      if (!img.isConnected) return;
-      reflectionTimer = setInterval(function () {
-        if (document.hidden || state.route !== 'home') return;
-        step(1);
-      }, 6000);
-    }
     if (document.body.classList.contains('ly-opening')) {
-      document.addEventListener('ly-pond-ready', beginRotation, { once: true });
-    } else beginRotation();
+      var openingGeneration = photoTowGeneration;
+      photoTowReadyHandler = function () {
+        photoTowReadyHandler = null;
+        if (openingGeneration === photoTowGeneration && state.route === 'home') startReflectionCarousel(d);
+      };
+      document.addEventListener('ly-pond-ready', photoTowReadyHandler, { once: true });
+      return;
+    }
+    var host = document.querySelector('[data-photo-tow-layer]');
+    if (!host) return;
+    photoTowHost = host;
+    var generation = photoTowGeneration;
+    var reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    photoTowPauseReasons.hidden = !!document.hidden;
+    syncPhotoTowPause();
+    if (!host.dataset.towEventsBound) {
+      // A stationary pointer crossed by a passing board must not strand it half offscreen.
+      host.addEventListener('pointermove', function (event) {
+        if (event.pointerType === 'mouse' && host.isConnected) setPhotoTowPause('hover', true);
+      });
+      host.addEventListener('pointerleave', function () { setPhotoTowPause('hover', false); });
+      host.addEventListener('focusin', function (event) {
+        if (!event.target.matches(':focus-visible')) return;
+        // Keep keyboard focus visible even if the board is between the banks.
+        if (photoTowAnimation) {
+          if (event.target.closest('[data-phase="enter"]')) photoTowAnimation.finish();
+          else photoTowAnimation.currentTime = 0;
+        }
+        setPhotoTowPause('focus', true);
+      });
+      host.addEventListener('focusout', function () {
+        window.setTimeout(function () {
+          if (host.isConnected && !host.contains(document.activeElement) && !(lightboxDialog && lightboxDialog.open)) setPhotoTowPause('focus', false);
+        }, 0);
+      });
+      host.dataset.towEventsBound = 'true';
+    }
+    if (lightboxDialog && !lightboxDialog.dataset.towEventsBound) {
+      lightboxDialog.addEventListener('close', function () {
+        var target = document.activeElement;
+        setPhotoTowPause('focus', !!(photoTowHost && photoTowHost.contains(target) && target.matches(':focus-visible')));
+        setPhotoTowPause('dialog', false);
+      });
+      lightboxDialog.dataset.towEventsBound = 'true';
+    }
+    if (!document.documentElement.dataset.towVisibilityBound) {
+      document.addEventListener('visibilitychange', function () { setPhotoTowPause('hidden', !!document.hidden); });
+      document.documentElement.dataset.towVisibilityBound = 'true';
+    }
+
+    function startSceneCycle(cycleIndex) {
+      reflectionScenes(d, cycleIndex).then(function (scenes) {
+        if (generation !== photoTowGeneration || !host.isConnected || state.route !== 'home') return;
+        if (!scenes.length) { photoTowHost = null; return; }
+        reflectionIndex = 0;
+        // Keep the decoded next scene even when the preview proxy disables HTTP caching.
+        var queued = null;
+        function advanceScene() {
+          if (reflectionIndex + 1 < scenes.length) showScene(reflectionIndex + 1, 0);
+          else startSceneCycle(cycleIndex + 1);
+        }
+        function showScene(index, attempts) {
+          if (generation !== photoTowGeneration || !host.isConnected || state.route !== 'home') return;
+          reflectionIndex = index % scenes.length;
+          attempts = Number(attempts) || 0;
+          var scene = scenes[reflectionIndex];
+          var nextScene = scenes[reflectionIndex + 1];
+          var current = queued || Promise.all(scene.photos.map(preloadPhoto));
+          var nextReady = nextScene ? Promise.all(nextScene.photos.map(preloadPhoto)) : null;
+          queued = nextReady;
+          current.then(function (loaded) {
+            if (generation !== photoTowGeneration || !host.isConnected || state.route !== 'home') return;
+            if (loaded.some(function (ok) { return !ok; })) {
+              if (attempts + 1 < scenes.length) showScene((reflectionIndex + 1) % scenes.length, attempts + 1);
+              else photoTowHost = null;
+              return;
+            }
+            var track = buildTowTrack(host, scene, loaded);
+            if (reducedMotion) { track.dataset.phase = 'rest'; return; }
+            animatePhotoTow(track, 'enter', generation).then(function (entered) {
+              if (!entered || generation !== photoTowGeneration) return;
+              track.dataset.phase = 'rest';
+              schedulePhotoTow(function () {
+                // Keep the current photo on screen until the next scene is decoded.
+                // This avoids a blank pond when a large portrait is still loading.
+                function leaveCurrentScene() {
+                  if (generation !== photoTowGeneration || !track.isConnected) return;
+                  animatePhotoTow(track, 'exit', generation).then(function (exited) {
+                    if (!exited || generation !== photoTowGeneration) return;
+                    detachTow();
+                    track.remove();
+                    advanceScene();
+                  });
+                }
+                if (nextReady) nextReady.then(leaveCurrentScene);
+                else leaveCurrentScene();
+              }, photoTowDuration('hold'), generation);
+            });
+          });
+        }
+        showScene(0);
+      }).catch(function () { /* A missing gallery image leaves the pond and page usable. */ });
+    }
+    startSceneCycle(0);
+  }
+
+  function rotationControlElements() {
+    return {
+      dialog: document.getElementById('lyRotationDialog'),
+      form: document.getElementById('lyRotationForm'),
+      speed: document.getElementById('lyRotationSpeed'),
+      enter: document.getElementById('lyRotationEnter'),
+      hold: document.getElementById('lyRotationHold'),
+      exit: document.getElementById('lyRotationExit'),
+      speedOutput: document.getElementById('lyRotationSpeedOutput'),
+      enterOutput: document.getElementById('lyRotationEnterOutput'),
+      holdOutput: document.getElementById('lyRotationHoldOutput'),
+      exitOutput: document.getElementById('lyRotationExitOutput'),
+      summary: document.getElementById('lyRotationSummary'),
+    };
+  }
+  function syncRotationControls(config) {
+    var controls = rotationControlElements();
+    if (!controls.form) return;
+    config = normalizePhotoTowConfig(config);
+    controls.speed.value = String(config.speed);
+    controls.enter.value = String(config.enter);
+    controls.hold.value = String(config.hold);
+    controls.exit.value = String(config.exit);
+    controls.speedOutput.textContent = config.speed.toFixed(1) + '×';
+    controls.enterOutput.textContent = config.enter.toFixed(1) + ' 秒';
+    controls.holdOutput.textContent = config.hold.toFixed(1) + ' 秒';
+    controls.exitOutput.textContent = config.exit.toFixed(1) + ' 秒';
+    controls.summary.textContent = '实际入场 ' + (config.enter / config.speed).toFixed(1) + ' 秒 · 停留 ' + (config.hold / config.speed).toFixed(1) + ' 秒 · 出场 ' + (config.exit / config.speed).toFixed(1) + ' 秒';
+  }
+  function readRotationControls() {
+    var controls = rotationControlElements();
+    return normalizePhotoTowConfig({ speed: controls.speed.value, enter: controls.enter.value, hold: controls.hold.value, exit: controls.exit.value });
+  }
+  function applyRotationControls() {
+    photoTowConfig = readRotationControls();
+    savePhotoTowConfig();
+    var controls = rotationControlElements();
+    syncRotationControls(photoTowConfig);
+    if (controls.dialog && controls.dialog.open) controls.dialog.close();
+    if (state.route === 'home' && state.data) {
+      startReflectionCarousel(state.data);
+      toast('照片轮换已更新');
+    }
+  }
+  function bindRotationControls() {
+    var controls = rotationControlElements();
+    var trigger = document.getElementById('lyRotationTrigger');
+    var close = document.getElementById('lyRotationClose');
+    var reset = document.getElementById('lyRotationReset');
+    var apply = document.getElementById('lyRotationApply');
+    if (!controls.dialog || !controls.form || !trigger) return;
+    syncRotationControls(photoTowConfig);
+    [controls.speed, controls.enter, controls.hold, controls.exit].forEach(function (input) {
+      input.addEventListener('input', function () { syncRotationControls(readRotationControls()); });
+    });
+    trigger.addEventListener('click', function () { syncRotationControls(photoTowConfig); controls.dialog.showModal(); });
+    if (close) close.addEventListener('click', function () { controls.dialog.close(); });
+    if (reset) reset.addEventListener('click', function () { syncRotationControls(PHOTO_TOW_DEFAULTS); });
+    if (apply) apply.addEventListener('click', applyRotationControls);
+    controls.form.addEventListener('submit', function (event) { event.preventDefault(); applyRotationControls(); });
+    controls.dialog.addEventListener('click', function (event) { if (event.target === controls.dialog) controls.dialog.close(); });
   }
 
   function loadSongs() {
@@ -224,14 +583,75 @@
     });
   }
 
+  // Keep these cards local: the shared homepage shows at most five notices.
+  function homeIcon(name) {
+    var paths = {
+      compass: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16.5 7.5l-3 6-6 3 3-6z',
+      waves: 'M2 7q2.5-3 5 0t5 0 5 0 5 0M2 12q2.5-3 5 0t5 0 5 0 5 0M2 17q2.5-3 5 0t5 0 5 0 5 0',
+      live: 'M8 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
+      notice: 'M3 7h5l12-4v16L8 15H3zM8 7v8m-3 0 2 6h4l-2-5',
+      clip: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM10 8l6 4-6 4z',
+      photo: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM4 17l5-5 3 3 4-5 5 6M9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0Z',
+      smile: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM9 9v1m6-1v1m-7 4q4 5 8 0',
+      letter: 'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM3 6l9 7 9-7',
+      bottle: 'M13 3l8 8m-7-7-3 3-4 1-5 5q-1 1 0 2l7 7q1 1 2 0l5-5 1-4 3-3M6 11l7 7M15 5l3-3 4 4-3 3',
+      arrow: 'M4 12h15m-6-6 6 6-6 6'
+    };
+    return '<svg class="ly-home-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + paths[name] + '"/></svg>';
+  }
+
+  function homeHeading(icon, title, extra) {
+    return '<div class="ly-home-heading">' + homeIcon(icon) + '<h2>' + title + '</h2>' + (extra || '') + '</div>';
+  }
+
+  function renderHomeNotices(star) {
+    var notices = Array.isArray(star.notices) ? star.notices : [];
+    return '<section class="ly-pool-card ly-notice-card">' +
+      homeHeading('notice', '公告 &amp; 请假记录', '<small>' + notices.length + ' 条记录</small>') +
+      '<div class="sm-notice-list">' + (notices.map(function (n) {
+        var kind = n.kind === '请假' ? ' is-leave' : (n.kind === '活动' ? ' is-act' : '');
+        var link = /^(?:https?:\/\/|#|\/(?!\/))/i.test(n.link || '') ?
+          '<a class="sm-n-link" href="' + esc(n.link) + '">' + esc(n.link_text || '去看看') + homeIcon('arrow') + '</a>' : '';
+        return '<div class="sm-notice-row"><span class="sm-n-kind' + kind + '">' + esc(n.kind || '公告') + '</span>' +
+          '<span class="sm-n-date">' + esc(n.date || '最新') + '</span><div class="sm-n-txt">' + esc(n.text) + '</div>' + link + '</div>';
+      }).join('') || '<p>暂无最新公告，欢迎随时逛逛切片、画廊与留言墙。</p>') + '</div></section>';
+  }
+
+  function renderHomePortals(d) {
+    var note = d.notes[0], photo = d.wallpapers[0] || d.fanart[0];
+    function portal(route, icon, label, count, text) {
+      return '<a class="sm-portal" href="#/' + route + '">' + homeIcon(icon) +
+        '<div><div class="sm-p-t">' + label + '<small>' + count + '</small></div><div class="sm-p-s">' + esc(text) + '</div></div>' +
+        homeIcon('arrow') + '</a>';
+    }
+    return '<section class="ly-pool-card sm-home-portal-wrap">' + homeHeading('waves', '快捷传送门', '<small>04 ROUTES</small>') +
+      portal('clips', 'clip', '热门切片', d.clips.length, d.clips[0] ? d.clips[0].title : '等待水友投稿首条切片') +
+      portal('gallery', 'photo', '写真与二创', d.wallpapers.length + d.fanart.length, photo ? photo.title : '高清美图画廊') +
+      portal('gallery?tab=stickers', 'smile', '表情包仓库', d.stickers.length, d.stickers[0] ? d.stickers[0].title : '水友斗图表情包') +
+      portal('wall', 'letter', '应援留言墙', d.notes.length, note ? '@' + note.nick + '：' + note.content : '留下第一张便签') +
+      '</section>';
+  }
+
   function renderHome(d) {
-    var s = d.star || {}, live = s.live || {}, liveOn = live.live_status === 'ON';
+    var s = d.star, name = String(s.name || '鲤鱼炫').replace(/【牛牛】/g, '');
+    function liveRow(label, key) {
+      return '<div class="ly-live-row"><span>' + label + '</span><b data-live-value="' + key + '"></b></div>';
+    }
     return '<section class="ly-page ly-home-page" data-route-page="home">' +
-      '<div class="ly-home-left"><div class="ly-home-copy ly-enter-card"><h1><span class="ly-title-line">烟火落进水面，</span><span class="ly-title-line is-accent"><span class="ly-title-name">鲤鱼炫</span>正在池心发光</span></h1></div>' +
-      '<div class="ly-home-bottom"><div class="ly-bottle-cta"><span class="ly-bottle-emoji" aria-hidden="true">◌</span><div><b>池心有漂流瓶</b><small>点击进入水友留言湾</small></div><a href="#/wall" aria-label="进入漂流瓶留言湾">→</a></div></div>' +
-      '<div class="ly-home-extras ly-enter-card">' + window.NiuniuStarModules.renderHomeExtras(d) + '</div></div>' +
-      '<div class="ly-home-right"><aside class="ly-live-card ly-enter-card"><div class="ly-card-kicker">LIVE POND · 直播现场</div><div class="ly-live-state ' + (liveOn ? 'is-on' : '') + '"><i></i>' + (liveOn ? '开播中' : '休息中') + '</div><div class="ly-live-row"><span>直播时长</span><b data-live-value="duration">' + esc(liveOn ? fmtDur(live.live_seconds) : '未开播') + '</b></div><div class="ly-live-row"><span>今日弹幕</span><b data-live-value="chats">' + fmtInt(live.chats) + '</b></div><div class="ly-live-row"><span>已收录内容</span><b data-live-value="items">' + itemCount(d) + ' 项</b></div><div class="ly-live-row"><span>房间号</span><b data-live-value="room">' + esc(s.room_id || '25294100') + '</b></div><div class="ly-live-row"><span>粉丝牌</span><b data-live-value="badge">' + esc(s.badge_name || '电饭煲') + '</b></div><div class="ly-live-row"><span>当前水温</span><b>晴日 · 蓝</b></div></aside>' +
-      '<div class="ly-home-reflection ly-enter-card"><div class="ly-reflection-label">REFLECTIONS · 倒影图库</div><div class="ly-reflection-frame" tabindex="0" aria-label="倒影图库，可左右拖动切换图片"><img id="lyReflectionImage" alt="倒影图库轮播图片" loading="eager" draggable="false"><button type="button" class="ly-reflection-control is-prev" data-reflection-prev aria-label="上一张倒影">‹</button><button type="button" class="ly-reflection-control is-next" data-reflection-next aria-label="下一张倒影">›</button><span class="ly-reflection-count" data-reflection-count>01 / 01</span></div></div></div></section>';
+      '<div class="ly-home-copy ly-enter-card"><h1><span class="ly-title-line">烟火落进水面，</span><span class="ly-title-line is-accent"><span class="ly-title-name">鲤鱼炫</span>正在池心发光</span></h1></div>' +
+      '<div class="ly-photo-tow" data-photo-tow-layer aria-live="off"></div>' +
+      '<div class="ly-home-left">' +
+        '<a class="ly-bottle-cta" href="#/wall">' + homeIcon('bottle') + '<div><b>池心有漂流瓶</b><small>点击进入水友留言湾</small></div>' + homeIcon('arrow') + '</a>' +
+        '<section class="ly-pool-card sm-start-card">' + homeHeading('compass', '第一次来？', '<small>START HERE</small>') +
+          '<p>三分钟认识 ' + esc(name) + '：主播通行证、性格标签、直播间黑话梗百科与高光大事件都在这里。</p>' +
+          '<a class="ly-guide" href="#/archive">新人入坑指南' + homeIcon('arrow') + '</a></section>' +
+        renderHomePortals(d) +
+      '</div>' +
+      '<div class="ly-home-right"><aside class="ly-live-card ly-pool-card">' +
+        homeHeading('live', '直播现场', '<span class="ly-live-state"></span>') +
+        liveRow('直播时长', 'duration') + liveRow('今日弹幕', 'chats') + liveRow('已收录内容', 'items') +
+        liveRow('房间号', 'room') + liveRow('粉丝牌', 'badge') + '<div class="ly-live-row"><span>当前水温</span><b>晴日 · 蓝</b></div>' +
+      '</aside>' + renderHomeNotices(s) + '</div></section>';
   }
 
   var BOTTLES_PER_PAGE = 12;
@@ -654,9 +1074,7 @@
     if (state.route === 'archive') syncMemeActions();
     if (state.route === 'wall') bindWallBottles();
     if (state.route === 'home') {
-      view.querySelectorAll('.sm-portal[href="#/clips"] .sm-p-t').forEach(function (title) {
-        if (title.textContent.startsWith('表情包仓库')) title.closest('a').href = '#/gallery?tab=stickers';
-      });
+      syncHomeLiveCard(d);
       startReflectionCarousel(state.data);
     }
     if (state.route === 'home' && window.LyPondScene) window.LyPondScene.setMode('home');
@@ -665,6 +1083,7 @@
     syncPlayer(false);
     if (playerEl) playerEl.classList.toggle('is-collapsed', state.route !== 'home');
     syncPlayerCollapse();
+    syncHomePlayer();
   }
 
   function bindWallBottles() {
@@ -718,12 +1137,18 @@
           if (state.route === 'submit') {
             if (firstLoad && ui.submitKind === 'meme') populateMemeCategories(view.querySelector('#smSubmitForm'), state.data.memes);
           } else if (firstLoad) render();
-          else if (state.route === 'home' && !reflectionTimer) startReflectionCarousel(state.data);
+          else if (state.route === 'home' && !photoTowHost && !photoTowReadyHandler) startReflectionCarousel(state.data);
         }
         return state.data;
       }).catch(function () { return state.data; });
   }
-  function openLightbox(item) { if (!lightboxDialog || !item) return; lbTitle.textContent = item.title || '倒影原图'; lbBody.innerHTML = '<img src="' + esc(item.image_url) + '" alt="' + esc(item.title) + '"><div style="margin-top:14px"><a class="ly-btn ly-btn-primary" href="' + esc(item.image_url) + '" download>下载原图</a></div>'; lightboxDialog.showModal(); }
+  function openLightbox(item) {
+    if (!lightboxDialog || !item) return;
+    setPhotoTowPause('dialog', true);
+    lbTitle.textContent = item.title || '倒影原图';
+    lbBody.innerHTML = '<img src="' + esc(item.image_url) + '" alt="' + esc(item.title) + '"><div style="margin-top:14px"><a class="ly-btn ly-btn-primary" href="' + esc(item.image_url) + '" download>下载原图</a></div>';
+    lightboxDialog.showModal();
+  }
 
   function bindSongEvents() {
     if (document._lySongBound) return;
@@ -782,6 +1207,7 @@
   thanksDialog.addEventListener('click', function (event) {
     if (event.target === thanksDialog) thanksDialog.close();
   });
+  bindRotationControls();
   window.addEventListener('hashchange', function () { if (thanksDialog.open) thanksDialog.close(); });
   // 筛选仍由公共模块处理，地址同步后可直接分享或刷新当前分类。
   view.addEventListener('click', function (event) {

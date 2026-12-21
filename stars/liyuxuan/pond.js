@@ -7,7 +7,8 @@
   var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var W = 0, H = 0, dpr = 1, raf = 0, mode = 'home', last = 0;
   var pointer = { x: -9999, y: -9999, active: false };
-  var fish = [], food = [], waves = [];
+  var fish = [], food = [], waves = [], ducks = [], dragonflies = [];
+  var tow = null, stillFeedbackTimer = 0;
   var TAU = Math.PI * 2;
   var KOI_SPINE_U = [0, 1 / 6, 1 / 3, .48, .60, .70, .78, .845, .90, .94, .973, 1];
   var KOI_WIDTH_PROFILE = [.48, .78, .94, .82, .58, .28, .10];
@@ -71,17 +72,36 @@
     if (pointer.active) { var px = this.x - pointer.x, py = this.y - pointer.y, pd = Math.hypot(px, py); if (pd < 190 && pd > 0) { var force = (190 - pd) / 190; this.vx += (px / pd) * force * .035; this.vy += (py / pd) * force * .028; } }
     var targetFood = null, targetDist = 9999;
     food.forEach(function (m) { var fx = m.x - self.x, fy = m.y - self.y, fd = Math.hypot(fx, fy); if (fd < 240 && fd < targetDist) { targetFood = m; targetDist = fd; } });
-    if (targetFood) { this.vx += (targetFood.x - this.x) / Math.max(1, targetDist) * .016; this.vy += (targetFood.y - this.y) / Math.max(1, targetDist) * .013; if (targetDist < Math.max(8, this.size * .45) && this.foodCooldown <= 0) { targetFood.life = 0; this.foodCooldown = 22; waves.push({ x: targetFood.x, y: targetFood.y, age: 0, strength: .72 }); } }
+    if (targetFood) { this.vx += (targetFood.x - this.x) / Math.max(1, targetDist) * .016; this.vy += (targetFood.y - this.y) / Math.max(1, targetDist) * .013; if (targetDist < Math.max(8, this.size * .45) && this.foodCooldown <= 0) { targetFood.life = 0; this.foodCooldown = 22; addWave(targetFood.x, targetFood.y, .72); } }
     this.foodCooldown = Math.max(0, this.foodCooldown - 1); var speed = Math.hypot(this.vx, this.vy), maxSpeed = .92 + this.depth * .18; if (speed > maxSpeed) { this.vx *= .96; this.vy *= .96; } if (speed < .16) { this.vx += Math.cos(this.heading) * .012; this.vy += Math.sin(this.heading) * .012; }
     this.heading = Math.atan2(this.vy, this.vx); this.spineAngles[0] = this.heading;
     for (var i = this.spineAngles.length - 1; i >= 1; i--) { var delta = Math.atan2(Math.sin(this.spineAngles[i - 1] - this.spineAngles[i]), Math.cos(this.spineAngles[i - 1] - this.spineAngles[i])); this.spineAngles[i] += delta * KOI_SPINE_FOLLOW[i] * .16; var parent = this.spineAngles[i - 1], bend = Math.atan2(Math.sin(this.spineAngles[i] - parent), Math.cos(this.spineAngles[i] - parent)); this.spineAngles[i] = parent + clamp(bend, -1.4 * (KOI_SPINE_U[i] - KOI_SPINE_U[i - 1]), 1.4 * (KOI_SPINE_U[i] - KOI_SPINE_U[i - 1])); }
     this.x += this.vx * (dt * 60); this.y += this.vy * (dt * 60); var pad = 60; if (this.x < -pad) this.x = W + pad; if (this.x > W + pad) this.x = -pad; if (this.y < -pad) this.y = H + pad; if (this.y > H + pad) this.y = -pad;
   };
-  Koi.prototype.draw = function (g, now) {
-    var speed = Math.hypot(this.vx, this.vy), s = this.size * this.depth, l = s * 1.7, w = s * .6 * this.bodyWidth; this.visualSpeed += (speed - this.visualSpeed) * .08; var swim = (now * .0023 + this.phase) % TAU, spine = [{ x: l * .86, y: 0, angle: 0, width: w * KOI_SPINE_WIDTHS[0], u: 0 }];
-    for (var i = 1; i < KOI_SPINE_U.length; i++) { var u = KOI_SPINE_U[i], segment = l * 1.82 * (u - KOI_SPINE_U[i - 1]), bend = Math.atan2(Math.sin(this.spineAngles[i] - this.heading), Math.cos(this.spineAngles[i] - this.heading)), sway = Math.sin(swim - u * 4.32) * u * u * (.12 + Math.min(this.visualSpeed, 2) * .1), angle = clamp(bend + sway, -1.75 * u, 1.75 * u), prev = spine[i - 1]; spine.push({ x: prev.x - Math.cos(angle) * segment, y: prev.y - Math.sin(angle) * segment, angle: angle, width: w * KOI_SPINE_WIDTHS[i], u: u }); }
-    var bodyPath = new Path2D(); koiBodyPath(spine, bodyPath); g.save(); g.translate(this.x, this.y); g.rotate(this.heading); g.globalAlpha = clamp(.48 + this.depth * .45, .4, .96); g.save(); g.translate(2.5, 5 + this.depth * 2); g.fillStyle = 'rgba(0, 14, 23, .24)'; g.fill(bodyPath); g.restore();
-    var tail = l * (.22 + .32 * this.tailLength), tailJoint = spine[spine.length - 1], beat = Math.sin(swim - 4.9), lag = Math.sin(swim - 5.45) * w * .16; g.save(); g.translate(tailJoint.x, tailJoint.y); g.rotate(tailJoint.angle + beat * .2); g.fillStyle = this.style.base; g.globalAlpha *= .58;
+  Koi.prototype.draw = function (g, now, line) {
+    var s = this.size * this.depth, l = s * 1.7, w = s * .6 * this.bodyWidth;
+    var swim, amplitude, tailBeat = 1;
+    if (line) {
+      swim = this.phase;
+      amplitude = .11 + line.speed * .26;
+      tailBeat = .46 + line.speed * .72;
+    } else {
+      this.visualSpeed += (Math.hypot(this.vx, this.vy) - this.visualSpeed) * .08;
+      swim = (now * .0023 + this.phase) % TAU;
+      amplitude = .12 + Math.min(this.visualSpeed, 2) * .1;
+    }
+    var spine = [{ x: l * .86, y: 0, angle: 0, width: w * KOI_SPINE_WIDTHS[0], u: 0 }];
+    for (var i = 1; i < KOI_SPINE_U.length; i++) {
+      var u = KOI_SPINE_U[i], segment = l * 1.82 * (u - KOI_SPINE_U[i - 1]);
+      var bend = Math.atan2(Math.sin(this.spineAngles[i] - this.heading), Math.cos(this.spineAngles[i] - this.heading));
+      var sway = Math.sin(swim - u * 4.32) * u * (line ? .5 + .5 * u : u) * amplitude;
+      var angle = clamp(bend + sway, -1.75 * u, 1.75 * u), prev = spine[i - 1];
+      spine.push({ x: prev.x - Math.cos(angle) * segment, y: prev.y - Math.sin(angle) * segment, angle: angle, width: w * KOI_SPINE_WIDTHS[i], u: u });
+    }
+    var tailJoint = spine[spine.length - 1];
+    if (line) drawTowLine(g, this, tailJoint, line.speed);
+    var bodyPath = new Path2D(); koiBodyPath(spine, bodyPath); g.save(); g.translate(this.x, this.y); g.rotate(this.heading); g.globalAlpha = clamp(.48 + this.depth * .45, .4, .96); g.save(); g.translate(line ? s * .13 : 2.5, line ? s * .27 : 5 + this.depth * 2); g.fillStyle = 'rgba(0, 14, 23, .24)'; g.fill(bodyPath); g.restore();
+    var tail = l * (.22 + .32 * this.tailLength), beat = Math.sin(swim - 4.9) * tailBeat, lag = Math.sin(swim - 5.45) * w * .16 * tailBeat; g.save(); g.translate(tailJoint.x, tailJoint.y); g.rotate(tailJoint.angle + beat * .2); g.fillStyle = this.style.base; g.globalAlpha *= .58;
     function caudal(spread, tip) { g.beginPath(); g.moveTo(0, -w * .1); g.bezierCurveTo(-tail * .26, -w * .12, -tail * .6, -spread, -tail * .99, -tip + lag * .5); g.quadraticCurveTo(-tail * .72, lag * .5, -tail * .99, tip + lag * .5); g.bezierCurveTo(-tail * .6, spread, -tail * .26, w * .12, 0, w * .1); g.closePath(); g.fill(); }
     caudal(w * .42, w * .36); g.globalAlpha *= .6; caudal(w * .25, w * .21); g.restore();
     var shoulder = sampleSpine(spine, .22); g.save(); g.translate(shoulder.x, shoulder.y); g.rotate(shoulder.angle); g.fillStyle = this.style.base; g.globalAlpha *= .55; g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = Math.max(.5, s * .02); g.beginPath(); g.moveTo(0, -w * .43); g.bezierCurveTo(-l * .02, -w * .7, -l * .1, -w * .99, -l * .25, -w * .92); g.bezierCurveTo(-l * .18, -w * .6, -l * .08, -w * .35, 0, -w * .27); g.fill(); g.stroke(); g.beginPath(); g.moveTo(0, w * .43); g.bezierCurveTo(-l * .02, w * .7, -l * .1, w * .99, -l * .25, w * .92); g.bezierCurveTo(-l * .18, w * .6, -l * .08, w * .35, 0, w * .27); g.fill(); g.stroke(); g.restore();
@@ -90,11 +110,150 @@
     g.strokeStyle = 'rgba(255,255,245,.3)'; g.lineWidth = Math.max(.55, s * .035); g.beginPath(); var back = sampleSpine(spine, .82); g.moveTo(back.x, back.y); for (var k = spine.length - 1; k >= 1; k--) if (spine[k].u < .82) g.lineTo(spine[k].x, spine[k].y); g.stroke();
     var eye = sampleSpine(spine, .19), ex = -Math.sin(eye.angle), ey = Math.cos(eye.angle), er = Math.max(.8, s * .065); [-1, 1].forEach(function (side) { var x = eye.x + ex * side * eye.width * .86, y = eye.y + ey * side * eye.width * .86; g.fillStyle = 'rgba(19,23,24,.95)'; g.beginPath(); g.arc(x, y, er, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,250,.9)'; g.beginPath(); g.arc(x + Math.cos(eye.angle) * er * .24, y + Math.sin(eye.angle) * er * .24, er * .3, 0, TAU); g.fill(); }); g.restore();
   };
-  function resize() { W = canvas.clientWidth || window.innerWidth; H = canvas.clientHeight || window.innerHeight; dpr = Math.min(window.devicePixelRatio || 1, 1.6); canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); if (!fish.length) makeFish(); }
+  function resize() { var oldW = W, oldH = H; W = canvas.clientWidth || window.innerWidth; H = canvas.clientHeight || window.innerHeight; dpr = Math.min(window.devicePixelRatio || 1, 1.6); canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); if (!fish.length) makeFish(); if (!ducks.length) makeAnimals(); else if (oldW && oldH) { var sx = W / oldW, sy = H / oldH, oldScale = clamp(Math.min(oldW, oldH) / 760, .58, 1.05), scale = clamp(Math.min(W, H) / 760, .58, 1.05); ducks.forEach(function (duck) { duck.x *= sx; duck.y *= sy; if (typeof duck.targetX === 'number') duck.targetX *= sx; if (typeof duck.targetY === 'number') duck.targetY *= sy; duck.scale = scale; }); dragonflies.forEach(function (d) { d.x *= sx; d.y *= sy; d.targetX *= sx; d.targetY *= sy; d.size *= scale / oldScale; }); } }
+  // The board moves with the photo track. Its right edge is x = 0 in this canvas.
+  function drawTowLine(g, koi, joint, speed) {
+    var c = Math.cos(koi.heading), sn = Math.sin(koi.heading);
+    var x = koi.x + c * joint.x - sn * joint.y;
+    var y = koi.y + sn * joint.x + c * joint.y;
+    var s = koi.size, weight = clamp(s * .056, .8, 1.3);
+    var slack = s * (.46 - speed * .39);
+    g.save();
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(0, koi.anchor);
+    g.quadraticCurveTo(x * .48, (koi.anchor + y) * .5 + slack, x, y);
+    g.strokeStyle = 'rgba(37, 29, 17, .55)';
+    g.lineWidth = weight + 1;
+    g.stroke();
+    g.strokeStyle = 'rgba(248, 224, 173, .95)';
+    g.lineWidth = weight;
+    g.stroke();
+    g.fillStyle = '#ebc689';
+    g.beginPath();
+    g.arc(weight, koi.anchor, weight * 1.48, 0, TAU);
+    g.fill();
+
+    // Short glints fan out from the shoulders while the school is pulling.
+    if (speed > .04) {
+      g.translate(koi.x, koi.y);
+      g.rotate(koi.heading);
+      g.lineWidth = weight * .82;
+      g.strokeStyle = 'rgba(198, 247, 246, ' + (.36 * speed) + ')';
+      for (var side = -1; side <= 1; side += 2) {
+        var spread = .84 + speed * .24 + .06 * Math.sin(koi.phase + side);
+        g.beginPath();
+        g.moveTo(1.44 * s, side * s * .33);
+        g.quadraticCurveTo(.84 * s, side * s * .79, -s * (.3 + speed), side * s * spread);
+        g.stroke();
+      }
+    }
+    g.restore();
+  }
+
+  function drawTow(dt) {
+    var g = tow.context, step = tow.height / tow.count;
+    var speed = reduced ? 0 : clamp(tow.motion.speed || 0, 0, 1);
+    tow.speed += (speed - tow.speed) * (1 - Math.exp(-dt * 6));
+    g.clearRect(0, 0, tow.width, tow.height);
+    for (var i = 0; i < tow.count; i++) {
+      var koi = tow.school[i];
+      // Advance phase continuously so that easing into the seven-second rest never snaps the tail.
+      koi.phase = (koi.phase + dt * koi.pace * (1.65 + tow.speed * 2.65)) % TAU;
+      koi.size = Math.min(tow.width * .152, step * .34) * koi.lengthFactor;
+      koi.anchor = (i + .5) * step;
+      koi.x = tow.width * (.649 + koi.offset + tow.speed * .021 + Math.cos(koi.phase) * .009);
+      koi.y = koi.anchor + Math.sin(koi.phase) * koi.size * (.08 + tow.speed * .08);
+      koi.heading = Math.sin(koi.phase + .6) * (.024 + tow.speed * .043);
+      koi.spineAngles.fill(koi.heading);
+      koi.draw(g, 0, tow);
+    }
+  }
+
+  function setTow(layer, motion) {
+    if (tow && tow.canvas !== layer) {
+      tow.context.clearRect(0, 0, tow.width, tow.height);
+      tow = null;
+    }
+    if (!layer) return;
+    if (!tow) {
+      var context = layer.getContext('2d');
+      if (!context) return;
+      tow = { canvas: layer, context: context, school: [], speed: 0 };
+    }
+    var rect = layer.getBoundingClientRect();
+    var scale = Math.min(window.devicePixelRatio || 1, 2);
+    tow.motion = motion;
+    tow.width = Math.max(1, rect.width);
+    tow.height = Math.max(1, rect.height);
+    layer.width = Math.round(tow.width * scale);
+    layer.height = Math.round(tow.height * scale);
+    tow.context.setTransform(layer.width / tow.width, 0, 0, layer.height / tow.height, 0, 0);
+    tow.count = clamp(Math.round(tow.height / (tow.width * .47)), 2, 13);
+    // Keep the same markings, proportions and phases across resizes.
+    var patterns = [0, 3, 1, 5, 7, 4, 2, 6];
+    while (tow.school.length < tow.count) {
+      var koi = new Koi(patterns[tow.school.length % patterns.length]);
+      koi.depth = 1;
+      koi.lengthFactor = rand(.91, 1.025);
+      koi.pace = rand(.9, 1.1);
+      koi.offset = rand(-.027, .027);
+      tow.school.push(koi);
+    }
+    drawTow(0);
+  }
+
   function makeFish() { var count = clamp(Math.round(W * H / 42000), 24, 56); fish = []; for (var i = 0; i < count; i++) fish.push(new Koi(i)); }
-  function drawWater(g, now) { g.clearRect(0, 0, W, H); var base = g.createRadialGradient(W * .5, H * .4, 10, W * .5, H * .45, Math.max(W, H) * .8); base.addColorStop(0, 'rgba(48, 143, 163, .22)'); base.addColorStop(.45, 'rgba(14, 81, 108, .1)'); base.addColorStop(1, 'rgba(1, 13, 27, .18)'); g.fillStyle = base; g.fillRect(0, 0, W, H); g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = mode === 'ambient' ? .12 : .23; g.strokeStyle = 'rgba(168, 239, 245, .48)'; g.lineWidth = 1; for (var i = 0; i < 11; i++) { var y = H * (.08 + i * .095) + Math.sin(now * .00022 + i * 1.7) * 12, amp = 2 + (i % 3) * 1.5; g.beginPath(); g.moveTo(-30, y); for (var x = -20; x <= W + 30; x += 46) { var yy = y + Math.sin(x * .009 + now * .00062 + i) * amp + Math.sin(x * .022 - now * .00031) * 1.2; g.quadraticCurveTo(x + 22, yy - amp, x + 46, yy); } g.stroke(); } g.restore(); }
+  function addWave(x, y, strength) { var wave = { x: x, y: y, age: 0, strength: strength || 1, phase: rand(0, TAU), scaleX: rand(.92, 1.1), scaleY: rand(.46, .62), tilt: rand(-.16, .16) }; waves.push(wave); if (waves.length > 8) waves.shift(); return wave; }
+  function drawWater(g, now) { g.clearRect(0, 0, W, H); var base = g.createRadialGradient(W * .5, H * .4, 10, W * .5, H * .45, Math.max(W, H) * .8); base.addColorStop(0, 'rgba(48, 143, 163, .22)'); base.addColorStop(.45, 'rgba(14, 81, 108, .1)'); base.addColorStop(1, 'rgba(1, 13, 27, .18)'); g.fillStyle = base; g.fillRect(0, 0, W, H); g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = mode === 'ambient' ? .12 : .23; g.strokeStyle = 'rgba(168, 239, 245, .48)'; g.lineWidth = 1; for (var i = 0; i < 11; i++) { var y = H * (.08 + i * .095) + Math.sin(now * .00022 + i * 1.7) * 12, amp = 2 + (i % 3) * 1.5; g.beginPath(); g.moveTo(-30, y); for (var x = -20; x <= W + 30; x += 46) { var yy = y + Math.sin(x * .009 + now * .00062 + i) * amp + Math.sin(x * .022 - now * .00031) * 1.2; for (var wi = 0; wi < waves.length; wi++) { var ripple = waves[wi], age = ripple.age / 1000; if (age > 2.35) continue; var dx = x - ripple.x, dy = (yy - ripple.y) * 1.65, distance = Math.sqrt(dx * dx + dy * dy), front = age * 96, band = Math.exp(-Math.abs(distance - front) / 23) * Math.pow(1 - age / 2.35, 1.7); yy += Math.sin((distance - front) * .16 + ripple.phase) * band * ripple.strength * 2.2; } g.quadraticCurveTo(x + 22, yy - amp, x + 46, yy); } g.stroke(); } g.restore(); }
   function drawFood(g, dt) { food = food.filter(function (m) { m.life -= dt * 60; var p = clamp(m.life / 110, 0, 1); g.save(); g.globalAlpha = Math.min(1, p * 1.5); g.fillStyle = '#f6d48b'; g.shadowColor = '#f6d48b'; g.shadowBlur = 10; g.beginPath(); g.arc(m.x, m.y + (1 - p) * 6, 2.2 + (1 - p) * 1.4, 0, TAU); g.fill(); g.restore(); return m.life > 0; }); }
-  function drawWaves(g, dt) { waves = waves.filter(function (wave) { wave.age += dt * 1000; var p = clamp(wave.age / 1800, 0, 1), fade = Math.pow(1 - p, 1.35), max = 26 + p * 260; g.save(); g.translate(wave.x, wave.y); g.globalCompositeOperation = 'screen'; var glow = g.createRadialGradient(0, 0, 0, 0, 0, max * .7); glow.addColorStop(0, 'rgba(200, 248, 246,' + (fade * .11) + ')'); glow.addColorStop(.4, 'rgba(134, 227, 235,' + (fade * .04) + ')'); glow.addColorStop(1, 'rgba(134, 227, 235,0)'); g.fillStyle = glow; g.beginPath(); g.ellipse(0, 0, max * 1.05, max * .42, -.12, 0, TAU); g.fill(); for (var ring = 0; ring < 4; ring++) { var radius = 24 + p * (ring + 1) * 38, alpha = fade * (.32 - ring * .045); g.strokeStyle = 'rgba(186, 246, 240,' + alpha + ')'; g.lineWidth = 1.1 + (1 - p) * .8; g.beginPath(); for (var a = -.18; a <= TAU + .18; a += TAU / 26) { var wobble = 1 + Math.sin(a * 3.1 + wave.age * .004 + ring) * .065 + Math.sin(a * 7.4 - wave.age * .002) * .025, rx = radius * wobble, ry = radius * .42 * (1 + Math.sin(a * 2.2 + ring) * .08), xx = Math.cos(a) * rx, yy = Math.sin(a) * ry; if (a < -.12) g.moveTo(xx, yy); else g.lineTo(xx, yy); } g.stroke(); } g.strokeStyle = 'rgba(244, 255, 239,' + (fade * .16) + ')'; g.lineWidth = 2.2; for (var streak = 0; streak < 5; streak++) { var offset = -max * .46 + streak * max * .22; g.beginPath(); g.moveTo(-max * .5, offset + Math.sin(wave.age * .003 + streak) * 4); g.bezierCurveTo(-max * .1, offset - 7, max * .2, offset + 8, max * .58, offset - 2); g.stroke(); } g.restore(); return p < 1; }); }
+  function drawWaves(g, dt) { waves = waves.filter(function (wave) { wave.age += dt * 1000; var p = clamp(wave.age / 2200, 0, 1), fade = Math.pow(1 - p, 1.55), max = Math.min(Math.max(W, H) * .42, 12 + wave.age * .12); g.save(); g.translate(wave.x, wave.y); g.rotate(wave.tilt); g.globalCompositeOperation = 'screen'; var glow = g.createRadialGradient(0, 0, max * .12, 0, 0, Math.max(8, max)); glow.addColorStop(0, 'rgba(192, 246, 243,' + (fade * .13 * wave.strength) + ')'); glow.addColorStop(.52, 'rgba(126, 220, 231,' + (fade * .055 * wave.strength) + ')'); glow.addColorStop(1, 'rgba(126, 220, 231,0)'); g.fillStyle = glow; g.beginPath(); g.ellipse(0, 0, max * wave.scaleX, max * wave.scaleY, 0, 0, TAU); g.fill(); for (var ring = 0; ring < 3; ring++) { var radius = 5 + wave.age * (.092 - ring * .006) - ring * 12; if (radius <= 2) continue; var alpha = fade * wave.strength * (.27 - ring * .055), lengths = [.72, .86, .64]; for (var segment = 0; segment < 3; segment++) { var start = wave.phase + ring * .83 + segment * (TAU / 3) + Math.sin(wave.age * .002 + segment) * .06, end = start + lengths[segment], steps = 12; g.beginPath(); for (var point = 0; point <= steps; point++) { var a = start + (end - start) * point / steps, wobble = 1 + Math.sin(a * 3 + wave.phase + ring) * .026 + Math.sin(a * 7 - wave.phase) * .012, rx = radius * wave.scaleX * wobble, ry = radius * wave.scaleY * (1 + Math.sin(a * 2 + wave.phase) * .04), xx = Math.cos(a) * rx, yy = Math.sin(a) * ry; if (point === 0) g.moveTo(xx, yy); else g.lineTo(xx, yy); } g.strokeStyle = 'rgba(181, 241, 239,' + alpha + ')'; g.lineWidth = Math.max(.7, 1.35 - p * .45); g.stroke(); } } g.restore(); return p < 1; }); }
+
+  function makeAnimals() {
+    var scale = clamp(Math.min(W, H) / 760, .58, 1.05);
+    var x = W * (W < 620 ? .95 : .7), y = H * .68, startTargetX = W * (W < 620 ? .91 : .81);
+    ducks = [
+      { adult: true, x: x, y: y, heading: -.08, speed: 12, targetX: startTargetX, targetY: H * .62, phase: rand(0, TAU), scale: scale },
+      { adult: false, x: x - 30 * scale, y: y + 14 * scale, heading: -.08, phase: rand(0, TAU), scale: scale, side: -1 },
+      { adult: false, x: x - 45 * scale, y: y - 12 * scale, heading: -.08, phase: rand(0, TAU), scale: scale, side: 1 }
+    ];
+    dragonflies = [];
+    for (var i = 0; i < 2; i++) { var dx = W * rand(.2, .8), dy = H * rand(.22, .47); dragonflies.push({ x: dx, y: dy, targetX: W * rand(.14, .86), targetY: H * rand(.16, .5), heading: rand(0, TAU), speed: rand(20, 30) * scale, size: rand(.8, 1.05) * scale, phase: rand(0, TAU), hover: 0 }); }
+  }
+  function angleDelta(a, b) { return Math.atan2(Math.sin(a - b), Math.cos(a - b)); }
+  function updateAnimals(dt, now) {
+    if (!ducks.length) return;
+    var leader = ducks[0], narrow = W < 620, minX = narrow ? W * .62 : W * .56, maxX = W - (narrow ? 18 : Math.min(100, W * .11)), minY = H * .5, maxY = H * .78;
+    if (Math.hypot(leader.targetX - leader.x, leader.targetY - leader.y) < 55) { leader.targetX = rand(minX, Math.max(minX + 1, maxX)); leader.targetY = rand(minY, Math.max(minY + 1, maxY)); }
+    var desired = Math.atan2(leader.targetY - leader.y, leader.targetX - leader.x), delta = angleDelta(desired, leader.heading);
+    leader.heading += clamp(delta, -dt * .32, dt * .32);
+    var targetSpeed = 10 + Math.sin(now * .00031 + leader.phase) * 2.5;
+    leader.speed += (targetSpeed - leader.speed) * Math.min(1, dt * .38);
+    leader.x += Math.cos(leader.heading) * leader.speed * dt; leader.y += Math.sin(leader.heading) * leader.speed * dt;
+    leader.x = clamp(leader.x, minX, maxX); leader.y = clamp(leader.y, minY, maxY);
+    for (var i = 1; i < ducks.length; i++) { var chick = ducks[i], side = chick.side, back = (i === 1 ? 39 : 57) * chick.scale, spread = side * 18 * chick.scale, tx = leader.x - Math.cos(leader.heading) * back + Math.sin(leader.heading) * spread, ty = leader.y - Math.sin(leader.heading) * back - Math.cos(leader.heading) * spread, dx = tx - chick.x, dy = ty - chick.y, dist = Math.hypot(dx, dy), step = Math.min(dist, (18 + Math.sin(now * .001 + chick.phase) * 2) * dt); if (dist > 1) { chick.x += dx / dist * step; chick.y += dy / dist * step; var want = Math.atan2(dy, dx); chick.heading += clamp(angleDelta(want, chick.heading), -dt * .8, dt * .8); } }
+    dragonflies.forEach(function (d) { var dx = d.targetX - d.x, dy = d.targetY - d.y, distance = Math.hypot(dx, dy); if (distance < 20 || d.hover > 0) { d.hover = Math.max(0, d.hover - dt); if (distance < 20 && d.hover <= 0) { d.hover = rand(.35, 1.1); d.targetX = rand(W * .12, W * .88); d.targetY = rand(H * .14, H * .52); } } if (pointer.active) { var px = d.x - pointer.x, py = d.y - pointer.y, pd = Math.hypot(px, py); if (pd < 90 && pd > 0) { d.targetX = clamp(d.x + px / pd * 130, 24, W - 24); d.targetY = clamp(d.y + py / pd * 100, 24, H * .55); d.hover = 0; } } dx = d.targetX - d.x; dy = d.targetY - d.y; distance = Math.hypot(dx, dy); if (distance > 1 && d.hover <= 0) { var want = Math.atan2(dy, dx); d.heading += clamp(angleDelta(want, d.heading), -dt * 1.2, dt * 1.2); var move = Math.min(distance, d.speed * (distance < 55 ? .55 : 1) * dt); d.x += Math.cos(d.heading) * move; d.y += Math.sin(d.heading) * move; } });
+  }
+  function drawDuck(g, duck, now) {
+    var s = duck.scale * (duck.adult ? 1 : .63), bob = Math.sin(now * .0022 + duck.phase) * .65 * s;
+    g.save(); g.translate(duck.x, duck.y + bob); g.rotate(duck.heading); g.globalAlpha = duck.adult ? .83 : .74;
+    g.fillStyle = 'rgba(5, 24, 34, .2)'; g.beginPath(); g.ellipse(-1 * s, 7 * s, 15 * s, 3.2 * s, 0, 0, TAU); g.fill();
+    g.fillStyle = duck.adult ? 'rgba(224, 231, 220, .9)' : 'rgba(239, 207, 130, .88)'; g.strokeStyle = 'rgba(14, 39, 46, .52)'; g.lineWidth = 1 * s;
+    g.beginPath(); g.ellipse(-1 * s, 0, 13 * s, 6.5 * s, -.08, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = duck.adult ? 'rgba(43, 68, 72, .94)' : 'rgba(238, 221, 173, .95)'; g.beginPath(); g.ellipse(7 * s, -4 * s, 4.6 * s, 5.4 * s, -.28, 0, TAU); g.fill();
+    g.fillStyle = duck.adult ? 'rgba(211, 149, 77, .95)' : 'rgba(207, 139, 73, .9)'; g.beginPath(); g.moveTo(10 * s, -3.4 * s); g.lineTo(16 * s, -2.1 * s); g.lineTo(10.5 * s, -.8 * s); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(4, 20, 27, .9)'; g.beginPath(); g.arc(8.1 * s, -5.1 * s, .8 * s, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(202, 243, 240, .22)'; g.lineWidth = .8 * s; g.beginPath(); g.ellipse(-8 * s, 6.5 * s, 9 * s, 1.8 * s, 0, .08, Math.PI - .08); g.stroke(); g.restore();
+  }
+  function drawDragonfly(g, d, now) {
+    var flutter = Math.sin(now * .025 + d.phase) * .28, s = d.size;
+    g.save(); g.translate(d.x, d.y + Math.sin(now * .004 + d.phase) * 1.4 * s); g.rotate(d.heading); g.globalAlpha = .7;
+    g.fillStyle = 'rgba(188, 235, 238, .25)'; g.strokeStyle = 'rgba(206, 247, 244, .38)'; g.lineWidth = .7 * s;
+    [-1, 1].forEach(function (side) { g.save(); g.rotate(side * flutter); g.beginPath(); g.ellipse(-1 * s, side * 3.1 * s, 7.4 * s, 1.5 * s, side * .13, 0, TAU); g.fill(); g.stroke(); g.restore(); });
+    g.strokeStyle = 'rgba(221, 207, 135, .8)'; g.lineWidth = 1.6 * s; g.beginPath(); g.moveTo(-7 * s, 0); g.lineTo(7 * s, 0); g.stroke(); g.fillStyle = 'rgba(215, 237, 208, .92)'; g.beginPath(); g.arc(8 * s, 0, 2 * s, 0, TAU); g.fill();
+    g.restore();
+  }
+  function drawAnimals(g, now, dt) { if (!reduced) updateAnimals(dt, now); ducks.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (duck) { drawDuck(g, duck, now); }); dragonflies.forEach(function (d) { drawDragonfly(g, d, now); }); }
   // Each polyline is a pen stroke on a 100 × 100 grid. Its direction also
   // gives the final heading of the koi, independent of the installed fonts.
   var nameStrokes = [
@@ -249,22 +408,59 @@
     drawWater(ctx, now);
     if (!reduced) fish.forEach(function (f) { f.update(dt, now); });
     fish.slice().sort(function (a, b) { return a.depth - b.depth; }).forEach(function (f) { f.draw(ctx, now); });
+    drawAnimals(ctx, now, dt);
     drawFood(ctx, dt);
     drawWaves(ctx, dt);
     if (opening) drawOpening(now);
+    if (tow && !reduced && !tow.motion.paused) drawTow(dt);
     if (!reduced) raf = requestAnimationFrame(tick);
   }
   function pointFromEvent(e) { var rect = canvas.getBoundingClientRect(); return { x: e.clientX - rect.left, y: e.clientY - rect.top }; }
   function isInteractiveTarget(target) { return !!(target && target.closest && target.closest('a,button,input,textarea,select,option,audio,dialog,[role="button"],[contenteditable="true"],label')); }
   function onMove(e) { var p = pointFromEvent(e); pointer.x = p.x; pointer.y = p.y; pointer.active = true; }
   function onLeave() { pointer.active = false; pointer.x = -9999; pointer.y = -9999; }
-  function onDown(e) { if (opening) return finishOpening(); if (isInteractiveTarget(e.target)) return; var p = pointFromEvent(e); food.push({ x: p.x, y: p.y, life: 110 }); waves.push({ x: p.x, y: p.y, age: 0, strength: 1 }); }
+  function clearStillFeedback() {
+    clearTimeout(stillFeedbackTimer);
+    food.length = waves.length = 0;
+    tick(performance.now());
+  }
+  function onDown(e) {
+    if (opening) return finishOpening();
+    if (isInteractiveTarget(e.target)) return;
+    var p = pointFromEvent(e);
+    food.push({ x: p.x, y: p.y, life: 110 });
+    if (food.length > 12) food.shift();
+    var wave = addWave(p.x, p.y, 1);
+    if (reduced) {
+      wave.age = 180;
+      tick(performance.now());
+      clearTimeout(stillFeedbackTimer);
+      stillFeedbackTimer = setTimeout(clearStillFeedback, 650);
+    }
+  }
+  function onResize() {
+    resize();
+    if (reduced) clearStillFeedback();
+  }
   function setMode(next) { mode = next || 'home'; }
-  window.addEventListener('resize', resize); document.addEventListener('pointermove', onMove, { passive: true }); document.addEventListener('pointerleave', onLeave, { passive: true }); document.addEventListener('pointerdown', onDown, { passive: true });
+  window.addEventListener('resize', onResize); document.addEventListener('pointermove', onMove, { passive: true }); document.addEventListener('pointerleave', onLeave, { passive: true }); document.addEventListener('pointerdown', onDown, { passive: true });
   resize();
   startOpening();
   tick(performance.now());
-  window.LyPondScene = { setMode: setMode, destroy: function () { finishOpening(); cancelAnimationFrame(raf); window.removeEventListener('resize', resize); document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerleave', onLeave); document.removeEventListener('pointerdown', onDown); } };
+  window.LyPondScene = {
+    setMode: setMode,
+    setTow: setTow,
+    destroy: function () {
+      finishOpening();
+      cancelAnimationFrame(raf);
+      clearTimeout(stillFeedbackTimer);
+      setTow(null);
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerleave', onLeave);
+      document.removeEventListener('pointerdown', onDown);
+    }
+  };
 })();
 
 
