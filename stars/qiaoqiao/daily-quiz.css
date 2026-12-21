@@ -1,4 +1,16 @@
-/* 每日一考 · 排行榜样式（粉色背景 + 黑/黄字体） */
+/* 你就不会（每日一考）· 排行榜样式（粉色背景 + 黑/黄字体） */
+.dq-head-sub {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #765c65;
+  text-align: right;
+}
+@media (max-width: 640px) {
+  .dq-head-sub { font-size: 12px; }
+}
 .dq-board {
   /* 本模块配色：粉底 + 黑字 + 黄字 */
   --dq-pink-line: #ff9ec4;
@@ -219,6 +231,12 @@
 .dq-feedback.dq-wrong { background: #ffc0d8; color: var(--dq-ink); }
 .dq-feedback.dq-warn { background: #ffe8f0; color: var(--dq-ink); }
 .dq-feedback b { color: var(--dq-gold); text-shadow: var(--dq-gold-shadow); }
+.dq-reward {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dq-ink);
+}
 .dq-board-title {
   font-size: 14px;
   font-weight: 700;

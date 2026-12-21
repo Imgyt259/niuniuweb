@@ -493,3 +493,24 @@ dialog#den {
     animation: none;
   }
 }
+
+@media (max-width: 350px) {
+  #nest .nest-bar {
+    gap: 6px;
+  }
+  #nest .nest-bar h2 {
+    font-size: 17px;
+    white-space: nowrap;
+  }
+  #visitDen {
+    width: 36px;
+    height: 36px;
+    margin-left: auto;
+    margin-right: 0;
+    padding: 0;
+    border-radius: 50%;
+    gap: 0;
+    font-size: 0;
+    flex-shrink: 0;
+  }
+}

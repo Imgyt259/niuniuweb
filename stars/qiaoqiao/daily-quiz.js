@@ -1,48 +1,25 @@
-/* 每日一考 · 题库答题 + 排行榜
+/* 你就不会（每日一考）· 题库答题 + 排行榜
  * ------------------------------------------------------------------
- * 题库：/stars/qiaoqiao/quiz-bank.json（仅服务 qiaoqiao，独立于全站 exam-bank.json）
- * 规则：每次刷新页面自动跳到下一题（题号存 localStorage）；选好后点「提交答案」判题。
- * 积分：答对 +1 分、答错 -1 分（存 localStorage）；答错不锁定，可重答（每次答错都扣分）。
+ * 题库：/stars/qiaoqiao/quiz-bank.json（仅服务 qiaoqiao，独立于全站题库）
+ * 规则：每天北京时间 0 点换一题，全员同题（按日期种子从题库确定性抽题）；选好后点「提交答案」。
+ * 积分：答对 +1 分、答错 -1 分；答错不锁定，可重答（每次答错都扣分）。
+ * 虎粮：仅登录会员每天首次答对可领 10 份虎粮，写入专属虎虎存档（游客答对不发放）。
+ * 榜单：仅登录会员上榜（游客答题不写入数据库、不上榜）；未登录时只显示登录提示。
  * 支持 5 种题型：单选 single / 多选 multiple / 数字 number / 问字 word / 英文 english。
  * 数字题、英文题按题库 choices 渲染下拉框；问字题保持手动输入。
- * 本地静态服务器无数据库，判题在前端完成；排行榜仍尝试后端接口，失败用占位数据。
+ * 本地静态服务器无数据库，判题在前端完成并本地记分；后端可用时以服务端判题/积分/虎粮为准。
  */
 (() => {
   'use strict';
 
   const QUIZ_BANK = '/stars/qiaoqiao/quiz-bank.json';
-  const API_SCORE = '/api/member/quiz-score';                 // POST 上报积分
+  const API_ANSWER = '/api/member/quiz-answer';                   // POST 后端判题 + 记分 + 每日 10 虎粮
   const API_SCORE_BOARD = '/api/member/quiz-leaderboard?limit=20'; // GET 数据库积分榜
   const LB_REFRESH_MS = 60 * 1000;                            // 积分榜每 60 秒自动刷新
   const MAX = 20;
-  const GUEST_NAME = '不知名的ihu';
-  const STORAGE_KEY = 'dq_q_index';
+  const ANON_NAME = '匿名水友';
   const SCORE_KEY = 'dq_score';
   const TYPE_LABEL = { single: '单选题', multiple: '多选题', number: '数字题', word: '问字题', english: '英文题' };
-
-  // 排行榜占位数据：仅本地预览用；接口可用时自动被真实数据替换
-  const DEMO_ITEMS = [
-    { score: 23, visibility: 'public', name: '奶盖不加糖' },
-    { score: 22, visibility: 'public', name: '晚风邮递员' },
-    { score: 20, visibility: 'public', name: '橘子汽水' },
-    { score: 19, visibility: 'masked', name: '路过的大魔王' },
-    { score: 18, visibility: 'masked', name: '睡不醒的猫' },
-    { score: 16, visibility: 'public', name: '峡谷在逃ADC' },
-    { score: 15, visibility: 'public', name: '半夜偷吃' },
-    { score: 13, visibility: 'anonymous', name: '' },
-    { score: 12, visibility: 'public', name: '一只小软糖' },
-    { score: 11, visibility: 'public', name: '摸鱼冠军' },
-    { score: 10, visibility: 'masked', name: '路人甲乙' },
-    { score: 9, visibility: 'public', name: '奶茶三分糖' },
-    { score: 8, visibility: 'public', name: '打野别送' },
-    { score: 7, visibility: 'anonymous', name: '' },
-    { score: 6, visibility: 'public', name: '晴天小卖部' },
-    { score: 5, visibility: 'public', name: '云朵收藏家' },
-    { score: 4, visibility: 'masked', name: '路人丙丁' },
-    { score: 3, visibility: 'public', name: '橘子海' },
-    { score: 2, visibility: 'public', name: '今天也想躺' },
-    { score: 1, visibility: 'anonymous', name: '' },
-  ];
   const FALLBACK_Q = {
     id: 'demo', type: 'single', topic: '示例',
     question: '题库加载中，刷新一下试试～',
@@ -50,18 +27,17 @@
     answer: 'A', answer_text: '选项 A',
   };
 
-  // 题库 / 题号状态（模块级，刷新页面会重置，SPA 内切板块不重置）
+  // 题库 / 今日题目状态（模块级，SPA 内切板块不重置）
   let bankCache = null;      // 题目数组
-  let currentQ = null;       // 当前题
-  let currentIdx = 0;        // 当前题号（0 起）
-  let initialized = false;   // 本次页面会话是否已推进过题号
+  let currentQ = null;       // 今日题目
+  let currentDay = '';       // 今日的北京时间日期串（YYYY-MM-DD）
 
   const esc = (s) =>
     String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function displayName(item) {
     if (item.visibility === 'public' && item.name) return String(item.name);
-    return GUEST_NAME;
+    return item.name ? String(item.name) : ANON_NAME;
   }
 
   // 读取 / 更新我的积分（本地持久化，答对 +1、答错 -1）
@@ -76,19 +52,14 @@
     return s;
   }
 
-  // 渲染榜单。opts: { meActor, myScore }
-  // - 数据库榜：items 带 actor_key + me_actor，据此精确高亮「我」
-  // - 降级榜：用本地积分插入一行标记为 me
+  // 渲染榜单（仅登录会员上榜，游客不插入任何行）。opts: { meActor, guest }
+  // 数据库榜 items 带 actor_key + me_actor，据此精确高亮「我」
   function boardRows(items, opts) {
     const o = opts || {};
     const list = (items || []).map((it) => Object.assign({}, it));
-    // 标记「我」：数据库榜用 actor_key 匹配，降级榜用传入的 me 标记
     list.forEach((it) => {
-      if (o.meActor && it.actor_key === o.meActor) it.me = true;
+      if (!o.guest && o.meActor && it.actor_key === o.meActor) it.me = true;
     });
-    if (typeof o.myScore === 'number' && !list.some((it) => it.me)) {
-      list.push({ score: o.myScore, name: GUEST_NAME, visibility: 'me', me: true });
-    }
     list.sort((a, b) => {
       const d = (Number(b.score) || 0) - (Number(a.score) || 0);
       if (d) return d;
@@ -96,7 +67,11 @@
       return (b.me ? 1 : 0) - (a.me ? 1 : 0);
     });
     const top = list.slice(0, MAX);
-    if (!top.length) return '<div class="dq-empty">还没有人上榜，快来答题拿积分吧～</div>';
+    if (!top.length) {
+      return o.guest
+        ? '<div class="dq-empty">登录水友账号后才能上榜，快来答题拿积分吧～</div>'
+        : '<div class="dq-empty">还没有人上榜，快来答题拿积分吧～</div>';
+    }
     return '<ol class="dq-list">' + top.map((item, i) => {
       const rank = i + 1;
       const score = Number(item.score) || 0;
@@ -111,14 +86,15 @@
     }).join('') + '</ol>';
   }
 
-  // 题号：localStorage 持久化，每次刷新（页面重新执行本脚本）+1
-  function nextIndex(len) {
-    let idx = -1;
-    try { idx = Number.parseInt(localStorage.getItem(STORAGE_KEY), 10); } catch (e) {}
-    if (!Number.isFinite(idx)) idx = -1;
-    idx = (idx + 1) % len;
-    try { localStorage.setItem(STORAGE_KEY, String(idx)); } catch (e) {}
-    return idx;
+  // 北京时间日期串（YYYY-MM-DD）：每天 0 点切换
+  function beijingDayKey(ms = Date.now()) {
+    return new Date(ms + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+  // 全员同题：按日期种子从题库确定性抽题（与后端 qiaoQuizDailyQuestion 算法一致，改一边要同步另一边）
+  function dailyIndex(dayKey, len) {
+    let seed = 0;
+    for (const ch of dayKey) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    return seed % len;
   }
 
   // 文本答案归一化：去空白、标点、年月日，忽略大小写（兼容 2026-8-13 / 2026.8.13、I M S B / IMSB）
@@ -174,14 +150,14 @@
       }
     }
 
-    const progress = data.total ? `第 ${data.idx + 1} / ${data.total} 题 · 刷新换下一题` : '';
+    const progress = data.total ? '每天 0 点刷新一题 · 全员同题' : '';
     return `<div class="dq-quiz">
       <div class="dq-quiz-head">
-        <span class="dq-tag">每日一考</span>
+        <span class="dq-tag">你就不会</span>
         ${progress ? `<span class="dq-progress">${esc(progress)}</span>` : ''}
         ${meta ? `<span class="dq-meta">${meta}</span>` : ''}
       </div>
-      <div class="dq-question">${esc(q.question || '每日一考 · 敬请期待')}</div>
+      <div class="dq-question">${esc(q.question || '你就不会 · 敬请期待')}</div>
       ${answerArea}
       <div class="dq-actions"><button type="button" class="dq-submit">提交答案</button></div>
       <div class="dq-feedback" hidden></div>
@@ -192,8 +168,8 @@
     const board = document.getElementById('dailyQuizBoard');
     if (!board) return;
     board.innerHTML = quizHtml(data) +
-      '<div class="dq-board-title">积分排行 <small>答对 +1 · 答错 -1 · 每 60 秒自动刷新</small></div>' +
-      boardRows(data.items, { myScore: getScore() });
+      '<div class="dq-board-title">积分排行 <small>仅登录会员上榜 · 答对 +1 · 答错 -1 · 每日答对领 10 虎粮 · 每 60 秒自动刷新</small></div>' +
+      '<div class="dq-empty">排行榜加载中…</div>';
     bindQuiz(board, data);
   }
 
@@ -231,18 +207,19 @@
         feedback.textContent = '先选好答案或输入内容，再提交哦～';
         return;
       }
+      const answer = String(chosen || text).trim();
       const ok = judge(q, chosen, text);
       const delta = ok ? 1 : -1;
-      const score = addScore(delta);
+      let score = addScore(delta);
       feedback.hidden = false;
       feedback.className = 'dq-feedback ' + (ok ? 'dq-right' : 'dq-wrong');
       if (ok) {
-        // 答对：锁定本题，提示刷新换下一题
+        // 答对：锁定本题，明天 0 点换新题
         done = true;
         submit.disabled = true;
         optBtns.forEach((b) => { b.disabled = true; });
         if (input) input.disabled = true;
-        feedback.innerHTML = `答对了！+1 分，当前 ${score} 分 🎉 刷新页面挑战下一题～`;
+        feedback.innerHTML = `答对了！+1 分，当前 ${score} 分 🎉 明天 0 点刷新新题～`;
       } else {
         // 答错：扣 1 分，清空本次作答，允许重答
         feedback.innerHTML = `答错了，-1 分，当前 ${score} 分，再试一次～`;
@@ -250,60 +227,73 @@
         optBtns.forEach((b) => b.classList.remove('dq-sel'));
         if (input) input.value = '';
       }
-      // 上报积分到数据库（失败静默，本地积分已生效）
-      reportScore(delta);
-      // 即时用本地积分重绘「我」，随后拉一次数据库榜同步名次
-      refreshMyScore(board, score);
-      setTimeout(() => loadBoard(board), 400);
+      // 交给后端判题、记分并发每日 10 虎粮；随后刷新积分榜（静态预览无接口时静默跳过）
+      reportAnswer(q, answer).then((data) => {
+        if (!data) return;
+        // 后端返回有效积分才回写本地；游客返回 null，保留本地自测分
+        if (data.score !== null && data.score !== undefined && Number.isFinite(Number(data.score))) {
+          score = Number(data.score);
+          try { localStorage.setItem(SCORE_KEY, String(score)); } catch (e) {}
+        }
+        if (!ok || !data.correct) {
+          setTimeout(() => loadBoard(board), 300);
+          return;
+        }
+        const tip = document.createElement('div');
+        tip.className = 'dq-reward';
+        if (data.reward > 0) {
+          tip.textContent = `🎁 获得 ${data.reward} 虎粮，已送给你的专属虎虎～`;
+          if (window.QiaoPet && typeof window.QiaoPet.refresh === 'function') window.QiaoPet.refresh();
+        } else if (data.already_rewarded) {
+          tip.textContent = '今天的 10 虎粮已经领过啦，明天 0 点再来～';
+        } else if (data.logged_in === false) {
+          tip.textContent = '未登录游客无法领取虎粮和加入积分排行，登录水友账号即可参与嗷～';
+        }
+        if (tip.textContent) feedback.appendChild(tip);
+        setTimeout(() => loadBoard(board), 300);
+      });
     });
   }
 
-  // 上报一次积分变化
-  async function reportScore(delta) {
+  // 提交答案到后端：后端按当日题目判题、累计积分，会员每天首次答对发放 10 虎粮
+  async function reportAnswer(q, answer) {
+    if (!q || !q.id || q.id === 'demo') return null;
     try {
-      const res = await fetch(API_SCORE, {
+      const res = await fetch(API_ANSWER, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ delta }),
+        body: JSON.stringify({ qid: q.id, answer }),
+        signal: AbortSignal.timeout(8000),
       });
-      if (!res.ok) return;
+      if (!res.ok) return null;
       const data = await res.json();
-      // 以服务端返回的积分为准，回写本地（多设备/清缓存后保持一致）
-      if (data && Number.isFinite(Number(data.score))) {
-        try { localStorage.setItem(SCORE_KEY, String(Number(data.score))); } catch (e) {}
-      }
-    } catch (e) {}
+      return data && data.ok ? data : null;
+    } catch (e) {
+      return null;
+    }
   }
 
-  // 只替换榜单列表，保留题目区与标题（答题后即时更新「我」的积分）
-  function refreshMyScore(board, myScore) {
-    const old = board.querySelector('.dq-list');
-    if (!old) return;
-    const wrap = document.createElement('div');
-    wrap.innerHTML = boardRows(DEMO_ITEMS, { myScore });
-    const fresh = wrap.firstElementChild;
-    if (fresh) old.outerHTML = fresh.outerHTML;
-  }
-
-  let lastMeActor = null; // 记住后端下发的身份，用于高亮「我」
+  let lastMeActor = null; // 记住后端下发的身份，用于高亮「我」（仅登录会员）
 
   async function loadBoard(board) {
     if (!board) return;
+    const title = board.querySelector('.dq-board-title');
+    if (!title || !title.nextElementSibling) return;
     try {
       const res = await fetch(API_SCORE_BOARD, { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(6000) });
       if (!res.ok) throw new Error('http ' + res.status);
       const data = await res.json();
       const items = Array.isArray(data.items) ? data.items : [];
-      if (!items.length) throw new Error('empty');
-      if (data.me_actor) lastMeActor = data.me_actor;
+      lastMeActor = data.logged_in === true && data.me_actor ? data.me_actor : null;
       const normalized = items.map((it) => Object.assign({}, it, { score: Number(it.score ?? it.days) || 0 }));
-      const title = board.querySelector('.dq-board-title');
-      if (title && title.nextElementSibling) {
-        title.nextElementSibling.outerHTML = boardRows(normalized, { meActor: lastMeActor });
-      }
+      title.nextElementSibling.outerHTML = boardRows(normalized, {
+        meActor: lastMeActor,
+        guest: data.logged_in === false,
+      });
     } catch (e) {
-      // 无接口时保留本地占位榜（已含我的本地积分）
+      // 无接口（本地静态预览）：不展示假数据，稍后自动重试
+      title.nextElementSibling.outerHTML = '<div class="dq-empty">积分排行暂时加载失败，稍后自动重试～</div>';
     }
   }
 
@@ -324,30 +314,36 @@
       } catch (e) {}
     }
 
-    // 本次页面会话首次加载：推进到下一题（刷新会重新执行脚本，故每次刷新 +1）
-    if (!initialized) {
-      if (bankCache) {
-        currentIdx = nextIndex(bankCache.length);
-        currentQ = bankCache[currentIdx];
-      } else {
-        currentQ = FALLBACK_Q;
-      }
-      initialized = true;
+    // 每天 0 点换题：按北京时间日期确定今日题目（全员同题）
+    const dayKey = beijingDayKey();
+    if (bankCache) {
+      currentDay = dayKey;
+      currentQ = bankCache[dailyIndex(dayKey, bankCache.length)];
+    } else {
+      currentQ = FALLBACK_Q;
     }
 
     render({
       question: currentQ,
-      idx: currentIdx,
+      dayKey,
       total: bankCache ? bankCache.length : 0,
-      items: DEMO_ITEMS,
     });
     loadBoard(board);
 
-    // 每 60 秒自动刷新积分榜（只启动一个定时器）
+    // 每 60 秒自动刷新积分榜；跨过 0 点自动切到新一天的题目（只启动一个定时器）
     if (!lbTimer) {
       lbTimer = setInterval(() => {
         const b = document.getElementById('dailyQuizBoard');
-        if (b) loadBoard(b);
+        if (!b) return;
+        const today = beijingDayKey();
+        if (bankCache && today !== currentDay) {
+          currentDay = today;
+          currentQ = bankCache[dailyIndex(today, bankCache.length)];
+          render({ question: currentQ, dayKey: today, total: bankCache.length });
+          loadBoard(b);
+          return;
+        }
+        loadBoard(b);
       }, LB_REFRESH_MS);
     }
   }
@@ -356,7 +352,7 @@
     if (document.getElementById('dailyQuizBoard')) load();
   }
 
-  window.DailyQuiz = { mount, load, GUEST_NAME };
+  window.DailyQuiz = { mount, load, ANON_NAME };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', mount, { once: true });

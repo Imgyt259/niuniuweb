@@ -26,6 +26,8 @@
     <script defer src="/stars/qiaoqiao/daily-quiz.js?v=__V_JS__"></script>
     <script defer src="/stars/qiaoqiao/click-effect.js?v=__V_JS__"></script>
     <script defer src="/stars/qiaoqiao/tiger-pc.js?v=__V_JS__"></script>
+    <script defer src="/stars/qiaoqiao/sound.js?v=__V_JS__"></script>
+    <script defer src="/stars/qiaoqiao/entry-voice.js?v=__V_JS__"></script>
   </head>
   <body>
     <svg
@@ -134,6 +136,16 @@
             ><span>换肤</span>
           </button>
           <a class="write" href="#/submit">＋ 投稿</a>
+          <button type="button" id="soundSwitch" aria-label="声音：开（点击关闭）" aria-pressed="true" title="声音：开（点击关闭）">
+            <svg class="snd-on" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" stroke="none" />
+              <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />
+            </svg>
+            <svg class="snd-off" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" stroke="none" />
+              <path d="m16.5 9.5 5 5m0-5-5 5" />
+            </svg>
+          </button>
         </div>
       </div>
     </header>

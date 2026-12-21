@@ -191,6 +191,26 @@ function credit(s, task) {
   s.food += rewards[task];
   return rewards[task];
 }
+// 每日一考答对奖励：每位会员每个北京时间自然日首次答对 +10 份虎粮。必须在事务内调用。
+const dailyQuizReward = 10;
+export async function grantDailyQuizReward(tx, id) {
+  await tx.qRun('INSERT INTO qiaoqiao_pets(member_id) VALUES (?) ON CONFLICT DO NOTHING', id);
+  const row = await tx.qGet('SELECT state,revision FROM qiaoqiao_pets WHERE member_id=? FOR UPDATE', id);
+  const now = Date.now();
+  const s = row.state ?? fresh(now);
+  advance(s, now); // 跨天会清空 done，因此 done.quiz 天然每天只能领一次
+  s.done ||= {};
+  if (s.done.quiz) return { granted: 0, already: true, food: s.food };
+  s.done.quiz = true;
+  s.food += dailyQuizReward;
+  await tx.qRun(
+    'UPDATE qiaoqiao_pets SET state=?::jsonb, revision=revision+1, updated_at=? WHERE member_id=?',
+    JSON.stringify(s),
+    now,
+    id,
+  );
+  return { granted: dailyQuizReward, already: false, food: s.food };
+}
 function care(s, k, now) {
   if (k === 'feed') {
     requirePet(s.counts.feed < dailyFeeds, '今天已经喂满 10 次啦。', 409);

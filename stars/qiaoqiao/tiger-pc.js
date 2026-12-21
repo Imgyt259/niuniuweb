@@ -12,6 +12,10 @@
   var state = 'sit';     // 当前显示：sit 坐姿 / lie 躺姿
   var autoTimer = null;
   var SIT_MS = 8000, LIE_MS = 5000;
+  // 切到躺姿（截图里带「直播真好做呀」气泡的状态）时播放 10 号音频（10.mp3）
+  var LIE_VOICE = '/stars/qiaoqiao/assets/audio/care-voice-9.mp3';
+  var lieAudio = null;
+  var lieAudioWatch = false;
 
   var style = document.createElement('style');
   style.textContent = [
@@ -74,6 +78,7 @@
     var onRider = isRider();
     var showTiger = onRider && !dismissed;
     box.hidden = !showTiger;
+    if (!showTiger) stopLieVoice();
 
     // 骑手生涯板块：隐藏乔乔猫（#buddy 及其小窝），其他板块恢复
     var buddy = document.getElementById('buddy');
@@ -87,12 +92,36 @@
     }
   }
 
-  // 应用坐姿/躺姿显示
-  function applyState() {
+  // 应用坐姿/躺姿显示；prev 为切换前的状态
+  function applyState(prev) {
     var box = document.getElementById('tigerPC');
     if (!box) return;
     box.classList.toggle('show-sit', state === 'sit');
     box.classList.toggle('show-lie', state === 'lie');
+    if (state === 'lie' && prev !== 'lie') playLieVoice();
+    else if (state !== 'lie' && prev === 'lie') stopLieVoice();
+  }
+
+  // 切到躺姿时的专属语音：跟随右上角声音总开关
+  function stopLieVoice() {
+    if (!lieAudio) return;
+    try { lieAudio.pause(); lieAudio.currentTime = 0; } catch (e) {}
+  }
+
+  function playLieVoice() {
+    var box = document.getElementById('tigerPC');
+    // 挂件不在骑手生涯板块 / 被关闭 / 已收起时不播
+    if (!box || box.hidden || dismissed || !isRider()) return;
+    var sound = window.QiaoSound;
+    if (!sound || typeof sound.isOn !== 'function' || typeof sound.play !== 'function') return;
+    if (!sound.isOn()) { stopLieVoice(); return; }
+    stopLieVoice();
+    lieAudio = sound.play(LIE_VOICE, { volume: 0.8 });
+    if (!lieAudio) return;
+    if (!lieAudioWatch && typeof sound.onChange === 'function') {
+      lieAudioWatch = true;
+      sound.onChange(function (on) { if (!on) stopLieVoice(); });
+    }
   }
 
   // 自动切换（点击后重置计时，避免刚切完又立刻翻回去）
@@ -100,16 +129,18 @@
     if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
     if (reduce) return;
     autoTimer = setTimeout(function () {
+      var prev = state;
       state = state === 'sit' ? 'lie' : 'sit';
-      applyState();
+      applyState(prev);
       scheduleAuto();
     }, state === 'sit' ? SIT_MS : LIE_MS);
   }
 
   // 点击切换状态
   function flip() {
+    var prev = state;
     state = state === 'sit' ? 'lie' : 'sit';
-    applyState();
+    applyState(prev);
     scheduleAuto();
   }
 
@@ -233,6 +264,7 @@
         e.stopPropagation();
         dismissed = true;
         box.hidden = true;
+        stopLieVoice();
         if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
       });
       box.appendChild(close);
