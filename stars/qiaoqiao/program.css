@@ -106,6 +106,61 @@
   margin: 0;
   gap: 6px;
 }
+.wall-links, .wall-tools, #wallFilter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.wall-links {
+  font-size: 14px;
+  font-weight: 700;
+}
+.wall-tools {
+  margin: 20px 0 24px;
+  justify-content: space-between;
+}
+#wallFilter {
+  margin: 0;
+  flex: 1 1 420px;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#wallFilter input {
+  min-width: 0;
+  flex: 1 1 100px;
+}
+#wallCount {
+  font-size: 13px;
+  text-align: right;
+}
+#wallPost .notes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px 18px;
+}
+#wallPost .note {
+  overflow-wrap: anywhere;
+  scroll-margin-top: 110px;
+}
+#wallPost .note small {
+  color: inherit;
+}
+@media (max-width: 940px) {
+  #wallPost .notes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 650px) {
+  #view[data-page="wall"] .page-title { flex-wrap: wrap; gap: 12px; }
+  .wall-links { width: 100%; font-size: 13px; }
+  .wall-links button { margin-left: auto; min-height: 38px; padding: 0 12px; }
+  .wall-tools { position: relative; gap: 10px; margin: 16px 0; }
+  #wallCount { position: absolute; right: 0; top: 12px; font-size: 12px; }
+  #wallPost .notes { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  #wallPost .note { min-height: 0; padding: 17px 16px 10px; }
+  #wallPost .note p { margin-bottom: 6px; }
+}
+@media (max-width: 345px) {
+  #wallCount { position: static; flex-basis: 100%; }
+}
 .night-mail {
   isolation: isolate;
   position: relative;
