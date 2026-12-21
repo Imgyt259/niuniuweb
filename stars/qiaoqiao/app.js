@@ -1559,6 +1559,8 @@
       bulletin() +
       hero() +
       `<section class="issue-ticket" aria-label="今日乔乔">${ready ? daily.ticket() : '正在整理日报…'}</section>` +
+      heading('你就不会', '<span class="dq-head-sub">（每日答对一题可获得10虎粮喂养你的专属虎虎；未登录游客无法领取虎粮和加入积分排行嗷）</span>') +
+      `<div class="dq-board" id="dailyQuizBoard"><div class="dq-empty">排行榜加载中…</div></div>` +
       `<div class="row tabs screening"><div><h2>今日放映</h2><a href="#/stickers">表情包</a></div><a href="#/clips">全部切片 →</a></div>
       <div class="grid highlights">${selectedClips() || empty('暂时没有可用切片。')}</div>` +
       `<section class="home-photos" aria-label="今日惜乔">
@@ -1576,10 +1578,7 @@
       </section>` +
       `<div class="home-actions">
         <a href="#/journey">陪伴足迹</a><a href="#/vote">每周选角</a><a href="#/memes">梗百科</a>
-        <details class="home-game"><summary>每日一考</summary><div>` +
-      heading('你就不会', '<span class="dq-head-sub">（每日答对一题可获得10虎粮喂养你的专属虎虎；未登录游客无法领取虎粮和加入积分排行嗷）</span>') +
-      `<div class="dq-board" id="dailyQuizBoard"><div class="dq-empty">排行榜加载中…</div></div>` +
-      '</div></details></div>' +
+      </div>` +
       heading('ihu 应援墙', '<a href="#/wall">全部留言 →</a>') +
       notes(data.notes.filter((n) => !n.pinned).slice(0, 3))
     );

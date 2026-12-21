@@ -5,14 +5,10 @@ header .nav {
 }
 .nav-more {
   position: relative;
-}
-.nav-more,
-.home-game {
   padding: 0;
   border: 0;
 }
-.nav-more summary,
-.home-game summary {
+.nav-more summary {
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -22,12 +18,10 @@ header .nav {
   min-height: 42px;
   font-weight: 600;
 }
-.nav-more summary::-webkit-details-marker,
-.home-game summary::-webkit-details-marker {
+.nav-more summary::-webkit-details-marker {
   display: none;
 }
-.nav-more summary::after,
-.home-game summary::after {
+.nav-more summary::after {
   content: '';
   width: 6px;
   height: 6px;
@@ -35,8 +29,7 @@ header .nav {
   border-bottom: 1.5px solid;
   transform: translateY(-2px) rotate(45deg);
 }
-.nav-more[open] summary::after,
-.home-game[open] summary::after {
+.nav-more[open] summary::after {
   transform: translateY(2px) rotate(225deg);
 }
 .nav-more[open] summary,
@@ -785,6 +778,9 @@ header .nav-panel a[aria-current] {
 #view .screening {
   margin-top: 26px;
 }
+#view .issue-ticket + .row .dq-head-sub {
+  color: var(--diary-muted);
+}
 .photo-switch {
   display: flex;
   gap: 4px;
@@ -815,41 +811,22 @@ header .nav-panel a[aria-current] {
   aspect-ratio: 1/0.94;
 }
 #view .home-actions {
-  position: relative;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   margin-top: 32px;
   border-block: 1px solid var(--line);
   padding-block: 9px;
 }
-#view .home-actions > a,
-.home-game summary {
+#view .home-actions > a {
   height: 44px;
   color: var(--ink);
   font-size: 15px;
 }
-#view .home-actions > a {
-  border-right: 1px solid var(--line);
+#view .home-actions > a + a {
+  border-left: 1px solid var(--line);
 }
-#view .home-actions > a:hover,
-.home-game summary:hover,
-.home-game[open] summary {
+#view .home-actions > a:hover {
   color: var(--punch);
-}
-.home-game {
-  grid-column: 1/-1;
-}
-.home-game summary {
-  position: absolute;
-  right: 0;
-  top: 9px;
-  width: 25%;
-}
-.home-game > div {
-  padding: 0 0 16px;
-}
-#view .home-game .row {
-  margin-top: 22px;
 }
 @media (max-width: 730px) {
   #view .issue-ticket {
@@ -896,15 +873,21 @@ header .nav-panel a[aria-current] {
     padding-block: 4px;
     margin-top: 20px;
   }
-  #view .home-actions > a,
-  .home-game summary {
+  #view .home-actions > a {
     font-size: 13px;
-  }
-  .home-game summary {
-    top: 4px;
   }
   #view .screening {
     margin-top: 20px;
+  }
+  #view .issue-ticket + .row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  #view .issue-ticket + .row .dq-head-sub {
+    text-align: left;
+    font-weight: 500;
+    line-height: 1.6;
   }
   #view .hero .print {
     margin: 16px auto 7px;
