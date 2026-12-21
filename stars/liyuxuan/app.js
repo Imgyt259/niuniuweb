@@ -275,8 +275,17 @@
         if (image.decode) await image.decode().catch(function () {});
         resolve(image.naturalHeight ? image : null);
       };
-      image.onerror = function () { resolve(null); };
-      image.src = photo.image_url;
+      var primary = photo.preview_url || photo.thumb_url || photo.image_url;
+      var triedFallback = false;
+      image.onerror = function () {
+        if (!triedFallback && primary !== photo.image_url && photo.image_url) {
+          triedFallback = true;
+          image.src = photo.image_url;
+          return;
+        }
+        resolve(null);
+      };
+      image.src = primary;
     });
   }
 
