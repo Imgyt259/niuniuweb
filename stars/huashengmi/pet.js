@@ -287,6 +287,7 @@ window.HuashengmiPlay = (() => {
       notifyToast(reason);
     }
     if (dexDialog && dexDialog.open) renderDex();
+    ensurePetLoop();
   }
 
   function spawnFx(symbols) {
@@ -400,6 +401,7 @@ window.HuashengmiPlay = (() => {
           drawDanceStripFrame(sleepAnim);
           petDanceCanvas.hidden = false;
           if (petImg) petImg.hidden = true;
+          ensurePetLoop();
         }
       });
     }
@@ -411,6 +413,7 @@ window.HuashengmiPlay = (() => {
       autoWakeTimer = setTimeout(() => wakeFromSleep(true), opts.autoWakeMs);
     }
     if (dexDialog && dexDialog.open) renderDex();
+    ensurePetLoop();
   }
 
   function wakeFromSleep(silent = false) {
@@ -421,6 +424,7 @@ window.HuashengmiPlay = (() => {
       say('伸个懒腰收起小桌子！花生米满血复活啦 ☀️', 3400);
     }
     if (dexDialog && dexDialog.open) renderDex();
+    ensurePetLoop();
   }
 
   function earnBadge(id) {
@@ -441,6 +445,7 @@ window.HuashengmiPlay = (() => {
     spawnFx(['⚖️', '🍿', '✨', '🐾']);
     notifyToast(`🎉 解锁隐藏穿搭「3500米」！${reason || ''}`);
     if (dexDialog && dexDialog.open) renderDex();
+    ensurePetLoop();
   }
 
   function loadStripImage(url) {
@@ -521,6 +526,7 @@ window.HuashengmiPlay = (() => {
           drawDanceStripFrame(activeDanceStrip);
           petDanceCanvas.hidden = false;
           if (petImg) petImg.hidden = true;
+          ensurePetLoop();
         } else if (mediaUrl && petImg) {
           petDanceCanvas.hidden = true;
           petImg.hidden = false;
@@ -559,6 +565,7 @@ window.HuashengmiPlay = (() => {
       say(`💃 毛绒花生米正在跳《${d.name}》（${spTxt}）！直接点我或「⚡」随时切倍速～`, 4000);
     }
     if (dexDialog && dexDialog.open) renderDex();
+    ensurePetLoop();
   }
 
   function setForm(formId, announce = true) {
@@ -579,6 +586,7 @@ window.HuashengmiPlay = (() => {
       say(pick(TAP_LINES[f.id] || TAP_LINES.peanut));
     }
     if (dexDialog && dexDialog.open) renderDex();
+    ensurePetLoop();
   }
 
   function setMini(flag) {
@@ -594,6 +602,7 @@ window.HuashengmiPlay = (() => {
       if (petEl) { petEl.style.left = ''; petEl.style.top = ''; petEl.style.right = ''; petEl.style.bottom = ''; }
     } else {
       applyPetPos(petX, petY);
+      ensurePetLoop();
     }
   }
 
@@ -814,9 +823,33 @@ window.HuashengmiPlay = (() => {
     petTargetY = minY + Math.random() * (maxY - minY);
   }
 
+  let petLoopRaf = 0;
+  let petPatrolWakeTimer = 0;
+
+  function canFreeRoam() {
+    return !store.danceMode && !isEating && store.walk && !isManualDrag && !dockOpen && !reduced.matches && !isSleeping && !['dance', 'eat', 'wild', 'pat', 'oracle', 'cheer'].includes(petEl?.dataset?.pose || '');
+  }
+
+  function shouldRunPetLoop() {
+    if (store.mini || document.hidden) return false;
+    if (store.danceMode && !isEating && activeDanceStrip && !reduced.matches) return true;
+    if (isSleeping && sleepAnim) return true;
+    if (canFreeRoam()) return true;
+    return false;
+  }
+
+  function ensurePetLoop() {
+    if (petPatrolWakeTimer) { clearTimeout(petPatrolWakeTimer); petPatrolWakeTimer = 0; }
+    if (petLoopRaf || !shouldRunPetLoop()) return;
+    lastFrame = performance.now();
+    petLoopRaf = requestAnimationFrame(stepPetLoop);
+  }
+
   function stepPetLoop(now) {
+    petLoopRaf = 0;
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
+    let waitPatrolMs = 0;
     if (!store.mini && !document.hidden) {
       // 推进 16 帧《恋爱的条件》高能编舞雪碧图（每 4 拍伴随轻盈舞台音符粒子）
       if (store.danceMode && !isEating && activeDanceStrip && !reduced.matches) {
@@ -848,7 +881,7 @@ window.HuashengmiPlay = (() => {
       }
 
       // 全屏 2D 自由散步：在屏幕中随意来回漫步（打开选择框时暂停，方便点击按钮）
-      if (!store.danceMode && !isEating && store.walk && !isManualDrag && !dockOpen && !reduced.matches && !isSleeping && !['dance', 'eat', 'wild', 'pat', 'oracle', 'cheer'].includes(petEl.dataset.pose)) {
+      if (canFreeRoam()) {
         const dx = petTargetX - petX;
         const dy = petTargetY - petY;
         const dist = Math.hypot(dx, dy);
@@ -859,19 +892,30 @@ window.HuashengmiPlay = (() => {
           applyPetPos(petX + (dx / dist) * step, petY + (dy / dist) * step);
         } else {
           if (petEl.dataset.pose === 'walk') petEl.dataset.pose = 'idle';
-          if (Date.now() > nextPatrolAt) {
+          const nowMs = Date.now();
+          if (nowMs > nextPatrolAt) {
             if (Math.random() < 0.14) {
               enterDeskSleep({ silent: true, autoWakeMs: 8500 });
-              nextPatrolAt = Date.now() + 10500;
+              nextPatrolAt = nowMs + 10500;
             } else {
               pickFreeRoamTarget();
-              nextPatrolAt = Date.now() + 3400 + Math.random() * 4200;
+              nextPatrolAt = nowMs + 3400 + Math.random() * 4200;
             }
+          } else {
+            waitPatrolMs = Math.max(250, nextPatrolAt - nowMs);
           }
         }
       }
     }
-    requestAnimationFrame(stepPetLoop);
+    const activeAnim = !store.mini && !document.hidden && (
+      (store.danceMode && !isEating && activeDanceStrip && !reduced.matches) ||
+      (isSleeping && sleepAnim)
+    );
+    if (activeAnim || (shouldRunPetLoop() && !waitPatrolMs)) {
+      petLoopRaf = requestAnimationFrame(stepPetLoop);
+    } else if (waitPatrolMs > 0 && !store.mini && !document.hidden) {
+      petPatrolWakeTimer = setTimeout(ensurePetLoop, waitPatrolMs);
+    }
   }
 
   function setupPetInteractions() {
@@ -1791,11 +1835,14 @@ window.HuashengmiPlay = (() => {
     setupPetInteractions();
     setupLogoSecret();
     setupClickSparks();
-    requestAnimationFrame(stepPetLoop);
+    ensurePetLoop();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) ensurePetLoop();
+    });
 
     // 点击桌宠之外的空白区域自动收起下方选择框，让页面更清爽
     document.addEventListener('pointerdown', e => {
-      if (dockOpen && !e.target.closest('#peanutPet')) setDockOpen(false);
+      if (dockOpen && !e.target.closest('#peanutPet')) { setDockOpen(false); ensurePetLoop(); }
     });
     if ('ResizeObserver' in window) {
       new ResizeObserver(() => requestAnimationFrame(() => applyPetPos(petX, petY))).observe(petEl);
@@ -1853,6 +1900,7 @@ window.HuashengmiPlay = (() => {
       pickFreeRoamTarget();
       nextPatrolAt = Date.now() + 3600;
       syncWalkUI();
+      ensurePetLoop();
       say('开启全屏自由散步！再点我选「⏹ 停止散步」就能让我停下来～', 3600);
     }
     document.getElementById('dexStopDanceBtn')?.addEventListener('click', toggleFreeWalk);

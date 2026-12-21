@@ -1,13 +1,13 @@
 /* 花生米的练舞室 3.0 · 全景固定沉浸背景 + 奶油毛玻璃视觉底座（学习 /star/liyuxuan） */
 :root {
   --cream: #fff8ee;
-  --glass: rgba(255, 250, 243, 0.86);
-  --glass-strong: rgba(255, 252, 247, 0.94);
-  --glass-border: rgba(255, 255, 255, 0.68);
-  --paper: rgba(255, 251, 245, 0.88);
-  --surface: rgba(255, 255, 255, 0.88);
+  --glass: rgba(255, 250, 243, 0.90);
+  --glass-strong: rgba(255, 252, 247, 0.95);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --paper: rgba(255, 251, 245, 0.90);
+  --surface: rgba(255, 255, 255, 0.90);
   --cocoa: #4a2611;
-  --muted: #765745;
+  --muted: #634535;
   --line: rgba(220, 190, 158, 0.58);
   --butter: #ffde79;
   --sky: #cde6fb;
@@ -486,6 +486,7 @@ dialog #toast { max-width: min(78vw, 380px); }
   .stats { margin-top: 16px; }
 }
 @media (max-width: 740px) {
+  :root { --glass: rgba(255, 250, 243, 0.93); --glass-strong: rgba(255, 252, 247, 0.97); }
   .pano-slide { object-position: var(--mpos, 80% center); }
   .pano-veil {
     background:

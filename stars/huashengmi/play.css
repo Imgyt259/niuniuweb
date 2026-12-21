@@ -1437,7 +1437,8 @@
   .wc-pillar-art { max-width: 92px; }
   .peanut-pet .pet-dock { width: min(90vw, 360px); max-width: calc(100vw - 26px); border-radius: 18px; }
   .pet-bubble { max-width: min(74vw, 240px); }
-  .pet-stage .pet-dock button { min-height: 32px; font-size: 12px; padding-inline: 8px; }
+  .pet-stage .pet-dock button { min-height: 38px; font-size: 12.5px; padding-inline: 10px; }
+  .wow-dock { backdrop-filter: blur(10px); }
   body:has(input:focus, textarea:focus) .peanut-pet { visibility: hidden; }
   .bgm-submit-form input, .vc-submit-form input, .vc-submit-form select, .fb-form input, .fb-form select, .fb-form textarea, .quick-note-bar input, .diy-text-grid input { font-size: 16px; }
   .disco-hotspot { top: 4%; right: 8%; width: 62px; height: 62px; }
