@@ -1544,6 +1544,15 @@ window.XiaoweiContent = Object.freeze({
       "platform": "bilibili",
       "url": "https://www.bilibili.com/video/BV1tymZzLEVf/",
       "cover_url": "/api/bili-cover?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F30a430d1ced6e954580081b13d9c25de0213ad68.jpg"
+    },
+    {
+      "title": "Whiplash",
+      "bvid": "BV1BmUWzMEZx",
+      "duration": "01:09",
+      "author_nick": "秦意Will",
+      "platform": "bilibili",
+      "url": "https://www.bilibili.com/video/BV1BmUWzMEZx/",
+      "cover_url": "/api/bili-cover?url=https%3A%2F%2Fi2.hdslb.com%2Fbfs%2Farchive%2F21a51852f383a2cd2559e2ad6d4cd7c326b31071.jpg"
     }
   ],
   "bili_covers": {
@@ -1562,3 +1571,4 @@ window.XiaoweiContent = Object.freeze({
     }
   ]
 });
+
