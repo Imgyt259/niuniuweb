@@ -1034,6 +1034,11 @@
     '/stars/qiaoqiao/assets/audio/care-voice-7.mp3',
     '/stars/qiaoqiao/assets/audio/care-voice-8.mp3',
     '/stars/qiaoqiao/assets/audio/care-voice-9.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-10.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-11.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-12.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-13.mp3',
+    '/stars/qiaoqiao/assets/audio/care-voice-14.mp3',
   ];
   const CARE_VOICE_WAIT = 220;
   let careVoiceTimer = 0;
