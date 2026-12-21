@@ -266,27 +266,53 @@ window.HuashengmiDanmuBoard = (() => {
     }
   }
 
+  async function fetchHighlights(range, force = false) {
+    if (!force) {
+      const cached = cache.get(range);
+      if (cached && (Date.now() - cached.at < CACHE_TTL) && cached.data?.highlightsOk) {
+        return { ok: true, items: Array.isArray(cached.data.highlights?.items) ? cached.data.highlights.items : [] };
+      }
+    }
+    try {
+      const data = await fetchJson(`/api/highlights?room=${ROOM_ID}&range=${encodeURIComponent(range)}&limit=40&sort=peak`);
+      if (data && typeof data === 'object') {
+        return { ok: true, items: Array.isArray(data.items) ? data.items : [] };
+      }
+      return { ok: false, items: [] };
+    } catch {
+      return { ok: false, items: [] };
+    }
+  }
+
   async function loadRange(range, force = false) {
     const hit = cache.get(range);
     if (!force && hit && (Date.now() - hit.at < CACHE_TTL)) return hit.data;
 
-    const [roomRes, hlRes] = await Promise.allSettled([
-      fetchJson(`/api/room/${ROOM_ID}?range=${encodeURIComponent(range)}`),
-      fetchJson(`/api/highlights?room=${ROOM_ID}&range=${encodeURIComponent(range)}&limit=40&sort=peak`)
+    const hlRanges = (range === '7d' || range === '30d') ? [range, 'today', 'yesterday'] : [range];
+    const [roomRes, ...hlResults] = await Promise.all([
+      fetchJson(`/api/room/${ROOM_ID}?range=${encodeURIComponent(range)}`).then(
+        v => ({ ok: Boolean(v && typeof v === 'object'), value: v }),
+        () => ({ ok: false, value: null })
+      ),
+      ...hlRanges.map(r => fetchHighlights(r, force))
     ]);
 
-    const roomOk = roomRes.status === 'fulfilled' && Boolean(roomRes.value && typeof roomRes.value === 'object');
-    const highlightsOk = hlRes.status === 'fulfilled' && Boolean(hlRes.value && typeof hlRes.value === 'object');
+    const roomOk = roomRes.ok;
+    const highlightsOk = hlResults.some(r => r.ok);
+    const mergedItems = [];
+    for (const r of hlResults) {
+      if (r.ok && Array.isArray(r.items)) mergedItems.push(...r.items);
+    }
 
     const pack = {
       room: roomOk ? roomRes.value : null,
-      highlights: highlightsOk ? hlRes.value : null,
+      highlights: highlightsOk ? { items: mergedItems } : null,
       roomOk,
       highlightsOk,
       loadedAt: Date.now()
     };
 
-    if (roomOk && highlightsOk) {
+    if (roomOk && hlResults.every(r => r.ok)) {
       cache.set(range, { at: Date.now(), data: pack });
     }
     return pack;
