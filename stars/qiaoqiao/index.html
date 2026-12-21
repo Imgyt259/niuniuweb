@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="/stars/qiaoqiao/room.css?v=__V_JS__" />
     <link rel="stylesheet" href="/stars/qiaoqiao/program.css?v=__V_JS__" />
     <link rel="stylesheet" href="/stars/qiaoqiao/daily-quiz.css?v=__V_JS__" />
+    <link rel="stylesheet" href="/stars/qiaoqiao/thanks.css?v=__V_JS__" />
     <script defer src="/stars/qiaoqiao/interior.js?v=__V_JS__"></script>
     <script defer src="/stars/qiaoqiao/room.js?v=__V_JS__"></script>
     <script defer src="/stars/qiaoqiao/journal.js?v=__V_JS__"></script>
@@ -28,6 +29,7 @@
     <script defer src="/stars/qiaoqiao/tiger-pc.js?v=__V_JS__"></script>
     <script defer src="/stars/qiaoqiao/sound.js?v=__V_JS__"></script>
     <script defer src="/stars/qiaoqiao/entry-voice.js?v=__V_JS__"></script>
+    <script defer src="/stars/qiaoqiao/thanks.js?v=__V_JS__"></script>
   </head>
   <body>
     <svg
@@ -113,6 +115,7 @@
         <nav class="nav" aria-label="主导航">
           <a href="#/home">首页</a><a href="#/works">Cos 作品</a><a href="#/rider">骑手生涯</a><a href="#/clips">切片</a>
           <a href="#/gallery">相册</a><a href="#/archive">档案</a><a href="#/wall">应援墙</a>
+          <button type="button" class="thanks-trigger" id="thanksTrigger" aria-haspopup="dialog" aria-controls="thanksDialog">特别鸣谢</button>
         </nav>
         <div class="outer">
           <a href="/">← 牛牛宇宙</a><a href="/data#/room/31442620">数据档案</a>
@@ -180,6 +183,48 @@
     <dialog id="nest" aria-labelledby="nestTitle"></dialog>
     <dialog id="den" aria-labelledby="denTitle"></dialog>
     <dialog id="journal" aria-labelledby="journalTitle"></dialog>
+    <dialog id="thanksDialog" class="thx-dialog" aria-labelledby="thxTitle" closedby="any">
+      <button class="thx-close" type="button" aria-label="关闭特别鸣谢">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>
+      </button>
+      <div class="thx-scroll">
+        <div class="thx-head">
+          <span class="thx-kicker" lang="en">SPECIAL THANKS</span>
+          <h2 id="thxTitle">特别鸣谢<span class="thx-seal" aria-hidden="true">谢</span></h2>
+        </div>
+        <img class="thx-hero" src="/stars/qiaoqiao/assets/thanks-bg.jpg" width="1920" height="1097" alt="粉色猛虎王头戴金冠、披着红披风站在最前，身后围着许多欢呼的小老虎" decoding="async" loading="lazy" draggable="false" />
+        <ul class="thx-list">
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>
+            <div>
+              <h3>网站建设</h3>
+              <p class="thx-names"><span>捡个小西瓜</span> <span>Anglan</span> <span>qwer</span></p>
+            </div>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M9 4 6 9m9-5-3 5m8-4-2 4m-8 3 5 2.5-5 2.5z"/></svg>
+            <div>
+              <h3>内容贡献</h3>
+              <p class="thx-names"><span>猛虎王</span> <span>乔乔乔大王</span> <span>乔乔乔小王</span></p>
+            </div>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3q1 9 9 10-8 1-9 9-1-8-8-9 7-1 8-10ZM19 2v6m-3-3h6"/></svg>
+            <div>
+              <h3>特别支持</h3>
+              <p class="thx-names"><span>牛牛宇宙后勤</span></p>
+            </div>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(12 12) scale(1.14) translate(-12 -12)"><path d="M12 5.4c-4.4 0-7.6 3-7.6 7 0 4.3 3.3 7.2 7.6 7.2s7.6-2.9 7.6-7.2c0-4-3.2-7-7.6-7Z"/><path d="M6.9 7.2 5.6 4.3c-.3-.7.4-1.3 1.1-1l2.7 1.3M17.1 7.2l1.3-2.9c.3-.7-.4-1.3-1.1-1l-2.7 1.3"/><path d="M12 7v1.7M9.7 7.5l.4 1.5M14.3 7.5l-.4 1.5"/><path d="M9.5 12v.01M14.5 12v.01" stroke-width="2"/><path d="M11.2 14.2h1.6L12 15.4l-.8-1.2Z"/><path d="M12 15.4v1.1c0 .6-.5 1-1.1 1-.5 0-.9-.3-1.1-.7M12 16.5c0 .6.5 1 1.1 1 .5 0 .9-.3 1.1-.7"/></g></svg>
+            <div>
+              <h3>全体ihu</h3>
+            </div>
+          </li>
+        </ul>
+        <p class="thx-note">感谢每一位为乔乔停留的ihu。</p>
+      </div>
+    </dialog>
     <div id="petGreeting" role="status" hidden></div>
     <div id="taskNotice" role="status" hidden></div>
     <div id="toast" role="status" hidden></div>

@@ -86,7 +86,8 @@ header > .shell {
 .nav {
   gap: clamp(18px, 2.1vw, 40px);
 }
-.nav a {
+.nav a,
+.nav .thanks-trigger {
   height: 44px;
   position: relative;
 }
@@ -389,7 +390,8 @@ main {
   color: var(--ink);
 }
 .outer a,
-.nav a {
+.nav a,
+.nav .thanks-trigger {
   min-height: 40px;
 }
 #portrait {
@@ -979,7 +981,8 @@ label {
     gap: 12px;
     font-size: 12px;
   }
-  .nav a {
+  .nav a,
+.nav .thanks-trigger {
     font-size: 14px;
   }
   .logo {
@@ -1126,7 +1129,8 @@ label {
   .outer a {
     min-height: 36px;
   }
-  .nav a {
+  .nav a,
+.nav .thanks-trigger {
     font-size: 14px;
   }
   .logo svg {
@@ -1291,7 +1295,8 @@ label {
     padding: 0 6px;
     font-size: 12px;
   }
-  .nav a {
+  .nav a,
+.nav .thanks-trigger {
     font-size: 13px;
   }
   .meta {
@@ -2256,7 +2261,8 @@ html[data-sound='off'] #nestSound {
     animation: page-across 340ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
     mix-blend-mode: normal;
   }
-  .nav a {
+  .nav a,
+.nav .thanks-trigger {
     transition: color 0.2s;
   }
   .nav [aria-current]::after {

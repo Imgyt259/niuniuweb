@@ -54,6 +54,7 @@ header > .shell {
   gap: clamp(21px, 2.1vw, 40px);
 }
 .nav a,
+.nav .thanks-trigger,
 .outer > a:not(.write),
 #sceneSwitch,
 #soundSwitch {
@@ -61,6 +62,7 @@ header > .shell {
   font-weight: 500;
 }
 .nav a:hover,
+.nav .thanks-trigger:hover,
 .nav a[aria-current],
 .outer a:hover,
 #sceneSwitch:hover,
@@ -902,7 +904,8 @@ dialog:not(#exhibit),
   .nav {
     gap: 0;
   }
-  .nav a {
+  .nav a,
+  .nav .thanks-trigger {
     font-size: 14px;
   }
   .outer {
@@ -1090,7 +1093,8 @@ dialog:not(#exhibit),
   .logo svg {
     width: 22px;
   }
-  .nav a {
+  .nav a,
+  .nav .thanks-trigger {
     font-size: 13px;
   }
   .btn {

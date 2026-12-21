@@ -1,0 +1,352 @@
+/* 特别鸣谢 · 导航入口与弹窗
+ * 弹窗以猛虎王插画（assets/thanks-bg.jpg）为顶部主视觉，内容区为暖色纸张底色。
+ */
+:root {
+  --thx-ink: #4a2414;
+  --thx-gold: #a83c12;
+  --thx-text: #5c3a22;
+  --thx-line: rgba(213, 158, 86, 0.42);
+  --thx-gutter: clamp(18px, 5vw, 40px);
+  --thx-serif: 'Songti SC', 'STSong', 'Noto Serif SC', 'SimSun', serif;
+  --thx-paper: #fff8ec;
+  --thx-hero: url('/stars/qiaoqiao/assets/thanks-bg.jpg');
+}
+
+html:has(#thanksDialog[open]) {
+  overflow: hidden;
+}
+
+/* 导航里的「特别鸣谢」按钮：外观和 .nav a 保持一致 */
+.nav .thanks-trigger {
+  position: relative;
+  height: 44px;
+  min-height: 40px;
+  padding: 0;
+  color: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nav .thanks-trigger:hover {
+  color: var(--punch);
+}
+.nav .thanks-trigger:focus-visible {
+  outline: 3px solid #a42763;
+  outline-offset: 4px;
+}
+
+dialog#thanksDialog.thx-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(624px, calc(100vw - 28px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 228, 178, 0.7);
+  border-radius: 24px;
+  color: var(--thx-text);
+  color-scheme: light;
+  background: var(--thx-paper);
+  box-shadow:
+    0 28px 96px rgba(34, 12, 0, 0.58),
+    inset 0 0 0 5px rgba(255, 255, 255, 0.06);
+}
+dialog#thanksDialog.thx-dialog::backdrop {
+  background: rgba(24, 10, 2, 0.58);
+  backdrop-filter: blur(5px);
+}
+
+.thx-scroll {
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #e0aa5e transparent;
+  padding: 0 var(--thx-gutter);
+}
+
+.thx-close {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  right: 12px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(150, 92, 40, 0.35);
+  border-radius: 50%;
+  background: rgba(255, 252, 244, 0.88);
+  color: #8a4a1c;
+  box-shadow: 0 2px 8px rgba(90, 40, 10, 0.12);
+  cursor: pointer;
+}
+.thx-close:hover {
+  background: #fff;
+  border-color: #d98a3c;
+  color: #b62b50;
+}
+.thx-close:focus-visible {
+  outline: 2px solid #d98a3c;
+  outline-offset: 2px;
+}
+
+/* 标题栏 */
+.thx-head {
+  margin-inline: calc(-1 * var(--thx-gutter));
+  padding: 22px var(--thx-gutter) 14px;
+  background: linear-gradient(180deg, #fffdf7, var(--thx-paper));
+}
+.thx-kicker {
+  display: block;
+  color: #b07a2a;
+  font: 11px/1.4 ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  letter-spacing: 0.25em;
+}
+.thx-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 6px 0 0;
+  color: #b62b50;
+  font: 600 36px/1.3 var(--thx-serif);
+  letter-spacing: 0.14em;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.7);
+}
+.thx-seal {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 28px;
+  border-radius: 4px;
+  background: #d43c4c;
+  color: #fff5df;
+  font: 700 15px/1 var(--thx-serif);
+  letter-spacing: 0;
+  transform: rotate(6deg);
+  box-shadow: 0 2px 6px rgba(150, 30, 30, 0.35);
+}
+
+/* 顶部主视觉：猛虎王插画，铺满弹窗宽度 */
+.thx-hero {
+  display: block;
+  width: calc(100% + 2 * var(--thx-gutter));
+  max-width: none;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  margin: 0 calc(-1 * var(--thx-gutter)) 6px;
+  background: #f6b25c;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.thx-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.thx-list li {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 15px 0;
+  background: linear-gradient(90deg, transparent, var(--thx-line) 16%, rgba(213, 158, 86, 0.18) 80%, transparent) top / 100% 1px no-repeat;
+}
+.thx-list li:first-child {
+  background-image: none;
+}
+.thx-list svg {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  padding: 10px;
+  border: 1px solid rgba(214, 160, 86, 0.55);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 30% 0, #fff6e3, #ffe8c4);
+  box-shadow:
+    0 0 0 4px rgba(224, 170, 94, 0.12),
+    inset 0 0 10px rgba(214, 150, 62, 0.1);
+  fill: none;
+  stroke: #c2631a;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.thx-list h3 {
+  margin: 0;
+  color: var(--thx-gold);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+.thx-list p {
+  margin: 5px 0 0;
+  color: var(--thx-text);
+  font-size: 14px;
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+.thx-list .thx-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  overflow: hidden;
+  color: #43271a;
+  font-size: 15px;
+}
+.thx-names span {
+  position: relative;
+  white-space: nowrap;
+}
+/* 末尾两个昵称一起换行，其余昵称按可用宽度排列 */
+.thx-pair {
+  display: inline-flex;
+  column-gap: inherit;
+}
+/* 行首分隔点落在容器外，换行时只保留昵称之间的点 */
+.thx-names span:where(:not(.thx-pair))::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -10px;
+  width: 3px;
+  height: 3px;
+  background: #dc9a44;
+  opacity: 0.85;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.thx-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 0;
+  padding: 15px 0 30px;
+  color: #a3601c;
+  font: 15px/1.6 var(--thx-serif);
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+.thx-note::before,
+.thx-note::after {
+  content: '';
+  flex: 1;
+  height: 7px;
+  background:
+    radial-gradient(circle at calc(100% - 4px) 50%, #dc9a44 1.5px, transparent 2px),
+    linear-gradient(90deg, transparent, rgba(220, 154, 68, 0.65)) left center / calc(100% - 9px) 1px no-repeat;
+}
+.thx-note::after {
+  transform: scaleX(-1);
+}
+
+/* 手机端：导航多一项后允许换行，避免横向溢出 */
+@media (max-width: 560px) {
+  .nav {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 16px;
+  }
+  .nav a,
+  .nav .thanks-trigger {
+    height: 38px;
+    min-height: 38px;
+  }
+}
+
+@media (max-width: 520px), (max-height: 600px) {
+  dialog#thanksDialog.thx-dialog {
+    border-radius: 19px;
+  }
+  .thx-head {
+    padding-block: 16px 11px;
+  }
+  .thx-head h2 {
+    gap: 5px;
+    margin-top: 4px;
+    font-size: 26px;
+    letter-spacing: 0.1em;
+  }
+  .thx-seal {
+    width: 18px;
+    height: 22px;
+    font-size: 12px;
+  }
+  .thx-kicker {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+  }
+  .thx-close {
+    top: 7px;
+    right: 7px;
+    width: 34px;
+    height: 34px;
+  }
+  .thx-list li {
+    gap: 12px;
+    padding: 11px 0;
+  }
+  .thx-list svg {
+    width: 34px;
+    height: 34px;
+    padding: 7px;
+  }
+  .thx-list p {
+    font-size: 13px;
+  }
+  .thx-list .thx-names {
+    gap: 2px 16px;
+    font-size: 14px;
+  }
+  .thx-names span::before {
+    left: -8px;
+  }
+  .thx-note {
+    gap: 8px;
+    padding: 12px 0 21px;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+  }
+}
+/* 矮屏：主视觉隐藏，标题栏吸顶并直接用插画作底，省出阅读空间 */
+@media (max-height: 540px) {
+  .thx-hero {
+    display: none;
+  }
+  .thx-head {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    padding-block: 16px;
+    background:
+      linear-gradient(90deg, rgba(52, 21, 9, 0.82), rgba(72, 28, 10, 0.46)),
+      var(--thx-hero) center 26% / cover no-repeat;
+  }
+  .thx-kicker {
+    display: none;
+  }
+  .thx-head h2 {
+    margin: 0;
+    color: #fff8e6;
+    font-size: 22px;
+    text-shadow: 0 1px 8px rgba(30, 10, 0, 0.6);
+  }
+  .thx-list li:first-child {
+    background-image: linear-gradient(90deg, transparent, var(--thx-line) 16%, rgba(213, 158, 86, 0.18) 80%, transparent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #thanksDialog[open] {
+    animation: thxIn 0.32s ease-out;
+  }
+  @keyframes thxIn {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+}
