@@ -127,6 +127,18 @@
   <div class="betel-copy"><span>DANK1NG · 槟榔闪光</span><h2 id="betelTitle">槟榔闪光！</h2><p>看镜头，给你补个闪！</p></div>
   <button type="button" id="betelSkip" class="betel-skip">跳过动画 →</button>
  </dialog>
+ <dialog id="kissDialog" class="kiss-dialog" aria-labelledby="kissTitle">
+  <div class="kiss-stage" aria-hidden="true">
+   <div class="kiss-room"></div><div class="kiss-rays"></div>
+   <div class="kiss-face"><img src="/assets/exam-kiss.webp" alt="" width="900" height="900" decoding="async"></div>
+   <div class="kiss-lens"></div><div class="kiss-wave kiss-wave-inner"></div><div class="kiss-wave kiss-wave-outer"></div>
+   <div class="kiss-print"><i></i><b></b><em></em></div>
+   <div class="kiss-hearts"><i style="--x:-42vw;--y:-31vh;--r:-24deg;--d:.02s">♥</i><i style="--x:38vw;--y:-30vh;--r:26deg;--d:.08s">♥</i><i style="--x:-38vw;--y:25vh;--r:17deg;--d:.13s">♥</i><i style="--x:42vw;--y:26vh;--r:-16deg;--d:.2s">♥</i><i style="--x:-18vw;--y:-40vh;--r:8deg;--d:.05s">♥</i><i style="--x:22vw;--y:40vh;--r:-22deg;--d:.22s">♥</i><i style="--x:43vw;--y:2vh;--r:18deg;--d:.18s">♥</i><i style="--x:-44vw;--y:0vh;--r:-18deg;--d:.11s">♥</i></div>
+  </div>
+  <div class="kiss-intro"><span>苏弟 · 通关奖励</span><h2 id="kissTitle">要不要亲亲？</h2></div>
+  <div class="kiss-outro" aria-hidden="true"><strong>亲亲吧！</strong><span>认证通过 · 准备揭晓成绩</span></div>
+  <button type="button" id="kissSkip" class="betel-skip kiss-skip">跳过动画 →</button>
+ </dialog>
  <dialog id="portraitDialog" class="portrait-dialog"><button id="closePortrait" class="portrait-close" aria-label="关闭">×</button><img id="portraitImage" class="portrait-rendered" alt="本场专属粉丝画像" hidden><div id="portraitArt" class="portrait-art" aria-hidden="true"><div class="mascot egg"><i></i><b></b><em></em><span class="avatar-accessory"><span></span></span></div><div class="mascot bull"><i></i><b></b><em></em><span class="avatar-accessory"><span></span></span></div></div><p class="portrait-eyebrow" id="portraitType">本场娱乐画像</p><h2 id="portraitTitle"></h2><p id="portraitCopy"></p><div id="portraitScore"></div><div id="portraitEvidence" class="portrait-evidence"></div><div id="portraitMotif" class="portrait-motif" hidden></div><p id="portraitOutfit" class="portrait-outfit" hidden></p><p class="portrait-note">仅代表本场答题表现，不代表真实粉丝牌、身份或心理测评。</p><button class="exam-primary" id="sharePortrait">复制我的画像</button><button class="exam-secondary" id="savePortrait">保存分享图</button></dialog><div id="examToast" class="exam-toast" role="status" aria-live="polite"></div>
 </main>
 <footer class="exam-footer" aria-label="考试中心制作信息">

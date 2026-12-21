@@ -54,7 +54,7 @@ test('双线进度、存疑、跳题、刷新恢复、交卷检查与战报；�
  assert.equal(r.get('eggCount').textContent,'5 / 5 已答');assert.equal(r.get('bullCount').textContent,'5 / 5 已答');assert.equal(r.get('arenaStage').textContent,'双线收麦');assert.equal(r.get('fuseSpark').style.transform,'rotate(360deg) translateX(var(--ring-radius)) rotate(-360deg)');assert.equal(r.get('fuseProgress').dataset.phase,'ready');assert.equal(r.get('fuseRunner').style.transform,'rotate(0deg) translateX(var(--runner-radius)) rotate(0deg)');
  await r.get('submitExam').onclick();assert.equal(r.get('reviewSubmitDialog').open,true);assert.match(r.get('submitDialogSummary').textContent,/1 道存疑/);
  assert.equal(r.apiCalls.filter(c=>c.url.endsWith('/submit')).length,0);r.get('cancelSubmit').onclick();
- assert.equal(r.get('questionIndex').textContent,'第 1 题');await r.get('submitExam').onclick();const pending=r.get('confirmSubmit').onclick();await flush();assert.equal(r.get('fuseProgress').dataset.phase,'burst');assert.equal(r.get('examResult').hidden,true);r.runTimers(1850);await pending;await flush();
+ assert.equal(r.get('questionIndex').textContent,'第 1 题');await r.get('submitExam').onclick();const pending=r.get('confirmSubmit').onclick();await flush();assert.equal(r.get('fuseProgress').dataset.phase,'burst');assert.equal(r.get('examResult').hidden,true);r.runTimers(1850);await flush();assert.equal(r.get('kissDialog').open,true);assert.equal(r.get('examResult').hidden,true);r.get('kissSkip').onclick();await pending;await flush();
  const call=r.apiCalls.find(c=>c.url.endsWith('/submit'));const payload=JSON.parse(call.opts.body);assert.deepEqual(Object.keys(payload).sort(),['answers','attempt_id','password']);assert.equal(Object.keys(payload.answers).length,10);
  assert.match(r.get('fanDebrief').innerHTML,/铁蛋频道优先/);assert.match(r.get('clipRecapList').innerHTML,/BV1DN4y1D7WN/);
  assert.equal(r.get('betelDialog').open,false);assert.equal(r.get('portraitDialog').open,true);assert.equal(r.get('resultPortraitPanel').hidden,false);assert.equal(r.get('portraitImage').hidden,false);assert.equal(r.get('portraitImage').src,r.get('resultPortraitImage').src);assert.ok(r.drawText.includes('铁蛋·名场面典藏家'));assert.ok(r.drawText.includes('名场面场记'));assert.equal(storage.size,0);
@@ -106,6 +106,24 @@ test('研究生混合题型全部答完可以交卷，提交数组和文本',asy
  f.choose('A');f.jump(1);f.choose('A');f.choose('C');f.jump(2);f.choose('B');f.jump(3);f.get('fillAnswer').value='答案';f.get('fillAnswer').oninput();
  assert.equal(f.get('ringCount').textContent,'4 / 4');
  await f.get('submitExam').onclick();assert.equal(f.get('reviewSubmitDialog').open,true);
- await f.get('confirmSubmit').onclick();const payload=JSON.parse(f.apiCalls.find(c=>c.url.endsWith('/submit')).opts.body);
+ const pending=f.get('confirmSubmit').onclick();await flush();assert.equal(f.get('kissDialog').open,true);f.runTimers(900);await pending;const payload=JSON.parse(f.apiCalls.find(c=>c.url.endsWith('/submit')).opts.body);
  assert.deepEqual(payload.answers[q[1].id],['A','C']);assert.equal(payload.answers[q[3].id],'答案');
+});
+
+test('通关：炸牛粪后出现亲亲庆祝，3.35秒自动显示成绩，不触发失败动画',async()=>{
+ const f=fixture();await flush();f.level.onclick();await f.verify();
+ for(let i=0;i<10;i++){f.jump(i);f.choose('A')}
+ await f.get('submitExam').onclick();const pending=f.get('confirmSubmit').onclick();await flush();
+ assert.equal(f.get('kissDialog').open,false);assert.equal(f.get('examResult').hidden,true);
+ f.runTimers(1850);await flush();assert.equal(f.get('kissDialog').open,true);assert.equal(f.get('betelDialog').open,false);assert.equal(f.get('examResult').hidden,true);
+ f.runTimers(3350);await pending;assert.equal(f.get('kissDialog').open,false);assert.equal(f.get('examResult').hidden,false);assert.equal(f.get('resultScore').innerHTML,'80<span>%</span>');assert.equal(f.get('portraitDialog').open,true);
+});
+test('通关亲亲支持减少动态效果、跳过；已完成成绩不重复播放',async()=>{
+ for(const repeat of [false,true]){
+  const f=fixture(new Map(),false,false,true,true,repeat);await flush();f.level.onclick();await f.verify();
+  for(let i=0;i<10;i++){f.jump(i);f.choose('A')}
+  await f.get('submitExam').onclick();const pending=f.get('confirmSubmit').onclick();await flush();
+  if(!repeat){assert.equal(f.get('kissDialog').dataset.reduced,'true');assert.equal(f.get('kissDialog').open,true);f.get('kissSkip').onclick()}else assert.equal(f.get('kissDialog').open,false);
+  await pending;assert.equal(f.get('examResult').hidden,false);assert.equal(f.get('betelDialog').open,false);
+ }
 });
