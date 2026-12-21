@@ -1,4 +1,4 @@
-import { esc, get, save, toast, page, title, safeUrl, external, icon } from './ui.js'
+import { esc, get, save, toast, page, safeUrl, external, icon } from './ui.js'
 import { stickers, fanart, classifyPhoto } from './contributions.js'
 import { record } from './member.js'
 import { sourceField } from './sources.js'
@@ -10,6 +10,7 @@ const channels = { wishes:'直播许愿', jokes:'水友整活', wall:'暖一下�
 // Private wishes saved by the previous prototype are never sent automatically.
 export const marker = '【直播许愿】'
 const isWish = n => typeof n.content === 'string' && n.content.startsWith(marker)
+export const wallNotes = d => d.notes.filter(n=>!isWish(n))
 let likeKey = 'liked-notes'
 const liked = new Set()
 export function reloadLikes(account) {
@@ -25,6 +26,7 @@ export function reloadLikes(account) {
 reloadLikes()
 const pending = new Set()
 let order = 'new'
+let noteOrder = 'new'
 
 function heart(n) {
   const done = liked.has(n.id)
@@ -178,14 +180,30 @@ export async function submitPost(form,sync,d) {
 }
 
 export function notes(d) {
-  const feed = d.notes.filter(n=>!isWish(n))
+  const feed = wallNotes(d).sort((a,b) =>
+    (noteOrder === 'hot' ? (count(b.likes) ?? -1) - (count(a.likes) ?? -1) : 0) ||
+    (Number(b.created_at) || 0) - (Number(a.created_at) || 0) || b.id - a.id)
+  const sort = (key,name) => `<button type="button" data-note-order="${key}" aria-pressed="${noteOrder === key}">${name}</button>`
+  const heading = `<div class="row chart-head"><h3>水友留言</h3><div>
+    ${sort('new','最新发布')}${sort('hot','点赞最多')}
+    <button type="button" data-action="retry" aria-label="刷新留言" title="刷新留言">${icon('refresh')}</button>
+  </div></div>`
+  const error = d.notesStatus === 'error' ? '<p role="status">暂时没刷到最新留言</p>' : ''
   if (!feed.length) {
-    if (d.notesStatus === 'error') return '<p>留言没加载出来，<button data-action="retry">再试一次</button></p>'
-    return '<p class="blank-wishes">' + (d.notesStatus === 'ready' ? '还没人贴纸条，第一张留给你。' : '正在翻留言墙…') + '</p>'
+    if (error) return heading + error
+    return heading + '<p class="blank-wishes">' + (d.notesStatus === 'ready' ? '还没人贴纸条，第一张留给你。' : '正在翻留言墙…') + '</p>'
   }
-  return feed.map(n => `<article class="panel note">
+  return heading + error + '<div class="wish-list">' + feed.map(n => `<article class="panel note">
     ${n.pinned ? '<b>置顶</b>' : ''}<p>${esc(n.content)}</p>
-    <div class="row">${author(n)}${heart(n)}</div></article>`).join('')
+    <div class="row">${author(n)}${heart(n)}</div></article>`).join('') + '</div>'
+}
+
+export function sortNotes(key,d) {
+  const section = document.getElementById('notes')
+  if (!section || !['new','hot'].includes(key)) return
+  noteOrder = key
+  section.innerHTML = notes(d)
+  section.querySelector('[aria-pressed=true][data-note-order]')?.focus({preventScroll:true})
 }
 
 export async function like(button,d) {
@@ -221,8 +239,7 @@ function wall(d) {
       <input name="nick" aria-label="昵称" required maxlength="24" placeholder="怎么称呼你？">
       <textarea name="content" aria-label="留言" required maxlength="240" placeholder="留句话给凯文……"></textarea>
       <button class="btn yellow">贴上留言墙</button>
-    </form>`) + title('水友留言','<button data-action="retry" aria-label="刷新留言">'+icon('refresh')+'</button>') +
-    `<div class="wish-list" id="notes">${notes(d)}</div>`
+    </form>`) + `<section id="notes" aria-label="水友留言">${notes(d)}</section>`
 }
 
 // Keep the shared form's field name and submission format, but offer Kevin's

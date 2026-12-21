@@ -1,5 +1,5 @@
 import { members, login, updateSignature, allowWrite } from './modules/member.js'
-import { passport, ranks, switchRank } from './modules/ranks.js'
+import { passport, ranks, switchRank, switchMyPosts } from './modules/ranks.js'
 import { base, compact, displayAsset, standalone, siteLink, safeUrl, toast, page, ink, manga } from './modules/ui.js'
 import { home, homeAction, checkin, refreshDay, recommendations, live, warm } from './modules/home.js'
 import { clips, mergeClips, clipAction, tune } from './modules/clips.js'
@@ -8,7 +8,7 @@ import { photoStrip, gallery, stickers, fanart, morePictures, turnSpread, saveSt
 import { mountDesk } from './modules/desk.js'
 import { fun, funAction, search, dict, topStickers } from './modules/fun.js'
 import { castVote, reloadVotes } from './modules/votes.js'
-import { community, submitPost, wishes, sortWishes, like, notes, prepareSubmission, reloadLikes } from './modules/community.js'
+import { community, submitPost, wishes, sortWishes, sortNotes, like, notes, prepareSubmission, reloadLikes } from './modules/community.js'
 
 // B1 / B2 / A3 / A4. Each edition includes the matching television mask.
 const chapterArt = {clips:'cinema', fun:'cinema', community:'wild', profile:'wild', gallery:'wild'}
@@ -61,7 +61,9 @@ function navigate() {
   viewer.close()
   render()
   if (route === 'home' && params.get('to') === 'checkin') document.getElementById('checkin').scrollIntoView({block:'center'})
-  else window.scrollTo(0,0)
+  else if (route === 'community' && tab === 'wall' && params.get('to') === 'write') {
+    document.getElementById('smWallForm')?.scrollIntoView({block:'center'})
+  } else window.scrollTo(0,0)
   const publicFeed = route === 'community' && ['wall','wishes'].includes(tab)
   const dated = ['clips','profile','gallery','fun'].includes(route) || tab === 'jokes'
   if (d.notesStatus && (showsCheckinOrRank() || publicFeed || (dated && Date.now()-lastRead > 60000))) sync()
@@ -159,12 +161,14 @@ function hydrate() {
 function refreshScores() {
   // 自动刷新时按作品还原展开状态，避免阅读或点击出处时被收起。
   const expanded = new Set([...view.querySelectorAll('[data-rank-detail][open]')].map(el=>el.dataset.rankDetail))
+  const postFilterFocused = route === 'me' && document.activeElement?.matches('.my-post-filters button')
   if (route === 'me') render()
   else if (route === 'fun' && tab === 'maker') replace('stickers',topStickers)
   else replace('leaderboard',ranks)
   for (const detail of view.querySelectorAll('[data-rank-detail]')) {
     if (expanded.has(detail.dataset.rankDetail)) detail.open = true
   }
+  if (postFilterFocused) view.querySelector('.my-post-filters [aria-pressed=true]')?.focus({preventScroll:true})
 }
 
 function refreshDict() {
@@ -248,6 +252,7 @@ function accountChanged(switched) {
   }
   // Do not carry votes, daily choices or a personal response across an account change.
   d.epoch++
+  d.myPostKind = 'all'
   reloadLikes(d.account)
   replace('notes',notes)
   d.switching = true
@@ -313,6 +318,8 @@ view.addEventListener('click', event => {
   if (el.dataset.vote) return castVote(el,d,refreshVotes)
   if (note != null) like(el,d)
   if (order != null) sortWishes(order,d)
+  if (el.dataset.noteOrder) sortNotes(el.dataset.noteOrder,d)
+  if (route === 'me' && el.dataset.postKind) switchMyPosts(el.dataset.postKind,d,render)
   if (route === 'home') homeAction(el,d)
   if (route === 'fun') funAction(el,d,render)
   if (route === 'clips' || action === 'random') clipAction(el,d,render)

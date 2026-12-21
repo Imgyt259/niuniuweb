@@ -86,7 +86,10 @@ header { position:relative; z-index:8 }
 .podium { background:url(assets/ink-stroke.svg) center/100% 100% no-repeat; padding:6px; color:#fff0d8; transform:rotate(-5deg) }
 .score-lines li:first-child .podium { color:#ffa56e }
 .work-line { flex:1; min-width:0; align-items:center }
-.work-line>div:first-of-type { flex:1; min-width:0 }
+.work-line>div:first-of-type { flex:1; min-width:0; overflow-wrap:anywhere }
+.my-post-filters { display:flex; flex-wrap:wrap; gap:4px 14px; margin:10px 0 }
+.my-post-filters button { font:inherit; font-weight:700; padding:7px 2px }
+.my-post-filters button[aria-pressed=true] { color:var(--accent); text-decoration:underline; text-underline-offset:5px }
 .work-line details { min-width:0 }
 .work-line small { display:block }
 .work-line summary,.rank-more>summary { cursor:pointer; font-weight:750; padding-block:4px }
