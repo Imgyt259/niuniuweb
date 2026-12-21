@@ -8,15 +8,18 @@
   <meta name="description" content="花生米沉浸式全景独立站：花生米亲唱 BGM、真实跳舞桌宠、可导入本地照片的超级拍立得咕卡工坊、3D全息镭射小卡抽卡机、原声语音盒与真实留言墙。">
   <link rel="icon" href="/assets/logo.png">
   <link rel="stylesheet" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
-  <link rel="stylesheet" href="/stars/huashengmi/style.css?v=ae3a2fd55f47">
-  <link rel="stylesheet" href="/stars/huashengmi/pages.css?v=5e2406b3a723">
-  <link rel="stylesheet" href="/stars/huashengmi/play.css?v=b3fc386ed60a">
+  <link rel="stylesheet" href="/stars/huashengmi/style.css?v=__V_CSS__">
+  <link rel="stylesheet" href="/stars/huashengmi/pages.css?v=__V_CSS__">
+  <link rel="stylesheet" href="/stars/huashengmi/play.css?v=__V_CSS__">
   <script defer src="/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
-  <script defer src="/stars/huashengmi/local-media.js?v=d31659a5f2d6"></script>
-  <script defer src="/stars/huashengmi/profile.js?v=17b1b99e34af"></script>
-  <script defer src="/stars/huashengmi/pet.js?v=948309f166c4"></script>
-  <script defer src="/stars/huashengmi/studio.js?v=5a84ad06ffa7"></script>
-  <script defer src="/stars/huashengmi/app.js?v=4f73678bffa1"></script>
+  <script defer src="/stars/huashengmi/local-media.js?v=__V_JS__"></script>
+  <script defer src="/stars/huashengmi/profile.js?v=__V_JS__"></script>
+  <script defer src="/stars/huashengmi/pet.js?v=__V_JS__"></script>
+  <script defer src="/stars/huashengmi/studio.js?v=__V_JS__"></script>
+  <script defer src="/stars/huashengmi/clips-engine.js?v=__V_JS__"></script>
+  <script defer src="/stars/huashengmi/danmu-board.js?v=__V_JS__"></script>
+  <script defer src="/stars/huashengmi/tier-list.js?v=__V_JS__"></script>
+  <script defer src="/stars/huashengmi/app.js?v=__V_JS__"></script>
 </head>
 <body>
   <!-- 全站固定沉浸全景背景（学习 /star/liyuxuan：多幕平滑切换 + 下拉柔和压暗，彻底告别单调白底） -->
@@ -37,6 +40,7 @@
       <a href="#/archive">米米米米米</a>
       <a href="#/clips">放映室</a>
       <a href="#/gallery">拍立得墙</a>
+      <a href="#/arcade">游乐厅</a>
       <a href="#/wall">米崽来信</a>
       <a href="#/submit">投喂站</a>
     </nav>
@@ -70,8 +74,7 @@
                 <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 3Q3 1 5 2L18 9Q19.5 10 18 11L5 18Q3 19 3 17Z"/></svg>
                 去虎牙直播间
               </a>
-              <button type="button" class="hero-btn-glass" data-open-diy>📸 咕卡拍立得工坊</button>
-              <button type="button" class="hero-btn-glass" data-open-cards>✨ 抽 3D 镭射小卡</button>
+              <a class="hero-btn-glass" href="#/arcade">🎮 进入游乐厅 →</a>
             </div>
 
             <!-- 全景背景切换控制条（移至左侧按钮下方，不遮挡右侧毛绒米崽面部） -->
@@ -103,56 +106,17 @@
         </a>
       </div>
 
-      <!-- 3.0 真正让人眼前一亮的王牌互动区 -->
-      <section class="wow-dock" aria-label="花生米独创核心玩法">
-        <div class="wow-dock-head">
-          <div>
-            <span class="wow-kicker">PEANUT EXCLUSIVE · 练舞室三大核心玩法</span>
-            <h2>留住米崽们的专属互动空间</h2>
+      <!-- 首页清爽快捷条：今日打卡 + 快捷寄一条真实留言（所有小游戏与工坊统一收纳至顶部「游乐厅」频道） -->
+      <section class="wow-dock wow-dock-slim" aria-label="练舞室快捷互动">
+        <div class="wow-dock-head" style="margin-bottom:10px">
+          <div class="arcade-left">
+            <button type="button" class="checkin-pill" id="hmCheckinBtn">🐾 今日练舞室打卡</button>
+            <span class="arcade-stats" id="hmVisitorStats">正在同步练舞室人气数据…</span>
           </div>
           <div class="wow-quick-tools">
+            <a class="club-pill is-yellow" href="#/arcade" style="text-decoration:none">🎮 全部小游戏 &amp; 工坊 →</a>
             <button type="button" class="club-pill is-pink" id="driftToggleBtn" aria-pressed="true">💌 真实留言飘屏：开</button>
-            <button type="button" class="club-pill is-blue" data-open-dance-pet>💃 桌宠跳舞台</button>
-            <button type="button" class="club-pill is-yellow" data-open-dex>🐾 桌宠衣橱 <em id="dexBarCount">Lv.1</em></button>
           </div>
-        </div>
-
-        <div class="wow-grid">
-          <button type="button" class="wow-card is-diy" data-open-diy>
-            <span class="wow-card-badge">📸 本地导入 · 自由贴贴</span>
-            <span class="wow-card-body">
-              <img src="/stars/huashengmi/assets/pet-puppy.webp" width="82" height="82" alt="" loading="lazy" decoding="async">
-              <span>
-                <strong>超级咕卡 &amp; 拍立得工坊</strong>
-                <span class="wow-desc">支持导入本地照片、本地背景与自定义贴纸！10+ 可爱背景、K-Pop 透明咕卡套、30+ 贴纸自由拖拽缩放旋转，一键存高清图！</span>
-              </span>
-            </span>
-            <span class="wow-cta">✨ 开始制作我的纪念卡 →</span>
-          </button>
-
-          <button type="button" class="wow-card is-holo" data-open-cards>
-            <span class="wow-card-badge">✨ 3D 全息镭射 · 保底抽卡</span>
-            <span class="wow-card-body">
-              <img src="/stars/huashengmi/assets/pet-3500.webp" width="82" height="82" alt="" loading="lazy" decoding="async">
-              <span>
-                <strong>K-Pop 镭射小卡祈愿机</strong>
-                <span class="wow-desc">真实 3D 彩虹镭射反光 + 透明爆率 &amp; 10连/30抽金光大保底！支持星辉定轨兑换，并自动联动管理员与拍立得墙美图入池！</span>
-              </span>
-            </span>
-            <span class="wow-cta">🌟 立即祈愿抽卡 &amp; 看卡册 (<em id="cardDockCount">0/14</em>) →</span>
-          </button>
-
-          <button type="button" class="wow-card is-voice" data-open-voice>
-            <span class="wow-card-badge">🔊 鬼畜叠音 · 拼句连播</span>
-            <span class="wow-card-body">
-              <img src="/stars/huashengmi/assets/pet-cool.webp" width="82" height="82" alt="" loading="lazy" decoding="async">
-              <span>
-                <strong>花生米原声语音盒</strong>
-                <span class="wow-desc">点一下听米崽应援，也可以导入自己的语音，叠音播放或拼成一段专属应援。</span>
-              </span>
-            </span>
-            <span class="wow-cta">🎙️ 打开原声语音板 →</span>
-          </button>
         </div>
 
         <!-- 快捷寄一条真实留言（直接写入后端真实留言墙 + 立刻飘过全景背景） -->
@@ -200,6 +164,7 @@
     </div>
     <div class="footer-credit">
       <span>花生米的练舞室 · 粉丝共建主题页（By <strong>Lvvvv</strong>）</span>
+      <span class="footer-disclaimer">非官方粉丝资料与互动整理站 · 直播数据、视频切片及相关素材版权均归主播与原作者/原平台所有</span>
     </div>
   </footer>
 
@@ -1050,6 +1015,83 @@
       <span id="count" aria-live="polite"></span>
       <a id="save" href="/stars/huashengmi/cover.jpg" download>下载原图</a>
       <button type="button" aria-label="下一张" id="next">→</button>
+    </div>
+  </dialog>
+
+  <!-- ==================== 弹窗 9：虎牙直播间 31456621 弹幕榜单 ==================== -->
+  <dialog id="danmuBoardDialog" class="studio-dialog dm-dialog" aria-labelledby="dmBoardTitle">
+    <form method="dialog"><button type="submit" aria-label="关闭弹幕榜">×</button></form>
+    <div class="st-head">
+      <span class="gc-kicker">HUYA 31456621 · LIVE DANMU RANKING</span>
+      <h2 id="dmBoardTitle">🔥 虎牙直播间弹幕榜单</h2>
+      <p id="dmBoardStatus">虎牙 31456621 实时同步 · 支持按今日 / 昨日 / 近 7 天 / 近 30 天 / 总榜切换查看</p>
+    </div>
+    <div class="dm-toolbar">
+      <div class="dm-ranges" id="dmRangeTabs" role="group" aria-label="时间范围"></div>
+      <button type="button" class="st-btn-soft" id="dmRefreshBtn">↻ 刷新</button>
+    </div>
+    <div class="dm-tabs" id="dmTypeTabs" role="tablist" aria-label="榜单类型"></div>
+    <div class="dm-body" id="dmBoardBody"></div>
+  </dialog>
+
+  <!-- ==================== 弹窗 10：《米的 Yes or Yes》翻跳舞台夯拉榜 ==================== -->
+  <dialog id="tierListDialog" class="studio-dialog tl-dialog" aria-labelledby="tlTitle">
+    <form method="dialog"><button type="submit" aria-label="关闭夯拉榜">×</button></form>
+    <div class="st-head">
+      <span class="gc-kicker">PEANUT STAGE TIER LIST · 翻跳舞台夯拉榜</span>
+      <h2 id="tlTitle">🏆 米的 Yes or Yes</h2>
+      <p>点击右侧卡片上的「▶ 看舞蹈」重温舞台，直接拖拽到左侧档位（或点选卡片再点左侧档位），完成后一键生成战报图！</p>
+    </div>
+    <div class="tl-toolbar">
+      <span class="tl-progress" id="tlProgress">已排 0 / 0</span>
+      <div class="tl-tool-btns">
+        <button type="button" class="st-btn-soft" id="tlAddToggle">➕ 自定义添加舞台</button>
+        <button type="button" class="st-btn-soft" id="tlResetBtn">↺ 重置榜单</button>
+        <button type="button" class="st-btn-primary" id="tlExportBtn">🖼️ 生成战报 PNG</button>
+      </div>
+    </div>
+    <form class="tl-add-form" id="tlAddForm" hidden>
+      <input type="text" name="title" required maxlength="32" placeholder="舞台 / 歌曲名称（如：Sticky 副歌翻跳）" aria-label="舞台名称">
+      <input type="url" name="url" placeholder="B站视频链接（选填）" aria-label="B站视频链接">
+      <button type="submit" class="st-btn-primary">加入待排池</button>
+    </form>
+    <div class="tl-split-layout">
+      <div class="tl-rows" id="tlRowsHost"></div>
+      <div class="tl-pool-wrap">
+        <div class="tl-pool-head">
+          <strong>🎬 待排舞台池</strong>
+          <span>拖回此处可退回</span>
+        </div>
+        <div class="tl-pool" id="tlPoolHost"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ==================== 弹窗 11：随机看一支舞 ==================== -->
+  <dialog id="randomDanceDialog" class="studio-dialog rd-dialog" aria-labelledby="rdTitle">
+    <form method="dialog"><button type="submit" aria-label="关闭随机看舞">×</button></form>
+    <div class="st-head">
+      <span class="gc-kicker">RANDOM STAGE · 随机考古</span>
+      <h2 id="rdTitle">🎲 随机看一支花生米的舞</h2>
+    </div>
+    <div class="rd-card-host" id="rdCardHost"></div>
+    <div class="rd-foot">
+      <button type="button" class="st-btn-soft" id="rdRollAgainBtn">🎲 再换一支</button>
+      <button type="button" class="st-btn-soft" data-open-tier>🏆 去排《米的 Yes or Yes》</button>
+    </div>
+  </dialog>
+
+  <!-- ==================== 弹窗 12：小游戏正在加急制作中 ==================== -->
+  <dialog id="pvzGameDialog" class="studio-dialog rd-dialog" aria-labelledby="pvzTitle">
+    <form method="dialog"><button type="submit" aria-label="关闭提示">×</button></form>
+    <div class="st-head" style="text-align:center;padding:12px 6px 6px">
+      <img src="/stars/huashengmi/assets/pet-3500.webp" width="88" height="88" alt="花生米" style="margin:0 auto 10px;display:block">
+      <span class="gc-kicker">COMING SOON · 敬请期待</span>
+      <h2 id="pvzTitle">🚧 正在加急制作中…</h2>
+      <p style="margin-top:8px">植物大战僵尸杂交版小游戏正在重新打磨设计与画面中，很快就会以更棒的样子和米崽们见面！</p>
+    </div>
+    <div style="display:flex;justify-content:center;margin-top:14px">
+      <form method="dialog"><button type="submit" class="st-btn-primary">好哒，先去逛逛 🐾</button></form>
     </div>
   </dialog>
 

@@ -30,6 +30,9 @@
   const modules = window.NiuniuStarModules;
   const play = window.HuashengmiPlay;
   const studio = window.HuashengmiStudio;
+  const clipsEngine = window.HuashengmiClipsEngine;
+  const danmuBoard = window.HuashengmiDanmuBoard;
+  const tierList = window.HuashengmiTierList;
   const home = document.getElementById('home');
   const view = document.getElementById('hmView');
   const live = document.getElementById('live');
@@ -42,6 +45,7 @@
 
   const ui = {
     clipPlat: 'all',
+    clipCat: 'all',
     clipSort: 'latest',
     clipLimit: 12,
     tvChannel: 0,
@@ -237,6 +241,13 @@
     play?.syncApprovedBiliTracks?.(approvedBiliSongs);
     const approvedVoices = clips.filter(c => isVoiceClip(c) && Number(c.featured) === 1);
     studio?.syncApprovedVoiceClips?.(approvedVoices);
+    const allRawClips = Array.isArray(d.clips) ? d.clips : [];
+    const pubClips = allRawClips.filter(c => !isSpecialClip(c));
+    const enrichedClips = clipsEngine ? clipsEngine.enrichAll(pubClips, cfg) : pubClips;
+    if (tierList && clipsEngine) {
+      tierList.setDancePool(clipsEngine.getDancePool(enrichedClips, cfg));
+    }
+    updateCheckinAndStatsUI();
     renderFeedbackList();
   }
 
@@ -556,7 +567,7 @@
       '<div class="home-desk-grid">' +
         '<section class="desk-board">' +
           '<div class="pg-head">' +
-            '<div><span class="pg-kicker">NOTICE BOARD · 管理员实时同步</span><h2 class="pg-title">练舞室公告 &amp; 请假条</h2></div>' +
+            '<div><span class="pg-kicker">NOTICE BOARD · 练舞室黑板报</span><h2 class="pg-title">练舞室公告 &amp; 请假条</h2></div>' +
             '<span class="pg-meta">' + notices.length + ' 条记录</span>' +
           '</div>' +
           '<div class="desk-notices">' +
@@ -738,9 +749,14 @@
   }
 
   function renderClipsPage(d) {
-    const allClips = (Array.isArray(d.clips) ? d.clips : []).filter(c => !isSpecialClip(c));
+    const rawClips = (Array.isArray(d.clips) ? d.clips : []).filter(c => !isSpecialClip(c));
+    const allClips = clipsEngine ? clipsEngine.enrichAll(rawClips, cfg) : rawClips.map(c => ({
+      ...c, _cat: 'other', _catMeta: { id: 'other', label: '其他切片', emoji: '🎬' }, _cleanTitle: c.title, _rawTitle: c.title, _dateLabel: ''
+    }));
     const fallbackCover = d.star.cover_url || '/stars/huashengmi/cover.jpg';
     const featuredClips = allClips.filter(c => Number(c.featured) === 1).slice(0, 3);
+    const catCounts = clipsEngine ? clipsEngine.countByCategory(allClips) : { all: allClips.length };
+    const danceTimeline = clipsEngine ? clipsEngine.getDancePool(allClips, cfg) : [];
 
     const channels = [
       {
@@ -754,7 +770,7 @@
     ].concat(featuredClips.map((c, idx) => ({
       label: `CH 0${idx + 2} · 管理员精选`,
       tag: '⭐ 管理员置顶精选 · ' + (c.platform || 'B站'),
-      title: c.title,
+      title: c._cleanTitle || c.title,
       desc: c.description || ('由 @' + (c.author_nick || 'UP主') + ' 分享的精选高光切片！'),
       url: c.url,
       songs: []
@@ -764,12 +780,18 @@
     const activeCh = channels[chIdx] || channels[0];
 
     const plat = ui.clipPlat || 'all';
-    const filtered = plat === 'all' ? allClips : allClips.filter(c => c.platform === plat);
+    const cat = ui.clipCat || 'all';
+    const filtered = allClips.filter(c => {
+      if (plat !== 'all' && c.platform !== plat) return false;
+      if (cat !== 'all' && c._cat !== cat) return false;
+      return true;
+    });
     const sorted = filtered.slice();
     if (ui.clipSort === 'hot') sorted.sort((a, b) => (Number(b.play_count) || 0) - (Number(a.play_count) || 0));
     const visible = sorted.slice(0, ui.clipLimit);
     const remain = sorted.length - visible.length;
-    const plats = [['all', '全部'], ['bilibili', 'B站切片'], ['douyin', '抖音'], ['huya', '虎牙'], ['local', '站内直放']];
+    const plats = [['all', '全平台'], ['bilibili', 'B站'], ['douyin', '抖音'], ['huya', '虎牙'], ['local', '站内直放']];
+    const cats = clipsEngine ? clipsEngine.CATEGORIES : [{ id: 'all', label: '全部切片', emoji: '📺' }];
 
     return '<div class="pg-wrap">' +
       '<section class="crt-tv-shell" aria-label="花生米复古粉色小电视放映机">' +
@@ -778,12 +800,11 @@
             '<span class="crt-ch-tag">' + esc(activeCh.tag) + '</span>' +
             '<h3 style="margin-top:10px">' + esc(activeCh.title) + '</h3>' +
             '<p style="margin-top:6px">' + esc(activeCh.desc) + '</p>' +
-            (activeCh.songs.length ? '<div class="profile-tags" style="margin-top:10px">' + activeCh.songs.map(s => '<span>♪ ' + esc(s.name) + '</span>').join('') + '</div>' : '') +
           '</div>' +
           '<div class="crt-acts">' +
             '<a class="pg-btn is-solid" href="' + esc(activeCh.url) + '" target="_blank" rel="noopener noreferrer">▶ 立即播放 ↗</a>' +
-            '<button type="button" class="pg-btn" data-open-voice>🔊 打开原声语音盒</button>' +
-            '<button type="button" class="pg-btn" data-open-dance-pet>💃 看桌宠跳这支舞</button>' +
+            '<button type="button" class="pg-btn" data-random-dance>🎲 随机看一支舞</button>' +
+            '<button type="button" class="pg-btn" data-open-tier>🏆 米的 Yes or Yes</button>' +
           '</div>' +
         '</div>' +
         '<div class="crt-panel">' +
@@ -795,10 +816,38 @@
         '</div>' +
       '</section>' +
 
+      '<section class="stage-timeline-sec" aria-label="花生米翻跳舞台编年史">' +
+        '<div class="pg-head pg-head-light">' +
+          '<div><span class="pg-kicker">STAGE CHRONICLE · 舞台记忆</span><h2 class="pg-title">💃 花生米舞台编年史（' + danceTimeline.length + ' 支）</h2></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button type="button" class="pg-btn" data-random-dance>🎲 随机看一支舞</button>' +
+            '<button type="button" class="pg-btn is-solid" data-open-tier>🏆 去排《米的 Yes or Yes》</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="stage-timeline-track">' +
+          danceTimeline.map((st, idx) =>
+            '<a class="stage-card" href="' + esc(st.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(st.rawTitle || st.title) + '">' +
+              '<div class="stage-card-thumb">' +
+                '<img src="' + esc(st.cover || fallbackCover) + '" alt="' + esc(st.title) + '" loading="lazy" referrerpolicy="no-referrer" data-fallback="/stars/huashengmi/assets/dance-small.webp">' +
+                '<span class="stage-idx">#' + String(idx + 1).padStart(2, '0') + '</span>' +
+                '<span class="stage-date">' + esc(st.date || '舞台收录') + '</span>' +
+              '</div>' +
+              '<div class="stage-card-body">' +
+                '<strong>' + esc(st.title) + '</strong>' +
+                '<span>' + esc(st.tag || (st.playCount ? fmtPlay(st.playCount) : '点击去 B 站看舞台 ↗')) + '</span>' +
+              '</div>' +
+            '</a>'
+          ).join('') +
+        '</div>' +
+      '</section>' +
+
       '<section class="pg-wrap" style="gap:14px">' +
         '<div class="pg-head pg-head-light">' +
-          '<div><span class="pg-kicker">VHS ARCHIVE · 录像带切片库</span><h2 class="pg-title">名场面切片（' + allClips.length + ' 条）</h2></div>' +
+          '<div><span class="pg-kicker">VHS ARCHIVE · 录像带切片库</span><h2 class="pg-title">名场面切片（' + filtered.length + ' / ' + allClips.length + ' 条）</h2></div>' +
           '<a class="pg-btn is-solid" href="#/submit?kind=clip">+ 投稿名场面切片</a>' +
+        '</div>' +
+        '<div class="hm-cat-bar" role="group" aria-label="按内容主题筛选">' +
+          cats.map(ct => '<button type="button" class="lex-pill' + (cat === ct.id ? ' is-on' : '') + '" data-hm-ccat="' + esc(ct.id) + '">' + ct.emoji + ' ' + esc(ct.label) + ' <em>' + (catCounts[ct.id] || 0) + '</em></button>').join('') +
         '</div>' +
         '<div class="hm-clips-toolbar">' +
           '<div style="display:flex;gap:7px;flex-wrap:wrap">' +
@@ -812,17 +861,23 @@
 
         (visible.length ? '<div class="vhs-grid">' + visible.map(c => {
           const isLocal = safeUrl(c.url, true) && /\.(?:mp4|webm)(?:\?|$)/i.test(c.url || '');
+          const catBadge = '<span class="vhs-cat-tag">' + esc(c._catMeta?.emoji || '🎬') + ' ' + esc(c._catMeta?.label || '切片') + '</span>';
+          const fixBtn = '<button type="button" class="vhs-fix-btn" data-hm-clip-fix="' + esc(c._bvid || c.id || '') + '" data-hm-clip-raw="' + esc(c._rawTitle || c.title) + '" title="分类或歌名识别不准？点此反馈给管理员人工纠正">纠偏</button>';
           if (isLocal) {
-            return '<article class="vhs-card"><div class="vhs-thumb"><video controls playsinline preload="metadata"' + (c.cover_url ? ' poster="' + esc(c.cover_url) + '"' : '') + ' src="' + esc(c.url) + '"></video></div><div class="vhs-body"><div class="vhs-title">' + esc(c.title) + '</div><div class="vhs-foot"><span>@' + esc(c.author_nick || '水友') + '</span><a href="' + esc(c.url) + '" download>下载</a></div></div></article>';
+            return '<article class="vhs-card"><div class="vhs-thumb"><video controls playsinline preload="metadata"' + (c.cover_url ? ' poster="' + esc(c.cover_url) + '"' : '') + ' src="' + esc(c.url) + '"></video>' + catBadge + '</div><div class="vhs-body"><div class="vhs-title" title="' + esc(c._rawTitle) + '">' + esc(c._cleanTitle) + '</div><div class="vhs-foot"><span>@' + esc(c.author_nick || '水友') + '</span><a href="' + esc(c.url) + '" download>下载</a></div></div></article>';
           }
-          return '<a class="vhs-card" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">' +
-            '<div class="vhs-thumb">' +
-              '<img src="' + esc(c.cover_url || fallbackCover) + '" data-fallback="' + esc(fallbackCover) + '" alt="' + esc(c.title) + '" loading="lazy">' +
+          return '<article class="vhs-card">' +
+            '<a class="vhs-thumb" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">' +
+              '<img src="' + esc(c.cover_url || fallbackCover) + '" data-fallback="' + esc(fallbackCover) + '" alt="' + esc(c._cleanTitle) + '" loading="lazy">' +
+              catBadge +
               (Number(c.featured) === 1 ? '<span class="vhs-feat-ribbon">⭐ 精选</span>' : '') +
               (c.duration ? '<span class="vhs-dur">' + esc(c.duration) + '</span>' : '') +
+            '</a>' +
+            '<div class="vhs-body">' +
+              '<a class="vhs-title" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer" title="原题：' + esc(c._rawTitle) + '">' + esc(c._cleanTitle) + '</a>' +
+              '<div class="vhs-foot"><span>@' + esc(c.author_nick || 'UP主') + verifiedBadge(c.member_verified) + '</span><span class="vhs-foot-r">' + esc(fmtPlay(c.play_count)) + ' ' + fixBtn + '</span></div>' +
             '</div>' +
-            '<div class="vhs-body"><div class="vhs-title">' + esc(c.title) + '</div><div class="vhs-foot"><span>@' + esc(c.author_nick || 'UP主') + verifiedBadge(c.member_verified) + '</span><span>' + esc(fmtPlay(c.play_count)) + ' ↗</span></div></div>' +
-          '</a>';
+          '</article>';
         }).join('') + '</div>' : '<div class="plush-empty"><img src="/stars/huashengmi/assets/pet-peanut.webp" alt=""><h3>这个分区暂时还没有切片</h3><a class="pg-btn is-solid" href="#/submit?kind=clip">+ 投稿第一条切片</a></div>') +
 
         (sorted.length > 12 ? '<div class="hm-clips-pager">' +
@@ -913,7 +968,7 @@
 
       '<section class="sticker-pouch" id="smStickersSec">' +
         '<div class="pg-head" style="margin-bottom:10px">' +
-          '<div><span class="pg-kicker">STICKER POUCH</span><h2 class="pg-title">毛绒表情包贴纸袋（' + stickers.length + '）</h2></div>' +
+          '<div><span class="pg-kicker">STICKER POUCH</span><h2 class="pg-title">毛绒表情包贴纸袋</h2></div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
             '<div class="hm-sort-group" role="group" aria-label="表情包排序">' +
               '<button type="button" class="hm-sort-btn' + (stickerSort === 'hot' ? ' is-on' : '') + '" data-hm-ssort="hot" aria-pressed="' + (stickerSort === 'hot') + '">最热点赞 🔥</button>' +
@@ -1053,8 +1108,84 @@
     '</div>';
   }
 
+  function renderArcadePage(d) {
+    const pubClips = (Array.isArray(d?.clips) ? d.clips : []).filter(c => !isSpecialClip(c));
+    const danceCnt = clipsEngine ? clipsEngine.getDancePool(clipsEngine.enrichAll(pubClips, cfg), cfg).length : 0;
+    return '<div class="pg-wrap">' +
+      '<div class="pg-head pg-head-light">' +
+        '<div><span class="pg-kicker">PEANUT ARCADE · 练舞室游乐厅</span><h2 class="pg-title">🎮 练舞室游乐厅 · 全部小游戏、榜单与工坊</h2></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button type="button" class="club-pill is-blue" data-open-dance-pet>💃 桌宠跳舞台</button>' +
+          '<button type="button" class="club-pill is-yellow" data-open-dex>🐾 桌宠衣橱 <em id="dexBarCount">Lv.1</em></button>' +
+        '</div>' +
+      '</div>' +
+
+      '<section class="arcade-hub" style="margin-top:0" aria-label="小游戏与互动榜单">' +
+        '<div class="arcade-hub-head">' +
+          '<div><span class="wow-kicker">GAMES &amp; RANKINGS</span><h3>🎮 小游戏 &amp; 互动榜单</h3></div>' +
+          '<span class="arcade-stats">已收录 ' + danceCnt + ' 支翻跳舞台 · 随时开玩</span>' +
+        '</div>' +
+        '<div class="arcade-grid">' +
+          '<button type="button" class="arcade-card is-pvz" data-open-pvz>' +
+            '<span class="ac-ico">🌻</span>' +
+            '<span class="ac-body"><strong>植物大战僵尸 · 杂交版</strong><span>正在加急制作中，全新玩法与画面即将上线，敬请期待！</span></span>' +
+            '<span class="ac-go">正在加急制作中 →</span>' +
+          '</button>' +
+          '<button type="button" class="arcade-card is-tier" data-open-tier>' +
+            '<span class="ac-ico">🏆</span>' +
+            '<span class="ac-body"><strong>米的 Yes or Yes</strong><span>翻跳舞台夯拉榜，左右分栏边看边排，一键导出高清战报图！</span></span>' +
+            '<span class="ac-go">去排榜 →</span>' +
+          '</button>' +
+          '<button type="button" class="arcade-card is-danmu" data-open-danmu>' +
+            '<span class="ac-ico">🔥</span>' +
+            '<span class="ac-body"><strong>虎牙弹幕榜单</strong><span>31456621 话痨榜 TOP 5 与近期热词，支持今日 / 昨日 / 7 天 / 30 天 / 总榜！</span></span>' +
+            '<span class="ac-go">看榜单 →</span>' +
+          '</button>' +
+          '<button type="button" class="arcade-card is-rand" data-random-dance>' +
+            '<span class="ac-ico">🎲</span>' +
+            '<span class="ac-body"><strong>随机看一支舞</strong><span>不知道看哪支？一键随机抽取花生米翻跳舞台去 B 站考古！</span></span>' +
+            '<span class="ac-go">抽一支 →</span>' +
+          '</button>' +
+        '</div>' +
+      '</section>' +
+
+      '<section class="arcade-hub" style="margin-top:0" aria-label="互动工坊与收藏">' +
+        '<div class="arcade-hub-head">' +
+          '<div><span class="wow-kicker">WORKSHOP &amp; COLLECTION</span><h3>✨ 拍立得工坊、3D 镭射小卡 &amp; 语音盒</h3></div>' +
+        '</div>' +
+        '<div class="wow-grid">' +
+          '<button type="button" class="wow-card is-diy" data-open-diy>' +
+            '<span class="wow-card-badge">📸 本地导入 · 自由贴贴</span>' +
+            '<span class="wow-card-body">' +
+              '<img src="/stars/huashengmi/assets/pet-puppy.webp" width="82" height="82" alt="">' +
+              '<span><strong>超级咕卡 &amp; 拍立得工坊</strong><span class="wow-desc">支持导入本地照片、本地背景与自定义贴纸！10+ 可爱背景、K-Pop 透明咕卡套、30+ 贴纸自由拖拽缩放旋转，一键存高清图！</span></span>' +
+            '</span>' +
+            '<span class="wow-cta">✨ 开始制作我的纪念卡 →</span>' +
+          '</button>' +
+          '<button type="button" class="wow-card is-holo" data-open-cards>' +
+            '<span class="wow-card-badge">✨ 3D 全息镭射 · 保底抽卡</span>' +
+            '<span class="wow-card-body">' +
+              '<img src="/stars/huashengmi/assets/pet-3500.webp" width="82" height="82" alt="">' +
+              '<span><strong>K-Pop 镭射小卡祈愿机</strong><span class="wow-desc">真实 3D 彩虹镭射反光 + 透明爆率 &amp; 10连/30抽金光大保底！支持星辉定轨兑换，并自动联动拍立得墙美图入池！</span></span>' +
+            '</span>' +
+            '<span class="wow-cta">🌟 立即祈愿抽卡 &amp; 看卡册 (<em id="cardDockCount">0/14</em>) →</span>' +
+          '</button>' +
+          '<button type="button" class="wow-card is-voice" data-open-voice>' +
+            '<span class="wow-card-badge">🔊 鬼畜叠音 · 拼句连播</span>' +
+            '<span class="wow-card-body">' +
+              '<img src="/stars/huashengmi/assets/pet-cool.webp" width="82" height="82" alt="">' +
+              '<span><strong>花生米原声语音盒</strong><span class="wow-desc">点一下听米崽应援，也可以导入自己的语音，叠音播放或拼成一段专属应援。</span></span>' +
+            '</span>' +
+            '<span class="wow-cta">🎙️ 打开原声语音板 →</span>' +
+          '</button>' +
+        '</div>' +
+      '</section>' +
+    '</div>';
+  }
+
   const pages = {
     home: renderHomeLower,
+    arcade: renderArcadePage,
     archive: renderArchivePage,
     clips: renderClipsPage,
     gallery: renderGalleryPage,
@@ -1204,6 +1335,27 @@
       ui.memeCat = mcat.dataset.hmMcat;
       view.querySelectorAll('[data-hm-mcat]').forEach(btn => btn.classList.toggle('is-on', btn === mcat));
       document.getElementById('lexGridHost').innerHTML = renderLexGridHtml(data);
+      return;
+    }
+    const ccatBtn = event.target.closest('[data-hm-ccat]');
+    if (ccatBtn) { ui.clipCat = ccatBtn.dataset.hmCcat || 'all'; ui.clipLimit = 12; render(); return; }
+    const fixBtn = event.target.closest('[data-hm-clip-fix]');
+    if (fixBtn) {
+      event.preventDefault();
+      event.stopPropagation();
+      const raw = fixBtn.dataset.hmClipRaw || '';
+      const bid = fixBtn.dataset.hmClipFix || '';
+      const dlg = document.getElementById('feedbackDialog');
+      const form = document.getElementById('feedbackForm');
+      if (dlg && form) {
+        const catSel = form.querySelector('select[name="cat"]');
+        const ta = form.querySelector('textarea[name="content"]');
+        if (catSel) catSel.value = '内容建议';
+        if (ta) ta.value = `【切片纠偏】${bid ? '(' + bid + ') ' : ''}原题「${raw.slice(0, 60)}」建议修改分类为：___，建议标题为：___`;
+        renderFeedbackList();
+        if (!dlg.open) dlg.showModal();
+        ta?.focus();
+      }
       return;
     }
     const sortBtn = event.target.closest('[data-hm-csort]');
@@ -1597,6 +1749,156 @@
     });
   }
 
+  // ---------- 今日打卡、全站人气展示与随机看一支舞 ----------
+  let cosmosUv = 0;
+
+  function getTodayKey() {
+    if (profile?.getTodayKey) return profile.getTodayKey();
+    return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+
+  function getYesterdayKey() {
+    if (profile?.getYesterdayKey) return profile.getYesterdayKey();
+    return new Date(Date.now() + 8 * 3600 * 1000 - 86400 * 1000).toISOString().slice(0, 10);
+  }
+
+  function readCheckin() {
+    try {
+      const saved = profile ? profile.read('checkin_v1', null) : JSON.parse(localStorage.getItem('hm_checkin_v1') || 'null');
+      if (saved && typeof saved === 'object') {
+        return {
+          lastDate: String(saved.lastDate || ''),
+          streak: Math.max(0, Number(saved.streak) || 0),
+          total: Math.max(0, Number(saved.total) || 0)
+        };
+      }
+    } catch {}
+    return { lastDate: '', streak: 0, total: 0 };
+  }
+
+  function writeCheckin(rec) {
+    try {
+      if (profile) profile.write('checkin_v1', rec);
+      else localStorage.setItem('hm_checkin_v1', JSON.stringify(rec));
+    } catch {}
+  }
+
+  function updateCheckinAndStatsUI() {
+    const btn = document.getElementById('hmCheckinBtn');
+    const statsEl = document.getElementById('hmVisitorStats');
+    const today = getTodayKey();
+    const rec = readCheckin();
+    const serverCheckin = data?.interactions?.checkin;
+    const checkedToday = rec.lastDate === today || Boolean(serverCheckin?.mine);
+
+    if (btn) {
+      btn.classList.toggle('is-done', checkedToday);
+      const serverCnt = serverCheckin ? ((Number(serverCheckin.love) || 0) + (Number(serverCheckin.devil) || 0)) : 0;
+      if (checkedToday) {
+        btn.textContent = serverCnt > 0
+          ? `✅ 今日已打卡 · 连续 ${Math.max(1, rec.streak)} 天（今日 ${serverCnt} 位米崽）`
+          : `✅ 今日已打卡 · 连续 ${Math.max(1, rec.streak)} 天`;
+      } else {
+        btn.textContent = serverCnt > 0
+          ? `🐾 今日练舞室打卡（今日 ${serverCnt} 位米崽）`
+          : '🐾 今日练舞室打卡';
+      }
+    }
+
+    if (statsEl) {
+      const parts = [];
+      if (cosmosUv > 0) parts.push(`牛牛宇宙已有 ${cosmosUv.toLocaleString('zh-CN')}+ 位水友来过`);
+      const pubNotes = (data && Array.isArray(data.notes)) ? data.notes.filter(n => !isInternalNote(n)).length : 0;
+      const pubClips = (data && Array.isArray(data.clips)) ? data.clips.filter(c => !isSpecialClip(c)).length : 0;
+      if (pubClips > 0) parts.push(`收录 ${pubClips} 条切片`);
+      if (pubNotes > 0) parts.push(`${pubNotes} 封米崽来信`);
+      statsEl.textContent = parts.length ? parts.join(' · ') : '练舞室实时同步中…';
+    }
+  }
+
+  function setupCheckinAndStats() {
+    const btn = document.getElementById('hmCheckinBtn');
+    btn?.addEventListener('click', async () => {
+      const today = getTodayKey();
+      const rec = readCheckin();
+      if (rec.lastDate === today) {
+        toast(`今天已经打过卡啦！当前连续 ${Math.max(1, rec.streak)} 天，累计 ${Math.max(1, rec.total)} 天 🐾`);
+        return;
+      }
+      const nextStreak = rec.lastDate === getYesterdayKey() ? rec.streak + 1 : 1;
+      const nextRec = { lastDate: today, streak: nextStreak, total: rec.total + 1 };
+      writeCheckin(nextRec);
+      play?.addXp?.(12, `🐾 练舞室第 ${nextStreak} 天打卡成功！亲密度 +12`);
+
+      // 若后端白名单已开启，自动同步全站打卡计数
+      if (data?.interactions?.writable) {
+        try {
+          const res = await requestJson(`/api/cosmos/star/${slug}/checkin`, { date: today, side: 'love' }, 8000);
+          if (res?.ok && data.interactions) {
+            data.interactions.checkin = { date: res.date, mine: res.side, love: res.love, devil: res.devil };
+          }
+        } catch {}
+      }
+      updateCheckinAndStatsUI();
+      toast(`🐾 打卡成功！连续来练舞室 ${nextStreak} 天，桌宠亲密度 +12！`);
+    });
+
+    // 读取全站真实访客数（只读，失败静默忽略）
+    requestJson('/api/cosmos/home', undefined, 6000).then(h => {
+      const uv = Number(h?.site_visits?.total_uv || h?.visits?.total_uv || 0);
+      if (uv > 0) {
+        cosmosUv = uv;
+        updateCheckinAndStatsUI();
+      }
+    }).catch(() => {});
+
+    updateCheckinAndStatsUI();
+  }
+
+  function renderRandomDanceCard() {
+    const host = document.getElementById('rdCardHost');
+    if (!host) return;
+    const rawClips = (data && Array.isArray(data.clips)) ? data.clips.filter(c => !isSpecialClip(c)) : [];
+    const enriched = clipsEngine ? clipsEngine.enrichAll(rawClips, cfg) : [];
+    const picked = clipsEngine ? clipsEngine.pickRandomDance(enriched, cfg) : null;
+    if (!picked) {
+      host.innerHTML = '<div class="dm-empty">暂时还没有可抽取的翻跳舞台，快去投喂站投稿第一支舞吧～</div>';
+      return;
+    }
+    host.innerHTML =
+      '<div class="rd-card">' +
+        '<div class="rd-thumb">' +
+          '<img src="' + esc(picked.cover || '/stars/huashengmi/assets/dance-small.webp') + '" alt="' + esc(picked.title) + '" referrerpolicy="no-referrer" data-fallback="/stars/huashengmi/assets/dance-small.webp">' +
+          '<span class="rd-badge">' + esc(picked.date || '翻跳舞台') + '</span>' +
+        '</div>' +
+        '<div class="rd-info">' +
+          '<h3>' + esc(picked.title) + '</h3>' +
+          (picked.rawTitle && picked.rawTitle !== picked.title ? '<p class="rd-raw">原题：' + esc(picked.rawTitle) + '</p>' : '') +
+          '<div class="rd-meta"><span>@' + esc(picked.author || '练舞室精选') + '</span>' + (picked.playCount ? '<span>' + esc(fmtPlay(picked.playCount)) + '</span>' : '') + '</div>' +
+          '<a class="st-btn-primary rd-go-btn" href="' + esc(picked.url) + '" target="_blank" rel="noopener noreferrer">▶ 去 B 站看这支舞 ↗</a>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function setupRandomDance() {
+    const dlg = document.getElementById('randomDanceDialog');
+    if (!dlg) return;
+    document.addEventListener('click', e => {
+      if (e.target.closest('[data-random-dance]')) {
+        renderRandomDanceCard();
+        if (!dlg.open) dlg.showModal();
+      }
+    });
+    document.getElementById('rdRollAgainBtn')?.addEventListener('click', () => {
+      renderRandomDanceCard();
+    });
+    dlg.addEventListener('click', e => {
+      if (e.target !== dlg) return;
+      const r = dlg.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
+    });
+  }
+
   async function boot() {
     try {
       const local = await requestJson('/stars/huashengmi/site-config.json', undefined, 4500);
@@ -1608,8 +1910,26 @@
     setupPlaylistSongs();
     setupQuickNoteBar();
     setupFeedbackBox();
+    setupCheckinAndStats();
+    setupRandomDance();
     play?.init?.({ toast, config: cfg });
     studio?.init?.({ toast, play, config: cfg });
+    danmuBoard?.init?.({ toast });
+    tierList?.init?.({ toast, profile });
+    const pvzDlg = document.getElementById('pvzGameDialog');
+    if (pvzDlg) {
+      document.addEventListener('click', e => {
+        if (e.target.closest('[data-open-pvz]') && !pvzDlg.open) pvzDlg.showModal();
+      });
+      pvzDlg.addEventListener('click', e => {
+        if (e.target !== pvzDlg) return;
+        const r = pvzDlg.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) pvzDlg.close();
+      });
+    }
+    if (tierList && clipsEngine) {
+      tierList.setDancePool(clipsEngine.getDancePool([], cfg));
+    }
     modules.bindInteractions({ root: view, slug, getData: () => data, ui, rerender: render, toast, openLightbox });
     retry.onclick = () => load();
     window.addEventListener('hashchange', navigate);
@@ -1622,6 +1942,11 @@
   document.addEventListener('error', event => {
     const img = event.target;
     if (!(img instanceof HTMLImageElement)) return;
+    const fb = img.dataset.fallback;
+    if (fb && img.getAttribute('src') !== fb) {
+      img.src = fb;
+      return;
+    }
     if (img.id !== 'avatar' && !img.matches('.id-main-person img, .vhs-thumb img')) return;
     const src = img.getAttribute('src');
     if (src && src !== cover && !src.includes('/api/bili-cover')) img.src = cover;

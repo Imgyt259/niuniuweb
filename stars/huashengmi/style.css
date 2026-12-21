@@ -181,7 +181,7 @@ header, main, footer { position: relative; z-index: 2; }
   white-space: nowrap;
 }
 .brand img { width: clamp(104px, 10vw, 144px); height: auto; display: block; }
-nav { gap: clamp(12px, 2.5vw, 34px); }
+nav { gap: clamp(12px, 2.1vw, 30px); margin-left: auto; margin-right: clamp(56px, 7vw, 120px); }
 nav a { position: relative; padding: 8px 0; }
 nav a[aria-current]::after {
   content: "";
