@@ -637,7 +637,6 @@
         '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
           '<button type="button" class="pg-btn is-solid" id="hmToggleArchSub">➕ 补充档案手账</button>' +
           '<button type="button" class="pg-btn" data-open-cards>✨ 抽 3D 镭射小卡</button>' +
-          '<a class="pg-btn" href="/admin">管理员管理 ↗</a>' +
         '</div>' +
       '</div>' +
 
@@ -1282,6 +1281,34 @@
     if (!/^image\/(jpeg|png|gif|webp)$/i.test(file.type)) throw new Error('请使用 JPG、PNG、GIF 或 WebP 图片');
   }
 
+  async function prepareUploadImage(file, maxDim = 1600) {
+    checkFile(file);
+    const rawDataUrl = await media.imageData(file);
+    const image = new Image();
+    image.src = rawDataUrl;
+    await image.decode().catch(() => { throw new Error('图片无法读取，请换一张'); });
+    const natW = image.naturalWidth || 1;
+    const natH = image.naturalHeight || 1;
+    // 动图 GIF 保持原文件不重绘，小图（≤ 800KB 且未超尺寸）直接原样上传
+    if (/^image\/gif$/i.test(file.type) || (file.size <= 800 * 1024 && Math.max(natW, natH) <= maxDim)) {
+      return { dataUrl: rawDataUrl, width: natW, height: natH };
+    }
+    const scale = Math.min(1, maxDim / Math.max(natW, natH));
+    const cw = Math.max(1, Math.round(natW * scale));
+    const ch = Math.max(1, Math.round(natH * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return { dataUrl: rawDataUrl, width: natW, height: natH };
+    ctx.drawImage(image, 0, 0, cw, ch);
+    const preferMime = /^image\/png$/i.test(file.type) ? 'image/webp' : 'image/jpeg';
+    let compressed = canvas.toDataURL(preferMime, 0.85);
+    if (!compressed || !compressed.startsWith('data:image/')) compressed = canvas.toDataURL('image/jpeg', 0.85);
+    const finalUrl = compressed.length < rawDataUrl.length ? compressed : rawDataUrl;
+    return { dataUrl: finalUrl, width: cw, height: ch };
+  }
+
   async function submitForm(event) {
     const form = event.target;
     const quick = form.id === 'quickNoteForm';
@@ -1293,8 +1320,9 @@
     const fd = new FormData(form);
     const get = key => String(fd.get(key) || '').trim();
     const button = form.querySelector('button[type="submit"]');
+    const origBtnText = button ? button.textContent : '';
     form.dataset.pending = 'true';
-    button.disabled = true;
+    if (button) button.disabled = true;
     try {
       const payload = { star_slug: slug };
       let type = 'wall';
@@ -1309,6 +1337,7 @@
           payload.content = get('content');
           if (payload.content.length < 2) throw new Error('应援留言至少写 2 个字哦');
         }
+        if (button) button.textContent = '发送中…';
       } else {
         type = form.dataset.hmKind === 'sticker' ? 'gallery' : form.dataset.hmKind;
         for (const [name, value] of fd) {
@@ -1317,17 +1346,17 @@
         if (type === 'clip' && !/^https?:\/\//i.test(safeUrl(payload.url))) throw new Error('请填写有效的视频链接');
         const file = form.querySelector('input[type="file"]')?.files?.[0];
         if (file) {
-          checkFile(file);
-          const image = new Image();
-          image.src = await media.imageData(file);
-          await image.decode().catch(() => { throw new Error('图片无法读取，请换一张'); });
-          if (type === 'clip') payload.cover_data = image.src;
+          if (button) button.textContent = '压缩优化图片中…';
+          const maxDim = type === 'clip' ? 960 : (payload.kind === 'sticker' ? 800 : 1600);
+          const prepped = await prepareUploadImage(file, maxDim);
+          if (type === 'clip') payload.cover_data = prepped.dataUrl;
           else {
-            payload.image_data = image.src;
+            payload.image_data = prepped.dataUrl;
             if (payload.kind === 'sticker') payload.aspect = 'square';
-            else if (payload.aspect === 'auto') payload.aspect = image.naturalHeight > image.naturalWidth ? 'mobile' : 'desktop';
+            else if (payload.aspect === 'auto') payload.aspect = prepped.height > prepped.width ? 'mobile' : 'desktop';
           }
         }
+        if (button) button.textContent = '正在上传发布…';
       }
       const result = await requestJson('/api/cosmos/submit/' + type, payload, 30000);
       form.reset();
@@ -1346,7 +1375,10 @@
       toast(error.message);
     } finally {
       delete form.dataset.pending;
-      button.disabled = false;
+      if (button) {
+        button.disabled = false;
+        if (origBtnText) button.textContent = origBtnText;
+      }
     }
   }
   view.addEventListener('submit', submitForm);
@@ -1527,6 +1559,12 @@
     btn.addEventListener('click', () => {
       renderFeedbackList();
       if (!dlg.open) dlg.showModal();
+    });
+
+    dlg.addEventListener('click', e => {
+      if (e.target !== dlg) return;
+      const r = dlg.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
     });
 
     form?.addEventListener('submit', async e => {
