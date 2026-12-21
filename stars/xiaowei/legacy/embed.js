@@ -10,8 +10,17 @@
     document.querySelector('#main').append(launch);
     launch.querySelector('button').onclick=()=>document.querySelector('#cheer').click();
     if(mode==='cheer') document.querySelector('#cheer').click();
-    // Tell the parent after the legacy DOM is initialized, not after every lazy photo downloads.
-    requestAnimationFrame(()=>requestAnimationFrame(()=>parent.postMessage({type:'xiaowei:ready'},location.origin)));
+    // Wait only for the visible feature artwork. A slow photo must not block controls.
+    const artwork=mode==='cheer'?'#portrait':mode==='cards'?'.stack img':'';
+    const ready=()=>parent.postMessage({type:'xiaowei:ready'},location.origin);
+    requestAnimationFrame(()=>{
+      const images=artwork?[...document.querySelectorAll(artwork)]:[];
+      const decoded=Promise.allSettled(images.map(img=>{
+        img.loading='eager';img.fetchPriority='high';
+        return img.decode();
+      }));
+      Promise.race([decoded,new Promise(resolve=>setTimeout(resolve,550))]).then(()=>requestAnimationFrame(ready));
+    });
     document.addEventListener('click',e=>{
       const link=e.target.closest('a[href]'); if(!link)return;
       const href=link.getAttribute('href');

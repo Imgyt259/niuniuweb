@@ -25,7 +25,7 @@
   ];
   const landscape = matchMedia('(min-aspect-ratio: 6/5)');
   const frames = [5,1,3,6,8].map(id=>asset('frame-'+id+'.webp'));
-  let revision=0;
+  let revision=0,returnPhoto=null;
   let lastTailLayer=null, lastTailSize='';
   // Sample the visible bottom edge of each actual photograph. Extend only its
   // colors, not mirrored faces or objects, and leave the hero itself untouched.
@@ -134,14 +134,21 @@
       else img.src=asset(file);
       return img;
     });
-    Promise.allSettled(images.map(img=>img.decode())).then(()=>{
+    Promise.allSettled(images.map(async(img,i)=>{
+      try{await img.decode()}catch{
+        if(id!==revision||img.naturalWidth)return;
+        img.removeAttribute('srcset');img.removeAttribute('sizes');
+        img.src=asset(spreads[slide][i]);await img.decode();
+      }
+    })).then(()=>{
       if(id!==revision || !holder.isConnected)return;
       const ready=images.filter(img=>img.naturalWidth);
       if(!ready.length)return;
       layer.append(...ready);
       holder.append(layer);
       while(holder.children.length>2)holder.firstChild.remove();
-      paintCreditTail(layer);
+      const paint=()=>{if(id===revision&&layer.isConnected)paintCreditTail(layer)};
+      if(window.requestIdleCallback)requestIdleCallback(paint,{timeout:250});else requestAnimationFrame(paint);
     });
   }
   landscape.addEventListener('change',paintSpread);
@@ -283,7 +290,7 @@
     if(next===selected)return;
     programmed=true;
     select(next);
-    items.scrollTop=maxScroll()*next/(total-1);
+    items.scrollTo({top:maxScroll()*next/(total-1),behavior:reduce.matches?'instant':'smooth'});
     positionBubble();
     clearTimeout(settle);
     settle=setTimeout(()=>{programmed=false;positionBubble()},90);
@@ -305,14 +312,16 @@
   function openMenu(on){
     menu.hidden=!on;
     document.body.classList.toggle('opened',on);
-    page.inert=on||curtain.classList.contains('is-active');
+    page.inert=on||page.hasAttribute('aria-busy');
+    if(activeFrame)activeFrame.inert=page.inert;
+    if(on)warmFeatures();
     $('.site-credit').inert=on;
     $('aside').inert=on;
     toggle.setAttribute('aria-expanded',on);
     toggle.setAttribute('aria-label',on?'关闭菜单':'打开菜单');
     if(on){
       unlockSound();
-      const i=Object.keys(pages).indexOf(route);
+      const i=Math.max(0,Object.keys(pages).indexOf(route));
       moveTo(i,'instant');
       links[i].focus({preventScroll:true});
       menu.scrollTop=0;
@@ -344,7 +353,7 @@
   menu.onclick=e=>{if(e.target===menu || e.target.closest('a'))openMenu(false)};
   function schedule(){
     clearTimeout(timer);
-    if(route==='home' && menu.hidden && !paused && !readingCredit && !document.hidden)
+    if(route==='home' && !pendingFrame && menu.hidden && !paused && !readingCredit && !document.hidden)
       timer=setTimeout(()=>change(1),3000);
   }
   document.addEventListener('visibilitychange',schedule);
@@ -552,28 +561,35 @@
   }
   function submit(){return modules.renderSubmitPage(data,ui)}
   const legacyRoutes=new Set(['cards','cheer','club','wall']);
-  const curtain=document.createElement('div');
-  curtain.className='route-curtain';curtain.setAttribute('aria-hidden','true');
-  document.body.append(curtain);
-  let navigationId=0,pendingFrame=null;
-  const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-  function waitForFrame(frame){
-    return new Promise(resolve=>{
-      let timer;
-      const done=()=>{clearTimeout(timer);frame.removeEventListener('load',done);if(pendingFrame?.frame===frame)pendingFrame=null;resolve()};
-      pendingFrame={frame,done};
-      frame.addEventListener('load',done,{once:true});
-      timer=setTimeout(done,5000);
-    });
+  let navigationId=0, activeFrame=null, pendingFrame=null, transition=null;
+  let warmed=false;
+  function warmFeatures(){
+    if(warmed||navigator.connection?.saveData)return;
+    warmed=true;
+    for(const file of ['style.css','universe.css','embed.css','session.js','app.js','universe.js','embed.js','source-content.js']){
+      const link=document.createElement('link');
+      link.rel='prefetch';link.as=file.endsWith('.js')?'script':'style';
+      link.href='/stars/xiaowei/legacy/'+file+'?v=20261221-xw3';
+      document.head.append(link);
+    }
   }
-  function waitForHome(){
-    const photos=$('#photos');
-    if(!photos||photos.children.length)return Promise.resolve();
+  // Stage in the final DOM position. Reparenting an iframe would reload it.
+  function stageFeature(mode){
+    const frame=document.createElement('iframe');
+    frame.title=pages[mode][0];frame.className='legacy-feature staging';frame.dataset.mode=mode;
+    frame.inert=true;frame.setAttribute('allow','fullscreen');
+    frame.src='/stars/xiaowei/legacy/index.html?mode='+mode+'&v=20261221-xw3'+(mode==='wall'?'#/wall':'#/home');
     return new Promise(resolve=>{
-      let timer;
-      const done=()=>{observer.disconnect();clearTimeout(timer);resolve()};
-      const observer=new MutationObserver(()=>{if(photos.children.length)done()});
-      observer.observe(photos,{childList:true});timer=setTimeout(done,900);
+      const finish=ok=>{
+        if(pendingFrame?.frame!==frame)return;
+        clearTimeout(timeout);pendingFrame=null;
+        if(!ok)frame.remove();
+        resolve(ok?frame:null);
+      };
+      const timeout=setTimeout(()=>finish(false),12000);
+      pendingFrame={frame,finish};
+      frame.onerror=()=>finish(false);
+      document.body.append(frame);
     });
   }
   function render(){
@@ -584,23 +600,20 @@
     const legacy=legacyRoutes.has(route);
     document.body.classList.toggle('fusion-page',legacy);
     document.body.classList.toggle('fusion-cheer',route==='cheer');
-    if(legacy){
-      const hash=route==='wall'?'#/wall':'#/home';
-      const existing=page.querySelector('.legacy-feature');
-      if(existing?.dataset.mode===route)return;
-      const frame=document.createElement('iframe');
-      frame.title=label;frame.className='legacy-feature';frame.dataset.mode=route;
-      frame.setAttribute('allow','fullscreen');
-      const ready=waitForFrame(frame);
-      frame.src='/stars/xiaowei/legacy/index.html?mode='+route+'&v=20261221-xw2'+hash;
-      page.replaceChildren(frame);
-      return ready;
-    }
+    if(legacy){page.replaceChildren();return}
     const index=Object.keys(pages).indexOf(route);
     page.innerHTML=route==='home'?home():`
       <div class="rail">${pad(index)}<i></i>${title.toUpperCase()}</div>
       <section class="${route}">${route==='archive'?'':`<h1>${title.toUpperCase()}</h1>`}${build()}</section>`;
-    if(route==='home'){readingCredit=false;lastTailLayer=null;$('.credit-echo').replaceChildren();change(0)}
+    if(route==='home'){
+      readingCredit=false;lastTailLayer=null;$('.credit-echo').replaceChildren();
+      if(returnPhoto){
+        returnPhoto.style.animation='none';
+        $('#photos').append(returnPhoto);
+        returnPhoto=null;
+      }
+      change(0);
+    }
     if(route==='dance')paintDance();
     if(route==='wall'&&$('#smWallForm'))$('#smWallForm').oninput=()=>{page.dataset.dirty='1'};
   }
@@ -608,40 +621,57 @@
     const hash=location.hash.replace(/^#\/?/,'').split('?')[0];
     const key=({book:'gallery',stage:'clips',collector:'cards',encore:'dance',profile:'archive',video:'clips',memes:'archive',stickers:'gallery',ruan:'club',diary:'club'})[hash]||hash;
     const next=Object.hasOwn(pages,key)?key:'home';
-    const first=route===undefined;
-    // Invalidate stale transitions on very fast navigation or history back/forward.
-    const id=++navigationId;
+    if(hash==='ruan'||hash==='diary')history.replaceState(null,'','#/club');
+    const first=route===undefined,id=++navigationId;
+    pendingFrame?.finish(false);
+    transition?.skipTransition();
     if(viewer.open)viewer.close();
     if(!menu.hidden)openMenu(false);
-    if(!first&&next===route&&!curtain.classList.contains('is-active'))return;
-    if(!first){
-      curtain.dataset.tone=route==='cheer'?'stage':route==='home'?'photo':'paper';
-      curtain.classList.add('is-active');
-      page.inert=true;page.setAttribute('aria-busy','true');
-      if(!reduce.matches)await delay(145);
-      if(id!==navigationId)return;
+    const busy=on=>{
+      page.inert=on||!menu.hidden;
+      if(activeFrame)activeFrame.inert=page.inert;
+      document.body.classList.toggle('route-loading',on);
+      if(on)page.setAttribute('aria-busy','true');else page.removeAttribute('aria-busy');
+    };
+    if(next===route){busy(false);schedule();return}
+    clearTimeout(timer);
+    busy(true);
+    const incoming=legacyRoutes.has(next)?await stageFeature(next):null;
+    if(id!==navigationId){incoming?.remove();return}
+    if(legacyRoutes.has(next)&&!incoming){
+      busy(false);
+      history.replaceState(null,'','#/'+(route||'home'));
+      if(!route)navigate();else schedule();
+      toast('页面加载超时，请重新打开');return;
     }
-    if(pendingFrame)pendingFrame.done();
-    route=next;
-    sheet=featured=album=track=0;
-    delete page.dataset.dirty;
-    curtain.dataset.tone=route==='cheer'?'stage':route==='home'?'photo':'paper';
-    if(first&&legacyRoutes.has(route)){
-      curtain.classList.add('is-active');page.inert=true;page.setAttribute('aria-busy','true');
+    const commit=()=>{
+      if(id!==navigationId){incoming?.remove();return}
+      if(route==='home'){
+        const last=$('#photos .frame:last-child');
+        if(last)returnPhoto=last;
+        ++revision;
+      }
+      activeFrame?.remove();activeFrame=incoming;
+      route=next;sheet=featured=album=track=0;
+      delete page.dataset.dirty;
+      render();
+      incoming?.classList.remove('staging');
+      window.scrollTo({top:0,behavior:'instant'});
+      syncCreditView();
+      for(const a of links){
+        if(a.hash==='#/'+route)a.setAttribute('aria-current','page');
+        else a.removeAttribute('aria-current');
+      }
+      busy(false);
+    };
+    if(!first&&!reduce.matches&&document.startViewTransition){
+      const current=document.startViewTransition(commit);
+      transition=current;
+      current.finished.finally(()=>{if(transition===current)transition=null}).catch(()=>{});
+    }else{
+      commit();
+      if(!first&&!reduce.matches)(incoming||page).animate([{opacity:.65},{opacity:1}],{duration:180,easing:'ease-out'});
     }
-    const ready=render();
-    window.scrollTo({top:0,behavior:'instant'});
-    syncCreditView();
-    for(const a of links){
-      if(a.hash==='#/'+route)a.setAttribute('aria-current','page');
-      else a.removeAttribute('aria-current');
-    }
-    if(ready)await ready;
-    else if(!first&&route==='home')await waitForHome();
-    if(id!==navigationId)return;
-    curtain.classList.remove('is-active');
-    page.removeAttribute('aria-busy');
-    page.inert=!menu.hidden;
   }
   page.addEventListener('click',e=>{
     const btn=e.target.closest('button');
@@ -695,10 +725,11 @@
     }
   }
   window.addEventListener('message',e=>{
-    const frame=page.querySelector('iframe');
-    if(e.origin!==location.origin||!frame||e.source!==frame.contentWindow)return;
-    if(e.data?.type==='xiaowei:ready'&&pendingFrame?.frame===frame)pendingFrame.done();
-    if(e.data?.type==='xiaowei:navigate'&&Object.hasOwn(pages,e.data.route))location.hash='#/'+e.data.route;
+    if(e.origin!==location.origin)return;
+    if(pendingFrame&&e.source===pendingFrame.frame.contentWindow&&e.data?.type==='xiaowei:ready'){
+      pendingFrame.finish(true);return;
+    }
+    if(activeFrame&&e.source===activeFrame.contentWindow&&e.data?.type==='xiaowei:navigate'&&Object.hasOwn(pages,e.data.route))location.hash='#/'+e.data.route;
   });
   window.addEventListener('hashchange',navigate);
   navigate();

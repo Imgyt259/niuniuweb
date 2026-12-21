@@ -192,7 +192,7 @@
   }
   $('#prev').onclick = () => cover(-1);
   $('#next').onclick = () => cover(1);
-  document.querySelectorAll('[data-p]').forEach((i) => (i.src = pics[i.dataset.p]));
+  document.querySelectorAll('[data-p]').forEach(i=>{i.loading='lazy';i.src=pics[i.dataset.p]});
 
   const original11 = order.map((id, i) => ({ src: pics[id], title: titles[i] }));
   function look11(id) {
@@ -219,7 +219,8 @@
       let b = document.createElement('button');
       b.className = 'photo' + (id === 6 ? ' wide' : '');
       b.innerHTML =
-        '<img loading="eager" alt=""><span><b>' + String(i + 1).padStart(2, '0') + '</b>' + title + '</span>';
+        '<img loading="lazy" alt=""><span><b>' + String(i + 1).padStart(2, '0') + '</b>' + title + '</span>';
+      b.firstChild.loading='lazy';
       b.firstChild.src = src;
       b.onclick = () => show(i, items);
       grid.append(b);
@@ -577,6 +578,7 @@
       lastFocus = document.activeElement;
       prior = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
+      $('#portrait').fetchPriority='high';
       $('#portrait').src = $('#cover').src;
       $('#portrait').style.objectPosition = '';
       concert.hidden = false;
@@ -2615,15 +2617,16 @@
           a.onload = () => {
             if (canvas.isConnected && slots.includes(id)) render();
           };
-          a.src = src;
+          if(slots.includes(id))a.src=src;
           let b = btn('#thumb10', '', () => {
+            if(!a.hasAttribute('src'))a.src=src;
             slots[index] = id;
             render();
           });
           let thumb = new Image();
           thumb.style.objectPosition = '50% ' + (vertical11[catalog11[id]?.id] || 23) + '%';
           thumb.alt = catalog11[id]?.title || '软软';
-          thumb.src = src;
+          thumb.loading='lazy';thumb.decoding='async';thumb.src=src;
           b.append(thumb);
         },
       );

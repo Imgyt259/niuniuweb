@@ -16,8 +16,7 @@
   function hd(src){const entry=photo(src);return entry?srcFor(entry):src;}
   function sizesFor(img,entry,options){
     if(options.width)return Math.ceil(options.width)+'px';
-    const rect=img.getBoundingClientRect();
-    if(rect.width>8)return Math.ceil(rect.width)+'px';
+
     if(img.closest('dialog,#galleryViewer,#lightbox,#concert'))return '100vw';
     if(img.closest('.gallery,#slots,.strip,.clip-card'))return '(max-width: 800px) 44vw, 20vw';
     return '(max-width: 800px) 82vw, 35vw';
@@ -28,7 +27,7 @@
       if(known.has(img)){img.removeAttribute('srcset');img.removeAttribute('sizes');known.delete(img);}
       return;
     }
-    const view=options.hd || Boolean(img.closest('#viewer,#galleryViewer,#lightbox')) || ['full','lightboxImage'].includes(img.id);
+    const view=options.hd || Boolean(img.closest('#viewer,#galleryViewer,#lightbox')) || ['full','lightboxImage','portrait','picked'].includes(img.id);
     const isHero=options.hero||Boolean(img.closest('#photos'));
     const rows=(view||isHero)?[entry[2]]:[entry[0],entry[2]];
     const candidates=[...new Map(rows.map(row=>[row[0],row])).values()].map(row=>dir+row[0]+' '+row[1]+'w').join(', ');
@@ -62,9 +61,10 @@
   function queue(img){queued.add(img);if(!raf)raf=requestAnimationFrame(flush);}
   function flush(){
     raf=0;
-    for(const img of queued){
-      if(img.isConnected)apply(img);
-    }
+    // Batch layout reads before changing any responsive image attributes.
+    const visible=[...queued].filter(img=>img.isConnected&&img.closest('#photos')===null);
+    const widths=visible.map(img=>img.clientWidth);
+    visible.forEach((img,i)=>apply(img,null,{width:widths[i]||undefined}));
     queued.clear();
   }
   function scan(node){

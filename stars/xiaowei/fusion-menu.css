@@ -276,12 +276,13 @@ html:has(body.home){scrollbar-width:thin;scrollbar-color:#9b9b9ba0 transparent}
 
 @media(prefers-reduced-motion:reduce){.home .credit-tail{animation:none}}
 
-/* Route handover: a short tinted crossfade; never expose an unpainted iframe. */
-.route-curtain{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;background:#fff8fb;transition:opacity .28s cubic-bezier(.22,.7,.24,1),background-color .22s ease;will-change:opacity}
-.route-curtain[data-tone=stage]{background:#24172d}
-.route-curtain[data-tone=photo]{background:#393332}
-.route-curtain.is-active{opacity:1;transition-duration:.14s,.22s}
 
-.legacy-feature{background:#fff8fb}
-body.fusion-cheer .legacy-feature{background:#24172d}
-@media(prefers-reduced-motion:reduce){.route-curtain,.route-curtain.is-active{transition:none}}
+/* Keep the previous screen visible while preparing the new one. */
+body>.legacy-feature{position:fixed;inset:64px 0 0;height:calc(100dvh - 64px);z-index:2;background:#fffafb}
+body>.legacy-feature[data-mode=cheer]{background:#493344}
+body>.legacy-feature.staging{opacity:0;pointer-events:none;z-index:-1}
+@media(max-width:600px){body>.legacy-feature{top:55px;height:calc(100dvh - 55px)}}
+body.route-loading::after{content:"";position:fixed;z-index:8;top:0;left:0;height:2px;width:100%;background:#d39aaa;transform-origin:left;animation:route-progress 3s .18s ease-out both;pointer-events:none}
+@keyframes route-progress{from{transform:scaleX(0)}to{transform:scaleX(.92)}}
+::view-transition-old(root),::view-transition-new(root){animation-duration:220ms;animation-timing-function:ease-out}
+@media(prefers-reduced-motion:reduce){body.route-loading::after{animation:none}.frame,section{animation:none!important}}
