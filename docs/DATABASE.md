@@ -34,3 +34,4 @@
 | 变更记录 | 影响对象 | 状态与实现 PR |
 | --- | --- | --- |
 | 本次仅建立索引与流程 | 无结构或数据变化 | 无迁移 |
+| [2026-12-22 第二波热路径索引](changes/2026-12-22-wave2-hot-indexes.md) | `member_wallets`、`member_wallet_transactions`、`wall_notes`、`clips`、`gallery_items`、`memes` 新增 6 个轻量索引 | 拟议（`fix/reaudit-wave2-p1-hardening`） |
