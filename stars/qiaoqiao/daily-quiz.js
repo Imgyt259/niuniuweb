@@ -163,7 +163,8 @@
           signal: AbortSignal.timeout(8000),
         });
         if (!submit.isConnected) return;
-        if (res.status === 404 || res.status === 405) {
+        // Older servers send unknown member routes through the admin guard (401).
+        if ([401, 404, 405].includes(res.status)) {
           feedback.textContent = '答题服务版本已变更，本次未提交。请刷新页面后再答。';
           return;
         }
