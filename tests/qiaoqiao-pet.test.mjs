@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { actOnPet, readPet, insertSubmission } from '../qiaoqiao-pet.mjs';
@@ -31,6 +31,16 @@ test('乔乔猫 · 跨设备养成', { skip: !connectionString }, async (t) => {
   });
   await initPgSchema(db);
   await initPgSchema(db);
+  await mkdir(path.join(dataDir, 'exam-private'));
+  const quizFile = path.join(dataDir, 'exam-private', 'qiaoqiao-quiz-bank.json');
+  const questions = [
+    {id:'test-only',question:'请选择',type:'single',options:{A:'甲',B:'乙',answer:'private'},
+      answer:'B',answer_text:'private',explanation:'private',hint:{answer:'private'}},
+    {id:'many',question:'多选',type:'multiple',options:{A:'甲',B:'乙',C:'丙'},answer:'AC'},
+    {id:'word',question:'文字',type:'word',answer_text:'示例'},
+    {id:'english',question:'英文',type:'english',answer_text:'AB',choices:['AB','CD']},
+    {id:'number',question:'日期',type:'number',answer_text:'2026-01-01',choices:['2026-01-01','2026-01-02']}
+  ];
   service = await createCosmosService({
     db,
     dataDir,
@@ -86,6 +96,77 @@ test('乔乔猫 · 跨设备养成', { skip: !connectionString }, async (t) => {
     if (pathname === endpoint && response.ok) assert.match(response.headers.get('cache-control'), /no-store/);
     return { ...(await response.json()), status: response.status };
   }
+  await t.test('每日一考缺库保护、五类题面、跨日及旧协议拒写，首次计分与奖励分别幂等', async (t) => {
+    const route = '/api/member/quiz-question';
+    const now = Date.now();
+    let clock = now;
+    t.mock.method(Date, 'now', () => clock);
+    assert.equal((await request('',null,route)).status,503);
+    await writeFile(quizFile,'invalid-json');
+    clock += 31000;
+    assert.equal((await request('',null,route)).status,503);
+    await writeFile(quizFile,JSON.stringify({questions}));
+    assert.equal((await request('',null,route)).status,503);
+    const responses = {single:'B',multiple:'CA',word:'示例',english:'a b',number:'2026.01.01'};
+    const seen = new Map();
+    for (let day=0;day<10;day++) {
+      clock = now + 62000 + day*86400000;
+      const today = await request('',null,route);
+      assert.equal(today.status,200);
+      const {question:q, day_key} = today;
+      assert.ok(!JSON.stringify(q).includes('answer'));
+      seen.set(q.type,clock);
+      const attempt = await request('',{qid:q.id,day_key,answer:responses[q.type]},route+'/answer');
+      assert.equal(attempt.correct,true);
+      assert.equal(attempt.logged_in,false);
+    }
+    assert.equal(seen.size,5);
+    clock = seen.get('single');
+    const res = await fetch(baseUrl + route);
+    assert.match(res.headers.get('cache-control'), /no-store/);
+    const {question, day_key} = await res.json();
+    assert.deepEqual(question, {id:'test-only',question:'请选择',type:'single',options:{A:'甲',B:'乙'}});
+    assert.match(day_key, /^\d{4}-\d{2}-\d{2}$/);
+    const member = await account('quiztest');
+    const token = await session(member);
+    const body = {qid:question.id,day_key,answer:'B'};
+    const submit = (patch={}) => request(token, {...body,...patch}, route+'/answer');
+    assert.equal((await request(token,body,'/api/member/quiz-answer')).status,409);
+    for (const patch of [{day_key:undefined},{day_key:'2000-01-01'},{qid:'other'},{qid:undefined}])
+      assert.equal((await submit(patch)).status,409);
+    assert.equal((await submit({answer:'AB'})).status,400);
+    const guest = await request('',body,route+'/answer');
+    assert.equal(guest.logged_in,false);
+    assert.equal(guest.correct,true);
+    assert.equal(guest.score,null);
+    assert.equal(guest.reward,0);
+    assert.equal(Number((await db.qGet('SELECT count(*) AS n FROM member_daily_quiz_answers')).n),0);
+    assert.equal((await request(token,body,route+'/answer','https://other.invalid')).status,403);
+    // Simulate midnight while waiting for a transactional write, then verify rollback.
+    const withTx = db.withTx.bind(db);
+    const delayed = t.mock.method(db,'withTx',fn=>withTx(async tx=>{
+      clock += 86400000;
+      return fn(tx);
+    }));
+    assert.equal((await submit()).status,409);
+    delayed.mock.restore();
+    clock -= 86400000;
+    assert.equal(Number((await db.qGet('SELECT count(*) AS n FROM member_daily_quiz_answers')).n),0);
+    assert.equal(Number((await db.qGet('SELECT count(*) AS n FROM qiaoqiao_pets WHERE member_id=?',member)).n),0);
+    const wrong = await submit({answer:'A'});
+    assert.equal(wrong.score,-1);
+    assert.equal(wrong.delta,-1);
+    assert.equal(wrong.reward,0);
+    const retries = await Promise.all(Array.from({length:6},()=>submit()));
+    assert.ok(retries.every(r=>r.status===200 && r.correct && r.score===-1 && r.delta===0 && r.already_scored));
+    assert.equal(retries.reduce((sum,r)=>sum+r.reward,0),10);
+    assert.equal(retries.filter(r=>r.already_rewarded).length,5);
+    const next = await session(await account('quizother'));
+    const right = await request(next,body,route+'/answer');
+    assert.equal(right.score,1);
+    assert.equal(right.reward,10);
+    assert.equal(Number((await db.qGet('SELECT count(*) AS n FROM member_daily_quiz_answers')).n),2);
+  });
   const action = (token, action, extra = {}) => request(token, { memberId: a, action, ...extra });
   await t.test('每周选角 · 访客只读、同源校验、双端并发改投、撤票及换期', async () => {
     const path = '/api/member/qiaoqiao-week';
