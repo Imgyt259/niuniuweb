@@ -1490,19 +1490,26 @@ window.HuashengmiPlay = (() => {
     welcomeGestureArmed = true;
     const onFirstGesture = (e) => {
       if (e?.target?.closest?.('#bgmWelcomeBtn')) return;
+      if (coverQuiet || document.body.classList.contains('is-inner')) return;
       welcomeGestureArmed = false;
       ['click', 'keydown', 'touchend'].forEach(ev => window.removeEventListener(ev, onFirstGesture, true));
-      if (!welcomePlayedOnce && !bgmPlaying && !activeNoiseId) {
+      if (!welcomePlayedOnce && !bgmPlaying && !activeNoiseId && !welcomeAudio) {
         playWelcomeVoice(true, getWelcomeRepeat());
       }
     };
     ['click', 'keydown', 'touchend'].forEach(ev => window.addEventListener(ev, onFirstGesture, { capture: true, passive: true }));
   }
 
+  function tryAutoWelcome() {
+    if (coverQuiet || welcomePlayedOnce || bgmPlaying || activeNoiseId || welcomeAudio) return;
+    if (siteConfig.bgm?.welcomeAutoPlay === false) return;
+    playWelcomeVoice(true, getWelcomeRepeat());
+  }
+
   async function playWelcomeVoice(isAutoAttempt = false, repeatTimes = 1) {
     const src = siteConfig.bgm?.welcomeAudio || '/stars/huashengmi/assets/voice/huashengmi-call.mp3';
     if (!src) return;
-    if (isAutoAttempt && (welcomePlayedOnce || bgmPlaying || activeNoiseId)) return;
+    if (isAutoAttempt && (coverQuiet || welcomePlayedOnce || bgmPlaying || activeNoiseId || welcomeAudio)) return;
     stopWelcomeVoice();
     const seq = ++welcomePlaySeq;
     let remaining = Math.max(1, Math.floor(Number(repeatTimes) || 1));
@@ -1745,8 +1752,8 @@ window.HuashengmiPlay = (() => {
     });
 
     syncBgmUI();
-    if (siteConfig.bgm?.welcomeAutoPlay !== false) {
-      playWelcomeVoice(true, getWelcomeRepeat());
+    if (!coverQuiet && !document.body.classList.contains('is-inner')) {
+      tryAutoWelcome();
     }
     if (siteConfig.bgm?.autoPlay && !store.bgmMutedByUser && getVocalTracks().length) {
       playBgmTrack(0, true);
@@ -2004,9 +2011,9 @@ window.HuashengmiPlay = (() => {
         }));
       syncBgmUI();
     },
-    setCoverQuiet(flag) {
+    setCoverQuiet(flag, isHome = !document.body.classList.contains('is-inner')) {
       const next = Boolean(flag);
-      if (coverQuiet === next) return;
+      const wasQuiet = coverQuiet;
       coverQuiet = next;
       if (petEl) petEl.classList.toggle('is-cover-hidden', coverQuiet);
       if (coverQuiet) {
@@ -2014,9 +2021,12 @@ window.HuashengmiPlay = (() => {
         if (petCrave) petCrave.hidden = true;
         if (petSnackTray) petSnackTray.hidden = true;
         setDockOpen(false);
-      } else if (!store.mini) {
-        applyPetPos(petX, petY);
-        ensurePetLoop();
+      } else {
+        if (wasQuiet && !store.mini) {
+          applyPetPos(petX, petY);
+          ensurePetLoop();
+        }
+        if (isHome) tryAutoWelcome();
       }
     },
     onSceneChange(hasDisco) {
@@ -2024,6 +2034,9 @@ window.HuashengmiPlay = (() => {
       if (hotspot) hotspot.hidden = !hasDisco;
     },
     onRouteChange(routeName) {
+      if (routeName === 'home' && !coverQuiet) {
+        tryAutoWelcome();
+      }
       if (store.mini || coverQuiet || !PAGE_LINES[routeName]) return;
       const now = Date.now();
       if (now - (store.saidPages[routeName] || 0) < 120000) return;

@@ -564,7 +564,7 @@
 
   function syncCoverQuietState() {
     const quiet = route === 'home' && coverVisible && !coverDismissed;
-    play?.setCoverQuiet?.(quiet);
+    play?.setCoverQuiet?.(quiet, route === 'home');
     if (quiet) {
       if (driftLayer) driftLayer.textContent = '';
     } else if (route === 'home' && ui.driftEnabled && initialDriftNote && !initialDriftShown) {
