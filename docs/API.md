@@ -58,6 +58,7 @@ window.addEventListener('nn-member-change', event => {
 | 钱包、商城、认证考试 | `GET /api/member/wallet`、`GET /api/member/shop`、`POST /api/member/exam/start`、`POST /api/member/exam/submit` 等见[牛币与考试](COIN-OPERATIONS.md)。奖励、余额、流水在服务端核验 |
 | 乔乔宠物与投票 | `GET/POST /api/member/qiaoqiao-pet`、`GET/POST /api/member/qiaoqiao-week`，见[宠物说明](../stars/qiaoqiao/README.md)和[周选](qiaoqiao-week.md) |
 | 乔乔每日一考 | `GET /api/member/quiz-question`、`POST /api/member/quiz-question/answer`、`GET /api/member/quiz-leaderboard`，详见下节。不要混用已废弃的 `/api/member/daily-quiz/*` |
+| 乔乔 ihu考试 | `POST /api/member/quiz-test/start`、`POST /api/member/quiz-test/answer`、`POST /api/member/quiz-test/end`、`GET /api/member/quiz-test/leaderboard`，仅登录会员可答、服务端私有题库出题与判题，详见下节 |
 | 了了小课堂 | `GET/POST /api/liaoliao/guides`，见 [liaoliao-guides.mjs](../liaoliao-guides.mjs)。支持草稿、送审与审核发布流 |
 | 凯文互动 | `POST /api/cosmos/star/kevin/checkin`、`POST /api/cosmos/star/kevin/clip-like`、`POST /api/cosmos/star/kevin/vote`。按详情中的 `interactions` 和可写标识启用（注：后端当前尚未实现 `contributors` 账号级汇总字段） |
 | 鲤鱼炫每日一曲 | `GET /api/cosmos/star/liyuxuan/songs` 与管理员接口 `/api/admin/star/liyuxuan/songs` |
@@ -73,6 +74,16 @@ window.addEventListener('nn-member-change', event => {
 - `GET /api/member/quiz-leaderboard` 同样使用 `private, no-store`，过滤 `hidden_uids` 并返回逐请求计算的 `is_me` 布尔值，不再对外暴露 `actor_key` 或 `me_actor`。
 - 回归覆盖游客与会员、首次和重复作答、跨日及旧标签页。使用合成题，不要在 PR 中粘贴生产题库。
 
+### 现有契约示例 · 乔乔 ihu考试
+
+调用方为 [quiz-test.js](../stars/qiaoqiao/quiz-test.js)，服务端在 [cosmos.mjs](../cosmos.mjs)。**仅登录会员可参加**（沿用会员会话 `nn_member_sid` / `getMemberFromReq`），游客调用 `start` / `answer` / `end` 一律返回 401 `{ error, login_required: true }`，不创建回合、不写库、不下发答案；游客仍可 `GET leaderboard` 查看公开榜单。题库与每日一考共用服务端私有文件 `DATA_DIR/exam-private/qiaoqiao-quiz-bank.json`，只取其中单选/多选题组卷，并**按回合创建日排除当日每日一考题目**（避免会员借重开考试提前套取当日每日一考答案）；题目顺序、选项顺序由该轮随机 seed 在服务端派生，判题与计时也在服务端完成。公开目录与 PR 不放题库或答案。4 个接口均返回 `private, no-store`。
+
+- `POST /api/member/quiz-test/start`：需登录会员，无需请求体；游客 401。开始一轮，并把该会员此前进行中的轮次置为 `abandoned`，同时全局限批清理（单次最多 500 行）超过 24 小时的未完成轮次（含已注销会员的轮次）；返回 `round_id`（随机十六进制）、`total`（排除当日每日一考题目后的题数）、`logged_in: true` 与首题 `question`（`qid`、`type`、`question`、按本轮 seed 打乱并重标 A/B/C/D 的 `options`、`index`、`number`），不含答案或判分字段。每 IP 每分钟 60 次、每会员 20 次；轮次 6 小时过期；题库缺失或没有可用选择题返回 503。
+- `POST /api/member/quiz-test/answer`：需登录会员，游客 401。传 `round_id`、`qid`、`selected`（打乱后的显示字母，单选 1 个、多选 1–4 个且不重复）。服务端按 seed 还原原始选项、对照私有题库（按回合创建日排除当日每日一考题目）判题，并在同一事务内推进进度与计时；返回 `correct`、`correct_answer`、`correct_text`（仅当前题，用于会员反馈）、`right`、`wrong`、`answered`、`total`、`finished`、`duration_ms`（答完最后一题时才有值）、`logged_in`、`next`（下一题，不含答案；答完为 `null`）。每题只能提交一次：重复或并发提交返回 409 且不重复计分；非本人 `round_id` 返回 404；非法选项 400。计时从第 1 题判完开始，到最后一题判完结束（`duration_ms = 最后一题判完时刻 - 第 1 题判完时刻`）。每 IP 每分钟 240 次、每会员 120 次。
+- `POST /api/member/quiz-test/end`：需登录会员，游客 401。传 `round_id`，提前结束本轮并将状态置为 `ended`（不上榜），返回 `ended`、`finished`、`answered`、`right`、`wrong`、`total`、`elapsed_ms`（钳制在 6 小时 TTL 内）；超过 TTL 的进行中回合置为 `abandoned` 并返回 `expired: true`。已结束或已放弃的轮次再提交答案返回 409。每 IP 每分钟 60 次、每会员 20 次。
+- `GET /api/member/quiz-test/leaderboard?limit=20`：游客可读。只统计 `status = 'completed'` 且 `member_id` 非空的轮次，每人取最佳成绩（答对多优先，同答对用时短优先，再先达成优先）；过滤禁用会员与 `hidden_uids`，昵称按 `leaderboard_visibility` 脱敏。进程内缓存仅保留前 20 名快照（`LIMIT 20`），并发未命中 single-flight 共享一次查询；`invalidatePrivacyState()` 与新的完成轮次都会清缓存并递增 epoch，防止在途查询回填旧隐私数据。返回 `items`（`rank`、`name`、`correct`、`total`、`duration_ms`、`visibility`、逐请求计算的 `is_me`）、当前会员的 `me`（榜单内直接取；不在前 20 时用单行 SQL 查个人最佳与全榜名次）与 `logged_in`；不暴露 `actor_key`、`member_id`。每 IP 每分钟 60 次；缓存 10 秒。
+- 兼容与回退：新增接口与新增表，不依赖旧接口；公开目录不提供 `quiz-test.json` / `quiz-bank.json`。回退前端可移除 `#/quizbank` 入口与 `quiz-test.*`；回退数据库保留 `member_quiz_test_rounds` 不影响其他功能。
+- 回归见 `tests/qiaoqiao-ihu-exam.test.mjs`（内存库：游客 401 不写库、组卷排除当日每日一考题目、不泄露答案、打乱、计时、上榜资格、个人最佳、隐私、并发与跨账号）和 `tests/qiaoqiao-ihu-exam-db.test.mjs`（真实 PostgreSQL，需 `QIAO_TEST_DATABASE_URL`）。测试只使用合成题。
 ## 每次接口变更复制此清单
 
 1. 方法、完整路径、状态（新增 / 修改 / 废弃）、业务用途、处理函数、调用页面与旧调用方。

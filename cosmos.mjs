@@ -1265,6 +1265,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   }
 
   function invalidatePrivacyState(opts = {}) {
+    // ihu考试排行榜缓存：匿名榜、禁用会员、hidden_uids 等隐私状态变化时同步失效，
+    // 并使在途查询结果失效（epoch 递增），避免旧昵称/记录回填缓存
+    globalThis.__nnQuizTestLbCache?.clear();
+    globalThis.__nnQuizTestLbEpoch = (globalThis.__nnQuizTestLbEpoch || 0) + 1;
     if (opts.cosmeticsOnly) {
       privacyCache.delete('members');
       if (opts.clearHome !== false) invalidateHomeCache();
@@ -2857,6 +2861,127 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return Boolean(norm(answer)) && norm(answer) === norm(q.answer_text);
     }
 
+    // ===== ihu考试（乔乔题库全题测试）：服务端出题、判题、计时与上榜 =====
+    // 仅登录会员可参加（游客调用 start/answer/end 直接 401，不写库）；题库与每日一考共用同一份服务端私有文件
+    // （DATA_DIR/exam-private/qiaoqiao-quiz-bank.json），只取其中单选/多选题组卷，并排除该日每日一考题目，
+    // 避免会员通过重开考试套取当日每日一考答案。
+    // 题目顺序与每题的选项打乱都由本轮 seed 在服务端派生，答案、原始选项键映射、判题与计时都不下发、不信任客户端。
+    const QUIZ_TEST_ROUND_TTL_MS = 6 * 60 * 60 * 1000;
+    const QUIZ_TEST_CHOICE_TYPES = new Set(['single', 'multiple']);
+    const QUIZ_TEST_LB_TTL_MS = 10 * 1000;
+    const QUIZ_TEST_LB_LIMIT = 20;
+    function qiaoQuizTestOptionKeys(raw) {
+      if (!raw || !QUIZ_TEST_CHOICE_TYPES.has(raw.type) || typeof raw.question !== 'string' || !raw.question.trim()) return null;
+      const keys = [...'ABCD'].filter((k) => typeof raw.options?.[k] === 'string' && raw.options[k].trim());
+      if (keys.length < 2) return null;
+      const ans = String(raw.answer || '').toUpperCase();
+      if (!ans || new Set(ans).size !== ans.length || ![...ans].every((k) => keys.includes(k))) return null;
+      if (raw.type === 'single' && ans.length !== 1) return null;
+      return keys;
+    }
+    async function qiaoQuizTestBank() {
+      if (Date.now() < retryQuizAt) return null;
+      try {
+        if (!quizList) {
+          quizLoading ??= readQuizList().finally(() => { quizLoading = null; });
+          quizList = await quizLoading;
+        }
+        const list = quizList.filter((q) => qiaoQuizTestOptionKeys(q));
+        return list.length ? list : null;
+      } catch {
+        quizList = null;
+        retryQuizAt = Date.now() + 30000;
+        return null;
+      }
+    }
+    // 某日 ihu 考试可用题库：全部合法选择题，但排除该日每日一考题目（避免套取当日每日一考答案）
+    async function qiaoQuizTestExamBank(dayKey) {
+      const bank = await qiaoQuizTestBank();
+      if (!bank) return null;
+      const daily = await qiaoQuizDailyQuestion(dayKey);
+      const excludeId = daily?.raw?.id;
+      if (!excludeId) return bank;
+      const list = bank.filter((q) => q.id !== excludeId);
+      return list.length ? list : bank;
+    }
+    // 仅登录会员可参加：游客直接 401，不创建回合、不写库、不下发答案
+    function qiaoQuizTestLoginRequired(actor, res, headers) {
+      if (actor.loggedIn) return false;
+      sendJson(res, 401, { error: '请先登录水友账号后再参加 ihu 考试', login_required: true }, headers);
+      return true;
+    }
+    function qiaoQuizTestPublicName(row) {
+      const vis = row.leaderboard_visibility || 'anonymous';
+      const label = String(row.display_name || row.username || '居民');
+      const name = vis === 'public'
+        ? label
+        : vis === 'masked'
+          ? (Array.from(label).slice(0, 1).join('') + '***')
+          : '匿名水友';
+      return { name, visibility: vis };
+    }
+    function qiaoQuizTestRand(seed) {
+      let s = (Number(seed) >>> 0) || 0x9E3779B9;
+      return () => {
+        s = (s + 0x6D2B79F5) | 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function qiaoQuizTestShuffle(list, rand) {
+      const a = list.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+      }
+      return a;
+    }
+    function qiaoQuizTestOrder(len, seed) {
+      return qiaoQuizTestShuffle(Array.from({ length: len }, (_, i) => i), qiaoQuizTestRand(seed));
+    }
+    function qiaoQuizTestSeed() {
+      return crypto.randomBytes(4).readUInt32BE(0);
+    }
+    // 固定 seed 下某一题的选项视图：显示位置 A/B/C/D 与题库原始选项键的映射只保留在服务端
+    function qiaoQuizTestView(raw, seed) {
+      const keys = qiaoQuizTestOptionKeys(raw) || [];
+      let h = 0x811C9DC5;
+      for (const ch of String(seed >>> 0) + ':' + raw.id) {
+        h ^= ch.codePointAt(0);
+        h = Math.imul(h, 0x01000193);
+      }
+      let order = qiaoQuizTestShuffle(keys, qiaoQuizTestRand(h >>> 0));
+      if (keys.length > 1 && order.join('') === keys.join('')) order = order.slice(1).concat(order[0]);
+      const options = {};
+      const map = {};
+      order.forEach((k, i) => {
+        const letter = 'ABCD'[i];
+        options[letter] = raw.options[k];
+        map[letter] = k;
+      });
+      return { options, map };
+    }
+    function qiaoQuizTestQuestion(raw, index, number, seed) {
+      const { options } = qiaoQuizTestView(raw, seed);
+      return { qid: raw.id, type: raw.type, question: raw.question, options, index, number };
+    }
+    // 校验并判分：客户端提交的是打乱后的显示字母，先映射回题库原始选项键再由服务端对照标准答案
+    function qiaoQuizTestFeedback(raw, seed, selected) {
+      const { options, map } = qiaoQuizTestView(raw, seed);
+      const s = String(selected || '').trim().toUpperCase();
+      if (!/^[ABCD]{1,4}$/.test(s) || new Set(s).size !== s.length) return null;
+      if (![...s].every((c) => options[c])) return null;
+      if (raw.type === 'single' && s.length !== 1) return null;
+      const picked = [...s].sort().join('');
+      const original = [...picked].map((c) => map[c]).join('');
+      const correct = qiaoQuizJudge(raw, original);
+      const answerKeys = String(raw.answer || '').toUpperCase();
+      const correctLetters = Object.keys(map).filter((c) => answerKeys.includes(map[c])).sort().join('');
+      const correctText = [...correctLetters].map((c) => c + '. ' + options[c]).join(' / ');
+      return { picked, correct, correct_answer: correctLetters, correct_text: correctText };
+    }
+
     // 提交答案：后端判题，积分答对 +1 / 答错 -1；会员每天首次答对发放 10 虎粮（写进专属虎虎存档）
     // A distinct route keeps a new tab from writing to an older API after rollback.
     if (pathname === '/api/member/quiz-answer' && req.method === 'POST') {
@@ -3016,6 +3141,364 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         logged_in: actor.loggedIn,
       };
       sendJson(res, 200, payload, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
+      return true;
+    }
+
+    // ===== ihu考试：服务端私有题库出题（题目顺序与选项打乱）、逐题判题、服务端计时 =====
+    // 仅登录会员可参加；答完全部题目（status=completed）的轮次进入排行榜，提前结束、重开、过期均不上榜。
+    if (pathname === '/api/member/quiz-test/start' && req.method === 'POST') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      if (!checkRateLimit(ip, 'qiao_quiz_test_start', 60, 60000)) {
+        sendJson(res, 429, { error: '操作过于频繁，请稍后再试' });
+        return true;
+      }
+      const actor = await getQuizActor();
+      if (qiaoQuizTestLoginRequired(actor, res)) return true;
+      const headers = actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null;
+      if (!checkRateLimit(actor.actorKey, 'quiz_test_start', 20, 60000)) {
+        sendJson(res, 429, { error: '操作过于频繁，请稍后再试' }, headers);
+        return true;
+      }
+      const nowMs = Date.now();
+      const bank = await qiaoQuizTestExamBank(beijingDayStr(nowMs));
+      if (!bank) {
+        sendJson(res, 503, { error: '题库暂不可用，请稍后再试' }, headers);
+        return true;
+      }
+      const created = await db.withTx(async (tx) => {
+        // 同一答题者只保留一轮进行中的考试；重开或过期旧轮次不再接受提交
+        await tx.qRun(
+          `UPDATE member_quiz_test_rounds SET status = 'abandoned', finished_at = ?
+           WHERE actor_key = ? AND status = 'active'`,
+          nowMs, actor.actorKey
+        );
+        // 全局限批清理：超过 24 小时的未完成轮次（含已注销会员的轮次）每次最多清 500 行，避免孤儿行堆积
+        await tx.qRun(
+          `DELETE FROM member_quiz_test_rounds
+           WHERE id IN (
+             SELECT id FROM member_quiz_test_rounds
+             WHERE (status <> 'completed' OR member_id IS NULL) AND created_at < ?
+             ORDER BY created_at ASC
+             LIMIT 500
+           )`,
+          nowMs - 24 * 60 * 60 * 1000
+        );
+        const prev = await tx.qGet(
+          'SELECT order_sig FROM member_quiz_test_rounds WHERE actor_key = ? ORDER BY id DESC LIMIT 1',
+          actor.actorKey
+        );
+        const naturalSig = Array.from({ length: bank.length }, (_, i) => i).join(',');
+        let seed = qiaoQuizTestSeed();
+        let order = qiaoQuizTestOrder(bank.length, seed);
+        let sig = order.join(',');
+        // 避开题库原顺序与上一轮顺序；重洗仍撞上（几乎不可能）时沿用最后一次结果
+        for (let tries = 0; tries < 8 && bank.length > 1 && (sig === naturalSig || sig === prev?.order_sig); tries++) {
+          seed = qiaoQuizTestSeed();
+          order = qiaoQuizTestOrder(bank.length, seed);
+          sig = order.join(',');
+        }
+        const roundKey = crypto.randomBytes(18).toString('hex');
+        await tx.qRun(
+          `INSERT INTO member_quiz_test_rounds
+             (round_key, actor_key, member_id, seed, question_count, order_sig, status, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'active', ?)`,
+          roundKey, actor.actorKey, actor.memberId, seed, bank.length, sig, nowMs
+        );
+        return { roundKey, first: qiaoQuizTestQuestion(bank[order[0]], 0, 1, seed) };
+      });
+      sendJson(res, 200, {
+        ok: true,
+        round_id: created.roundKey,
+        total: bank.length,
+        logged_in: actor.loggedIn,
+        question: created.first,
+      }, headers);
+      return true;
+    }
+
+    if (pathname === '/api/member/quiz-test/answer' && req.method === 'POST') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      if (!checkRateLimit(ip, 'qiao_quiz_test_answer', 240, 60000)) {
+        sendJson(res, 429, { error: '提交过于频繁，请稍后再试' });
+        return true;
+      }
+      const actor = await getQuizActor();
+      if (qiaoQuizTestLoginRequired(actor, res)) return true;
+      const headers = actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null;
+      if (!checkRateLimit(actor.actorKey, 'quiz_test_answer', 120, 60000)) {
+        sendJson(res, 429, { error: '提交过于频繁，请稍后再试' }, headers);
+        return true;
+      }
+      const body = await readJsonBody(req, 4 * 1024);
+      const roundKey = typeof body?.round_id === 'string' ? body.round_id.trim() : '';
+      const qid = typeof body?.qid === 'string' ? body.qid.trim() : '';
+      const selected = typeof body?.selected === 'string' ? body.selected : '';
+      if (!/^[0-9a-f]{16,64}$/i.test(roundKey) || !qid || !selected) {
+        sendJson(res, 400, { error: '参数不完整，请重新开始本轮' }, headers);
+        return true;
+      }
+      const nowMs = Date.now();
+      // 回合最多 6 小时：创建日只可能是今天或昨天；组卷按回合创建日排除当日每日一考题目，跨日也不改变该轮题目
+      const dayNow = beijingDayStr(nowMs);
+      const bankNow = await qiaoQuizTestExamBank(dayNow);
+      if (!bankNow) {
+        sendJson(res, 503, { error: '题库暂不可用，请稍后再试' }, headers);
+        return true;
+      }
+      const dayPrev = beijingDayStr(nowMs - 24 * 60 * 60 * 1000);
+      const bankPrev = dayPrev === dayNow ? bankNow : await qiaoQuizTestExamBank(dayPrev);
+      const outcome = await db.withTx(async (tx) => {
+        const round = await tx.qGet('SELECT * FROM member_quiz_test_rounds WHERE round_key = ? FOR UPDATE', roundKey);
+        if (!round || round.actor_key !== actor.actorKey) {
+          return { status: 404, payload: { error: '本轮已失效，请重新开始' } };
+        }
+        if (round.status !== 'active') {
+          return { status: 409, payload: { error: '本轮已结束，请重新开始', finished: round.status === 'completed', status: round.status } };
+        }
+        if (nowMs - Number(round.created_at) > QUIZ_TEST_ROUND_TTL_MS) {
+          await tx.qRun("UPDATE member_quiz_test_rounds SET status = 'abandoned', finished_at = ? WHERE id = ?", nowMs, round.id);
+          return { status: 409, payload: { error: '本轮已过期，请重新开始', status: 'abandoned' } };
+        }
+        const bank = beijingDayStr(Number(round.created_at)) !== dayNow ? (bankPrev || bankNow) : bankNow;
+        if (bank.length !== Number(round.question_count)) {
+          await tx.qRun("UPDATE member_quiz_test_rounds SET status = 'abandoned', finished_at = ? WHERE id = ?", nowMs, round.id);
+          return { status: 409, payload: { error: '题库已更新，请重新开始', status: 'abandoned' } };
+        }
+        const seed = Number(round.seed);
+        const order = qiaoQuizTestOrder(bank.length, seed);
+        const idx = Number(round.answered_count) || 0;
+        const raw = bank[order[idx]];
+        // 每题只能提交一次：重复/并发提交会因题号错位被拒绝，不会重复计分或改变已判结果
+        if (!raw || raw.id !== qid) {
+          return { status: 409, payload: { error: '题目已变化，请重新开始', status: 'mismatch' } };
+        }
+        const fb = qiaoQuizTestFeedback(raw, seed, selected);
+        if (!fb) return { status: 400, payload: { error: '请选择有效选项' } };
+        const right = (Number(round.right_count) || 0) + (fb.correct ? 1 : 0);
+        const wrong = (Number(round.wrong_count) || 0) + (fb.correct ? 0 : 1);
+        const answered = idx + 1;
+        // 计时从第 1 题判完开始，到最后一题判完结束；提前结束由 /end 停表
+        const firstAt = Number(round.first_answered_at) || nowMs;
+        const finished = answered >= bank.length;
+        const duration = finished ? Math.max(0, nowMs - firstAt) : 0;
+        await tx.qRun(
+          `UPDATE member_quiz_test_rounds
+           SET answered_count = ?, right_count = ?, wrong_count = ?, first_answered_at = ?,
+               duration_ms = ?, status = ?, finished_at = ?
+           WHERE id = ?`,
+          answered, right, wrong, firstAt, duration,
+          finished ? 'completed' : 'active', finished ? nowMs : 0, round.id
+        );
+        const next = finished ? null : qiaoQuizTestQuestion(bank[order[answered]], answered, answered + 1, seed);
+        return {
+          status: 200,
+          payload: {
+            ok: true,
+            correct: fb.correct,
+            correct_answer: fb.correct_answer,
+            correct_text: fb.correct_text,
+            right,
+            wrong,
+            answered,
+            total: bank.length,
+            finished,
+            duration_ms: duration,
+            logged_in: actor.loggedIn,
+            next,
+          },
+        };
+      });
+      if (outcome.status === 200 && outcome.payload.finished && actor.loggedIn) {
+        globalThis.__nnQuizTestLbCache?.clear();
+        globalThis.__nnQuizTestLbEpoch = (globalThis.__nnQuizTestLbEpoch || 0) + 1;
+      }
+      sendJson(res, outcome.status, outcome.payload, headers);
+      return true;
+    }
+
+    if (pathname === '/api/member/quiz-test/end' && req.method === 'POST') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      if (!checkRateLimit(ip, 'qiao_quiz_test_end', 60, 60000)) {
+        sendJson(res, 429, { error: '操作过于频繁，请稍后再试' });
+        return true;
+      }
+      const actor = await getQuizActor();
+      if (qiaoQuizTestLoginRequired(actor, res)) return true;
+      const headers = actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null;
+      if (!checkRateLimit(actor.actorKey, 'quiz_test_end', 20, 60000)) {
+        sendJson(res, 429, { error: '操作过于频繁，请稍后再试' }, headers);
+        return true;
+      }
+      const body = await readJsonBody(req, 1024);
+      const roundKey = typeof body?.round_id === 'string' ? body.round_id.trim() : '';
+      if (!/^[0-9a-f]{16,64}$/i.test(roundKey)) {
+        sendJson(res, 400, { error: '参数不完整，请重新开始本轮' }, headers);
+        return true;
+      }
+      const nowMs = Date.now();
+      const outcome = await db.withTx(async (tx) => {
+        const round = await tx.qGet('SELECT * FROM member_quiz_test_rounds WHERE round_key = ? FOR UPDATE', roundKey);
+        if (!round || round.actor_key !== actor.actorKey) {
+          return { status: 404, payload: { error: '本轮已失效，请重新开始' } };
+        }
+        const answered = Number(round.answered_count) || 0;
+        const right = Number(round.right_count) || 0;
+        const wrong = Number(round.wrong_count) || 0;
+        const total = Number(round.question_count) || 0;
+        if (round.status === 'active') {
+          const firstAt = Number(round.first_answered_at) || 0;
+          // 与 answer 相同的 6 小时 TTL：过期回合置为 abandoned，时长钳制在 TTL 内，避免超长空闲写入异常值或 INTEGER 溢出
+          const expired = nowMs - Number(round.created_at) > QUIZ_TEST_ROUND_TTL_MS;
+          const elapsed = firstAt ? Math.min(Math.max(0, nowMs - firstAt), QUIZ_TEST_ROUND_TTL_MS) : 0;
+          await tx.qRun(
+            'UPDATE member_quiz_test_rounds SET status = ?, duration_ms = ?, finished_at = ? WHERE id = ?',
+            expired ? 'abandoned' : 'ended', elapsed, nowMs, round.id
+          );
+          return {
+            status: 200,
+            payload: {
+              ok: true,
+              ended: !expired,
+              finished: false,
+              expired,
+              status: expired ? 'abandoned' : 'ended',
+              answered, right, wrong, total,
+              elapsed_ms: elapsed,
+            },
+          };
+        }
+        return {
+          status: 200,
+          payload: {
+            ok: true,
+            ended: round.status === 'ended',
+            finished: round.status === 'completed',
+            answered, right, wrong, total,
+            elapsed_ms: Number(round.duration_ms) || 0,
+          },
+        };
+      });
+      sendJson(res, outcome.status, outcome.payload, headers);
+      return true;
+    }
+
+    if (pathname === '/api/member/quiz-test/leaderboard' && req.method === 'GET') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      if (!checkRateLimit(ip, 'qiao_quiz_test_lb', 60, 60000)) {
+        sendJson(res, 429, { error: '排行榜请求过于频繁，请稍后再试' });
+        return true;
+      }
+      const actor = await getQuizActor();
+      const headers = actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null;
+      const limit = Math.max(5, Math.min(20, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
+      const nowMs = Date.now();
+      // 10s 进程内缓存（与积分榜同模式）：仅缓存公开榜单前 20 名快照；is_me / me 逐请求按当前身份计算
+      const cache = globalThis.__nnQuizTestLbCache || (globalThis.__nnQuizTestLbCache = new Map());
+      let board = cache.get('top');
+      if (!board || board.exp <= nowMs) {
+        const epoch = globalThis.__nnQuizTestLbEpoch || 0;
+        // single-flight：并发未命中时共享同一次查询，避免缓存穿透
+        let flight = globalThis.__nnQuizTestLbFlight;
+        if (!flight) {
+          flight = (async () => {
+            const rows = await db.qAll(`
+              SELECT t.member_id, t.right_count, t.question_count, t.duration_ms, t.finished_at,
+                     u.username, u.display_name, u.leaderboard_visibility
+              FROM (
+                SELECT DISTINCT ON (r.member_id)
+                       r.member_id, r.right_count, r.question_count, r.duration_ms, r.finished_at, r.id
+                FROM member_quiz_test_rounds r
+                JOIN member_users u ON u.id = r.member_id
+                WHERE r.status = 'completed' AND r.member_id IS NOT NULL
+                  AND u.disabled = 0
+                  AND (u.huya_uid IS NULL OR NOT EXISTS (SELECT 1 FROM hidden_uids h WHERE h.uid = u.huya_uid))
+                ORDER BY r.member_id, r.right_count DESC, r.duration_ms ASC, r.finished_at ASC, r.id ASC
+              ) t
+              JOIN member_users u ON u.id = t.member_id
+              ORDER BY t.right_count DESC, t.duration_ms ASC, t.finished_at ASC, t.member_id ASC
+              LIMIT 20
+            `);
+            return {
+              exp: Date.now() + QUIZ_TEST_LB_TTL_MS,
+              list: rows.slice(0, QUIZ_TEST_LB_LIMIT).map((r) => {
+                const pub = qiaoQuizTestPublicName(r);
+                return {
+                  member_id: Number(r.member_id) || 0,
+                  name: pub.name,
+                  visibility: pub.visibility,
+                  correct: Number(r.right_count) || 0,
+                  total: Number(r.question_count) || 0,
+                  duration_ms: Number(r.duration_ms) || 0,
+                };
+              }),
+            };
+          })().finally(() => {
+            if (globalThis.__nnQuizTestLbFlight === flight) globalThis.__nnQuizTestLbFlight = null;
+          });
+          globalThis.__nnQuizTestLbFlight = flight;
+        }
+        const fresh = await flight;
+        // 隐私状态在查询期间变化（invalidatePrivacyState 递增 epoch）时不回填旧结果
+        if ((globalThis.__nnQuizTestLbEpoch || 0) === epoch) {
+          cache.set('top', fresh);
+          board = fresh;
+        } else {
+          board = cache.get('top') || fresh;
+        }
+      }
+      const memberId = actor.loggedIn ? Number(actor.memberId) || 0 : 0;
+      const items = board.list.slice(0, limit).map((it, i) => ({
+        rank: i + 1,
+        name: it.name,
+        correct: it.correct,
+        total: it.total,
+        duration_ms: it.duration_ms,
+        visibility: it.visibility,
+        is_me: Boolean(memberId && it.member_id === memberId),
+      }));
+      let me = null;
+      if (memberId) {
+        const idx = board.list.findIndex((it) => it.member_id === memberId);
+        if (idx >= 0) {
+          const it = board.list[idx];
+          me = { rank: idx + 1, name: it.name, correct: it.correct, total: it.total, duration_ms: it.duration_ms };
+        } else {
+          // 未进前 20：单行查询当前会员的个人最佳与全榜名次（不缓存整表）
+          const row = await db.qGet(`
+            WITH best AS (
+              SELECT DISTINCT ON (r.member_id)
+                     r.member_id, r.right_count, r.question_count, r.duration_ms, r.finished_at, r.id
+              FROM member_quiz_test_rounds r
+              JOIN member_users u ON u.id = r.member_id
+              WHERE r.status = 'completed' AND r.member_id IS NOT NULL
+                AND u.disabled = 0
+                AND (u.huya_uid IS NULL OR NOT EXISTS (SELECT 1 FROM hidden_uids h WHERE h.uid = u.huya_uid))
+              ORDER BY r.member_id, r.right_count DESC, r.duration_ms ASC, r.finished_at ASC, r.id ASC
+            ), ranked AS (
+              SELECT b.*, ROW_NUMBER() OVER (
+                       ORDER BY b.right_count DESC, b.duration_ms ASC, b.finished_at ASC, b.member_id ASC
+                     ) AS rk
+              FROM best b
+            )
+            SELECT k.rk AS rank, k.right_count, k.question_count, k.duration_ms,
+                   u.username, u.display_name, u.leaderboard_visibility
+            FROM ranked k
+            JOIN member_users u ON u.id = k.member_id
+            WHERE k.member_id = ?
+          `, memberId);
+          if (row) {
+            const pub = qiaoQuizTestPublicName(row);
+            me = {
+              rank: Number(row.rank) || 0,
+              name: pub.name,
+              correct: Number(row.right_count) || 0,
+              total: Number(row.question_count) || 0,
+              duration_ms: Number(row.duration_ms) || 0,
+            };
+          }
+        }
+      }
+      sendJson(res, 200, { items, me, logged_in: actor.loggedIn }, headers);
       return true;
     }
 

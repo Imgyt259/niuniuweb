@@ -77,12 +77,20 @@
 
 维护时检查游客和会员、首次和重复提交、旧标签页、跨日、题库不可用，以及公开题库路径返回 404。详见[契约与限制](../../docs/API.md)。
 
+## ihu考试
+
+导航「ihu考试」直达 `/star/qiaoqiao#/quizbank`。题目与每日一考共用同一份服务端私有题库（只取单选/多选题，并按回合创建日排除当日每日一考题目），本站目录与公开 PR 不放题库或答案。每轮题目顺序与每题选项由服务端重新打乱，选项按显示位置重标 A/B/C/D；单选点选项立即判题并自动跳下一题，多选选好后点「提交答案」。答题页头部中间实时显示当前 ihu 资格证，结算页右上角显示最终资格证：全对为「独一无二的虎考子！」，正确率大于 60% 为「资深ihu」，否则为「萌虎(萌新ihu)」。计时由服务端记录，从第 1 题判完开始，到最后一题判完（或提前结束）为止。
+
+仅登录水友账号可参加：未登录时页面只显示登录提示与排行榜，不调用开考接口，游客调用 start / answer / end 也会被服务端 401 拒绝且不写库。答完全部题目才会写入成绩并进入排行榜，每人取个人最佳（答对题数多优先，同答对用时短优先）；提前结束或刷新重进不记录、不上榜。登录、退出或切换账号后页面会重置本轮并立即刷新榜单的「我 / 我的最佳」。榜单每 60 秒自动刷新，昵称沿用会员的排行榜隐私设置，隐私状态变化（匿名榜、禁用、`hidden_uids`）时服务端缓存同步失效。
+
+接口为 `POST /api/member/quiz-test/start`、`POST /api/member/quiz-test/answer`、`POST /api/member/quiz-test/end` 与 `GET /api/member/quiz-test/leaderboard`。维护时检查私有题库存在且至少含两道合法选择题（其中一题会是当日每日一考题目并被排除）、重启 API 后新题生效、游客三接口返回 401 且不产生回合行，以及公开路径 `/stars/qiaoqiao/quiz-test.json`、`/stars/qiaoqiao/quiz-bank.json` 返回 404。详见[接口契约](../../docs/API.md)与[数据变更记录](../../docs/changes/2026-12-22-qiaoqiao-ihu-exam.md)。
+
 ## 维护与验收
 
-先部署支持 `roomVersion: 1`、`journalVersion: 1`、`trailVersion: 1` 和 `/api/member/qiaoqiao-week` 的后端，再部署本目录静态文件。房间、收藏、信件沿用现有宠物存档。打开「陪伴足迹」或手账「投稿」时，会请求当前会员的足迹和已公开条目。
+先部署支持 `roomVersion: 1`、`journalVersion: 1`、`trailVersion: 1`、`/api/member/qiaoqiao-week` 与 `/api/member/quiz-test/*` 的后端（启动时自动创建 `member_quiz_test_rounds` 表与 3 个索引；每日一考与 ihu 考试共用的私有题库放在 `DATA_DIR/exam-private/qiaoqiao-quiz-bank.json`，至少含两道合法选择题），再部署本目录静态文件（含 `quiz-test.css`、`quiz-test.js`）。房间、收藏、信件沿用现有宠物存档。打开「陪伴足迹」或手账「投稿」时，会请求当前会员的足迹和已公开条目。
 
 联调用同一个测试会员打开两个独立会话。在第一端喂一次虎粮，第二端重新打开「陪伴足迹」，确认当天的喂养次数和成长值一致。在第一端投票，第二端点「刷新票数」后改投，确认总票数不变。撤回选票后，总数应恢复到投票前。退出后检查游客看不到会员的足迹和投票选择。
 
-在仓库根目录运行 `node dev-preview.mjs`，访问 `http://127.0.0.1:3000/star/qiaoqiao#/home`。只读预览适合看页面和测试游客操作，会员写入需使用配套后端及独立测试数据库。将 `QIAO_TEST_DATABASE_URL` 指向测试库后运行 `node --test tests/qiaoqiao-pet.test.mjs`，未设置该变量时数据库测试会跳过。
+在仓库根目录运行 `node dev-preview.mjs`，访问 `http://127.0.0.1:3000/star/qiaoqiao#/home`。只读预览适合看页面和测试游客操作，会员写入需使用配套后端及独立测试数据库。将 `QIAO_TEST_DATABASE_URL` 指向测试库后运行 `node --test tests/qiaoqiao-pet.test.mjs`，未设置该变量时数据库测试会跳过。ihu 考试的路由行为测试为 `node --test tests/qiaoqiao-ihu-exam.test.mjs`（无需数据库），数据库集成测试为 `tests/qiaoqiao-ihu-exam-db.test.mjs`（同样使用 `QIAO_TEST_DATABASE_URL`，未设置时跳过）。
 
 切片、相册和应援内容来自主站接口。抖音展品使用已收录的公开封面与原帖链接，每日推荐只轮换现有作品，不会自动抓取新帖。

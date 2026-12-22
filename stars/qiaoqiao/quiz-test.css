@@ -1,0 +1,243 @@
+/* ihu考试样式：复用 daily-quiz.css 的粉底答题样式，仅补充考试专用部分 */
+/* 作答后选项状态：本板块不依赖每日一考是否已合并「答后锁定」样式，自带一份避免缺样式 */
+.dq-opt.dq-answer {
+  border-color: var(--dq-pink-bar);
+  background: #ffd0e2;
+  color: var(--dq-ink);
+  box-shadow: 0 0 0 2px var(--dq-pink-bar) inset;
+  opacity: 1;
+  font-weight: 700;
+}
+.dq-opt.dq-muted { opacity: .45; }
+.dq-actions[hidden] { display: none; }
+.qt-quiz .dq-question {
+  font-size: 16px;
+}
+.qt-score {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dq-ink);
+  white-space: nowrap;
+}
+.qt-score b {
+  font-size: 15px;
+}
+.qt-end {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border: 1px solid var(--dq-pink-line);
+  border-radius: 999px;
+  background: #fff0f6;
+  color: var(--dq-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, transform .1s;
+}
+.qt-end:hover {
+  background: #ffe0ee;
+  border-color: var(--dq-pink-bar);
+  color: var(--dq-ink);
+}
+.qt-end:active { transform: scale(.97); }
+.qt-bar {
+  height: 6px;
+  margin: 0 0 14px;
+  border: 1px solid var(--dq-pink-line);
+  border-radius: 999px;
+  background: #fff0f6;
+  overflow: hidden;
+}
+.qt-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--dq-pink-bar);
+  transition: width 0.25s ease;
+}
+/* 单选题选错的那个选项（正确答案仍用 .dq-answer 高亮） */
+.dq-opt.qt-wrong-pick {
+  border-color: #d92b5a;
+  background: #ffb8cc;
+  color: var(--dq-ink);
+  box-shadow: 0 0 0 2px #d92b5a inset;
+  opacity: 1;
+  font-weight: 700;
+}
+.qt-summary-title {
+  margin: 4px 0 6px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--dq-ink);
+}
+.qt-summary-title b {
+  font-size: 22px;
+}
+.qt-summary-sub {
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: var(--dq-ink);
+}
+.qt-review {
+  margin: 12px 0 4px;
+  padding: 12px 14px;
+  border: 1px dashed var(--dq-pink-line);
+  border-radius: 12px;
+  background: #fff0f6;
+}
+.qt-review h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--dq-ink);
+}
+.qt-review ol {
+  margin: 0;
+  padding-left: 20px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+.qt-review li {
+  margin-bottom: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--dq-ink);
+}
+.qt-review li:last-child {
+  margin-bottom: 0;
+}
+.qt-review p {
+  margin: 0;
+}
+.qt-review .qt-you {
+  color: #b0184a;
+}
+.qt-review .qt-right {
+  font-weight: 700;
+}
+.qt-perfect {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--dq-pink-line);
+  border-radius: 12px;
+  background: #fff0f6;
+  font-weight: 700;
+  color: var(--dq-ink);
+}
+/* 结算页右上角 ihu 资格证 */
+.qt-cert {
+  margin-left: auto;
+  flex: 0 0 auto;
+  padding: 4px 12px;
+  border: 1px solid var(--dq-pink-bar);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--dq-ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px #ff7eb344;
+}
+.qt-cert-top {
+  border-color: #f2a900;
+  background: linear-gradient(135deg, #fff7d6, #ffe9a8);
+  box-shadow: 0 2px 8px #f2a90044;
+}
+.qt-cert-mid {
+  border-color: var(--dq-pink-bar);
+  background: linear-gradient(135deg, #ffe3ef, #ffd0e2);
+}
+.qt-cert-low {
+  border-color: var(--dq-pink-line);
+  background: #fff0f6;
+}
+.qt-cert-lock {
+  border-style: dashed;
+  border-color: var(--dq-pink-line);
+  background: #fff8fb;
+  color: #8a5a68;
+  box-shadow: none;
+}
+/* 答题页：资格证居中显示在头部中间；窄屏时落到下一行居中 */
+.qt-quiz .dq-quiz-head { position: relative; }
+.qt-cert-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  z-index: 1;
+  box-shadow: none;
+}
+@media (max-width: 1024px) {
+  .qt-cert-center {
+    position: static;
+    transform: none;
+    order: 10;
+    flex: 0 0 100%;
+    width: fit-content;
+    margin: 2px auto 0;
+    white-space: normal;
+    text-align: center;
+  }
+}
+/* 结算页成绩上报提示 */
+.qt-report {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dq-ink);
+}
+.qt-report[hidden] { display: none; }
+/* 答题下方排行榜 */
+.qt-lb { margin-top: -10px; }
+.qt-lb-body { min-height: 44px; }
+.qt-lb-list .dq-row { gap: 10px; }
+.qt-lb-list .dq-name { flex: 1 1 auto; }
+.qt-lb-ans,
+.qt-lb-time {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  font-size: 13px;
+  color: var(--dq-ink);
+  white-space: nowrap;
+}
+.qt-lb-ans b,
+.qt-lb-time b {
+  font-size: 15px;
+  color: var(--dq-ink);
+}
+.qt-lb-time { min-width: 118px; text-align: right; }
+.qt-lb-me {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border: 1px dashed var(--dq-pink-line);
+  border-radius: 12px;
+  background: #fff0f6;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dq-ink);
+}
+.qt-lb-me b { font-size: 15px; color: var(--dq-ink); }
+.qt-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 12px;
+  text-align: center;
+}
+.qt-gate .dq-empty { margin: 0; }
+@media (max-width: 560px) {
+  .qt-lb-list .dq-row { gap: 6px; }
+  .qt-lb-ans,
+  .qt-lb-time { margin-left: 4px; font-size: 12px; }
+  .qt-lb-ans b,
+  .qt-lb-time b { font-size: 13px; }
+  .qt-lb-time { min-width: 0; }
+}
