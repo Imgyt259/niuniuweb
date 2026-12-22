@@ -1,0 +1,69 @@
+/* 应援墙：绳子、夹子、便签。便签颜色只取当前景的几个色阶。 */
+.w-line{position:relative;margin-top:58px}
+.w-rope{position:absolute;left:-4%;top:0;width:108%;height:30px;overflow:visible;fill:none;stroke:var(--ink-dim);stroke-linecap:round}
+.w-rope path{vector-effect:non-scaling-stroke;stroke-width:3.5}
+.w-rope path+path{stroke:var(--bg);stroke-width:1.2;stroke-dasharray:3 7;opacity:.75}
+.w-cols{position:relative;display:grid;grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));gap:0 34px;align-items:start}
+.w-col{position:relative;padding-top:calc(var(--sag) + 17px)}
+/* 串起一列便签的细线 */
+.w-col::before{content:"";position:absolute;z-index:-1;left:50%;top:var(--sag);bottom:90px;width:2px;background:var(--ink-dim);opacity:.45}
+
+.w-note{position:relative;margin-bottom:58px;padding:36px 24px 16px;background:var(--note-a);box-shadow:var(--lift);transform-origin:50% -8px;rotate:var(--r,0deg);transition:opacity .4s ease calc(var(--i,0)*.1s),translate .4s var(--ease) calc(var(--i,0)*.1s),transform .6s var(--ease),rotate .6s var(--ease)}
+.w-note[data-tone="1"]{background:var(--note-b)}
+.w-note[data-tone="2"]{background:var(--note-c)}
+.w-note[data-tone="3"]{background:var(--accent-soft)}
+.w-col:nth-child(odd) .w-note:nth-child(odd){--r:-1.3deg}
+.w-col:nth-child(odd) .w-note:nth-child(even){--r:1.1deg}
+.w-col:nth-child(even) .w-note:nth-child(odd){--r:1.5deg}
+.w-col:nth-child(even) .w-note:nth-child(even){--r:-.9deg}
+.w-note:not(.is-open):hover{transform:translateY(-5px) rotate(calc(var(--r)*-1.6))}
+/* 木夹子 */
+.w-note::before{content:"";position:absolute;left:50%;top:-21px;width:15px;height:42px;margin-left:-7.5px;border-radius:4px 4px 3px 3px;background:linear-gradient(90deg,transparent 46%,color-mix(in srgb,var(--shade) 42%,transparent) 46% 54%,transparent 54%),linear-gradient(transparent 15px,color-mix(in srgb,var(--shade) 50%,transparent) 15px 18px,transparent 18px),color-mix(in srgb,var(--accent) 62%,var(--surface));box-shadow:0 2px 4px color-mix(in srgb,var(--shade) 35%,transparent)}
+
+.w-text{margin:0;font-size:17px;line-height:1.8;font-weight:500;overflow-wrap:anywhere;white-space:pre-line;color:var(--ink)}
+.w-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.w-who{min-width:0;font-size:14px;line-height:1.5}
+.w-who b{display:block;font-weight:600;overflow-wrap:anywhere}
+.w-who small{display:block;color:var(--ink-dim);font-size:13px}
+.w-pin{display:block;width:fit-content;margin:0 0 8px;color:var(--accent-strong);font:400 17px/1.4 var(--hand)}
+.w-like{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;margin-right:-8px;padding:0 8px;color:var(--accent-strong);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.w-like svg{width:21px;height:21px;fill:transparent;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;transition:fill .25s}
+.w-like:hover svg{fill:var(--glow)}
+.w-like[aria-pressed=true] svg{fill:var(--accent)}
+.w-fan{position:relative;display:inline-block;cursor:help;margin:12px 0 6px;padding:2px 12px;border:2px solid var(--accent-strong);border-radius:9px 12px 8px 13px;color:var(--accent-strong);font:400 16px/1.5 var(--hand);rotate:-3deg}
+.w-fan::after{content:"";position:absolute;inset:-8px}
+.w-tip{position:absolute;z-index:3;left:14px;right:14px;bottom:52px;padding:9px 14px;border-radius:8px;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.6;text-wrap:balance;visibility:hidden;opacity:0;transition:opacity .25s}
+.w-fan:is(:hover,:focus)+.w-tip{visibility:visible;opacity:1}
+
+/* ---- 空白便签：收起是一张白纸，点开就是表单 ---- */
+.w-blank{padding:0;background:repeating-linear-gradient(transparent 0 35px,color-mix(in srgb,var(--line) 70%,transparent) 35px 36px) 0 34px,var(--card)}
+.w-open{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:196px;padding:38px 20px 20px;text-align:center;color:var(--ink)}
+.w-open[hidden]{display:none}
+.w-open b{font:800 25px/1.4 var(--serif)}
+.w-open span{text-wrap:balance;font:400 17px/1.5 var(--hand);color:var(--ink-dim)}
+.w-open i{position:relative;width:34px;height:34px;margin-bottom:8px;color:var(--accent-strong);transition:rotate .5s var(--ease)}
+.w-open i::before,.w-open i::after{content:"";position:absolute;left:50%;top:3px;bottom:3px;width:3px;margin-left:-1.5px;border-radius:3px;background:currentColor;rotate:4deg}
+.w-open i::after{rotate:93deg}
+.w-open:hover i{rotate:90deg}
+.w-blank.is-open{--r:0deg!important;background:var(--card)}
+.w-blank form{padding:36px 22px 18px}
+:is(.w-blank,.s-form) label{display:block;margin:0 0 2px;font-size:14px;font-weight:600}
+:is(.w-blank,.s-form) label small{display:inline-block;font-weight:400;font-size:13px;color:var(--ink-dim)}
+:is(.w-blank,.s-form) :is(input,textarea){display:block;width:100%;margin:0 0 18px;padding:6px 2px;border:0;border-bottom:2px solid var(--accent);border-radius:0;background:none;color:var(--ink);font:16px/1.6 var(--sans)}
+:is(.w-blank,.s-form) input{min-height:44px}
+:is(.w-blank,.s-form) textarea{margin:0;min-height:146px;padding:0 2px;line-height:36px;resize:vertical;background:repeating-linear-gradient(transparent 0 35px,var(--line) 35px 36px) local}
+.w-blank textarea[aria-invalid=true]{border-color:var(--ink)}
+.w-hint{display:flex;justify-content:space-between;gap:12px;min-height:24px;margin:6px 0 12px;font-size:14px;line-height:24px}
+.w-hint span{color:var(--accent-strong);font-weight:700}
+.w-hint small{margin-left:auto;color:var(--ink-dim);font-size:13px;font-variant-numeric:tabular-nums}
+.w-do{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.w-do [aria-disabled=true]{opacity:.65;cursor:progress}
+.w-close{min-height:44px;padding:0 6px;color:var(--ink-dim);font-size:14px}
+
+@media(prefers-reduced-motion:no-preference){
+ .w-like.is-pop svg{animation:pop .6s var(--ease)}
+}
+@keyframes pop{0%{transform:scale(1)}25%{transform:scale(.7)}55%{transform:scale(1.42) rotate(-9deg)}78%{transform:scale(.92)}100%{transform:scale(1)}}
+
+@media(max-width:899px){.w-cols{gap:0 28px}}
+@media(max-width:599px){.w-line{margin-top:40px}.w-note{margin-bottom:50px}.w-open{min-height:170px}}

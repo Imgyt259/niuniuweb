@@ -68,7 +68,11 @@ async function getHiddenUidSet() {
     new Set((await qAll('SELECT uid FROM hidden_uids')).map(row => String(row.uid))));
 }
 let privacyVersion = 0;
-function invalidatePrivacyCaches({ displayUid } = {}) {
+function invalidatePrivacyCaches({ displayUid, cosmeticsOnly } = {}) {
+  if (cosmeticsOnly) {
+    apiCache.deletePrefix('cosmos_pulse:');
+    return;
+  }
   privacyVersion++;
   if (displayUid) {
     apiCache.deletePrefix('cosmos_pulse:');
@@ -2918,6 +2922,7 @@ const STARS_DIR = fs.existsSync(path.join(__dirname, 'stars'))
 function getPublicFileEntry(baseDir, relPath) {
   const clean = String(relPath || '').replace(/^\/+/, '');
   if (!clean || clean.includes('..') || clean.includes('\\')) return null;
+  if (/^qiaoqiao\/+quiz-bank\.json$/i.test(clean)) return null;
   const full = path.resolve(baseDir, clean);
   if (!full.startsWith(baseDir + path.sep)) return null;
   let st;
@@ -2944,6 +2949,24 @@ function getAssetEntry(relPath) {
 
 const starDirHashCache = new Map();
 const STAR_DIR_HASH_TTL_MS = 15 * 1000;
+function collectStarFiles(baseDir, relPrefix, exts, out, depth = 0) {
+  if (depth > 4) return;
+  let entries;
+  try {
+    entries = fs.readdirSync(baseDir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const ent of entries) {
+    if (!ent.name || ent.name.startsWith('.')) continue;
+    const rel = relPrefix ? `${relPrefix}/${ent.name}` : ent.name;
+    if (ent.isDirectory()) {
+      collectStarFiles(path.join(baseDir, ent.name), rel, exts, out, depth + 1);
+    } else if (ent.isFile() && exts.some((x) => ent.name.toLowerCase().endsWith(x))) {
+      out.push(rel);
+    }
+  }
+}
 function getStarDirHash(slug, exts) {
   const clean = String(slug || '').replace(/[^a-z0-9_-]/gi, '');
   if (!clean) return '0';
@@ -2952,12 +2975,10 @@ function getStarDirHash(slug, exts) {
   const now = Date.now();
   const prev = starDirHashCache.get(key);
   if (prev && now - prev.checkedAt < STAR_DIR_HASH_TTL_MS) return prev.hash;
-  let names = [];
-  try {
-    names = fs.readdirSync(dir).filter((n) => exts.some((x) => n.toLowerCase().endsWith(x))).sort();
-  } catch {
-    return '0';
-  }
+  const names = [];
+  collectStarFiles(dir, '', exts, names, 0);
+  if (!names.length) return '0';
+  names.sort();
   const hasher = crypto.createHash('sha1');
   let sig = '';
   for (const n of names) {
@@ -2973,6 +2994,14 @@ function getStarDirHash(slug, exts) {
   starDirHashCache.set(key, { sig, hash, checkedAt: now });
   return hash;
 }
+
+// The old parent URL is a fixed contract. Never expose the template directory.
+const xwFramePath = '/stars/xiaowei/legacy/index.html';
+const xwFrameTemplate = await fs.promises.readFile(path.join(PUBLIC_DIR, 'xiaowei-frame.html'), 'utf8');
+const xwFrames = new Map(['cards','cheer','club','wall'].map(mode => [
+  xwFramePath + '?mode=' + mode + '&v=20261221-xw5',
+  Buffer.from(xwFrameTemplate.replace('<head>', '<head><meta name="xiaowei-mode" content="' + mode + '">')),
+]));
 
 const pageHtmlCache = new Map();
 function getPageHtml(filename, vars) {
@@ -3707,7 +3736,7 @@ function sendJson(res, status, body, extraHeaders = null) {
   const payload = typeof body === 'string' ? body : JSON.stringify(body);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
+    'Cache-Control': res.getHeader('Cache-Control') === 'private, no-store' ? 'private, no-store' : 'no-store',
     'X-Robots-Tag': 'noindex, nofollow',
     ...(extraHeaders || {}),
   });
@@ -3727,6 +3756,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname.startsWith('/api/')) route = traceRequest(pathname, res, log);
     // 管理员专属接口：迁移自旧 /api/lottery/discover（须在 cosmos.handleRequest 之前拦截）
     if (pathname === '/api/admin/lottery/discover') {
+      res.setHeader('Cache-Control', 'private, no-store');
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         sendJson(res, 405, { error: 'method not allowed' });
         return;
@@ -3737,8 +3767,8 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const range = getRange(url.searchParams.get('range') || '7d', url.searchParams.get('from'), url.searchParams.get('to'), false);
-      const cacheKey = `lottery_discover:${range.key}:${range.from}:${range.to}`;
-      const payload = await cachedJson(cacheKey, 60000, () => buildLotteryDiscover(range));
+      const cacheKey = `lottery_discover:${rangeKey(range)}`;
+      const payload = await cachedJson(cacheKey, 60000, () => runAnalysis(() => buildLotteryDiscover(range), analysisOptions(range)));
       sendJson(res, 200, payload);
       return;
     }
@@ -3853,6 +3883,7 @@ const server = http.createServer(async (req, res) => {
           __V_JS__: `star-dir:${slug}`,
           __V_STAR_MOD_JS__: 'star-modules.js',
           __V_STAR_MOD_CSS__: 'star-modules.css',
+          __V_MEMBER_UI_JS__: 'member-ui.js',
           __V_LOGO__: 'logo.png',
         });
         return;
@@ -3865,6 +3896,20 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === xwFramePath) {
+      const frame = xwFrames.get(req.url);
+      if (!frame) {
+        res.writeHead(404, { 'Cache-Control':'no-store' }).end();
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type':'text/html; charset=utf-8',
+        'Cache-Control':'public, max-age=300, must-revalidate',
+        'X-Frame-Options':'SAMEORIGIN',
+      });
+      res.end(req.method === 'HEAD' ? undefined : frame);
+      return;
+    }
     if (pathname.startsWith('/stars/')) {
       const entry = getPublicFileEntry(STARS_DIR, pathname.slice('/stars/'.length));
       if (!entry) {
@@ -4026,7 +4071,7 @@ const server = http.createServer(async (req, res) => {
         }
       }
       const winSec = url.searchParams.get('window_sec');
-      const replay = await buildHighlightReplay(room, tsMs, winSec, vctx);
+      const replay = await runAnalysis(() => buildHighlightReplay(room, tsMs, winSec, vctx), { long: false });
       if (!replay) {
         sendJson(res, 404, { error: 'room not found' });
         return;
@@ -4040,7 +4085,7 @@ const server = http.createServer(async (req, res) => {
       const roomFilter = room && room !== 'all' ? room : null;
       const days = clampInt(url.searchParams.get('days'), 60, 7, 180);
       const cacheKey = `attendance:${roomFilter || 'all'}:${days}`;
-      const payload = await cachedJson(cacheKey, 30000, () => buildAttendance(roomFilter, days));
+      const payload = await cachedJson(cacheKey, 30000, () => runAnalysis(() => buildAttendance(roomFilter, days), { long: days > 30 }));
       if (payload === 'null') {
         apiCache.delete(cacheKey);
         sendJson(res, 404, { error: 'room not found' });
@@ -4114,6 +4159,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/member/ledger') {
+      res.setHeader('Cache-Control', 'private, no-store');
       const vctx = await resolveViewerContext(req);
       if (!vctx.member) {
         sendJson(res, 401, { error: '请先登录水友账号' });
@@ -4167,12 +4213,13 @@ const server = http.createServer(async (req, res) => {
         return { user_detail, consumer_detail };
       };
       let ledgerData;
+      const runLedger = () => runAnalysis(computeLedger, analysisOptions(range));
       if (canCacheLedger && req.privacyVersion === privacyVersion) {
         const lKey = `ledger:${vctx.selfHuyaUid}:${rangeKey(range)}:${room || 'all'}:${group}:${sort}:${chatLimit || ''}:${giftLimit || ''}`;
         const lTtl = range.closed ? 60000 : 30000;
-        ledgerData = await cachedLedger(lKey, lTtl, computeLedger);
+        ledgerData = await cachedLedger(lKey, lTtl, runLedger);
       } else {
-        ledgerData = await computeLedger();
+        ledgerData = await runLedger();
       }
       sendJson(res, 200, {
         member: vctx.member,
@@ -4195,7 +4242,7 @@ const server = http.createServer(async (req, res) => {
       const range = rangeFromSearchParams(url.searchParams, true);
       const group = String(url.searchParams.get('group') || 'all').trim() || 'all';
       const sort = url.searchParams.get('sort') === 'output' ? 'output' : 'spend';
-      const detail = await buildConsumerDetail(uid, range, { group, sort, vctx });
+      const detail = await runAnalysis(() => buildConsumerDetail(uid, range, { group, sort, vctx }), analysisOptions(range));
       if (!detail) {
         sendJson(res, 404, { error: 'consumer not found' });
         return;
@@ -4217,7 +4264,7 @@ const server = http.createServer(async (req, res) => {
       const range = rangeFromSearchParams(url.searchParams, true);
       const room = String(url.searchParams.get('room') || '').trim() || null;
       const vctx = await resolveViewerContext(req);
-      sendJson(res, 200, await searchUsers(range, url.searchParams.get('q'), room, vctx));
+      sendJson(res, 200, await runAnalysis(() => searchUsers(range, url.searchParams.get('q'), room, vctx), analysisOptions(range)));
       return;
     }
 
@@ -4231,7 +4278,7 @@ const server = http.createServer(async (req, res) => {
       const beforeId = url.searchParams.get('before_id');
       const limit = url.searchParams.get('limit');
       const vctx = await resolveViewerContext(req);
-      sendJson(res, 200, await searchChats(range, url.searchParams.get('q'), { roomId: room, beforeId, limit, vctx }));
+      sendJson(res, 200, await runAnalysis(() => searchChats(range, url.searchParams.get('q'), { roomId: room, beforeId, limit, vctx }), analysisOptions(range)));
       return;
     }
 
@@ -4246,7 +4293,7 @@ const server = http.createServer(async (req, res) => {
       }
       const range = rangeFromSearchParams(url.searchParams, true);
       const room = String(url.searchParams.get('room') || '').trim() || null;
-      const detail = await buildUserDetail(uid, range, {
+      const detail = await runAnalysis(() => buildUserDetail(uid, range, {
         roomId: room,
         chatBeforeId: url.searchParams.get('chat_before_id'),
         giftBeforeId: url.searchParams.get('gift_before_id'),
@@ -4254,7 +4301,7 @@ const server = http.createServer(async (req, res) => {
         giftLimit: url.searchParams.get('gift_limit'),
         chatQ: url.searchParams.get('q'),
         vctx,
-      });
+      }), analysisOptions(range));
       if (!detail) {
         sendJson(res, 404, { error: 'user not found' });
         return;

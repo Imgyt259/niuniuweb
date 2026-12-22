@@ -1,0 +1,4 @@
+/* 内页零碎：表单占位字、焦点框、加载失败时的按钮。 */
+:is(input,textarea)::placeholder{color:var(--ink-dim);opacity:1}
+#bbView .button{border-color:var(--line);background:var(--surface)}
+#bbView :focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}

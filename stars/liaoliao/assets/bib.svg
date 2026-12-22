@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="72" viewBox="0 0 100 90">
+  <defs>
+    <linearGradient id="cloth" x2=".25" y2="1">
+      <stop stop-color="#ffe871"/><stop offset=".6" stop-color="#ffcb36"/><stop offset="1" stop-color="#ff9f19"/>
+    </linearGradient>
+    <path id="front" d="M16 18Q50 36 79 15q5 0 6 6C82 41 66 62 53 75q-3 3-6 0C31 61 17 43 13 23q-1-5 3-5Z"/>
+    <clipPath id="edge"><use href="#front"/></clipPath>
+    <path id="bow" d="M75 19Q79 5 91 6q-1 8-8 13 8-1 13 6-11 6-20-1Z"/>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <g fill="white" stroke="white" stroke-width="8">
+      <use href="#bow"/><use href="#front"/>
+    </g>
+    <use href="#bow" fill="#ffb524" stroke="#864325" stroke-width="2.8"/>
+    <use href="#front" fill="url(#cloth)"/>
+    <g clip-path="url(#edge)">
+      <path d="M11 23Q51 49 85 17L79 9 16 12Z" fill="#f99b19"/>
+      <path d="M12 25Q32 46 50 54 69 44 88 22L84 36Q69 54 50 65 30 55 15 37Z" fill="#fffdf1"/>
+      <path d="M83 17Q75 43 48 76l12 3 29-51Z" fill="#dd6516" opacity=".25"/>
+      <path d="M30 32q6 3 13 3" fill="none" stroke="#fff3a8" stroke-width="3"/>
+    </g>
+    <use href="#front" fill="none" stroke="#864325" stroke-width="3"/>
+    <path d="M74 17q6-4 10 2 2 7-5 8-7 0-5-10Z" fill="#ffdb50" stroke="#864325" stroke-width="2.5"/>
+    <path d="M9 48q1 9 8 10-7 1-8 10-1-9-8-10 7-1 8-10Zm74 11q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8ZM30 3q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7Z" fill="#ffce43" stroke="white" stroke-width="2"/>
+  </g>
+</svg>

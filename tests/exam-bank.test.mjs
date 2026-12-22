@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { bank as syntheticBank } from '../test/exam-fixture.mjs';
 
-const bank = JSON.parse(await readFile(new URL('../exam-bank.json', import.meta.url), 'utf8'));
+const bankPath = process.env.NNCM_EXAM_BANK_PATH;
+const bank = bankPath ? JSON.parse(await readFile(bankPath, 'utf8')) : syntheticBank;
 
 test('题库结构与总数一致', () => {
   assert.equal(bank.total_questions, bank.sections.reduce((n, s) => n + s.questions.length, 0));

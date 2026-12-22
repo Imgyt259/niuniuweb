@@ -137,7 +137,7 @@ body:not(.home) .liquid-bubble::before,body:not(.home) .liquid-bubble::after{bor
 #menu #sound svg{width:14px;height:14px}
 @media(max-width:600px){#menu .glass{width:158px}#items a{padding-inline:10px;font-size:14px}#menu{--wheel-row:53px;--wheel-height:min(318px,56dvh)}}
 /* The original full-bleed portraits stay in charge. The name reads like an artist's signature. */
-@font-face{font-family: XW-Signature;src:url("/stars/xiaowei/assets/Allura-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family: XW-Signature;src:url("/stars/xiaowei/assets/Allura-home.woff") format("woff");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family: XW-Chinese;src:url("/stars/xiaowei/assets/zcool-kuaile-ui.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
 .home .identity h1{
   font-family:XW-Signature,"Segoe Script","Palace Script MT",cursive;
@@ -286,3 +286,7 @@ body.route-loading::after{content:"";position:fixed;z-index:8;top:0;left:0;heigh
 @keyframes route-progress{from{transform:scaleX(0)}to{transform:scaleX(.92)}}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:220ms;animation-timing-function:ease-out}
 @media(prefers-reduced-motion:reduce){body.route-loading::after{animation:none}.frame,section{animation:none!important}}
+
+
+::view-transition{pointer-events:none}
+#viewer img{width:81vw;height:82dvh;object-fit:contain}

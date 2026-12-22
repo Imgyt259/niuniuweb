@@ -7,6 +7,7 @@ import { createMediaPipeline } from './media-pipeline.mjs';
 import crypto from 'node:crypto';
 import { readPet, actOnPet, insertSubmission, grantDailyQuizReward } from './qiaoqiao-pet.mjs';
 import { weeklyBallot } from './qiaoqiao-week.mjs';
+import { createGuideHandler, postgresGuides } from './liaoliao-guides.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -403,6 +404,45 @@ function safeStr(v, maxLen = 200) {
   return Array.from(String(v == null ? '' : v).trim()).slice(0, maxLen).join('');
 }
 
+export function sanitizeNoticeLink(raw) {
+  const s = safeStr(raw, 120);
+  if (!s) return '';
+  if (/^(#|\/(?!\/)|https?:\/\/)/i.test(s)) return s;
+  return '';
+}
+
+async function readResponseBufferBounded(upstream, maxBytes) {
+  const declared = Number(upstream.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    try { await upstream.body?.cancel(); } catch {}
+    throw new Error('UPSTREAM_TOO_LARGE');
+  }
+  if (!upstream.body || typeof upstream.body.getReader !== 'function') {
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    if (buf.length > maxBytes) throw new Error('UPSTREAM_TOO_LARGE');
+    return buf;
+  }
+  const reader = upstream.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+      total += chunk.length;
+      if (total > maxBytes) {
+        try { await reader.cancel(); } catch {}
+        throw new Error('UPSTREAM_TOO_LARGE');
+      }
+      chunks.push(chunk);
+    }
+  } finally {
+    try { reader.releaseLock(); } catch {}
+  }
+  return Buffer.concat(chunks, total);
+}
+
 function hashClientIp(ip) {
   return crypto.createHash('sha1').update(String(ip || 'unknown')).digest('hex').slice(0, 12);
 }
@@ -597,6 +637,17 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       onHiddenUidsChange(opts);
     }
   };
+  // Private to this API instance. Never fall back to the legacy public directory.
+  const quizFile = path.join(dataDir, 'exam-private', 'qiaoqiao-quiz-bank.json');
+  let quizList, quizToday, quizLoading, retryQuizAt = 0;
+  async function readQuizList() {
+    const st = await fs.promises.lstat(quizFile);
+    if (!st.isFile() || st.size > 2 ** 20) throw Error();
+    const { questions } = JSON.parse(await fs.promises.readFile(quizFile, 'utf8'));
+    if (!Array.isArray(questions) || !questions.length || questions.length > 2000 ||
+        new Set(questions.map(q => q.id)).size !== questions.length) throw Error();
+    return questions;
+  }
   const uploadsDir = path.join(dataDir, 'uploads');
   fs.mkdirSync(dataDir, { recursive: true });
   fs.mkdirSync(uploadsDir, { recursive: true });
@@ -610,15 +661,49 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
 
   const biliCacheDir = path.join(uploadsDir, 'bili_cache');
   fs.mkdirSync(biliCacheDir, { recursive: true });
+  const MAX_BILI_CACHE_ENTRIES = 4000;
   const biliCacheFiles = new Map();
+  const biliCoverInFlight = new Map();
+  function rememberBiliCacheFile(key, filename) {
+    if (biliCacheFiles.has(key)) biliCacheFiles.delete(key);
+    biliCacheFiles.set(key, filename);
+    while (biliCacheFiles.size > MAX_BILI_CACHE_ENTRIES) {
+      const oldest = biliCacheFiles.keys().next().value;
+      if (!oldest) break;
+      biliCacheFiles.delete(oldest);
+    }
+  }
   try {
     for (const f of fs.readdirSync(biliCacheDir)) {
       const m = f.match(/^([0-9a-f]{40})\.(webp|jpg|jpeg|png|gif)$/i);
-      if (m) biliCacheFiles.set(m[1].toLowerCase(), f);
+      if (m) rememberBiliCacheFile(m[1].toLowerCase(), f);
     }
   } catch {}
   const ghAvatarDir = path.join(uploadsDir, 'gh_avatars');
   fs.mkdirSync(ghAvatarDir, { recursive: true });
+  const ghAvatarInFlight = new Map();
+  const MAX_GH_AVATAR_FILES = 400;
+  const GH_AVATAR_ALLOWED_HOST = /^(?:github\.com|(?:[a-z0-9-]+\.)*githubusercontent\.com)$/i;
+  let lastGhAvatarPruneAt = 0;
+  function pruneGhAvatarCacheIfNeeded() {
+    const nowMs = Date.now();
+    if (nowMs - lastGhAvatarPruneAt < 5 * 60 * 1000) return;
+    lastGhAvatarPruneAt = nowMs;
+    try {
+      const files = fs.readdirSync(ghAvatarDir)
+        .filter((f) => f.endsWith('.img'))
+        .map((f) => {
+          const fp = path.join(ghAvatarDir, f);
+          try { return { fp, mtimeMs: fs.statSync(fp).mtimeMs }; } catch { return null; }
+        })
+        .filter(Boolean);
+      if (files.length <= MAX_GH_AVATAR_FILES) return;
+      files.sort((a, b) => a.mtimeMs - b.mtimeMs);
+      for (const item of files.slice(0, files.length - MAX_GH_AVATAR_FILES)) {
+        try { fs.unlinkSync(item.fp); } catch {}
+      }
+    } catch {}
+  }
 
   // ---------- 开源共建者贡献榜（1 小时缓存 + 站内 GitHub 头像代理） ----------
   const GH_REPO = 'Soonkeira/niuniuweb';
@@ -831,6 +916,37 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       });
   }
 
+  async function fetchGithubAvatarUpstream(login) {
+    let curUrl = `https://github.com/${encodeURIComponent(login)}.png?size=120`;
+    for (let hops = 0; hops <= 2; hops++) {
+      const parsed = new URL(curUrl);
+      if (parsed.protocol !== 'https:' || !GH_AVATAR_ALLOWED_HOST.test(parsed.hostname)) {
+        return null;
+      }
+      const upstream = await fetch(parsed.toString(), {
+        signal: AbortSignal.timeout(8000),
+        redirect: 'manual',
+        headers: { 'User-Agent': 'niuniu-cosmos-avatar' },
+      });
+      if (upstream.status >= 300 && upstream.status < 400) {
+        const loc = upstream.headers.get('location');
+        try { await upstream.body?.cancel(); } catch {}
+        if (!loc || hops === 2) return null;
+        curUrl = new URL(loc, parsed).toString();
+        continue;
+      }
+      if (!upstream.ok) {
+        try { await upstream.body?.cancel(); } catch {}
+        return null;
+      }
+      const buf = await readResponseBufferBounded(upstream, 512 * 1024);
+      const info = detectImageType(buf);
+      if (!info || buf.length <= 100) return null;
+      return { buf, info };
+    }
+    return null;
+  }
+
   async function serveGithubAvatar(req, res, rawLogin) {
     const login = String(rawLogin || '').trim();
     if (!/^[a-zA-Z0-9-]{1,39}$/.test(login)) {
@@ -838,58 +954,71 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       res.end();
       return;
     }
-    const cacheFile = path.join(ghAvatarDir, `${login.toLowerCase()}.img`);
+    const cacheKey = login.toLowerCase();
+    const cacheFile = path.join(ghAvatarDir, `${cacheKey}.img`);
     try {
       const st = fs.statSync(cacheFile);
       if (st.isFile() && st.size > 100 && (Date.now() - st.mtimeMs) < 3600 * 1000) {
         const buf = fs.readFileSync(cacheFile);
         const info = detectImageType(buf);
-        const etag = `"ghav-${crypto.createHash('sha1').update(buf).digest('hex').slice(0, 12)}"`;
-        res.writeHead(200, {
-          'Content-Type': (info && info.ct) || 'image/png',
-          'Content-Length': buf.length,
-          'ETag': etag,
-          'Cache-Control': 'public, max-age=600, must-revalidate',
-        });
-        res.end(req.method === 'HEAD' ? undefined : buf);
-        return;
+        if (info) {
+          const etag = `"ghav-${crypto.createHash('sha1').update(buf).digest('hex').slice(0, 12)}"`;
+          res.writeHead(200, {
+            'Content-Type': info.ct,
+            'Content-Length': buf.length,
+            'ETag': etag,
+            'Cache-Control': 'public, max-age=600, must-revalidate',
+          });
+          res.end(req.method === 'HEAD' ? undefined : buf);
+          return;
+        }
       }
     } catch {}
 
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
+    if (!checkRateLimit(getClientIp(req), 'gh_avatar', 60, 60 * 1000)) {
+      res.writeHead(429, { 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
+
     try {
-      const upstream = await fetch(`https://github.com/${encodeURIComponent(login)}.png?size=120`, {
-        signal: ctrl.signal,
-        redirect: 'follow',
-        headers: { 'User-Agent': 'niuniu-cosmos-avatar' },
-      });
-      if (!upstream.ok) {
+      let pending = ghAvatarInFlight.get(cacheKey);
+      if (!pending) {
+        pending = fetchGithubAvatarUpstream(login)
+          .then((fetched) => {
+            if (fetched) {
+              try {
+                const tmpPath = `${cacheFile}.${process.pid}.${Date.now()}.tmp`;
+                fs.writeFileSync(tmpPath, fetched.buf);
+                fs.chmodSync(tmpPath, 0o644);
+                fs.renameSync(tmpPath, cacheFile);
+                pruneGhAvatarCacheIfNeeded();
+              } catch {}
+            }
+            return fetched;
+          })
+          .finally(() => {
+            if (ghAvatarInFlight.get(cacheKey) === pending) ghAvatarInFlight.delete(cacheKey);
+          });
+        ghAvatarInFlight.set(cacheKey, pending);
+      }
+      const fetched = await pending;
+      if (!fetched) {
         res.writeHead(302, { Location: '/assets/logo.png', 'Cache-Control': 'no-store' });
         res.end();
         return;
       }
-      const buf = Buffer.from(await upstream.arrayBuffer());
-      const info = detectImageType(buf);
-      if (!info || buf.length > 512 * 1024) {
-        res.writeHead(302, { Location: '/assets/logo.png', 'Cache-Control': 'no-store' });
-        res.end();
-        return;
-      }
-      try { fs.writeFileSync(cacheFile, buf); } catch {}
-      const etag = `"ghav-${crypto.createHash('sha1').update(buf).digest('hex').slice(0, 12)}"`;
+      const etag = `"ghav-${crypto.createHash('sha1').update(fetched.buf).digest('hex').slice(0, 12)}"`;
       res.writeHead(200, {
-        'Content-Type': info.ct,
-        'Content-Length': buf.length,
+        'Content-Type': fetched.info.ct,
+        'Content-Length': fetched.buf.length,
         'ETag': etag,
         'Cache-Control': 'public, max-age=600, must-revalidate',
       });
-      res.end(req.method === 'HEAD' ? undefined : buf);
+      res.end(req.method === 'HEAD' ? undefined : fetched.buf);
     } catch {
       res.writeHead(302, { Location: '/assets/logo.png', 'Cache-Control': 'no-store' });
       res.end();
-    } finally {
-      clearTimeout(timer);
     }
   }
 
@@ -1120,6 +1249,12 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   }
 
   function invalidatePrivacyState(opts = {}) {
+    if (opts.cosmeticsOnly) {
+      privacyCache.delete('members');
+      if (opts.clearHome !== false) invalidateHomeCache();
+      notifyPrivacyChange({ cosmeticsOnly: true });
+      return;
+    }
     globalThis.__nnCoinLbCache?.clear();
     if (opts.displayUid) {
       privacyCache.delete('members');
@@ -1285,7 +1420,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
     const fname = `${Date.now().toString(36)}-${crypto.randomBytes(6).toString('hex')}${info.ext}`;
     fs.writeFileSync(path.join(uploadsDir, fname), buf);
-    mediaPipeline.enqueue(fname, buf);
+    mediaPipeline.enqueue(fname);
     return { url: `/uploads/${fname}`, bytes: buf.length, ct: info.ct };
   }
 
@@ -1327,7 +1462,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       announcement: row.announcement,
       tags: safeJsonParse(row.tags_json, roster.tags || []),
       schedule: Array.isArray(parsedSchedule) && parsedSchedule.length ? parsedSchedule : defs.schedule,
-      notices: Array.isArray(parsedNotices) && parsedNotices.length ? parsedNotices : defs.notices,
+      notices: Array.isArray(parsedNotices) && parsedNotices.length
+        ? parsedNotices.map((n) => (n && typeof n === 'object' ? { ...n, link: sanitizeNoticeLink(n.link) } : n))
+        : defs.notices,
       persona: Array.isArray(parsedPersona) && parsedPersona.length ? parsedPersona : defs.persona,
       milestones: Array.isArray(parsedMilestones) && parsedMilestones.length ? parsedMilestones : defs.milestones,
       cover_url: customCover || defaultCover,
@@ -2080,7 +2217,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       res.end();
       return;
     }
-    const fetchUrl = target.toString().includes('@') ? target.toString() : `${target.toString()}@640w_400h_1c.webp`;
+    // Strip arbitrary query/hash strings so callers cannot cache-bust disk/RAM with ?x=1..N
+    target.search = '';
+    target.hash = '';
+    const baseUrl = target.toString();
+    const fetchUrl = baseUrl.includes('@') ? baseUrl : `${baseUrl}@640w_400h_1c.webp`;
     const key = crypto.createHash('sha1').update(fetchUrl).digest('hex');
 
     const existing = biliCacheFiles.get(key);
@@ -2105,65 +2246,78 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       if (st.isFile() && st.size > 100) {
         const buf = fs.readFileSync(legacyPath);
         const info = detectImageType(buf);
-        const ext = info ? info.ext : '.webp';
-        const filename = `${key}${ext}`;
-        const finalPath = path.join(biliCacheDir, filename);
-        fs.renameSync(legacyPath, finalPath);
-        try { fs.chmodSync(finalPath, 0o644); } catch {}
-        biliCacheFiles.set(key, filename);
-        redirectBiliCache(res, filename);
-        return;
+        if (info) {
+          const filename = `${key}${info.ext}`;
+          const finalPath = path.join(biliCacheDir, filename);
+          fs.renameSync(legacyPath, finalPath);
+          try { fs.chmodSync(finalPath, 0o644); } catch {}
+          rememberBiliCacheFile(key, filename);
+          redirectBiliCache(res, filename);
+          return;
+        }
       }
     } catch {}
 
+    if (!checkRateLimit(getClientIp(req), 'bili_cover', 120, 60 * 1000)) {
+      res.writeHead(429, { 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
+
     async function fetchUpstreamCover(u) {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 10000);
-      try {
-        return await fetch(u, {
-          signal: ctrl.signal,
-          headers: { 'User-Agent': BILI_UA, 'Referer': 'https://www.bilibili.com/' },
-        });
-      } finally {
-        clearTimeout(timer);
-      }
+      return await fetch(u, {
+        signal: AbortSignal.timeout(10000),
+        redirect: 'manual',
+        headers: { 'User-Agent': BILI_UA, 'Referer': 'https://www.bilibili.com/' },
+      });
     }
 
     try {
-      let upstream = await fetchUpstreamCover(fetchUrl);
-      if (!upstream.ok && fetchUrl !== target.toString()) {
-        upstream = await fetchUpstreamCover(target.toString());
+      let pending = biliCoverInFlight.get(key);
+      if (!pending) {
+        pending = (async () => {
+          let upstream = await fetchUpstreamCover(fetchUrl);
+          if (!upstream.ok && fetchUrl !== baseUrl) {
+            try { await upstream.body?.cancel(); } catch {}
+            upstream = await fetchUpstreamCover(baseUrl);
+          }
+          if (!upstream.ok || (upstream.status >= 300 && upstream.status < 400)) {
+            try { await upstream.body?.cancel(); } catch {}
+            return { status: 502 };
+          }
+          const buf = await readResponseBufferBounded(upstream, 3 * 1024 * 1024);
+          const info = detectImageType(buf);
+          if (!info || buf.length <= 100) {
+            return { status: 502 };
+          }
+          const filename = `${key}${info.ext}`;
+          const finalPath = path.join(biliCacheDir, filename);
+          try {
+            const tmpPath = `${finalPath}.${process.pid}.${Date.now()}.tmp`;
+            fs.writeFileSync(tmpPath, buf);
+            fs.chmodSync(tmpPath, 0o644);
+            fs.renameSync(tmpPath, finalPath);
+            rememberBiliCacheFile(key, filename);
+          } catch {}
+          return { status: 200, buf, ct: info.ct };
+        })().finally(() => {
+          if (biliCoverInFlight.get(key) === pending) biliCoverInFlight.delete(key);
+        });
+        biliCoverInFlight.set(key, pending);
       }
-      if (!upstream.ok) {
+      const result = await pending;
+      if (!result || result.status !== 200) {
         res.writeHead(502, { 'Cache-Control': 'no-store' });
         res.end();
         return;
       }
-      const buf = Buffer.from(await upstream.arrayBuffer());
-      const info = detectImageType(buf);
-      const ctHeader = String(upstream.headers.get('content-type') || '').toLowerCase();
-      const ext = info
-        ? info.ext
-        : (ctHeader.includes('jpeg') || ctHeader.includes('jpg') ? '.jpg' : ctHeader.includes('png') ? '.png' : ctHeader.includes('gif') ? '.gif' : '.webp');
-      const ct = info ? info.ct : (upstream.headers.get('content-type') || 'image/webp');
-      const filename = `${key}${ext}`;
-      const finalPath = path.join(biliCacheDir, filename);
-      if (buf.length > 100 && buf.length < 3 * 1024 * 1024) {
-        try {
-          const tmpPath = `${finalPath}.${process.pid}.${Date.now()}.tmp`;
-          fs.writeFileSync(tmpPath, buf);
-          fs.chmodSync(tmpPath, 0o644);
-          fs.renameSync(tmpPath, finalPath);
-          biliCacheFiles.set(key, filename);
-        } catch {}
-      }
       res.writeHead(200, {
-        'Content-Type': ct,
-        'Content-Length': buf.length,
+        'Content-Type': result.ct,
+        'Content-Length': result.buf.length,
         'Cache-Control': 'public, max-age=604800, immutable',
       });
       if (req.method === 'HEAD') { res.end(); return; }
-      res.end(buf);
+      res.end(result.buf);
     } catch {
       res.writeHead(504, { 'Cache-Control': 'no-store' });
       res.end();
@@ -2214,6 +2368,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     biliSyncRunning = true;
     try {
       const spiRes = await fetch('https://api.bilibili.com/x/frontend/finger/spi', {
+        signal: AbortSignal.timeout(10000),
         headers: { 'User-Agent': BILI_UA },
       });
       const spiJson = await spiRes.json().catch(() => null);
@@ -2230,6 +2385,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         if (queryCache.has(ck)) return queryCache.get(ck);
         const url = `https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword=${encodeURIComponent(kw)}&order=${order}&page=${page}&page_size=25`;
         const r = await fetch(url, {
+          signal: AbortSignal.timeout(10000),
           headers: { 'User-Agent': BILI_UA, 'Referer': 'https://search.bilibili.com/', 'Cookie': cookie },
         });
         const j = await r.json().catch(() => null);
@@ -2481,9 +2637,14 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     const dKey = `${day}:${vHash}`;
     const prev = visitDebounce.get(dKey) || 0;
     if (nowMs - prev < 30 * 60 * 1000) return;
-    if (visitDebounce.size > 12000) {
+    if (visitDebounce.size >= 12000) {
       for (const [k, ts] of visitDebounce.entries()) {
         if (!k.startsWith(day + ':') || nowMs - ts > 30 * 60 * 1000) visitDebounce.delete(k);
+      }
+      while (visitDebounce.size >= 12000) {
+        const oldest = visitDebounce.keys().next().value;
+        if (!oldest) break;
+        visitDebounce.delete(oldest);
       }
     }
     visitDebounce.set(dKey, nowMs);
@@ -2596,8 +2757,37 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     starCache.clear(); // sibling navigation also uses the roster
   }
 
+  // 小课堂首次访问时建表并种子初始化。并发请求共享同一次初始化，失败后可重试。
+  let guideHandler;
+  function getGuideHandler() {
+    guideHandler ??= postgresGuides(db)
+      .then(store => createGuideHandler(store, { getAdminFromReq, getMemberFromReq, verifySameOriginPost, readJsonBody, checkSubmissionSafety }))
+      .catch(err => { guideHandler = undefined; throw err; });
+    return guideHandler;
+  }
+
   // ---------- HTTP 路由分发（返回 true 表示已处理） ----------
   async function handleRequest(req, res, url, pathname, sendJson) {
+    if (pathname === '/api/liaoliao/guides') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const reqIp = getClientIp(req);
+      const write = req.method === 'POST';
+      if (write) {
+        const ban = await checkIpBanned(reqIp);
+        if (ban) {
+          sendJson(res, 403, { error: '当前网络已被临时限制投稿，请稍后再试' });
+          return true;
+        }
+      }
+      if (!checkRateLimit(reqIp, write ? 'liaoliao_guides_write' : 'liaoliao_guides_read', write ? 60 : 180, 60000)) {
+        sendJson(res, 429, { error: '操作太频繁，请稍后再试' });
+        return true;
+      }
+      const handleGuides = await getGuideHandler();
+      await handleGuides(req, res, sendJson);
+      return true;
+    }
+
     if (pathname === '/api/bili-cover') {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         sendJson(res, 405, { error: 'method not allowed' });
@@ -2635,6 +2825,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return false;
     }
 
+    if (pathname.startsWith('/api/member/') || pathname.startsWith('/api/admin/')) {
+      res.setHeader('Cache-Control', 'private, no-store');
+    }
+
     if (req.method === 'POST' && (pathname.startsWith('/api/member/') || pathname.startsWith('/api/admin/'))) {
       const allowAudioStream = /^\/api\/admin\/star\/[a-z0-9_-]+\/songs$/i.test(pathname);
       if (!verifySameOriginPost(req, res, sendJson, { allowAudioStream })) return true;
@@ -2663,36 +2857,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     const ip = getClientIp(req);
 
     try {
-    // ===== 每日一考：按北京时间日期定题，同一天所有用户同一题，零点自动换新 =====
-    const dailyQuizLbCache = globalThis.__nnDailyQuizLbCache || (globalThis.__nnDailyQuizLbCache = new Map());
-
-    // 从题库按日期种子确定性抽 1 题（不随机、不打乱选项，保证所有人同题）
-    async function getDailyQuestion(dayKey, nowMs) {
-      let row = await db.qGet('SELECT question_json FROM member_daily_quiz_questions WHERE day_key = ?', dayKey);
-      if (!row) {
-        let pool = globalThis.__nnExamBankPool;
-        if (!Array.isArray(pool) || !pool.length) {
-          const bank = JSON.parse(fs.readFileSync(path.join(__cosmosDir, 'exam-bank.json'), 'utf8'));
-          pool = validateBank(bank);
-          globalThis.__nnExamBankPool = pool;
-        }
-        let seed = 0;
-        for (const ch of dayKey) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-        const q = pool[seed % pool.length];
-        const chosen = {
-          id: q.id, person: q.person, question: q.question, options: q.options,
-          answer: q.answer, answer_text: q.answer_text, topic: q.topic, source_url: q.source_url,
-        };
-        await db.qRun(
-          'INSERT INTO member_daily_quiz_questions (day_key, question_id, question_json, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (day_key) DO NOTHING',
-          dayKey, q.id, JSON.stringify(chosen), nowMs
-        );
-        row = await db.qGet('SELECT question_json FROM member_daily_quiz_questions WHERE day_key = ?', dayKey);
-      }
-      return safeJsonParse(row && row.question_json, null);
-    }
-
-    // 答题者身份：登录用户用 member:id，游客用 cookie 里的 guest id（不登录也能答题、累计天数）
+    // 答题者身份：登录用户用 member:id，游客用 cookie 里的 guest id（旧 /api/member/daily-quiz/* 已下线）
     async function getQuizActor() {
       const member = await getMemberFromReq(req);
       if (member) {
@@ -2711,111 +2876,12 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       };
     }
 
-    // 今日题目（公开可见，不含答案）；附带本题者今日是否已答
-    if (pathname === '/api/member/daily-quiz/today' && req.method === 'GET') {
-      if (!checkRateLimit(ip, 'daily_quiz_today', 60, 60 * 1000)) {
-        sendJson(res, 429, { error: '请求过于频繁，请稍后再试' }); return true;
-      }
-      const nowMs = Date.now();
-      const dayKey = beijingDayStr(nowMs);
-      let question;
-      try { question = await getDailyQuestion(dayKey, nowMs); }
-      catch { sendJson(res, 503, { error: '今日题目暂不可用，请稍后再试' }); return true; }
-      if (!question) { sendJson(res, 503, { error: '今日题目暂不可用' }); return true; }
-      const actor = await getQuizActor();
-      const ans = await db.qGet('SELECT correct FROM member_daily_quiz_answers WHERE actor_key = ? AND day_key = ?', actor.actorKey, dayKey);
-      sendJson(res, 200, {
-        date: dayKey,
-        question: {
-          id: question.id, person: question.person, question: question.question,
-          options: question.options, topic: question.topic,
-        },
-        answered: Boolean(ans),
-        logged_in: actor.loggedIn,
-      }, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
-      return true;
-    }
-
-    // 提交答案判题（无需登录，游客也能答；每人每天只记一次，重复提交返回已有结果不重复计数）
-    if (pathname === '/api/member/daily-quiz/submit' && req.method === 'POST') {
-      const actor = await getQuizActor();
-      if (!checkRateLimit(actor.actorKey, 'daily_quiz_submit', 20, 60 * 1000)) {
-        sendJson(res, 429, { error: '提交过于频繁，请稍后再试' }); return true;
-      }
-      const body = await readJsonBody(req, 4 * 1024);
-      const selected = String(body.selected || '').toUpperCase();
-      if (!['A', 'B', 'C', 'D'].includes(selected)) {
-        sendJson(res, 400, { error: '请选择 A / B / C / D 中的一个答案' }); return true;
-      }
-      const nowMs = Date.now();
-      const dayKey = beijingDayStr(nowMs);
-      let question;
-      try { question = await getDailyQuestion(dayKey, nowMs); }
-      catch { sendJson(res, 503, { error: '今日题目暂不可用' }); return true; }
-      if (!question) { sendJson(res, 503, { error: '今日题目暂不可用' }); return true; }
-
-      const result = await db.withTx(async (tx) => {
-        // ON CONFLICT 防同一答题者当天重复计数（唯一键 actor_key+day_key）
-        let existing = await tx.qGet('SELECT correct FROM member_daily_quiz_answers WHERE actor_key = ? AND day_key = ?', actor.actorKey, dayKey);
-        let already = false;
-        if (existing) {
-          already = true;
-        } else {
-          const correct = selected === question.answer ? 1 : 0;
-          await tx.qRun(
-            'INSERT INTO member_daily_quiz_answers (actor_key, member_id, day_key, correct, selected, answered_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (actor_key, day_key) DO NOTHING',
-            actor.actorKey, actor.memberId, dayKey, correct, selected, nowMs
-          );
-          existing = { correct };
-        }
-        const total = await tx.qGet('SELECT COUNT(*)::int AS d FROM member_daily_quiz_answers WHERE actor_key = ? AND correct = 1', actor.actorKey);
-        return { already, correct: Number(existing.correct) === 1, total_days: Number(total && total.d) || 0 };
-      });
-      sendJson(res, 200, {
-        ok: true,
-        correct: result.correct,
-        already: result.already,
-        correct_answer: question.answer,
-        correct_text: question.answer_text,
-        source_url: question.source_url,
-        total_days: result.total_days,
-      }, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
-      return true;
-    }
-
-    // 排行榜：按累计答对天数降序，最多 20 人（30s 内存缓存）
-    if (pathname === '/api/member/daily-quiz/leaderboard' && req.method === 'GET') {
-      if (!checkRateLimit(ip, 'daily_quiz_leaderboard', 60, 60 * 1000)) {
-        sendJson(res, 429, { error: '排行榜请求过于频繁，请稍后再试' }); return true;
-      }
-      const limit = Math.max(5, Math.min(20, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
-      const nowMs = Date.now();
-      const cached = dailyQuizLbCache.get(limit);
-      if (cached && cached.exp > nowMs) {
-        sendJson(res, 200, cached.payload); return true;
-      }
-      const rows = await db.qAll(`
-        SELECT a.actor_key, u.username, u.display_name, u.leaderboard_visibility, COUNT(*)::int AS days
-        FROM member_daily_quiz_answers a
-        LEFT JOIN member_users u ON u.id = a.member_id
-        WHERE a.correct = 1 AND (a.member_id IS NULL OR u.disabled = 0)
-        GROUP BY a.actor_key, u.username, u.display_name, u.leaderboard_visibility
-        ORDER BY days DESC, MAX(a.answered_at) ASC
-        LIMIT ?
-      `, limit);
-      const payload = { items: rows.map((r, i) => ({
-        rank: i + 1,
-        name: r.leaderboard_visibility === 'public' ? String(r.display_name || r.username) : '',
-        days: Number(r.days) || 0,
-        visibility: r.leaderboard_visibility || 'anonymous',
-      })) };
-      dailyQuizLbCache.set(limit, { exp: nowMs + 30 * 1000, payload });
-      sendJson(res, 200, payload);
+    if (pathname.startsWith('/api/member/daily-quiz/')) {
+      sendJson(res, 410, { error: '旧版每日一考接口已下线，请刷新页面使用新版答题' });
       return true;
     }
 
     // ===== 你就不会（每日一考）：每天 0 点换题、全员同题；会员每天首次答对 +10 虎粮 =====
-    // 选题算法与前端 daily-quiz.js 完全一致（同一题库 + 按周期洗牌轮换），保证前后端判的是同一题
     // 每 len 天为一轮：用轮次号做种子做 Fisher-Yates 洗牌，轮内每天按顺序取一题；
     // 一轮内每题恰好一次、相邻两天不重复（含两轮交界处）。
     function qiaoQuizShuffle(cycle, len) {
@@ -2851,17 +2917,51 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const pos = dayNum - cycle * len;
       return qiaoQuizCycleOrder(cycle, len)[pos];
     }
-    function qiaoQuizDailyQuestion(dayKey) {
-      let list = globalThis.__nnQiaoQuizBankList;
-      if (!Array.isArray(list)) {
-        try {
-          const bank = JSON.parse(fs.readFileSync(path.join(__cosmosDir, 'stars/qiaoqiao/quiz-bank.json'), 'utf8'));
-          list = Array.isArray(bank && bank.questions) ? bank.questions : [];
-          if (list.length) globalThis.__nnQiaoQuizBankList = list;
-        } catch { return null; }
+    async function qiaoQuizDailyQuestion(dayKey) {
+      if (quizToday?.day_key === dayKey) return quizToday;
+      if (Date.now() < retryQuizAt) return null;
+      try {
+        if (!quizList) {
+          quizLoading ??= readQuizList().finally(() => { quizLoading = null; });
+          quizList = await quizLoading;
+        }
+        const raw = quizList[qiaoQuizDailyIndex(dayKey, quizList.length)];
+        const { id, type, question, hint, topic } = raw;
+        const text = v => typeof v === 'string' && !!v.trim();
+        if (!text(id) || !text(question) || !['single','multiple','number','english','word'].includes(type)) throw Error();
+        const visible = { id, type, question };
+        if (text(hint)) visible.hint = hint;
+        if (text(topic)) visible.topic = topic;
+        if (type === 'single' || type === 'multiple') {
+          const keys = [...'ABCD'].filter(k => text(raw.options?.[k]));
+          if (keys.length < 2 || !text(raw.answer) || ![...raw.answer].every(k => keys.includes(k)) ||
+              (type === 'single' && raw.answer.length !== 1)) throw Error();
+          visible.options = Object.fromEntries(keys.map(k => [k, raw.options[k]]));
+        } else {
+          if (!text(raw.answer_text)) throw Error();
+          if (type !== 'word' && raw.choices != null) {
+            if (!Array.isArray(raw.choices) || !raw.choices.every(text)) throw Error();
+            visible.choices = raw.choices;
+          }
+        }
+        quizToday = { day_key: dayKey, raw, visible };
+        return quizToday;
+      } catch {
+        quizList = null;
+        retryQuizAt = Date.now() + 30000;
+        return null;
       }
-      if (!list.length) return null;
-      return list[qiaoQuizDailyIndex(dayKey, list.length)];
+    }
+    if (pathname === '/api/member/quiz-question' && req.method === 'GET') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      if (!checkRateLimit(ip, 'qiao_quiz_question', 60, 60000)) {
+        sendJson(res, 429, { error: '访问过于频繁，请稍后再试' });
+        return true;
+      }
+      const today = await qiaoQuizDailyQuestion(beijingDayStr());
+      if (!today) sendJson(res, 503, { error: '题库暂不可用，请稍后再试' });
+      else sendJson(res, 200, { day_key: today.day_key, question: today.visible });
+      return true;
     }
     function qiaoQuizJudge(q, answer) {
       const type = q.type || 'single';
@@ -2876,7 +2976,17 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     // 提交答案：后端判题，积分答对 +1 / 答错 -1；会员每天首次答对发放 10 虎粮（写进专属虎虎存档）
+    // A distinct route keeps a new tab from writing to an older API after rollback.
     if (pathname === '/api/member/quiz-answer' && req.method === 'POST') {
+      sendJson(res, 409, { error: '答题页面已更新，请刷新后再答' });
+      return true;
+    }
+    if (pathname === '/api/member/quiz-question/answer' && req.method === 'POST') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      if (!checkRateLimit(ip, 'qiao_quiz_submit', 90, 60000)) {
+        sendJson(res, 429, { error: '提交过于频繁，请稍后再试' });
+        return true;
+      }
       const actor = await getQuizActor();
       if (!checkRateLimit(actor.actorKey, 'quiz_answer', 30, 60 * 1000)) {
         sendJson(res, 429, { error: '提交过于频繁，请稍后再试' }, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
@@ -2885,17 +2995,19 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const body = await readJsonBody(req, 4 * 1024);
       const nowMs = Date.now();
       const dayKey = beijingDayStr(nowMs);
-      const question = qiaoQuizDailyQuestion(dayKey);
+      const question = (await qiaoQuizDailyQuestion(dayKey))?.raw;
       if (!question) {
         sendJson(res, 503, { error: '题库暂不可用，请稍后再试' });
         return true;
       }
-      if (body.qid && String(body.qid) !== String(question.id)) {
+      if (body?.day_key !== dayKey || body.qid !== question.id) {
         sendJson(res, 409, { error: '今日题目已刷新，请刷新页面后再答', qid: question.id });
         return true;
       }
-      const answer = String(body.answer ?? '').trim();
-      if (!answer) {
+      const answer = typeof body.answer === 'string' ? body.answer.trim() : '';
+      if (!answer || (question.options && ['single','multiple'].includes(question.type) &&
+          ((question.type === 'single' && answer.length !== 1) || new Set(answer).size !== answer.length ||
+           ![...answer].every(k => 'ABCD'.includes(k) && question.options[k])))) {
         sendJson(res, 400, { error: '请先作答' });
         return true;
       }
@@ -2906,7 +3018,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 200, {
           ok: true,
           correct,
-          delta,
+          delta: 0,
           score: null,
           reward: 0,
           already_rewarded: false,
@@ -2915,6 +3027,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         }, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
         return true;
       }
+      const expired = new Error('quiz expired');
       const result = await db.withTx(async (tx) => {
         // 每位登录会员每个北京时间自然日仅首次作答计入积分（+1 / -1），防止重复提交刷榜
         const recorded = await tx.qGet(
@@ -2945,13 +3058,23 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           alreadyRewarded = grant.already;
           food = grant.food;
         }
+        // Waiting for the member/pet lock can span midnight. Roll back both writes.
+        if (beijingDayStr() !== dayKey) throw expired;
         return { score: Number(row && row.score) || 0, reward, alreadyRewarded, alreadyScored: !recorded, food };
+      }).catch(err => {
+        if (err !== expired) throw err;
+        return null;
       });
-      globalThis.__nnQuizScoreLbCache && globalThis.__nnQuizScoreLbCache.clear();
+      if (!result) {
+        sendJson(res, 409, { error: '今日题目已刷新，请刷新页面后再答' });
+        return true;
+      }
+      if (!result.alreadyScored) globalThis.__nnQuizScoreLbCache?.clear();
       sendJson(res, 200, {
         ok: true,
         correct,
-        delta,
+        delta: result.alreadyScored ? 0 : delta,
+        already_scored: result.alreadyScored,
         score: result.score,
         reward: result.reward,
         already_rewarded: result.alreadyRewarded,
@@ -2961,8 +3084,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
-    // 积分榜：按净积分降序，最多 20 人（10s 内存缓存；前端每 60s 自动刷新）
+    // 积分榜：按净积分降序，最多 20 人（10s 内存缓存；不对外暴露 actor_key，逐请求计算 is_me）
     if (pathname === '/api/member/quiz-leaderboard' && req.method === 'GET') {
+      res.setHeader('Cache-Control', 'private, no-store');
       if (!checkRateLimit(ip, 'quiz_score_lb', 60, 60 * 1000)) {
         sendJson(res, 429, { error: '排行榜请求过于频繁，请稍后再试' }); return true;
       }
@@ -2977,6 +3101,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           FROM member_quiz_scores s
           JOIN member_users u ON u.id = s.member_id
           WHERE u.disabled = 0
+            AND (u.huya_uid IS NULL OR NOT EXISTS (SELECT 1 FROM hidden_uids h WHERE h.uid = u.huya_uid))
           ORDER BY s.score DESC, s.updated_at ASC
           LIMIT ?
         `, limit);
@@ -2984,14 +3109,15 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           exp: nowMs + 10 * 1000,
           list: rows.map((r, i) => {
             const vis = r.leaderboard_visibility || 'anonymous';
+            const label = String(r.display_name || r.username || '居民');
             const name = vis === 'public'
-              ? String(r.display_name || r.username || '')
+              ? label
               : vis === 'masked'
-                ? (String(r.username || '居民').slice(0, 1) + '***')
+                ? (Array.from(label).slice(0, 1).join('') + '***')
                 : '匿名水友';
             return {
               rank: i + 1,
-              actor_key: r.actor_key,
+              _actorKey: r.actor_key,
               name,
               score: Number(r.score) || 0,
               visibility: vis,
@@ -3001,8 +3127,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         cache.set(limit, items);
       }
       const payload = {
-        items: items.list,
-        me_actor: actor.loggedIn ? actor.actorKey : null,
+        items: items.list.map(({ _actorKey, ...pub }) => ({
+          ...pub,
+          is_me: Boolean(actor.loggedIn && _actorKey === actor.actorKey),
+        })),
         logged_in: actor.loggedIn,
       };
       sendJson(res, 200, payload, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
@@ -3027,18 +3155,22 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         FROM member_wallets w
         JOIN member_users u ON u.id = w.member_id
         WHERE u.disabled = 0 AND u.leaderboard_visibility IN ('public', 'masked')
+          AND (u.huya_uid IS NULL OR NOT EXISTS (SELECT 1 FROM hidden_uids h WHERE h.uid = u.huya_uid))
         ORDER BY w.balance DESC, w.total_earned DESC, w.updated_at ASC
         LIMIT ?
       `, limit);
-      const payload = { items: rows.map((r, i) => ({
-        rank: i + 1,
-        name: r.leaderboard_visibility === 'public'
-          ? String(r.display_name || r.username)
-          : (String(r.username || '居民').slice(0, 1) + '***'),
-        balance: Number(r.balance) || 0,
-        total_earned: Number(r.total_earned) || 0,
-        visibility: r.leaderboard_visibility,
-      })) };
+      const payload = { items: rows.map((r, i) => {
+        const label = String(r.display_name || r.username || '居民');
+        return {
+          rank: i + 1,
+          name: r.leaderboard_visibility === 'public'
+            ? label
+            : (Array.from(label).slice(0, 1).join('') + '***'),
+          balance: Number(r.balance) || 0,
+          total_earned: Number(r.total_earned) || 0,
+          visibility: r.leaderboard_visibility,
+        };
+      }) };
       coinLbCache.set(limit, { exp: nowMs + 30 * 1000, payload });
       sendJson(res, 200, payload);
       return true;
@@ -3162,6 +3294,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     if (pathname === '/api/member/shop/equip' && req.method === 'POST') {
       const member = await getMemberFromReq(req);
       if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      if (!checkRateLimit('member:' + member.id, 'shop_equip', 20, 60 * 1000) || !checkRateLimit(ip, 'shop_equip_ip', 60, 60 * 1000)) {
+        sendJson(res, 429, { error: '切换装扮太频繁，请稍后再试' });
+        return true;
+      }
       const body = await readJsonBody(req);
       const item = shopCatalog.find((x) => x.id === String(body.item_id || ''));
       if (!item) { sendJson(res, 400, { error: '装扮不存在' }); return true; }
@@ -3178,7 +3314,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         return { ok: true, item_id: item.id, category: item.category };
       });
       if (result.error) { sendJson(res, result.status, result); return true; }
-      invalidatePrivacyState({clearHome:true});
+      invalidatePrivacyState({ cosmeticsOnly: true, clearHome: true });
       sendJson(res, 200, result);
       return true;
     }
@@ -3291,7 +3427,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const body = await readJsonBody(req, 64 * 1024);
       const attemptId = String(body.attempt_id || '').trim();
       if (!/^[0-9a-f-]{36}$/i.test(attemptId)) { sendJson(res, 400, { error: '考试记录无效' }); return true; }
-      if(passwordStatus(body.password)!==200){sendJson(res,403,{error:'请返回大厅重新验证内测密码'});return true;}
+      if (!allowBetaPassword(member, body)) return true;
       const result = await db.withTx(async (tx) => {
         const attempt = await tx.qGet('SELECT * FROM member_exam_attempts WHERE id = ? AND member_id = ? FOR UPDATE', attemptId, member.id);
         if (!attempt) return { error: '找不到这场考试，请重新进入考试大厅', status: 404 };
@@ -4470,6 +4606,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         return { balance: after, previous_balance: before };
       });
       if (result.error) { sendJson(res, result.status || 400, result); return true; }
+      if (!result.duplicate) coinLbCache.clear();
       sendJson(res, 200, { ok: true, duplicate: Boolean(result.duplicate), member_id: memberId,
         delta: result.duplicate ? 0 : delta, balance: result.balance, message: result.duplicate ? '该请求已处理，未重复记账' : '牛币调整成功' });
       return true;
@@ -4559,31 +4696,32 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
-    // 投稿巡检与收件箱（支持待审核历史稿件 + 最新自动上架巡检流 + 已下架恢复）
+    // 投稿巡检与收件箱（支持待审核历史稿件 + 最新自动上架巡检流 + 已下架恢复；分批查询 + SQL 聚合避免全表拉取）
     if (pathname === '/api/admin/pending' && req.method === 'GET') {
       const filt = (rows) => rows.filter((r) => canManageStar(admin, r.star_slug));
-      const [
-        pNotes, pMemes, pClips, pGal,
-        rNotes, rGal, rMemes, rClips,
-        tNotes, tGal, tMemes, tClips,
-        aNotes, aMemes, aClips, aGal,
-      ] = await Promise.all([
+      const [pNotes, pMemes, pClips, pGal] = await Promise.all([
         db.qAll("SELECT * FROM wall_notes WHERE status = 'pending' ORDER BY created_at DESC LIMIT 100"),
         db.qAll("SELECT * FROM memes WHERE status = 'pending' ORDER BY created_at DESC LIMIT 100"),
         db.qAll("SELECT * FROM clips WHERE status = 'pending' ORDER BY created_at DESC LIMIT 100"),
         db.qAll("SELECT * FROM gallery_items WHERE status = 'pending' ORDER BY created_at DESC LIMIT 100"),
+      ]);
+      const [rNotes, rGal, rMemes, rClips] = await Promise.all([
         db.qAll("SELECT * FROM wall_notes WHERE status = 'approved' ORDER BY created_at DESC LIMIT 40"),
         db.qAll("SELECT * FROM gallery_items WHERE status = 'approved' ORDER BY created_at DESC LIMIT 40"),
         db.qAll("SELECT * FROM memes WHERE status = 'approved' ORDER BY created_at DESC LIMIT 30"),
         db.qAll("SELECT * FROM clips WHERE status = 'approved' AND COALESCE(source, '') != 'bili_auto' ORDER BY created_at DESC LIMIT 30"),
+      ]);
+      const [tNotes, tGal, tMemes, tClips] = await Promise.all([
         db.qAll("SELECT * FROM wall_notes WHERE status = 'rejected' ORDER BY created_at DESC LIMIT 20"),
         db.qAll("SELECT * FROM gallery_items WHERE status = 'rejected' ORDER BY created_at DESC LIMIT 20"),
         db.qAll("SELECT * FROM memes WHERE status = 'rejected' ORDER BY created_at DESC LIMIT 20"),
         db.qAll("SELECT * FROM clips WHERE status = 'rejected' ORDER BY created_at DESC LIMIT 20"),
-        db.qAll("SELECT star_slug FROM wall_notes WHERE status = 'approved'"),
-        db.qAll("SELECT star_slug FROM memes WHERE status = 'approved'"),
-        db.qAll("SELECT star_slug FROM clips WHERE status = 'approved'"),
-        db.qAll("SELECT star_slug FROM gallery_items WHERE status = 'approved'"),
+      ]);
+      const [aNotes, aMemes, aClips, aGal] = await Promise.all([
+        db.qAll("SELECT star_slug, COUNT(*)::int AS c FROM wall_notes WHERE status = 'approved' GROUP BY star_slug"),
+        db.qAll("SELECT star_slug, COUNT(*)::int AS c FROM memes WHERE status = 'approved' GROUP BY star_slug"),
+        db.qAll("SELECT star_slug, COUNT(*)::int AS c FROM clips WHERE status = 'approved' GROUP BY star_slug"),
+        db.qAll("SELECT star_slug, COUNT(*)::int AS c FROM gallery_items WHERE status = 'approved' GROUP BY star_slug"),
       ]);
       const notes = filt(pNotes);
       const memes = filt(pMemes);
@@ -4604,9 +4742,12 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         ...tagType(filt(tClips), 'clip'),
       ].sort((a, b) => (Number(b.created_at) || 0) - (Number(a.created_at) || 0)).slice(0, 30);
 
-      const approvedCount = filt(aNotes).length + filt(aMemes).length + filt(aClips).length + filt(aGal).length;
+      const sumManaged = (rows) => filt(rows).reduce((acc, r) => acc + (Number(r.c) || 0), 0);
+      const approvedCount = sumManaged(aNotes) + sumManaged(aMemes) + sumManaged(aClips) + sumManaged(aGal);
       const [activeBans, hiddenUids, biliSync] = await Promise.all([
-        db.qAll('SELECT ip_hash, reason, banned_by, expires_at, created_at FROM banned_ips WHERE expires_at > ? ORDER BY created_at DESC LIMIT 40', Date.now()),
+        admin.role === 'super_admin'
+          ? db.qAll('SELECT ip_hash, reason, banned_by, expires_at, created_at FROM banned_ips WHERE expires_at > ? ORDER BY created_at DESC LIMIT 40', Date.now())
+          : Promise.resolve([]),
         admin.role === 'super_admin'
           ? db.qAll('SELECT uid, nick, reason, added_by, created_at FROM hidden_uids ORDER BY created_at DESC LIMIT 100')
           : Promise.resolve([]),
@@ -4816,8 +4957,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
-    // 管理员解封 IP / 手动清理孤儿上传文件
+    // 总站长专属：解封 IP / 手动清理全站孤儿上传文件
     if (pathname === '/api/admin/bans/unban' && req.method === 'POST') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可解封 IP' }); return true; }
       const body = await readJsonBody(req, 16 * 1024);
       const ipHash = safeStr(body.ip_hash, 32);
       if (!ipHash) { sendJson(res, 400, { error: 'ip_hash required' }); return true; }
@@ -4828,6 +4970,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     if (pathname === '/api/admin/uploads/cleanup' && req.method === 'POST') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可清理全站孤儿图片' }); return true; }
       const result = await cleanupOrphanUploads(5 * 60 * 1000);
       await addAudit(admin, 'cleanup_uploads', 'uploads', 'all', `removed=${result.removed} freed=${result.freed_bytes}B`);
       sendJson(res, 200, { ok: true, ...result });
@@ -4963,7 +5106,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           date: safeStr(it && it.date, 16) || '最新',
           kind: ['活动', '请假', '公告'].includes(String(it && it.kind)) ? String(it.kind) : '公告',
           text: safeStr(it && it.text, 160),
-          link: safeStr(it && it.link, 120),
+          link: sanitizeNoticeLink(it && it.link),
           link_text: safeStr(it && it.link_text, 20),
         })).filter((x) => x.text);
         nextNotices = JSON.stringify(clean);
@@ -5362,7 +5505,12 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     if (pathname === '/api/admin/bili/sync' && req.method === 'POST') {
       const body = await readJsonBody(req, 16 * 1024).catch(() => ({}));
       const targetSlug = safeStr(body.star_slug, 32).toLowerCase();
-      if (targetSlug && !canManageStar(admin, targetSlug)) {
+      if (!targetSlug) {
+        if (admin.role !== 'super_admin') {
+          sendJson(res, 403, { error: '仅总站长可同步全员切片' });
+          return true;
+        }
+      } else if (!canManageStar(admin, targetSlug)) {
         sendJson(res, 403, { error: '无权同步该主播切片' });
         return true;
       }
@@ -5387,6 +5535,14 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     } catch (e) {
       if (e && e.code === 'SCRYPT_BUSY') {
         sendJson(res, 429, { error: '系统认证繁忙，请稍后再试' });
+        return true;
+      }
+      if (e && e.message === 'PAYLOAD_TOO_LARGE') {
+        sendJson(res, 413, { error: '提交内容过大，请精简后重试' });
+        return true;
+      }
+      if (e && e.message === 'INVALID_JSON') {
+        sendJson(res, 400, { error: '请求格式不是有效的 JSON' });
         return true;
       }
       throw e;

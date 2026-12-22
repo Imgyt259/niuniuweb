@@ -1,0 +1,29 @@
+#dust92{position:fixed;inset:0;z-index:52;pointer-events:none;overflow:hidden;contain:strict;color:var(--accent-strong)}
+body:not(.inside,.past) #dust92,html[data-scene=night] #dust92{color:var(--glow-ink,#ffe2a7)}
+#dust92 i{position:absolute;translate:-50% -50%;background:currentColor;border-radius:50%;box-shadow:0 0 5px currentColor}
+#dust92 i.star92{clip-path:polygon(50% 0,61% 37%,100% 50%,61% 62%,50% 100%,39% 62%,0 50%,39% 37%)}
+.cross92{position:fixed;inset:0;z-index:12;opacity:0;pointer-events:none;background:linear-gradient(109deg,transparent 28%,color-mix(in srgb,var(--accent) 45%,transparent) 48%,transparent 64%)}
+@media(hover:hover) and (pointer:fine){
+ body #bbView .portrait89{transition:translate .43s,box-shadow .43s!important}
+ body #bbView .portrait89:hover{translate:0 -3px;box-shadow:0 14px 29px #15112429}
+ body #bbView .portrait89 svg{transition:scale .36s,rotate .55s!important}
+ body #bbView .portrait89:hover svg{scale:1.12;rotate:60deg}
+ body #bbView .take88 .still88:after{transition:background-position .5s!important}
+ body #bbView .take88:hover .still88:after{background-position:10px 0}
+ body #bbView .w-note:after{transition:transform .38s!important}
+ body #bbView .letters90 .w-note{transition:transform .36s,box-shadow .36s!important}
+}
+@media(prefers-reduced-motion:reduce){
+ html:not([data-preview-motion]) body #bbView :is(.portrait89,.portrait89 svg,.letters90 .w-note,.take88 .still88){transition:none!important;transform:none!important;translate:none!important;rotate:none!important;scale:none!important}
+ html:not([data-preview-motion]) #dust92{display:none}
+}/* 一笔跟随当前选择，行内文字仍然是按钮的唯一名称。 */
+html body #bbView .tracked987 button:after{display:none}
+html body #bbView .tracked987 button{position:relative}
+.ink987{display:block;position:absolute;pointer-events:none;left:3%;bottom:1px;width:94%;height:6px;transform-origin:0 50%;color:var(--accent-strong);background:currentColor;clip-path:polygon(0 68%,22% 30%,73% 8%,99% 17%,82% 38%,94% 52%,44% 60%,8% 100%)}
+html body #bbView .tracked987 button[aria-pressed=true]{color:var(--accent-strong)}
+@media(hover:hover) and (pointer:fine){
+ html body #bbView .tracked987 button:hover{translate:0 0}
+}
+@media(prefers-reduced-motion:reduce){
+ html:not([data-preview-motion]) :is(.chapter985,.note87,.pet-list button,.pet-poses button,.ink987){animation:none!important;transition:none!important}
+}

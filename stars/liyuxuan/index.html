@@ -38,6 +38,10 @@
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 21 3.8 13A5.8 5.8 0 0 1 12 4.8 5.8 5.8 0 0 1 20.2 13Z"/></svg>
           <span>特别鸣谢</span>
         </button>
+        <button class="ly-nav-link ly-rotation-trigger" id="lyRotationTrigger" type="button" aria-haspopup="dialog" aria-controls="lyRotationDialog">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M4 12h16M4 17h10"/><circle cx="17" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+          <span>轮换维护</span>
+        </button>
       </nav>
 
       <div class="ly-actions">
@@ -114,6 +118,44 @@
       </li>
     </ul>
     <p class="ly-thanks-note">感谢每一条游进这片鱼塘的锦鲤。</p>
+  </div>
+</dialog>
+
+<dialog class="ly-rotation-dialog" id="lyRotationDialog" aria-labelledby="lyRotationTitle" closedby="any">
+  <div class="ly-rotation-content">
+    <button class="ly-rotation-close" id="lyRotationClose" type="button" aria-label="关闭轮换维护">×</button>
+    <header class="ly-rotation-head">
+      <span>PHOTO TOW · 轮换维护</span>
+      <h2 id="lyRotationTitle">调整鱼塘的呼吸节奏</h2>
+      <p>修改后点击应用，当前照片会重新开始轮换。设置只保存在本台设备。</p>
+    </header>
+    <form class="ly-rotation-form" id="lyRotationForm">
+      <label class="ly-rotation-field">
+        <span class="ly-rotation-label"><b>轮换速度</b><small>倍率会同时作用于三段时间</small></span>
+        <output id="lyRotationSpeedOutput" for="lyRotationSpeed">1.0×</output>
+        <input id="lyRotationSpeed" name="speed" type="range" min="0.5" max="2" step="0.1" value="1">
+      </label>
+      <label class="ly-rotation-field">
+        <span class="ly-rotation-label"><b>入场时长</b><small>照片从池外游入画面的时间</small></span>
+        <output id="lyRotationEnterOutput" for="lyRotationEnter">6.0 秒</output>
+        <input id="lyRotationEnter" name="enter" type="range" min="0.5" max="12" step="0.5" value="6">
+      </label>
+      <label class="ly-rotation-field">
+        <span class="ly-rotation-label"><b>停留时长</b><small>照片完整停在池面上的时间</small></span>
+        <output id="lyRotationHoldOutput" for="lyRotationHold">7.0 秒</output>
+        <input id="lyRotationHold" name="hold" type="range" min="1" max="30" step="0.5" value="7">
+      </label>
+      <label class="ly-rotation-field">
+        <span class="ly-rotation-label"><b>出场时长</b><small>照片从画面游向池外的时间</small></span>
+        <output id="lyRotationExitOutput" for="lyRotationExit">5.5 秒</output>
+        <input id="lyRotationExit" name="exit" type="range" min="0.5" max="12" step="0.5" value="5.5">
+      </label>
+      <div class="ly-rotation-summary" id="lyRotationSummary" aria-live="polite">入场 6.0 秒 · 停留 7.0 秒 · 出场 5.5 秒 · 速度 1.0×</div>
+      <div class="ly-rotation-actions">
+        <button class="ly-btn ly-btn-ghost" id="lyRotationReset" type="button">恢复默认</button>
+        <button class="ly-btn ly-btn-primary" id="lyRotationApply" type="button">应用并重启轮换</button>
+      </div>
+    </form>
   </div>
 </dialog>
 

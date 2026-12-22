@@ -1,0 +1,45 @@
+/* Inner pages share the current portrait's palette. */
+body.inside:is([data-page=archive],[data-page=gallery],[data-page=clips],[data-page=wall]){
+ background:var(--bg);isolation:isolate;
+}
+body.inside[data-page]::before{opacity:1}
+body.inside[data-page]::after{opacity:.025;z-index:-1}
+body[data-page=archive]::before{
+ background:
+ linear-gradient(116deg,transparent 12%,#fff4cb0b 12.4%,#fff4cb14 23%,transparent 23.5% 26%,#ffebb60c 26.5%,transparent 41%),
+ radial-gradient(ellipse 45% 58% at 10% 24%,color-mix(in srgb,var(--accent) 12%,transparent),transparent),
+ radial-gradient(ellipse 30% 40% at 104% 98%,#5590870b,transparent);
+}
+body.inside[data-page=archive]::after{opacity:.04}
+
+body[data-page=clips]::before{
+ background:radial-gradient(ellipse 56% 56% at 31% 43%,color-mix(in srgb,var(--accent) 9%,transparent),transparent 85%);
+}
+body[data-page=clips] .stage88{box-shadow:0 16px 42px #07030b30,0 0 54px color-mix(in srgb,var(--accent) 10%,transparent)}
+body[data-page=clips] .stage88:before{display:none}
+body[data-page=clips] .take88[aria-pressed=true] .still88{background:color-mix(in srgb,var(--ink) 18%,#181820)}
+body[data-page=clips] .take88[aria-pressed=true] b{color:var(--accent-strong)}
+body.inside[data-page=gallery]::before{
+ background:radial-gradient(ellipse 63% 75% at 0 5%,color-mix(in srgb,var(--accent) 4%,transparent),transparent 88%),
+ linear-gradient(162deg,transparent 60%,#9064550a);
+}
+body.inside[data-page=gallery]::after{display:none}
+body.inside[data-page=wall]{
+ background:radial-gradient(circle,color-mix(in srgb,var(--accent) 11%,transparent) .85px,transparent 1.15px) 0 0/25px 25px,var(--bg)
+}
+body.inside[data-page=wall]::after{opacity:.105}
+body[data-page=wall]::before{background:radial-gradient(ellipse at 90% 0%,#dc905915,transparent 62%)}
+@media(min-width:861px){#companion:not(.mini) .pet-actor{width:72%;margin-inline:14%}#companion{pointer-events:none}#companion :is(.pet-actor,.pet-menu){pointer-events:auto}}
+
+body.inside:is([data-page=archive],[data-page=gallery],[data-page=clips],[data-page=wall]) #bbView{
+ --ink-dim:color-mix(in srgb,var(--ink) 80%,var(--bg));
+}
+body[data-page=clips] .take88 small{color:var(--ink-dim);opacity:1}
+body[data-page=clips] .take88:hover b,body[data-page=clips] .caption88 a:hover,body[data-page=clips] .filter84 button[aria-pressed=true]{color:var(--accent-strong)}
+body[data-page=wall] .w-note .post90{opacity:.49}
+body[data-page=wall] .w-note .w-who small,body[data-page=wall] .tools90 input::placeholder{opacity:1;color:var(--ink-dim)}
+body[data-page=wall] .w-note .w-like[aria-pressed=true] svg{fill:var(--accent-strong);stroke:var(--accent-strong)}
+@media(max-width:860px){
+ body[data-page=archive]::before{background:radial-gradient(ellipse 80% 43% at 8% 7%,color-mix(in srgb,var(--accent) 9%,transparent),transparent)}
+ body[data-page=clips]::before{background:radial-gradient(ellipse 69% 25% at 45% 26%,color-mix(in srgb,var(--accent) 9%,transparent),transparent)}
+}

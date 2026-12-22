@@ -1,0 +1,74 @@
+#petPanel{--green:#284c43;--paper:#faf7f0;--ink:#253e37;--accent-strong:#2c554b;--accent-soft:#dcebe2;--surface:#fffdf8;color:var(--ink);background:var(--paper);width:min(880px,95vw);padding:22px 26px 24px;border-radius:24px;max-height:94svh;border:1px solid #fff9;box-shadow:0 30px 100px #10172040}
+#petPanel::backdrop{background:#101c22a1;backdrop-filter:blur(5px)}
+#petPanel #petTitle{font:600 25px/1.3 var(--serif);letter-spacing:.08em;text-align:left;margin:0 0 18px}
+#petPanel form button{z-index:5;color:var(--ink)}
+.closet{display:grid;grid-template-columns:40% minmax(0,1fr);align-items:start;gap:26px}
+.fitting{position:sticky;top:0;text-align:center}
+.mirror{isolation:isolate;position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 54%,#fffdf4 0%,#f0ece1 54%,#d6e3db);border-radius:90px 90px 10px 10px;height:clamp(275px,47svh,411px);overflow:hidden;box-shadow:inset 0 0 0 1px #465d4f12}
+.mirror:before{position:absolute;content:'';inset:9px;border-radius:inherit;border:1px solid #fffc;z-index:-1}
+.mirror .seal{position:absolute;right:16px;bottom:16px;color:#ad5e47;border:1px solid;padding:4px 2px;border-radius:5px;writing-mode:vertical-rl;font:600 14px var(--serif);letter-spacing:.1em;rotate:6deg}
+#petPanel #outfit{width:min(96%,44svh);max-width:none;aspect-ratio:1;background-size:300% 200%;background-repeat:no-repeat}
+#petPanel[data-body=full] #outfit{width:auto;height:94%;position:absolute;top:3%}
+#moment{width:100%;height:100%;object-fit:contain;position:absolute;background:#182924;z-index:2}
+.mirror:has(video:not([hidden])){border-radius:10px}
+#petPanel [hidden]{display:none!important}
+.look-caption,.origin,.decision{display:flex;align-items:center;justify-content:center;gap:12px}
+.look-caption{margin:15px 0 5px;font:600 20px var(--serif)}
+#expression{font-weight:400;font-size:14px;border-left:1px solid #aba89a;padding-left:11px}
+#petPanel .origin>*{color:#49675f;font:13px/32px var(--sans);text-decoration:none}
+#petPanel .origin a{font-variant-numeric:tabular-nums}
+#petPanel .origin>*:hover{text-decoration:underline;text-underline-offset:4px}
+.decision{margin-top:10px}
+#petPanel .decision button{border:1px solid #27534844;border-radius:22px;min-height:42px;flex:1;font-size:14px;color:var(--green)}
+#petPanel #wear{background:var(--green);color:#fff}
+#petPanel #wear:hover{background:#406c60}
+#petPanel .pet-list{margin:0;gap:8px 6px}
+#petPanel :is(.pet-list,.pet-poses) button{font-size:13px;box-shadow:none;border:1px solid #30473918;border-radius:12px;color:var(--ink);outline:none}
+#petPanel :is(.pet-list,.pet-poses) button[aria-pressed=true]{border-color:var(--green);outline:none}
+#petPanel :is(.pet-list,.pet-poses) button:focus-visible{outline:2px solid var(--green)}
+#petPanel .pet-list button:nth-child(-n+3) span{height:100px;width:100px}
+#petPanel .pet-list button:nth-child(n+4) span{height:63px;width:63px}
+#petPanel #poseTitle{margin:15px 0 9px;font:600 17px var(--serif)}
+#petPanel .pet-poses{display:grid;gap:6px}
+#petPanel .pet-poses button span{width:60px}
+#petPanel .pet-options{margin-top:14px}
+#petPanel summary{font:600 16px var(--serif)}
+#petPanel .pet-book li{overflow:hidden}
+@media(max-width:730px){
+#petPanel{padding:14px;border-radius:18px;width:min(96vw,480px)}
+#petPanel #petTitle{font-size:20px;margin:2px 0 10px}
+.closet{display:block}
+.fitting{display:grid;grid-template-columns:52% minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:8px;align-content:center;align-items:center;position:sticky;top:-14px;z-index:4;background:var(--paper);padding:8px 0 12px}
+.mirror{grid-row:1/4;height:clamp(170px,26svh,235px);border-radius:48px 48px 9px 9px}
+.mirror .seal{font-size:11px;bottom:9px;right:8px}
+.look-caption{display:grid;gap:2px;font-size:17px;margin:0}
+#expression{padding:0;border:none;font-size:13px}
+#petPanel .origin{gap:4px;flex-wrap:wrap}
+#petPanel .origin>*{font-size:12px;line-height:24px}
+.decision{margin:0;gap:3px;flex-direction:column-reverse}
+#petPanel .decision button{min-height:32px;width:100%;font-size:13px}
+#petPanel .pet-list{gap:6px 3px}
+#petPanel .pet-list button{font-size:11px;padding:3px 0}
+#petPanel .pet-list button:nth-child(-n+3) span{height:76px;width:76px}
+#petPanel .pet-list button:nth-child(n+4) span{width:min(48px,14vw);height:min(48px,14vw)}
+#petPanel .pet-poses button span{width:48px}
+#petPanel .pet-options button{min-height:34px}
+}
+@media(max-height:520px){.fitting{position:static}}
+
+#petPanel form{position:sticky;top:-6px;z-index:6;height:0;overflow:visible}
+#petPanel form button{background:#faf7f0ef;border-radius:50%;width:36px;height:36px;font-size:22px;box-shadow:0 1px 8px #2319040d;margin:-3px -9px 0 0}
+#petPanel .pet-poses button[aria-pressed=true]{outline:none!important;box-shadow:inset 0 0 0 1px #284c43}
+@media(max-width:730px){
+#petPanel form{top:-14px}
+#petPanel form button{margin:-4px -8px 0 0}
+#petPanel:has(.choices) .fitting{top:-14px}
+#petPanel .pet-list button:nth-child(n+4){font-size:11px;line-height:1.15;letter-spacing:-.3px}
+#petPanel .pet-list button:nth-child(n+4) span{margin-bottom:1px}
+}
+@media(max-width:365px){
+#petPanel .pet-list button:nth-child(n+4){grid-column:span 5}
+#petPanel .pet-list button:nth-child(n+7){grid-column:span 6}
+#petPanel .pet-list button:nth-child(7){grid-column:3/span 6}
+#petPanel .pet-list button:nth-child(8){grid-column:9/span 6}
+}

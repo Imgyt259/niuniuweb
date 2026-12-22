@@ -1,7 +1,7 @@
 /* GEMINI 0609 · 双面舞台 / 应援 / 护照 / 软软 / 便利店 / 四格 / 小卡 */
 (() => {
   'use strict';
-  const XW = window.XW;
+  const XW = window.XW, photos=window.XiaoweiPhotoQuality;
   const integer = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0);
   const unique = (list, check) =>
     Array.isArray(list) ? [...new Set(list.filter((v) => Number.isSafeInteger(v) && check(v)))] : [];
@@ -129,12 +129,14 @@
   const focus11 = { 1: 66, 5: 62, 8: 59, 10: 42, 16: 60, 23: 59 };
   const vertical11 = { 9: 76, 11: 66, 10: 38, 8: 26, 7: 28, 2: 27, 5: 25, 23: 26 };
   let edit11 = 0;
+  const embedMode=new URLSearchParams(location.search).get('mode');
   function cover(step) {
     const list = pairs11[edit11];
     n = (n + step + list.length) % list.length;
     const pair = list[n],
       tw = $('#twins');
-    if (tw.dataset.pair !== pair.join('-')) {
+    if (embedMode && embedMode!=='cheer')return;
+    if (!embedMode && tw.dataset.pair !== pair.join('-')) {
       tw.dataset.pair = pair.join('-');
       pair.forEach((id, i) => {
         const image = $(i ? '#night' : '#sugar'),
@@ -186,13 +188,14 @@
     const id = pair[+$('#split').value >= 50 ? 0 : 1];
     if ($('#cover').dataset.look !== String(id)) {
       $('#cover').dataset.look = id;
-      $('#cover').src = looks[id];
+      if(embedMode)$('#cover').dataset.source=looks[id];
+      else $('#cover').src = looks[id];
       $('#count').textContent = '0' + (n + 1) + ' / 03　' + names11[id - 1];
     }
   }
   $('#prev').onclick = () => cover(-1);
   $('#next').onclick = () => cover(1);
-  document.querySelectorAll('[data-p]').forEach(i=>{i.loading='lazy';i.src=pics[i.dataset.p]});
+  document.querySelectorAll('[data-p]').forEach(i=>{i.loading='lazy';if(i.closest('.stack'))photos.tile(i,pics[i.dataset.p]);else i.src=pics[i.dataset.p]});
 
   const original11 = order.map((id, i) => ({ src: pics[id], title: titles[i] }));
   function look11(id) {
@@ -210,6 +213,7 @@
     if (!d.open) d.showModal();
   }
   function edition11(index) {
+    if(embedMode)return;
     const items = index === 4 ? original11 : series11[index].map(look11);
     const grid = $('#book .grid');
     grid.replaceChildren();
@@ -579,7 +583,9 @@
       prior = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
       $('#portrait').fetchPriority='high';
-      $('#portrait').src = $('#cover').src;
+      const src=$('#cover').dataset.source||$('#cover').src;
+      window.XiaoweiPhotoQuality.apply($('#portrait'),src,{hd:true});
+      $('#portrait').src=src;
       $('#portrait').style.objectPosition = '';
       concert.hidden = false;
       $('#ruan14').replaceChildren('♛', kitty.querySelector('svg').cloneNode(true));
@@ -1160,7 +1166,7 @@
         }
       owned.forEach((c, i) => {
         let img = new Image();
-        img.src = c.src;
+        photos.tile(img,c.src);
         img.alt = '';
         img.style.setProperty('--angle', (i * 360) / owned.length + 'deg');
         $('#ring14').append(img);
@@ -1637,8 +1643,8 @@
       sleep: ['睡着啦', '软软睡着了，轻点唤醒', '软软睡着了。可以轻点叫醒它。'],
       wake: ['醒啦', '摸摸软软', '软软醒来了，蹭蹭你的手。'],
     };
-    const petURL = (name) => '/stars/xiaowei/assets/ruanruan-' + name + '.webp';
-    XW.prime(['idle', 'sleep', 'yawn', 'letter'].map(petURL));
+    const petURL = (name) => photos.thumb('/stars/xiaowei/assets/ruanruan-' + name + '.webp');
+    if(!embedMode)XW.prime(['idle', 'sleep', 'yawn', 'letter'].map(petURL));
     pet.querySelector('.flowers').innerHTML = Array.from(
       { length: 9 },
       (_, i) => '<i style="--petal:' + i + '"></i>',
@@ -1682,7 +1688,7 @@
         .join('') +
       '</div><div class="row"><small><button id="petWish">✩ 今日心情签</button></small><button id="retire">收起桌宠</button></div>';
     document.body.append(pet, menu, prop);
-    $('#face img').src = catPics[7];
+    photos.tile($('#face img'),catPics[7]);
     $('#kittens').prepend(kitty);
     $('#kittens').insertAdjacentHTML(
       'afterend',
@@ -2626,7 +2632,7 @@
           let thumb = new Image();
           thumb.style.objectPosition = '50% ' + (vertical11[catalog11[id]?.id] || 23) + '%';
           thumb.alt = catalog11[id]?.title || '软软';
-          thumb.loading='lazy';thumb.decoding='async';thumb.src=src;
+          thumb.loading='lazy';thumb.decoding='async';thumb.src=window.XiaoweiPhotoQuality.thumb(src);
           b.append(thumb);
         },
       );
@@ -2850,7 +2856,7 @@
         const card = cards[prefs.pin - 1],
           img = $('.stack img');
         const url = card && state().data.counts[card.id - 1] ? card.src : pics[6];
-        if (img.getAttribute('src') !== url) img.src = url;
+        if(img.getAttribute('src')!==photos.thumb(url))photos.tile(img,url);
       }
       function remember() {
         save('binder13', prefs);
@@ -2914,6 +2920,7 @@
       }
       function unpack(p) {
         const card = cards[p.id - 1];
+        photos.detail($('#picked'),card.src);
         if (p.source === 'forge') return scratch(card, p);
         view(
           'pack',
@@ -2996,7 +3003,7 @@
           ctx = cv.getContext('2d', { willReadFrequently: true }),
           img = $('#scratch13 img');
         img.alt = '待揭晓的小卡';
-        img.src = card.src;
+        photos.tile(img,card.src);
         if ([6, 16].includes(card.id)) img.style.objectFit = 'contain';
         let g = ctx.createLinearGradient(0, 0, 300, 448);
         for (let j = 0; j <= level * 2; j++) g.addColorStop(j / (level * 2), [a, b, c, b][j % 4]);
@@ -3021,7 +3028,7 @@
         ctx.lineCap = 'round';
         let lastPoint,
           done = false,
-          frame13 = 0;
+          frame13 = 0, lastCheck = 0;
         function clear() {
           if (done) return;
           done = true;
@@ -3061,7 +3068,8 @@
               310 + level * 95,
             ).onfinish = () => fx.remove();
           }
-          if (frame13 % 4 === 0) check();
+          const now=performance.now();
+          if(now-lastCheck>110){lastCheck=now;check()}
         }
         function check() {
           let pixels = ctx.getImageData(0, 0, 320, 448).data,
@@ -3134,7 +3142,7 @@
         deck.style.setProperty('--rarity', color);
         flip.classList.remove('flipped');
         flip.setAttribute('aria-pressed', 'false');
-        $('#picked').src = src;
+        photos.detail($('#picked'),src);
         $('#picked').alt = title;
         $('#picked').style.objectFit = [6, 16].includes(id) ? 'contain' : 'cover';
         $('#picked').style.objectPosition = id >= 60 && !secret ? positions[id - 60] : '50% 30%';
@@ -3235,7 +3243,7 @@
             b.innerHTML = '<img alt="">' + pad(id) + ' ×' + left;
             b.dataset.card = id;
             b.setAttribute('aria-label', cards[id - 1].title + '，还可选 ' + left + ' 张');
-            b.firstChild.src = cards[id - 1].src;
+            b.firstChild.loading='lazy';photos.tile(b.firstChild,cards[id - 1].src);
             b.disabled = !left || chosen.length >= 5;
             b.onclick = () => {
               chosen.push(id);
@@ -3296,6 +3304,7 @@
         const pages = Math.ceil(visible.length / 8) || 1;
         page = Math.max(0, Math.min(pages - 1, page));
         spread = visible.slice(page * 8, page * 8 + 8);
+        photos.warmTiles(visible.slice((page+1)*8,(page+2)*8).filter(c=>data.counts[c.id-1]).map(c=>c.src));
         slots.replaceChildren();
         $('#binder').style.setProperty('--binding', bindings[prefs.skin]);
         for (const card of spread) {
@@ -3322,7 +3331,7 @@
             '</span>';
           if (num) {
             let img = new Image();
-            img.src = src;
+            photos.tile(img,src);
             img.alt = title;
             img.draggable = false;
             b.prepend(img);
@@ -3363,15 +3372,16 @@
         function turn(dir) {
           if (!deck.open || deck.dataset.mode !== 'album') return;
           if (page + dir < 0 || page + dir >= pages) return;
+          slots.getAnimations().forEach(anim=>anim.cancel());
           page += dir;
           album();
           if (!reduce.matches)
             slots.animate(
               [
-                { transform: 'perspective(700px) rotateY(' + dir * 64 + 'deg)', opacity: 0.25 },
+                { transform: 'translateX(' + dir * 12 + 'px)', opacity: 0.65 },
                 { transform: 'none', opacity: 1 },
               ],
-              360,
+              {duration:165,easing:'ease-out'},
             );
         }
         $('#prev13').disabled = !page;
@@ -3559,6 +3569,7 @@
         selection = 0;
         album();
       };
+      deck.addEventListener('close',()=>{photos.warmTiles([]);photos.cancel($('#picked'))});
       $('#album').onclick = $('#list').onclick = album;
       document.addEventListener('keydown', (e) => {
         if (

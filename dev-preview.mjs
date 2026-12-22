@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { starterGuides } from './liaoliao-guides.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -68,6 +69,7 @@ function writeAtomic(filePath, buf) {
 function safeJoin(base, rel) {
   const clean = String(rel || '').replace(/^\/+/, '');
   if (!clean || clean.includes('..') || clean.includes('\\')) return null;
+  if (/^qiaoqiao\/+quiz-bank\.json$/i.test(clean)) return null;
   const full = path.resolve(base, clean);
   return full.startsWith(base + path.sep) ? full : null;
 }
@@ -319,6 +321,16 @@ const server = http.createServer(async (req, res) => {
   const u = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
   const p = u.pathname;
 
+  // 只读预览使用公开示例，避免缓存私人草稿或转发审核请求。
+  if (p === '/api/liaoliao/guides') {
+    const read = req.method === 'GET';
+    res.writeHead(read ? 200 : 405, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(read
+      ? { readOnly: true, articles: starterGuides().map(({ id, published }) => ({ id, published })) }
+      : { error: '本地预览仅供阅读' }));
+    return;
+  }
+
   if (p.startsWith('/api/') || p.startsWith('/uploads/')) {
     await proxyUpstream(req, res, p, p + u.search);
     return;
@@ -344,6 +356,14 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     sendLocalFile(res, path.join(PUBLIC_DIR, 'star.html'), true);
+    return;
+  }
+  if (p === '/stars/xiaowei/legacy/index.html') {
+    if (!/^\?mode=(cards|cheer|club|wall)&v=20261221-xw5$/.test(u.search)) {
+      res.writeHead(404).end();
+      return;
+    }
+    sendLocalFile(res, path.join(PUBLIC_DIR, 'xiaowei-frame.html'));
     return;
   }
   if (p.startsWith('/stars/')) {

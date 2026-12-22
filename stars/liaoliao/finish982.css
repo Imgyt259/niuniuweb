@@ -1,0 +1,20 @@
+/* Palette follows the selected portrait on every route. */
+html[data-theme=night]{--edge982:#72649920;--haze982:#d5995e13;--motif982:url("orbit981.svg")}
+html[data-theme=sea]{--edge982:#487f7019;--haze982:#a5ac4915;--motif982:url("leaf981.svg")}
+html[data-theme=sunset]{--edge982:#cc7a581a;--haze982:#efa34117;--motif982:url("lamp981.svg")}
+html body[data-page],html body.inside[data-page]{background:var(--bg);isolation:isolate}
+html body[data-page]::before,html body.inside[data-page]::before{
+ content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:1;
+ background:radial-gradient(ellipse 66% 72% at -11% 20%,var(--edge982),transparent 88%),radial-gradient(ellipse 51% 63% at 105% 75%,var(--haze982),transparent 94%)
+}
+html body[data-page]::after,html body.inside[data-page]::after{opacity:.032;z-index:-1;pointer-events:none}
+html body[data-page=gallery]::before{opacity:.66}
+/* Vary the ornament by theme; the text and photo remain the focus. */
+#bbView .legend98 svg{visibility:hidden}
+#bbView .legend98{background:var(--motif982) no-repeat;background-size:68px 34px;background-position:calc(clamp(36px,5vw,80px) + 54px) 0}
+#bbView .letters90 .sprig981{opacity:.56;width:64px;height:34px;top:11px}
+#bbView .letters90 .w-note:nth-child(3n+2) .sprig981{background:none;width:13px;height:13px;top:22px;right:26px;clip-path:polygon(50% 0,61% 38%,100% 50%,61% 62%,50% 100%,39% 62%,0 50%,39% 38%);background-color:var(--accent-strong)}
+#bbView .letters90 .w-note:nth-child(3n) .sprig981{opacity:.25;transform:rotate(-12deg)}
+#bbView .stage88:not(.view88) .start88:after{opacity:.46}
+body[data-page=archive] .identity87 p{max-width:34em}
+@media(max-width:700px){#bbView .legend98{background-position:right top;background-size:54px 30px}}

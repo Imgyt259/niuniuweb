@@ -9,14 +9,41 @@
 ├── src/                 # 代码（仓库根目录全部内容，含 stars/、public/、deploy/）
 ├── releases/            # 从目标镜像提取的只读前端快照，保留在 src 之外
 ├── pgdata/              # PostgreSQL 16 持久化数据目录
-├── data/                # 上传文件（uploads/）及历史 SQLite 只读归档
+├── data/                # 上传文件（uploads/，含 bili_cache/、previews/、thumbs/）、私有题库（exam-private/）及历史归档
 ├── backups/             # PostgreSQL 逻辑热备（niuniu-*.sql.gz，默认保留 7 天）
 └── caddy/
     ├── data/            # Caddy 证书与状态
     └── config/          # Caddy 配置缓存
 ```
 
-`deploy/.env` 保存 `DOMAIN=your-domain.example`、`PG_PASSWORD=...`、`TAG=latest`、目录路径等配置，不入库。
+`deploy/.env` 保存 `DOMAIN=your-domain.example`、`PG_PASSWORD=...`、`NNCM_EXAM_BETA_PASSWORD=...`、`TAG=latest`、`KEEP_CHAT_DAYS=30`、目录路径与分析并发参数等配置，不入库。
+
+### 私有题库文件（不入库、不进 `public/` 或 `uploads/`）
+
+容器内 `${DATA_DIR}` 挂载为 `/data`（以 `node` 用户运行，须确保文件可读）：
+
+| 文件路径（宿主机） | 容器内路径 / 环境变量 | 用途 |
+| :--- | :--- | :--- |
+| `${DATA_DIR}/exam-private/exam-bank.json` | `NNCM_EXAM_BANK_PATH=/data/exam-private/exam-bank.json` | 居民认证考试 4.3+ 双核主干题库 |
+| `${DATA_DIR}/exam-private/graduate-bank.json` | `NNCM_GRAD_EXAM_BANK_PATH=/data/exam-private/graduate-bank.json` | 第五阶研究生准入考试独立题库（未放文件时自动隐藏/拒绝开考） |
+| `${DATA_DIR}/exam-private/qiaoqiao-quiz-bank.json` | `/data/exam-private/qiaoqiao-quiz-bank.json`（按 `DATA_DIR` 解析） | 乔乔站每日一考服务端私有题库（旧公开路径 `/stars/qiaoqiao/quiz-bank.json` 由 Caddy 与 API 双重返回 404） |
+
+### 媒体缩略图派生与回填（`media-pipeline.mjs` / `media-backfill.mjs`）
+
+- 站内新上传图片会由 `media-pipeline.mjs` 异步生成 WebP 预览图（`uploads/previews/<stem>.webp`）与缩略图（`uploads/thumbs/<stem>.webp`），原图保持无损。
+- 为历史上传图片幂等补齐派生图（不改动原图）：
+  ```bash
+  docker compose exec api node media-backfill.mjs --data-dir /data --dry-run
+  docker compose exec api node media-backfill.mjs --data-dir /data
+  ```
+
+### Caddy 静态直出与特例路由（`deploy/Caddyfile`）
+
+- `/assets/*`、`/stars/*`：带 `?v=*` 返回 `public, max-age=31536000, immutable`；未带版本参数的 `/stars/*/assets/*` 返回 `max-age=86400`，其余返回 `max-age=300, must-revalidate`。
+- `/stars/qiaoqiao/quiz-bank.json`：Caddy 层直接返回 `404`。
+- `/stars/xiaowei/legacy/index.html`：特例反代至 `api:3210`，由 `server.mjs` 按固定白名单参数渲染 `public/xiaowei-frame.html`。
+- `/uploads/*`：Caddy 直接从 `/srv/uploads` 提供不可变静态直出（含 `bili_cache/`、`previews/`、`thumbs/`）。
+- 访问日志输出到 `/data/logs/access.log`（20 MiB 轮转，保留 10 份 / 72h），并自动对 IP 掩码与敏感查询参数/请求头脱敏。
 
 ## 日常命令
 
@@ -33,6 +60,11 @@ docker compose restart collector
 服务说明：`api` 只监听宿主机 `127.0.0.1:3210`，`caddy` 对外提供 80/443，`collector` 无端口。
 
 ## 更新发版
+
+先填[维护者检查与发布记录](../docs/PR-REVIEW.md)，逐项确认 PR、基线、变更组件、配置、备份、负载和回退目标。纯文档无需重建服务。当前标准脚本会切换 API、采集器与 Caddy，不能对纯静态改动承诺无重启。生产禁止压测。
+
+涉及结构或数据变化，先读[迁移说明](../docs/DATABASE.md)及关联变更记录。发布或回退后在 PR 记录实际组件版本、逐房采集情况及文档复核结果。规则或操作步骤有变化时同步更新本手册，未完成的清理单独跟踪。
+
 
 以下命令适用于已初始化的单机环境，数据库和本地 Caddy 镜像须可用。不要在同一项目并发发布。全新环境需先配置 .env、持久卷、数据库和代理。执行前取消当前 shell 中覆盖 .env 的 TAG 和 NNCM_STATIC_ROOT。脚本只更新应用和代理，不负责数据库或代理配置迁移。
 
@@ -102,16 +134,19 @@ curl -fsS http://127.0.0.1:3210/api/health
 - **方案**：`chats` 表新增 `is_verify SMALLINT NOT NULL DEFAULT 0` 列（由 `collector.mjs` 入库时调用 `isVerificationChat()` 计算），一次性回填历史数据后建立 3 个部分索引（`idx_chats_ts_room_uid_nv`、`idx_chats_room_ts_uid_nv`、`idx_chats_uid_ts_nv`，均带 `WHERE is_verify = 0`）并执行 `VACUUM (ANALYZE) chats`，统计 SQL 统一改为 `is_verify = 0`。
 - **效果**：同一查询扫描耗时降至 `55–70 ms`（提速 ~6.6 倍），`shared hit` 降至 `~2,300` 页（-80%），`api` 冷启动预热从 `86.4s`（伴随连接池超时）降至 `17.9s`（0 超时），空载/正常负载下 PostgreSQL CPU 降至个位数。
 
-### 2. 已评估并保留：`work_mem=8MB` 与后续优化方向
-- **实测结论**（`64` 万条 `chats`、单日约 `37.6` 万条、`COUNT(DISTINCT uid)` 排序）：
+### 2. 已评估并收紧：`work_mem` 预算与当前 Compose 限额
+- **历史实测结论**（2026-12-19，`64` 万条 `chats`、单日约 `37.6` 万条、`COUNT(DISTINCT uid)` 排序）：
   - `work_mem=8MB`：`external merge Disk: 13MB`，总耗时 `580.28 ms`（扫描 `67.56 ms`）
   - `work_mem=24MB`：`external merge Disk: 13MB`，总耗时 `617.16 ms`（扫描 `57.01 ms`）
   - `work_mem=48MB`：`quicksort Memory: 31MB`，总耗时 `579.09 ms`（扫描 `54.54 ms`）
-- **保留 `8MB` 的原因**：临时排序文件已在 Linux 页缓存中，耗时主要在 37.6 万条 `text` UID 的 CPU 排序本身；调大全局 `work_mem` 几乎无提速，反而在 `768 MiB` 容器限额下增加并发 OOM 风险。
+- **当前生效配置**（以 [docker-compose.yml](docker-compose.yml) 为准）：
+  - PostgreSQL：`shared_buffers=256MB`、`effective_cache_size=1280MB`、`work_mem=6MB`、`maintenance_work_mem=64MB`、`max_connections=60`、`mem_limit: 1536m`；
+  - 其余容器限额：`api` `512m`、`collector` `384m`、`caddy` `512m`（`GOMEMLIMIT=400MiB`）。
+  - 保持低 `work_mem`（`6MB`）的原因：临时排序文件已在 Linux 页缓存中，耗时主要在大量 `text` UID 的 CPU 排序本身；调大全局 `work_mem` 几乎无提速，反而在并发查询时增加 OOM 风险。
 - **以后并发再上来时的正确改法**（不要盲目调大全局 `work_mem`）：
   1. 用 `GROUP BY` / 哈希去重替代单查询内的 `COUNT(DISTINCT CASE WHEN ...)` 全量排序；
   2. 将高频跨日/全天指标改成按分钟或按房间的增量汇总表（`rollup`），前端直接读预聚合结果；
-  3. 注意 `docker-compose.yml` 中 `postgres` 的 `command: -c work_mem=8MB` 优先级高于 `ALTER SYSTEM`，如需调整参数需改 compose 文件并重建 `postgres` 容器。
+  3. 注意 `docker-compose.yml` 中 `postgres` 的 `command: -c work_mem=6MB` 优先级高于 `ALTER SYSTEM`，如需调整参数需改 compose 文件并重建 `postgres` 容器。
 
 ### 3. 排查参考命令
 ```bash
@@ -160,4 +195,7 @@ Compose 的 API 服务使用以下三个整数参数。未填写时使用默认�
 
 - 每个 API 进程默认允许 2 个重建、8 个不同等待任务、每任务 2 条分析读取，排队最多 5 秒。2 秒为早期试验值，调整依据见[生产量级回放](phase-one-scale.md)。对单日和长周期读取，单句预算分别为 5、15 秒，总预算 10、30 秒含等待。仅在任务内复用的只读事务中设置超时，结束后回滚并归还连接。留意 analysis.wait、analysis.full、analysis.waitTimeout、analysis.sqlTimeout 与 db.timeout。
 - 过载先核对快照年龄。没有合格结果时返回 503 和 Retry-After，区别于原有限频 429。检查连接池等待和采集队列是否恢复，切勿用循环重启清空缓存。非必要预热争用时跳过。首次清理延后 3 分钟，汇总与清理在同一采集进程内互斥，按原周期触发，失败后下一轮重试。
-- 按隔离库说明执行 `node --test tests/*.test.mjs`。再仅为本次命令设置 OVERLOAD=1 执行 `node tests/replay.mjs`，锁定临时 schema 内的测试弹幕表，核验旧结果可用、冷请求超限返回 503、探活成功、解锁后新请求可用及 429 限流。恢复异常时回退上一套 API 模块与镜像，采集器单独复核跨日落库情况。
+- 按隔离库说明执行回归验证时，请注意区分以下两类测试：
+  1. **无数据库单元测试**（不依赖外部 PostgreSQL，`tests/exam-bank.test.mjs` 默认使用合成题库）：直接执行 `npm test`（其中 3 项数据库相关用例未配库时会标为 `SKIP`）与 `node tests/deploy-script.mjs`；
+  2. **需隔离 PostgreSQL 库的测试**（缺环境变量时会静默 `SKIP`，发版涉及后端/SQL 改动时不得以跳过当通过）：设置 `NNCM_TEST_DATABASE_URL` 后跑 `tests/control.test.mjs`、`tests/release.test.mjs`、`tests/analytics.mjs`、`tests/replay.mjs`；设置 `QIAO_TEST_DATABASE_URL` 后跑 `tests/qiaoqiao-pet.test.mjs`。
+- 仅为本次命令设置 `OVERLOAD=1` 执行 `node tests/replay.mjs`，锁定临时 schema 内的测试弹幕表，核验旧结果可用、冷请求超限返回 503、探活成功、解锁后新请求可用及 429 限流。恢复异常时回退上一套 API 模块与镜像，采集器单独复核跨日落库情况。

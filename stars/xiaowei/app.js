@@ -37,7 +37,7 @@
     const key=Math.round(box.width)+'x'+Math.round(box.height);
     if(layer===lastTailLayer&&lastTailSize===key)return;
     lastTailLayer=layer;lastTailSize=key;
-    const width=Math.max(1,Math.round(Math.min(1600,box.width)));
+    const width=Math.max(1,Math.round(Math.min(800,box.width)));
     const strip=document.createElement('canvas');
     strip.width=width;strip.height=1;
     const sample=strip.getContext('2d',{willReadFrequently:true});
@@ -87,7 +87,7 @@
       const factor=Math.min(1,112/Math.max(1,luminance));
       const color=mean.map(v=>Math.round(v*factor));
       const canvas=document.createElement('canvas');
-      canvas.className='credit-tail';canvas.width=width;canvas.height=160;
+      canvas.className='credit-tail';canvas.width=width;canvas.height=96;
       canvas.setAttribute('aria-hidden','true');canvas.dataset.palette=color.join(',');
       const ctx=canvas.getContext('2d');
       // Progressively defocus horizontally as the sampled colors descend.
@@ -121,16 +121,20 @@
     cancelAnimationFrame(tailResize);
     tailResize=requestAnimationFrame(()=>paintCreditTail($('#photos .frame:last-child')));
   },{passive:true});
+  let painting=false;
   function paintSpread(){
+    const desktop=landscape.matches;
     const holder=$('#photos');
     if(!holder)return;
+    painting=true;clearTimeout(timer);
     const id=++revision;
     const layer=document.createElement('div');
     layer.className='frame f'+slide;
-    const images=spreads[slide].slice(0,landscape.matches?3:1).map((file,i)=>{
+    const images=spreads[slide].slice(0,desktop?3:1).map((file,i)=>{
       const img=new Image();
       img.alt=i===0?'小唯写真':'';
-      if(window.XiaoweiPhotoQuality)window.XiaoweiPhotoQuality.hero(img,asset(file),landscape.matches?innerWidth*.62:innerWidth);
+      if(window.XiaoweiPhotoQuality)window.XiaoweiPhotoQuality.hero(img,asset(file),
+        '(min-aspect-ratio: 6/5) max('+(spreads[slide].length===2?(i?46:55):(i?29:44))+'vw, '+(slide===3?56:74)+'vh), max(100vw, 74vh)');
       else img.src=asset(file);
       return img;
     });
@@ -142,11 +146,15 @@
       }
     })).then(()=>{
       if(id!==revision || !holder.isConnected)return;
+      painting=false;schedule();
       const ready=images.filter(img=>img.naturalWidth);
       if(!ready.length)return;
       layer.append(...ready);
+      if(!holder.children.length)layer.style.animation='none';
       holder.append(layer);
       while(holder.children.length>2)holder.firstChild.remove();
+      const old=layer.previousElementSibling;
+      if(old)setTimeout(()=>{if(layer.isConnected)old.remove()},850);
       const paint=()=>{if(id===revision&&layer.isConnected)paintCreditTail(layer)};
       if(window.requestIdleCallback)requestIdleCallback(paint,{timeout:250});else requestAnimationFrame(paint);
     });
@@ -353,7 +361,7 @@
   menu.onclick=e=>{if(e.target===menu || e.target.closest('a'))openMenu(false)};
   function schedule(){
     clearTimeout(timer);
-    if(route==='home' && !pendingFrame && menu.hidden && !paused && !readingCredit && !document.hidden)
+    if(route==='home' && !painting && !pendingFrame && menu.hidden && !paused && !readingCredit && !document.hidden)
       timer=setTimeout(()=>change(1),3000);
   }
   document.addEventListener('visibilitychange',schedule);
@@ -416,16 +424,18 @@
     ];
     pictures=[...new Set(groups[album][1].filter(safe))];
     return `<div class="tabs">${groups.map(([name],i)=>`<button data-album="${i}" aria-pressed="${album===i}">${name}</button>`).join('')}</div>
-      <div class="gallery">${pictures.slice(sheet*12,sheet*12+12).map((url,i)=>`<button data-photo="${sheet*12+i}"><img loading="lazy" decoding="async" alt="查看照片 ${sheet*12+i+1}" src="${safe(url)}"></button>`).join('')}</div>
+      <div class="gallery">${pictures.slice(sheet*12,sheet*12+12).map((url,i)=>`<button data-photo="${sheet*12+i}"><img loading="lazy" decoding="async" alt="查看照片 ${sheet*12+i+1}" src="${safe(window.XiaoweiPhotoQuality.thumb(url))}" data-original="${safe(url)}"></button>`).join('')}</div>
       ${pictures.length?pager(pictures.length,12):'<p>暂无图片</p>'}`;
   }
   function lightbox(i){
     photo=(i+pictures.length)%pictures.length;
-    $('#viewer img').src=pictures[photo];
+    const full=$('#viewer img');
+    window.XiaoweiPhotoQuality.detail(full,pictures[photo],viewer.open?85:0);
     $('#viewer img').alt='照片 '+(photo+1);
     $('#viewer a').href=pictures[photo];
     if(!viewer.open)viewer.showModal();
   }
+  viewer.addEventListener('close',()=>window.XiaoweiPhotoQuality.cancel($('#viewer img')));
   $('.dismiss').onclick=()=>viewer.close();
   $('.back').onclick=()=>lightbox(photo-1);
   $('.next').onclick=()=>lightbox(photo+1);
@@ -463,6 +473,11 @@
   }
   page.addEventListener('error',e=>{
     const img=e.target;
+    if(img.matches?.('img[data-original]')){
+      const original=img.dataset.original;delete img.dataset.original;
+      if(original&&original!==img.getAttribute('src'))img.src=original;
+      return;
+    }
     if(!img.matches?.('.media img[data-cover-paths]'))return;
     let options=[];
     try{options=JSON.parse(img.dataset.coverPaths||'[]')}catch{}
@@ -569,7 +584,7 @@
     for(const file of ['style.css','universe.css','embed.css','session.js','app.js','universe.js','embed.js','source-content.js']){
       const link=document.createElement('link');
       link.rel='prefetch';link.as=file.endsWith('.js')?'script':'style';
-      link.href='/stars/xiaowei/legacy/'+file+'?v=20261221-xw3';
+      link.href='/stars/xiaowei/legacy/'+file+'?v=20261221-xw5';
       document.head.append(link);
     }
   }
@@ -578,7 +593,7 @@
     const frame=document.createElement('iframe');
     frame.title=pages[mode][0];frame.className='legacy-feature staging';frame.dataset.mode=mode;
     frame.inert=true;frame.setAttribute('allow','fullscreen');
-    frame.src='/stars/xiaowei/legacy/index.html?mode='+mode+'&v=20261221-xw3'+(mode==='wall'?'#/wall':'#/home');
+    frame.src='/stars/xiaowei/legacy/index.html?mode='+mode+'&v=20261221-xw5'+(mode==='wall'?'#/wall':'#/home');
     return new Promise(resolve=>{
       const finish=ok=>{
         if(pendingFrame?.frame!==frame)return;
@@ -601,6 +616,7 @@
     document.body.classList.toggle('fusion-page',legacy);
     document.body.classList.toggle('fusion-cheer',route==='cheer');
     if(legacy){page.replaceChildren();return}
+    const repaging=route==='gallery'&&page.querySelector('section.gallery');
     const index=Object.keys(pages).indexOf(route);
     page.innerHTML=route==='home'?home():`
       <div class="rail">${pad(index)}<i></i>${title.toUpperCase()}</div>
@@ -614,6 +630,10 @@
       }
       change(0);
     }
+    if(repaging)page.querySelector('section.gallery').style.animation='none';
+    if(route==='gallery'){
+      window.XiaoweiPhotoQuality.warmTiles(pictures.slice((sheet+1)*12,(sheet+1)*12+4).filter(src=>window.XiaoweiPhotoQuality.thumb(src)!==src));
+    }else window.XiaoweiPhotoQuality.warmTiles([]);
     if(route==='dance')paintDance();
     if(route==='wall'&&$('#smWallForm'))$('#smWallForm').oninput=()=>{page.dataset.dirty='1'};
   }
@@ -647,6 +667,7 @@
     const commit=()=>{
       if(id!==navigationId){incoming?.remove();return}
       if(route==='home'){
+        painting=false;
         const last=$('#photos .frame:last-child');
         if(last)returnPhoto=last;
         ++revision;
@@ -716,7 +737,7 @@
       Object.assign(data,fresh);
       liveConnection='ready';
       if(route==='home')showLive();
-      else if(!loaded && ['clips','gallery','dance'].includes(route) && !page.dataset.dirty && !viewer.open)render();
+      else if(!loaded && (route==='clips'||route==='dance'||(route==='gallery'&&album===3)) && !page.dataset.dirty && !viewer.open)render();
       loaded=true;
     }catch{
       liveConnection='unavailable';

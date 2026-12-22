@@ -2,24 +2,34 @@
 
 一个面向直播公会与粉丝社区的 **实时直播数据看板 + 8 座可由粉丝独立 Fork 共建的主播内容站 + B站切片自动聚合 + 水友协作后台** 全栈开源项目。
 
-> 零前端构建依赖（纯原生 ES / HTML / CSS）、**PostgreSQL 16 + `pg_trgm` GIN 中文全文检索**、**Caddy 静态直出 + SWR 后台静默刷新缓存**、Docker Compose 一键部署上线。
+> 零前端构建依赖（纯原生 ES / HTML / CSS）、**PostgreSQL 16 + `pg_trgm` GIN 中文全文检索**、**Caddy 静态直出 + SWR 后台静默刷新缓存**、Docker Compose 部署。
 
 ---
 
+## 参与开发从这里开始
+
+| 你想做什么 | 先读 | 交付位置 |
+| --- | --- | --- |
+| 看现有功能、限制与代码入口 | [开发地图](docs/README.md) | 功能改变时同步项目或分站说明 |
+| Fork、使用 AI 或提交 PR | [协作规则](AGENTS.md) · [共建指南](CONTRIBUTING.md) | GitHub [PR 正文模板](.github/PULL_REQUEST_TEMPLATE.md) |
+| 主站加功能、分站接入登录与投稿 | [开发步骤](docs/DEVELOPMENT.md) · [接口索引](docs/API.md) | 同一 PR 更新接口契约与调用说明 |
+| 修改表、字段、索引或存量数据 | [数据模型](docs/DATABASE.md) | [迁移记录模板](docs/changes/README.md) |
+| 审核、发布、回退 | [维护者清单](docs/PR-REVIEW.md) · [运维手册](deploy/ops-README.md) | 在原 PR 记录合并、发布和文档复核结果 |
+
 ## 参与共建 · 认领主播独立站
 
-8 位主播的专属网站全部独立存放在根目录 [`stars/`](stars/) 下，彼此完全隔离。**任意主播的粉丝都可以 Fork 本仓库，直接修改对应文件夹打造你心目中最酷的主播独立站，提交 PR 合并即可上线！**
+8 座主播站的视觉和交互由各自的 [stars/](stars/) 目录维护，共用主站会员登录、权限、投稿审核和 PostgreSQL。欢迎在已有分站上接力开发，保留前序贡献者署名。PR 经审核后合并，发布另行确认。
 
-| 主播 | 独立站源码目录 | 线上路由 | 10 秒本地预览命令 |
+| 主播 | 独立站源码目录 | 线上路由 | 当前共建状态与特色 |
 | :--- | :--- | :--- | :--- |
-| **了了** | [`stars/liaoliao/`](stars/liaoliao/) | `/star/liaoliao` | `node dev-preview.mjs` → `/star/liaoliao`（欢迎认领） |
-| **鲤鱼炫** | [`stars/liyuxuan/`](stars/liyuxuan/) | `/star/liyuxuan` | 蓝色鱼塘、锦鲤开场、漂流瓶与特别鸣谢（已由 [su颜 (@LiLiangF)](https://github.com/LiLiangF)、[@Imgyt259](https://github.com/Imgyt259) 共建） |
-| **乔乔乔大王** | [`stars/qiaoqiao/`](stars/qiaoqiao/) | `/star/qiaoqiao` | 惜乔放映室 & 猫咖双主题、私人房间与放映手账（已由 [@anglan666](https://github.com/anglan666) 共建） |
-| **花生米** | [`stars/huashengmi/`](stars/huashengmi/) | `/star/huashengmi` | 花生米的练舞室、星空祈愿小卡与 B 站亲唱直达（已由 [Lvvvv (@LvvvvHxH)](https://github.com/LvvvvHxH) 共建） |
-| **小唯** | [`stars/xiaowei/`](stars/xiaowei/) | `/star/xiaowei` | 双子舞台、软软互动 & 唯唯豆奶小卡册（已由 [@Gaoyi2](https://github.com/Gaoyi2)、[@guoyuchen99-ship-it](https://github.com/guoyuchen99-ship-it) 共建） |
-| **邦邦** | [`stars/bangbang/`](stars/bangbang/) | `/star/bangbang` | 蝶境照片大厅与一日四景（已由 [@cloudy-ll](https://github.com/cloudy-ll)、[我生活费都在这了 (@cost-of-living21)](https://github.com/cost-of-living21) 共建） |
-| **凯文KING** | [`stars/kevin/`](stars/kevin/) | `/star/kevin` | 复古彩漫风「扎啤帮集中！！！」（已由 [@Rk1d](https://github.com/Rk1d) 共建） |
-| **小爽** | [`stars/xiaoshuang/`](stars/xiaoshuang/) | `/star/xiaoshuang` | `node dev-preview.mjs` → `/star/xiaoshuang`（欢迎认领） |
+| **了了** | [`stars/liaoliao/`](stars/liaoliao/) | `/star/liaoliao` | 三主题应援站、小课堂攻略投稿审核与知了游乐园（已由 [@LvY1NG](https://github.com/LvY1NG) 共建） |
+| **鲤鱼炫** | [`stars/liyuxuan/`](stars/liyuxuan/) | `/star/liyuxuan` | 蓝色鱼塘、游鱼/水波互动、拖木板照片墙、漂流瓶与每日一曲（已由 [su颜 (@LiLiangF)](https://github.com/LiLiangF)、[@Imgyt259](https://github.com/Imgyt259) 共建） |
+| **乔乔乔大王** | [`stars/qiaoqiao/`](stars/qiaoqiao/) | `/star/qiaoqiao` | 惜乔放映室 & 猫咖双主题、Cos 作品集、七日日报、每周选角、私有题库每日一考与乔乔猫养成（已由 [@anglan666](https://github.com/anglan666)、[@qwerf3463](https://github.com/qwerf3463) 共建） |
+| **花生米** | [`stars/huashengmi/`](stars/huashengmi/) | `/star/huashengmi` | 花生米的练舞室、星空祈愿小卡、咕卡工坊、游乐厅、舞台榜/虎牙弹幕榜与毛绒桌宠（已由 [Lvvvv (@LvvvvHxH)](https://github.com/LvvvvHxH) 共建） |
+| **小唯** | [`stars/xiaowei/`](stars/xiaowei/) | `/star/xiaowei` | 融合写真首页、兔形玻璃菜单、双子舞台、软软互动、69 款小卡与 609 应援现场（已由 [@Gaoyi2](https://github.com/Gaoyi2)、[@guoyuchen99-ship-it](https://github.com/guoyuchen99-ship-it)、[整个长沙我是老大 (@ty5199268-gif)](https://github.com/ty5199268-gif) 共建） |
+| **邦邦** | [`stars/bangbang/`](stars/bangbang/) | `/star/bangbang` | 蝶境照片大厅、一日四景、手账内页与四形态语音桌宠（已由 [@cloudy-ll](https://github.com/cloudy-ll)、[我生活费都在这了 (@cost-of-living21)](https://github.com/cost-of-living21) 共建） |
+| **凯文KING** | [`stars/kevin/`](stars/kevin/) | `/star/kevin` | 复古彩漫风「扎啤帮集中！！！」、水友档案、风云榜、表情包制造厂与双向投票（已由 [@Rk1d](https://github.com/Rk1d) 共建） |
+| **小爽** | [`stars/xiaoshuang/`](stars/xiaoshuang/) | `/star/xiaoshuang` | 晴空樱花日记（欢迎认领，`node dev-preview.mjs` → `/star/xiaoshuang`） |
 
 > 同时感谢 [@gigigi-gigigi](https://github.com/gigigi-gigigi)（主站 / 数据中心 / 钱包 / 考试 / 后台视觉重设计及移动端优化）、[整个长沙我是老大 (@ty5199268-gif)](https://github.com/ty5199268-gif)（牛币中心、虚拟商城与认证考试中心），以及社区共建者 **三别**、**青椒贰拾**。
 
@@ -59,22 +69,26 @@
 - **小红书双列错落主播专区**：内置 Medusa 分段筛选与实时搜索，展示每位主播实拍封面（支持后台上传覆盖）、实时流水/弹幕、站内切片/写真/留言数量徽章及三连直达入口。
 - **B站切片微信风格分享卡 × 实时应援墙**：定时自动同步 B站最新及高播名场面切片（封面经 SSRF 安全拉取后由 Caddy 从 `/uploads/bili_cache/*` 静态直出，旧 `/api/bili-cover` 自动 301 重定向），卡片点击直达原片；右侧内置全站水友应援墙（已登录绑定虎牙水友自动带 `✓` 认证徽章）。
 - **水友账号、牛币商城与认证考试**：
-  - **`/wallet`**：每日签到、牛币账本、虚拟商城（称号 / 头像框 / 勋章）与隐私感知排行榜；
-  - **`/exam`**：DANK1NG × Karsamzing苏弟 94 题娱乐向梗文化认证考试，四级逐级解锁、答题卡导航、人格画像报告（首次通关与首次满分差额发币，重考不重复刷币）；
-  - **`/coin-admin`**：总站长专属牛币账本与调账后台。
-- **性能与强缓存体系**：Caddy 静态直出（`?v=*` 互斥匹配启用 **1 年 `immutable` 强缓存**、`/stars/*/assets/*` **1 天缓存**、`log_skip @static`），服务端对子站全部 JS/CSS 联合哈希（`getStarDirHash`），配合 SWR 缓存、`daily_room_stats` 闭合日汇总、`analysis-control` 并发控制与 `deploy.sh` 不可变静态快照自动清理（默认保留最近 5 版）。
+  - **`/wallet`**：每日签到（+5 牛币）、牛币账本、虚拟商城（20 款装扮覆盖称号 / 头像框 / 昵称色 / 勋章 4 类，支持免费试穿与服务端事务兑换）及隐私感知排行榜；
+  - **`/exam`**：DANK1NG × Karsamzing苏弟 娱乐向双核认证考试中心（`exam-engine.mjs` + `exam-beta.mjs` 内测共享密码门禁与目录外私有题库），支持 4 阶居民考试 + 第 5 阶研究生准入混合题型（单选/多选/判断/填空）、16 型人格画像与 Canvas PNG 战报导出（首次通关与首次满分差额发币，重考不重复刷币）；
+  - **`/coin-admin`**：总站长专属牛币账本概况、排行榜与幂等人工调账后台。
+- **性能、媒体与强缓存体系**：Caddy 静态直出（`?v=*` 互斥匹配启用 **1 年 `immutable` 强缓存**、`/stars/*/assets/*` **1 天缓存**、`/uploads/*` 长期不可变直出），`media-pipeline.mjs` 异步生成 WebP 预览图与缩略图（支持静态图与动图 GIF，原图无损保留），配合 SWR 缓存、`daily_room_stats` 闭合日汇总、`analysis-control` 并发控制（并发 `2` / 排队 `8` / 等待 `5s`）与 `deploy.sh` 只读静态快照发布。
 
 ### 2. 八座视觉完全独立的多页主播分站（`stars/<slug>/`）
-- 每位主播拥有独立的视觉主题与专属导航结构，默认内置 6 大社区频道（`#/home`、`#/archive`、`#/clips`、`#/gallery`、`#/wall`、`#/submit`），同时支持粉丝完全推倒自定义页面风格。
-- **已接入的专属后端能力**：乔乔猫养成/私人房间/收藏/时光信箱会员云存档（`qiaoqiao-pet.mjs`）、凯文站每日打卡/切片点赞/梗墙与许愿池双向投票 API（`/api/cosmos/star/kevin/{checkin,clip-like,vote}`）。
+- 每位主播拥有独立的视觉主题与专属导航结构（目前已认领 7/8 座），默认兼容 6 大社区频道（`#/home`、`#/archive`、`#/clips`、`#/gallery`、`#/wall`、`#/submit`），同时支持贡献者在保留入口和共享功能的前提下自定义页面风格。
+- **已接入的专属后端能力**：
+  - 乔乔站：乔乔猫养成 / 私人房间 / 收藏 / 时光信箱 / 陪伴足迹云存档（`qiaoqiao-pet.mjs`）、每周选角投票（`qiaoqiao-week.mjs`）、私有题库每日一考与排行榜（`/api/member/quiz-question*`）；
+  - 了了站：小课堂攻略草稿、送审与审核发布流（`liaoliao-guides.mjs` → `/api/liaoliao/guides`）；
+  - 凯文站：每日打卡、切片点赞、梗墙与许愿池双向投票（`/api/cosmos/star/kevin/{checkin,clip-like,vote}`）及图库下载计数；
+  - 鲤鱼炫站：每日一曲管理与切换接口（`/api/admin/star/liyuxuan/songs`）。
 
 ### 3. 实时虎牙数据中心（`/data`）
-- **零丢包常驻采集器（`collector.mjs`）**：订阅虎牙 WebSocket 实时推送，500ms 批量事务写入 PostgreSQL 16，支持 5 分钟 Make-before-break 无缝重连、主播经验增量对齐、每日永久汇总表与 60 天明细滚动清理。
-- **5 大数据分析频道**：总览与 `pg_trgm` GIN 中文弹幕检索、高光密度突刺雷达、双主播 PK 与 60 天出勤热力图、欧非消费榜（活动门票/产出防双算归因 + 共享底表缓存）、每日晚报及 Canvas 2D 高清 PNG 战报导出。
-- **高并发低延迟**：全异步 `pg.Pool` 连接池 + SWR（Stale-While-Revalidate）后台静默刷新缓存 + Caddy 静态资源直出。
+- **常驻采集器（`collector.mjs`）**：订阅虎牙 WebSocket 实时推送，500ms 批量事务写入 PostgreSQL 16，支持 5 分钟 Make-before-break 无缝重连、主播经验增量对齐、每日永久汇总表与明细滚动清理（`KEEP_CHAT_DAYS` 默认 30 天）。
+- **5 大数据分析频道 + 个人账本**：总览与 `pg_trgm` GIN 中文弹幕检索、高光密度突刺雷达与回放、双主播 PK 与 60 天出勤热力图、欧非消费榜（活动门票/产出防双算归因 + 共享底表缓存）、每日晚报，以及 `/data#/me` 水友个人 30 天账本与虎牙弹幕验证绑定。
+- **高并发低延迟**：全异步 `pg.Pool` 连接池（API 20 / Collector 6）+ SWR（Stale-While-Revalidate）后台静默刷新缓存 + Caddy 静态资源直出。
 
 ### 4. 多水友管理员 RBAC 协作后台（`/admin`）
-- 基于统一 PostgreSQL 16 社区业务表，支持多水友管理员权限隔离、实拍封面上传、公告/人设/里程碑编辑、一键触发 B站切片同步、先发后审投稿巡检（内置广告/敏感词/隐私号码拦截、一键下架与 24h IP 封禁、孤儿上传文件清理）与操作审计日志。
+- 基于统一 PostgreSQL 16 社区业务表，提供 5 大管理标签页（待审与巡检、分站内容管理、共建者管理、隐私与会员管理、管理员账号与审计日志），支持分类筛选、即时搜索、懒加载 WebP 缩略图、实拍封面上传、公告/人设/里程碑编辑、B 站切片同步、先发后审投稿巡检（广告/敏感词/隐私号码拦截、一键下架、24h IP 封禁与孤儿文件清理）。
 
 ---
 
@@ -98,23 +112,32 @@
 │   ├── exam.html              #   居民认证考试中心（/exam）
 │   ├── admin.html             #   水友协作后台（/admin）
 │   ├── coin-admin.html        #   牛币账本总站长后台（/coin-admin）
-│   ├── data/exam-bank.json    #   双人梗文化认证题库（94 题）
-│   └── assets/                #   公共样式脚本与 star-modules 通用套件
+│   ├── star.html              #   通用保底主播分站壳页
+│   ├── xiaowei-frame.html     #   小唯受控内嵌功能页模板（/stars/xiaowei/legacy/index.html）
+│   └── assets/                #   公共样式脚本、member-ui.js 与 star-modules 通用套件
 ├── deploy/                    # Docker Compose + Caddy 配置、deploy.sh 发布脚本与运维文档
-├── tests/                     # 单元与回归测试（node --test）
+├── docs/                      # 开发地图、接口契约、数据模型、迁移记录与业务专题
+├── test/ & tests/             # 单元、交互、回放与部署脚本回归测试（node --test）
 ├── assets/screenshots/        # README 实拍展示图
-├── openspec/                  # 功能演进规范归档
+├── openspec/                  # 功能演进规范与归档
 ├── dev-preview.mjs            # ★ 粉丝 10 秒免数据库本地预览脚本（npm run preview）
 ├── db.mjs                     # PostgreSQL 16 异步连接池、建表、withTx 断连保护与索引初始化
-├── server.mjs                 # Web 与 API 服务（SWR 缓存、账本缓存、子站联合哈希）
-├── collector.mjs              # 虎牙 WebSocket 实时采集器
-├── cosmos.mjs                 # 社区后端（投稿防线、牛币/考试、凯文互动、贡献榜、B站同步）
-├── qiaoqiao-pet.mjs           # 乔乔猫养成、私人房间、收藏与时光信箱云存档
-├── analysis-control.mjs       # 分析查询并发与队列保护
-├── runtime.mjs                # 运行时健康检查与优雅退出辅助
+├── server.mjs                 # Web 与 API 服务（SWR 缓存、分析调度、静态模板注入与子站哈希）
+├── collector.mjs              # 虎牙 WebSocket 实时采集器（单写入者 + 心跳/日汇总/滚动清理）
+├── cosmos.mjs                 # 社区后端（投稿防线、会员/牛币/考试/每日一考、凯文互动、贡献榜、B站同步）
+├── exam-engine.mjs            # 双核认证考试出题、洗牌、判分与 16 型人格画像引擎
+├── exam-beta.mjs              # 考试内测共享密码门禁与目录外私有题库安全加载器
+├── media-pipeline.mjs         # 上传图片异步 WebP 预览/缩略图派生管道（sharp，支持静态图与动图 GIF）
+├── media-backfill.mjs         # 历史上传图片幂等无损派生回填脚本
+├── qiaoqiao-pet.mjs           # 乔乔猫养成、私人房间、收藏、时光信箱与陪伴足迹云存档
+├── qiaoqiao-week.mjs          # 乔乔每周选角投票模块
+├── liaoliao-guides.mjs        # 了了小课堂攻略草稿、送审与审核发布模块
+├── analysis-control.mjs       # 分析查询并发、排队与单句超时保护
+├── runtime.mjs                # 运行时健康检查、指标采样与优雅退出辅助
 ├── jce.mjs / rollup.mjs / spending.mjs / migrate-pg.mjs
 ├── config.example.json        # 直播间配置示例（复制为 config.json 使用，不提交真实列表）
 ├── lottery_catalog.json
+├── AGENTS.md                  # ★ 仓库通用协作规则（人和 Agent 共同遵守）
 ├── CONTRIBUTING.md            # ★ 粉丝认领与共建指南
 └── LICENSE                    # MIT License
 ```
@@ -134,30 +157,33 @@ node dev-preview.mjs
 
 ### 方式 2：完整本地全栈运行
 
-要求 **Node.js >= 22** 与本地 **PostgreSQL 16**（支持 `pg_trgm` 扩展）：
+使用 Node.js 22 和本机 PostgreSQL 16。准备独立开发库和允许启用 `pg_trgm` 的本地角色。API 与采集器启动时会执行结构初始化，禁止填生产连接。下面以 Bash 为例，`LOCAL_DATABASE_URL` 由自己的本地环境提供。
 
 ```bash
-npm install
-cp config.example.json config.json
-# 编辑 config.json 填入你要监控的公开直播间
-export DATABASE_URL="postgres://niuniu:your_password@127.0.0.1:5432/niuniu"
-
-# 终端 1：启动实时采集器（可选）
-node collector.mjs
-
-# 终端 2：启动完整 Web 与 API 服务（默认 http://127.0.0.1:3210）
+npm ci
+# 仅在还没有本机配置时复制，勿将真实配置提交到仓库
+test -e config.json || cp config.example.json config.json
+export DATABASE_URL="${LOCAL_DATABASE_URL:?请先配置本机开发库}"
+export DATA_DIR="$(mktemp -d)"
 node server.mjs
 ```
 
-### 方式 3：Docker Compose 生产部署（内置 PostgreSQL 16 + Caddy 静态直出）
+默认打开 `http://127.0.0.1:3210`。示例使用临时数据目录，需要持久化时改为仓库外的本机私有路径。调试页面、登录和投稿无需启动采集器。确实需要测试采集时，在另一个终端使用同一套开发环境和经确认的测试房间运行 `node collector.mjs`，避免重复启动。考试和每日一考需要专用题库，使用合成数据，勿把答案随前端提交。
 
-完整运维与 `pg_dump` 备份说明见 [deploy/ops-README.md](deploy/ops-README.md)：
+运行测试前先看[隔离库与合成题准备](docs/DEVELOPMENT.md)。`npm test` 出现跳过时，不能据此宣称全量通过。
+
+### 方式 3：Docker Compose 初始部署（维护者）
+
+以下仅用于新环境，已有生产服务升级与回退按手册执行。纯文档变更无需部署应用。
+
+完整运维、私有题库部署、`media-backfill` 与 `pg_dump` 备份说明见 [deploy/ops-README.md](deploy/ops-README.md) 及 [docs/COIN-OPERATIONS.md](docs/COIN-OPERATIONS.md)：
 
 ```bash
-cp config.example.json config.json
+test -e config.json || cp config.example.json config.json
 cd deploy
-cp .env.example .env
-# 编辑 .env 设置 DOMAIN（例如 example.com）与 PG_PASSWORD（随机强密码）
+test -e .env || cp .env.example .env
+# 编辑 .env 设置 DOMAIN、PG_PASSWORD、NNCM_EXAM_BETA_PASSWORD 等私有配置
+# 并将私有题库文件放到 ${DATA_DIR}/exam-private/（不入库、不放 public/uploads）
 docker compose up -d --build
 ```
 

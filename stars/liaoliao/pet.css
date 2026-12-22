@@ -1,0 +1,105 @@
+/* 桌宠。宽屏站在正文旁边的空白里；手机和小平板待在底栏右边那一格，都不压正文。 */
+#companion{--size:138px;position:fixed;z-index:25;right:8px;bottom:23%;width:calc(var(--size)*.68);user-select:none;-webkit-user-select:none;touch-action:manipulation;text-align:center}
+/* 正文最宽 1160px，两边空出多少，桌宠就长多大 */
+@media(min-width:1377px){#companion{--size:clamp(138px,calc((50vw - 612px)/.68),222px)}}
+#companion button{display:block}
+.pet-actor{position:relative;width:100%;height:var(--size);touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent}
+/* 让衣摆、头发和上跳区域也能接到点击，不挡底栏菜单。 */
+.pet-actor::after{content:"";position:absolute;inset:0}
+.pet-combo{position:absolute;top:3%;left:0;pointer-events:none;padding:2px 8px;border-radius:16px;font:700 14px/1.5 var(--sans);font-variant-numeric:tabular-nums;background:var(--shade);color:var(--on-photo)}
+.pet-combo:empty{display:none}
+@media(max-width:860px){
+ .pet-actor::after{inset:-8px 0 0 -5px}
+ .pet-combo{top:-10px;left:-3px;font-size:12px;padding:1px 5px}
+}
+.pet-actor:active{cursor:grabbing}
+.pet-art{position:absolute;top:0;left:50%;width:var(--size);aspect-ratio:1;margin-left:calc(var(--size)*-.5);background-repeat:no-repeat;background-size:300% 200%;pointer-events:none;filter:drop-shadow(0 5px 5px color-mix(in srgb,var(--veil) 27%,transparent))}
+/* 深夜给它一圈暖光 */
+[data-scene=night] .pet-art{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--light) 55%,transparent)) drop-shadow(0 0 16px color-mix(in srgb,var(--accent) 45%,transparent))}
+[data-scene=night] .pet-actor::before{content:"";position:absolute;inset:6% -12% 0;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 26%,transparent),transparent);pointer-events:none}
+.pet-hat{position:absolute;translate:-50% -82%;transform-origin:50% 82%;pointer-events:none}
+.pet-hat[hidden]{display:none}
+.pet-hat svg{display:block;width:100%;overflow:visible}
+.h-red{fill:var(--hat)}.h-trim{fill:var(--card-edge)}.h-gold{fill:var(--gold)}
+.pet-hat path,.pet-hat rect,.pet-hat circle{stroke:color-mix(in srgb,var(--shade) 45%,transparent);stroke-width:1.5}
+
+.pet-keys{display:flex;justify-content:center;gap:4px;margin-top:4px}
+.pet-menu,.pet-fold{min-height:28px;border-radius:14px;background:color-mix(in srgb,var(--shade) 82%,transparent);color:var(--on-photo);font:600 12px/1.5 var(--sans)}
+.pet-menu{padding:3px 10px;white-space:nowrap}
+.pet-menu span::after{content:"⌄";margin-left:4px}
+.pet-fold{position:relative;width:28px}
+.pet-fold::before{content:"";position:absolute;left:8px;right:8px;top:13px;height:2px;border-radius:2px;background:currentColor}
+:is(.pet-menu,.pet-fold):hover{background:var(--shade)}
+#companion :focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}
+
+.pet-line{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);width:max-content;max-width:min(250px,74vw);padding:7px 15px;border-radius:18px;background:var(--card-paper);color:var(--card-ink);box-shadow:0 4px 16px color-mix(in srgb,var(--veil) 24%,transparent);font:600 14px/1.5 var(--sans);text-wrap:balance;pointer-events:none}
+.pet-line[href]{pointer-events:auto;padding:11px 18px;background:var(--accent-strong);color:var(--on-accent)}
+.pet-line[href]::after{content:" →"}
+.pet-line:empty{display:none}
+
+/* 收起：一个小圆头像 */
+.mini .pet-actor,.mini .pet-fold,.mini .pet-line{display:none!important}
+#companion.mini{width:48px;right:14px}
+.mini .pet-menu{width:48px;height:48px;padding:0;border-radius:50%;background-color:var(--card-paper);background-size:540% 360%;background-position:8.5% 3%;box-shadow:0 0 0 2px var(--accent),0 4px 14px color-mix(in srgb,var(--veil) 26%,transparent)}
+.mini .pet-menu:hover{background-color:var(--card-edge)}
+.mini .pet-menu span{display:none}
+.mini.is-live .pet-menu{animation:breathe 2.4s ease-in-out infinite}
+
+@media(max-width:860px){
+ #companion{--size:clamp(80px,22.5vw,92px);right:2px;bottom:env(safe-area-inset-bottom,0px);width:80px;height:var(--size);display:grid;grid-template-columns:50px 30px;align-items:end}
+ .pet-actor{width:50px}
+ .pet-keys{flex-direction:column;gap:0;margin:0}
+ .pet-menu,.pet-fold{width:30px;min-height:32px;padding:0;border-radius:9px;background:none;color:var(--accent-strong)}
+ .pet-fold::before{top:15px}
+ .pet-menu span{font-size:0}
+ .pet-menu span::after{content:"⋯";margin:0;font-size:19px;line-height:1}
+ :is(.pet-menu,.pet-fold):hover{background:var(--accent-soft)}
+ #companion.mini{width:80px;height:64px;align-items:center;right:2px;display:grid;grid-template-columns:1fr;justify-items:center}
+ .mini .pet-menu{width:46px;height:46px}
+}
+
+/* ---- 菜单 ---- */
+#petPanel{width:min(480px,94vw);max-height:min(88svh,820px);overflow:auto;overscroll-behavior:contain;padding:22px 24px 20px;border-radius:8px;background:var(--bg);color:var(--ink);box-shadow:0 16px 50px color-mix(in srgb,var(--veil) 27%,transparent)}
+#petPanel form button{float:right;width:44px;height:44px;margin:-8px -12px 0 0;font-size:26px;line-height:1}
+#petPanel h2{margin:0 0 16px;font:800 27px/1.4 var(--serif)}
+#petPanel h3{display:flex;align-items:center;gap:10px;margin:22px 0 10px;font:800 18px/1.4 var(--serif)}
+#petPanel h3 small{font:600 14px var(--mono);color:var(--accent-strong)}
+#petPanel p{margin:16px 0 0;font-size:14px;color:var(--ink-dim)}
+.pet-list{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-bottom:8px}
+.pet-options,.pet-poses{display:grid;gap:8px;grid-template-columns:repeat(3,1fr)}
+#petPanel :is(.pet-list,.pet-options,.pet-poses) button{min-height:44px;padding:6px 2px;border-radius:9px 11px 8px 12px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);font-size:14px}
+#petPanel :is(.pet-list,.pet-options,.pet-poses) button:is(:hover,[aria-pressed=true]){background:var(--accent-soft);color:var(--accent-strong);box-shadow:inset 0 0 0 2px var(--accent)}
+.pet-list span,.pet-book span{display:block;width:100%;aspect-ratio:1;background-repeat:no-repeat;background-size:300% 200%}
+.pet-book{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:0;padding:0;list-style:none}
+.pet-book li{border-radius:7px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.pet-book .is-new span{filter:brightness(0);opacity:.16}
+[data-scene=night] .pet-book .is-new span{filter:brightness(0) invert(1)}
+.pet-book .pet-secret{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;background:var(--note-c)}
+.pet-secret span{width:56px}
+.pet-secret b{font:400 19px var(--hand)}
+.is-hidden b{letter-spacing:.2em;color:var(--ink-dim);font:700 18px var(--mono)}
+.pet-medal{padding:2px 12px;border:2px solid var(--accent-strong);border-radius:9px 12px 8px 13px;color:var(--accent-strong);font:400 17px/1.5 var(--hand);rotate:-3deg}
+.pet-medal[hidden]{display:none}
+
+/* ---- 彩蛋 ---- */
+.pet-aim,.pet-sky{position:fixed;z-index:70;pointer-events:none}
+.pet-aim{width:130px;height:130px;margin:-65px 0 0 -65px;animation:aim .42s ease-out var(--times) both}
+.pet-aim svg{width:100%;fill:none;stroke:var(--hat);stroke-width:4}
+.pet-aim .dot{fill:var(--hat)}
+.pet-sky{inset:0;overflow:hidden}
+.pet-sky i{position:absolute;top:-60px;font-style:normal;animation:petfall 3s linear both}
+.is-bamboo i{font-size:calc(32px*var(--s))}
+.is-ribbon i{width:calc(9px*var(--s));height:calc(26px*var(--s));border-radius:2px;background:linear-gradient(var(--gold),var(--gold-deep) 50%,var(--gold))}
+@keyframes aim{0%{scale:1.9;opacity:0}35%{scale:1;opacity:1}70%{scale:.92;opacity:1}100%{scale:1.15;opacity:0}}
+@keyframes petfall{to{transform:translate(var(--sway),calc(100vh + 120px)) rotate(var(--turn)) rotateX(var(--turn))}}
+
+@media(prefers-reduced-motion:no-preference){
+ #companion[data-pose="0"] .pet-art{animation:petIdle 3s ease-in-out infinite}
+ #companion[data-pose="1"] .pet-art{animation:petHop .48s ease-out 2}
+ #companion[data-pose="2"] .pet-art{animation:petShake .18s ease-in-out 4}
+ #companion[data-pose="5"] .pet-art{transform-origin:50% 5%;animation:petSwing .6s ease-in-out infinite alternate}
+ @keyframes petIdle{50%{translate:0 -3px}}
+ @keyframes petHop{50%{translate:0 -11px}}
+ @keyframes petShake{25%{translate:-4px}75%{translate:4px}}
+ @keyframes petSwing{from{rotate:-7deg}to{rotate:7deg}}
+}

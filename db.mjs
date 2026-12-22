@@ -668,21 +668,39 @@ export async function initPgSchema(db, opts = {}) {
     );
     CREATE INDEX IF NOT EXISTS idx_quiz_scores_rank ON member_quiz_scores(score DESC, updated_at ASC);
 
-    ALTER TABLE memes ADD COLUMN IF NOT EXISTS ip_hash TEXT NOT NULL DEFAULT '';
-    ALTER TABLE clips ADD COLUMN IF NOT EXISTS ip_hash TEXT NOT NULL DEFAULT '';
-    ALTER TABLE gallery_items ADD COLUMN IF NOT EXISTS ip_hash TEXT NOT NULL DEFAULT '';
-
-    ALTER TABLE wall_notes ADD COLUMN IF NOT EXISTS member_id BIGINT NOT NULL DEFAULT 0;
-    ALTER TABLE wall_notes ADD COLUMN IF NOT EXISTS member_verified INTEGER NOT NULL DEFAULT 0;
-    ALTER TABLE memes ADD COLUMN IF NOT EXISTS member_id BIGINT NOT NULL DEFAULT 0;
-    ALTER TABLE memes ADD COLUMN IF NOT EXISTS member_verified INTEGER NOT NULL DEFAULT 0;
-    ALTER TABLE clips ADD COLUMN IF NOT EXISTS member_id BIGINT NOT NULL DEFAULT 0;
-    ALTER TABLE clips ADD COLUMN IF NOT EXISTS member_verified INTEGER NOT NULL DEFAULT 0;
-    ALTER TABLE gallery_items ADD COLUMN IF NOT EXISTS member_id BIGINT NOT NULL DEFAULT 0;
-    ALTER TABLE gallery_items ADD COLUMN IF NOT EXISTS member_verified INTEGER NOT NULL DEFAULT 0;
-    ALTER TABLE community_contributors ADD COLUMN IF NOT EXISTS link_url_2 TEXT NOT NULL DEFAULT '';
-    ALTER TABLE community_contributors ADD COLUMN IF NOT EXISTS link_label_2 TEXT NOT NULL DEFAULT '';
-    ALTER TABLE chats ADD COLUMN IF NOT EXISTS is_verify SMALLINT NOT NULL DEFAULT 0;
+    DO $$
+    DECLARE
+      c RECORD;
+    BEGIN
+      FOR c IN
+        SELECT * FROM (VALUES
+          ('memes', 'ip_hash', 'TEXT NOT NULL DEFAULT '''''),
+          ('clips', 'ip_hash', 'TEXT NOT NULL DEFAULT '''''),
+          ('gallery_items', 'ip_hash', 'TEXT NOT NULL DEFAULT '''''),
+          ('wall_notes', 'member_id', 'BIGINT NOT NULL DEFAULT 0'),
+          ('wall_notes', 'member_verified', 'INTEGER NOT NULL DEFAULT 0'),
+          ('memes', 'member_id', 'BIGINT NOT NULL DEFAULT 0'),
+          ('memes', 'member_verified', 'INTEGER NOT NULL DEFAULT 0'),
+          ('clips', 'member_id', 'BIGINT NOT NULL DEFAULT 0'),
+          ('clips', 'member_verified', 'INTEGER NOT NULL DEFAULT 0'),
+          ('gallery_items', 'member_id', 'BIGINT NOT NULL DEFAULT 0'),
+          ('gallery_items', 'member_verified', 'INTEGER NOT NULL DEFAULT 0'),
+          ('community_contributors', 'link_url_2', 'TEXT NOT NULL DEFAULT '''''),
+          ('community_contributors', 'link_label_2', 'TEXT NOT NULL DEFAULT '''''),
+          ('chats', 'is_verify', 'SMALLINT NOT NULL DEFAULT 0')
+        ) AS t(tbl, col, def)
+      LOOP
+        IF NOT EXISTS (
+          SELECT 1
+          FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = c.tbl
+            AND column_name = c.col
+        ) THEN
+          EXECUTE format('ALTER TABLE %I ADD COLUMN %I %s', c.tbl, c.col, c.def);
+        END IF;
+      END LOOP;
+    END $$;
   `);
 
   // ===== 3. 轻索引（始终建立） =====
@@ -708,6 +726,12 @@ export async function initPgSchema(db, opts = {}) {
     CREATE INDEX IF NOT EXISTS idx_member_sessions_mid ON member_sessions(member_id);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_member_huya_codes_active ON member_huya_codes(purpose, code) WHERE used_at = 0;
     CREATE INDEX IF NOT EXISTS idx_member_huya_codes_member ON member_huya_codes(member_id, purpose, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_member_wallets_rank ON member_wallets(balance DESC, total_earned DESC, updated_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_member_wallet_tx_mid_id ON member_wallet_transactions(member_id, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_wall_star_member ON wall_notes(star_slug, member_id, created_at DESC) WHERE member_id > 0;
+    CREATE INDEX IF NOT EXISTS idx_clips_star_member ON clips(star_slug, member_id, created_at DESC) WHERE member_id > 0;
+    CREATE INDEX IF NOT EXISTS idx_gallery_star_member ON gallery_items(star_slug, member_id, created_at DESC) WHERE member_id > 0;
+    CREATE INDEX IF NOT EXISTS idx_memes_star_member ON memes(star_slug, member_id, created_at DESC) WHERE member_id > 0;
   `);
 
   if (!skipHeavyIndexes) {

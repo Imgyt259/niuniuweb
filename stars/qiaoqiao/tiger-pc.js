@@ -71,14 +71,27 @@
     return path === 'rider';
   }
 
-  // 根据路由 + 手动关闭状态，显示或隐藏挂件
+  // 根据路由 + 手动关闭状态 + 页面可见性，显示/隐藏挂件并启停定时器
+  function canAutoRun() {
+    return !reduce && !dismissed && isRider() && !document.hidden;
+  }
+
+  function stopAuto() {
+    if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+  }
+
   function sync() {
     var box = document.getElementById('tigerPC');
     if (!box) return;
     var onRider = isRider();
     var showTiger = onRider && !dismissed;
     box.hidden = !showTiger;
-    if (!showTiger) stopLieVoice();
+    if (!showTiger || document.hidden) {
+      stopLieVoice();
+      stopAuto();
+    } else if (!autoTimer) {
+      scheduleAuto();
+    }
 
     // 骑手生涯板块：隐藏乔乔猫（#buddy 及其小窝），其他板块恢复
     var buddy = document.getElementById('buddy');
@@ -110,8 +123,8 @@
 
   function playLieVoice() {
     var box = document.getElementById('tigerPC');
-    // 挂件不在骑手生涯板块 / 被关闭 / 已收起时不播
-    if (!box || box.hidden || dismissed || !isRider()) return;
+    // 挂件不在骑手生涯板块 / 被关闭 / 已收起 / 页面在后台时不播
+    if (!box || box.hidden || dismissed || !isRider() || document.hidden) return;
     var sound = window.QiaoSound;
     if (!sound || typeof sound.isOn !== 'function' || typeof sound.play !== 'function') return;
     if (!sound.isOn()) { stopLieVoice(); return; }
@@ -124,11 +137,13 @@
     }
   }
 
-  // 自动切换（点击后重置计时，避免刚切完又立刻翻回去）
+  // 自动切换（点击后重置计时；仅在 #/rider 且前台可见时调度）
   function scheduleAuto() {
-    if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
-    if (reduce) return;
+    stopAuto();
+    if (!canAutoRun()) return;
     autoTimer = setTimeout(function () {
+      autoTimer = null;
+      if (!canAutoRun()) { stopLieVoice(); return; }
       var prev = state;
       state = state === 'sit' ? 'lie' : 'sit';
       applyState(prev);
@@ -272,13 +287,13 @@
       enableDrag(box);
       document.body.appendChild(box);
       applyState();
-      scheduleAuto();
     }
     sync();
   }
 
-  // 路由变化时同步显示状态
+  // 路由与页面可见性变化时同步显示与定时器状态
   window.addEventListener('hashchange', sync);
+  document.addEventListener('visibilitychange', sync);
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', mount, { once: true });
   } else {
