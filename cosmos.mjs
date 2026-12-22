@@ -1266,9 +1266,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
 
   function invalidatePrivacyState(opts = {}) {
     // ihu考试排行榜缓存：匿名榜、禁用会员、hidden_uids 等隐私状态变化时同步失效，
-    // 并使在途查询结果失效（epoch 递增），避免旧昵称/记录回填缓存
+    // 清除在途 single-flight 并递增 epoch，避免旧昵称/记录回填缓存
     globalThis.__nnQuizTestLbCache?.clear();
     globalThis.__nnQuizTestLbEpoch = (globalThis.__nnQuizTestLbEpoch || 0) + 1;
+    globalThis.__nnQuizTestLbFlight = null;
     if (opts.cosmeticsOnly) {
       privacyCache.delete('members');
       if (opts.clearHome !== false) invalidateHomeCache();
@@ -2875,7 +2876,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       if (type === 'single') return String(answer).trim().toUpperCase() === String(q.answer || '').toUpperCase();
       if (type === 'multiple') {
         const picked = [...String(answer).toUpperCase()].filter((c) => c >= 'A' && c <= 'Z').sort().join('');
-        const right = [...String(q.answer || '')].sort().join('');
+        const right = [...String(q.answer || '').toUpperCase()].filter((c) => c >= 'A' && c <= 'Z').sort().join('');
         return Boolean(right) && picked === right;
       }
       const norm = (v) => String(v ?? '').toLowerCase().replace(/[\s.,，。、\/\\\-年月份日]/g, '');
@@ -2884,7 +2885,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     // 正确答案的可读文本：选择题给出「A. 选项 / B. 选项」，其他题型直接返回标准答案文本（仅发给已作答的登录会员）
     function qiaoQuizCorrectText(q) {
       if (q.options && (q.type === 'single' || q.type === 'multiple')) {
-        return [...String(q.answer || '')]
+        return [...String(q.answer || '').toUpperCase()]
           .filter((k) => q.options[k])
           .map((k) => k + '. ' + q.options[k])
           .join(' / ');
@@ -2926,11 +2927,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       }
     }
     // 某日 ihu 考试可用题库：全部合法选择题，但排除该日每日一考题目（避免套取当日每日一考答案）
+    // 直接按 qiaoQuizDailyIndex 计算排除题 ID，不覆写全局每日一考缓存 quizToday
     async function qiaoQuizTestExamBank(dayKey) {
       const bank = await qiaoQuizTestBank();
-      if (!bank) return null;
-      const daily = await qiaoQuizDailyQuestion(dayKey);
-      const excludeId = daily?.raw?.id;
+      if (!bank || !quizList?.length) return bank;
+      const excludeId = quizList[qiaoQuizDailyIndex(dayKey, quizList.length)]?.id;
       if (!excludeId) return bank;
       const list = bank.filter((q) => q.id !== excludeId);
       return list.length ? list : bank;
@@ -3255,7 +3256,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
            WHERE actor_key = ? AND status = 'active'`,
           nowMs, actor.actorKey
         );
-        // 全局限批清理：超过 24 小时的未完成轮次（含已注销会员的轮次）每次最多清 500 行，避免孤儿行堆积
+        // 全局限批清理：超过 24 小时的未完成轮次（含已注销会员的轮次）每次最多清 500 行，SKIP LOCKED 避免并发阻塞
         await tx.qRun(
           `DELETE FROM member_quiz_test_rounds
            WHERE id IN (
@@ -3263,6 +3264,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
              WHERE (status <> 'completed' OR member_id IS NULL) AND created_at < ?
              ORDER BY created_at ASC
              LIMIT 500
+             FOR UPDATE SKIP LOCKED
            )`,
           nowMs - 24 * 60 * 60 * 1000
         );
@@ -3321,14 +3323,14 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         return true;
       }
       const nowMs = Date.now();
-      // 回合最多 6 小时：创建日只可能是今天或昨天；组卷按回合创建日排除当日每日一考题目，跨日也不改变该轮题目
+      // 回合最多 6 小时：仅跨日窗口（00:00–06:00）才可能存在昨日创建的有效回合
       const dayNow = beijingDayStr(nowMs);
       const bankNow = await qiaoQuizTestExamBank(dayNow);
       if (!bankNow) {
         sendJson(res, 503, { error: '题库暂不可用，请稍后再试' }, headers);
         return true;
       }
-      const dayPrev = beijingDayStr(nowMs - 24 * 60 * 60 * 1000);
+      const dayPrev = beijingDayStr(nowMs - QUIZ_TEST_ROUND_TTL_MS);
       const bankPrev = dayPrev === dayNow ? bankNow : await qiaoQuizTestExamBank(dayPrev);
       const outcome = await db.withTx(async (tx) => {
         const round = await tx.qGet('SELECT * FROM member_quiz_test_rounds WHERE round_key = ? FOR UPDATE', roundKey);
@@ -3394,6 +3396,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       if (outcome.status === 200 && outcome.payload.finished && actor.loggedIn) {
         globalThis.__nnQuizTestLbCache?.clear();
         globalThis.__nnQuizTestLbEpoch = (globalThis.__nnQuizTestLbEpoch || 0) + 1;
+        globalThis.__nnQuizTestLbFlight = null;
       }
       sendJson(res, outcome.status, outcome.payload, headers);
       return true;
@@ -3479,17 +3482,19 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const cache = globalThis.__nnQuizTestLbCache || (globalThis.__nnQuizTestLbCache = new Map());
       let board = cache.get('top');
       if (!board || board.exp <= nowMs) {
-        const epoch = globalThis.__nnQuizTestLbEpoch || 0;
-        // single-flight：并发未命中时共享同一次查询，避免缓存穿透
+        const currentEpoch = globalThis.__nnQuizTestLbEpoch || 0;
+        // single-flight：仅复用同一 epoch 的在途查询，避免隐私状态变化后将旧结果回填缓存
         let flight = globalThis.__nnQuizTestLbFlight;
-        if (!flight) {
-          flight = (async () => {
+        if (!flight || flight.epoch !== currentEpoch) {
+          const newFlight = { epoch: currentEpoch, promise: null };
+          newFlight.promise = (async () => {
             const rows = await db.qAll(`
               SELECT t.member_id, t.right_count, t.question_count, t.duration_ms, t.finished_at,
-                     u.username, u.display_name, u.leaderboard_visibility
+                     t.username, t.display_name, t.leaderboard_visibility
               FROM (
                 SELECT DISTINCT ON (r.member_id)
-                       r.member_id, r.right_count, r.question_count, r.duration_ms, r.finished_at, r.id
+                       r.member_id, r.right_count, r.question_count, r.duration_ms, r.finished_at, r.id,
+                       u.username, u.display_name, u.leaderboard_visibility
                 FROM member_quiz_test_rounds r
                 JOIN member_users u ON u.id = r.member_id
                 WHERE r.status = 'completed' AND r.member_id IS NOT NULL
@@ -3497,7 +3502,6 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
                   AND (u.huya_uid IS NULL OR NOT EXISTS (SELECT 1 FROM hidden_uids h WHERE h.uid = u.huya_uid))
                 ORDER BY r.member_id, r.right_count DESC, r.duration_ms ASC, r.finished_at ASC, r.id ASC
               ) t
-              JOIN member_users u ON u.id = t.member_id
               ORDER BY t.right_count DESC, t.duration_ms ASC, t.finished_at ASC, t.member_id ASC
               LIMIT 20
             `);
@@ -3516,13 +3520,14 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
               }),
             };
           })().finally(() => {
-            if (globalThis.__nnQuizTestLbFlight === flight) globalThis.__nnQuizTestLbFlight = null;
+            if (globalThis.__nnQuizTestLbFlight === newFlight) globalThis.__nnQuizTestLbFlight = null;
           });
-          globalThis.__nnQuizTestLbFlight = flight;
+          globalThis.__nnQuizTestLbFlight = newFlight;
+          flight = newFlight;
         }
-        const fresh = await flight;
-        // 隐私状态在查询期间变化（invalidatePrivacyState 递增 epoch）时不回填旧结果
-        if ((globalThis.__nnQuizTestLbEpoch || 0) === epoch) {
+        const fresh = await flight.promise;
+        // 仅当 epoch 与该次 flight 启动时一致才写入缓存，防止旧隐私快照回填
+        if ((globalThis.__nnQuizTestLbEpoch || 0) === flight.epoch) {
           cache.set('top', fresh);
           board = fresh;
         } else {
@@ -3546,37 +3551,48 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           const it = board.list[idx];
           me = { rank: idx + 1, name: it.name, correct: it.correct, total: it.total, duration_ms: it.duration_ms };
         } else {
-          // 未进前 20：单行查询当前会员的个人最佳与全榜名次（不缓存整表）
-          const row = await db.qGet(`
-            WITH best AS (
-              SELECT DISTINCT ON (r.member_id)
-                     r.member_id, r.right_count, r.question_count, r.duration_ms, r.finished_at, r.id
-              FROM member_quiz_test_rounds r
-              JOIN member_users u ON u.id = r.member_id
-              WHERE r.status = 'completed' AND r.member_id IS NOT NULL
-                AND u.disabled = 0
-                AND (u.huya_uid IS NULL OR NOT EXISTS (SELECT 1 FROM hidden_uids h WHERE h.uid = u.huya_uid))
-              ORDER BY r.member_id, r.right_count DESC, r.duration_ms ASC, r.finished_at ASC, r.id ASC
-            ), ranked AS (
-              SELECT b.*, ROW_NUMBER() OVER (
-                       ORDER BY b.right_count DESC, b.duration_ms ASC, b.finished_at ASC, b.member_id ASC
-                     ) AS rk
-              FROM best b
-            )
-            SELECT k.rk AS rank, k.right_count, k.question_count, k.duration_ms,
+          // 先走 idx_quiz_test_rounds_best 单行索引查询当前会员个人最佳；从未完成过的用户 O(log N) 直接返回 null，避免全榜扫描
+          const mine = await db.qGet(`
+            SELECT r.right_count, r.question_count, r.duration_ms, r.finished_at,
                    u.username, u.display_name, u.leaderboard_visibility
-            FROM ranked k
-            JOIN member_users u ON u.id = k.member_id
-            WHERE k.member_id = ?
+            FROM member_quiz_test_rounds r
+            JOIN member_users u ON u.id = r.member_id
+            WHERE r.member_id = ? AND r.status = 'completed'
+              AND u.disabled = 0
+              AND (u.huya_uid IS NULL OR NOT EXISTS (SELECT 1 FROM hidden_uids h WHERE h.uid = u.huya_uid))
+            ORDER BY r.right_count DESC, r.duration_ms ASC, r.finished_at ASC, r.id ASC
+            LIMIT 1
           `, memberId);
-          if (row) {
-            const pub = qiaoQuizTestPublicName(row);
+          if (mine) {
+            const better = await db.qGet(`
+              SELECT COUNT(*)::int AS c
+              FROM (
+                SELECT DISTINCT ON (r.member_id)
+                       r.member_id, r.right_count, r.duration_ms, r.finished_at
+                FROM member_quiz_test_rounds r
+                JOIN member_users u ON u.id = r.member_id
+                WHERE r.status = 'completed' AND r.member_id IS NOT NULL
+                  AND u.disabled = 0
+                  AND (u.huya_uid IS NULL OR NOT EXISTS (SELECT 1 FROM hidden_uids h WHERE h.uid = u.huya_uid))
+                ORDER BY r.member_id, r.right_count DESC, r.duration_ms ASC, r.finished_at ASC, r.id ASC
+              ) b
+              WHERE (b.right_count > ?)
+                 OR (b.right_count = ? AND b.duration_ms < ?)
+                 OR (b.right_count = ? AND b.duration_ms = ? AND b.finished_at < ?)
+                 OR (b.right_count = ? AND b.duration_ms = ? AND b.finished_at = ? AND b.member_id < ?)
+            `,
+              mine.right_count,
+              mine.right_count, mine.duration_ms,
+              mine.right_count, mine.duration_ms, mine.finished_at,
+              mine.right_count, mine.duration_ms, mine.finished_at, memberId
+            );
+            const pub = qiaoQuizTestPublicName(mine);
             me = {
-              rank: Number(row.rank) || 0,
+              rank: (Number(better?.c) || 0) + 1,
               name: pub.name,
-              correct: Number(row.right_count) || 0,
-              total: Number(row.question_count) || 0,
-              duration_ms: Number(row.duration_ms) || 0,
+              correct: Number(mine.right_count) || 0,
+              total: Number(mine.question_count) || 0,
+              duration_ms: Number(mine.duration_ms) || 0,
             };
           }
         }

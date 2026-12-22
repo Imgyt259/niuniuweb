@@ -1658,7 +1658,7 @@
       </div><div id="skyHost"></div><div id="wallPost">${ready ? '' : empty('正在读取留言…')}</div>`
     );
   }
-  // ihu考试：题目、判题、计时与排行榜均由服务端接口提供（独立实现在 quiz-test.js）
+  // ihu考试：题目、判题、计时与排行榜均由服务端接口提供（独立实现在 ihu-exam.js）
   function quizTestPage() {
     return (
       title('ihu考试', 'ihu考试：猛虎王题库全题测试，题目与选项随机打乱，答完自动进入下一题，答完全部题目才计入排行榜；仅登录水友可参加，游客可查看排行榜。') +

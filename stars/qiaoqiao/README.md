@@ -87,7 +87,7 @@
 
 ## 维护与验收
 
-先部署支持 `roomVersion: 1`、`journalVersion: 1`、`trailVersion: 1`、`/api/member/qiaoqiao-week` 与 `/api/member/quiz-test/*` 的后端（启动时自动创建 `member_quiz_test_rounds` 表与 3 个索引；每日一考与 ihu 考试共用的私有题库放在 `DATA_DIR/exam-private/qiaoqiao-quiz-bank.json`，至少含两道合法选择题），再部署本目录静态文件（含 `quiz-test.css`、`quiz-test.js`）。房间、收藏、信件沿用现有宠物存档。打开「陪伴足迹」或手账「投稿」时，会请求当前会员的足迹和已公开条目。
+先部署支持 `roomVersion: 1`、`journalVersion: 1`、`trailVersion: 1`、`/api/member/qiaoqiao-week` 与 `/api/member/quiz-test/*` 的后端（启动时自动创建 `member_quiz_test_rounds` 表与 3 个索引；每日一考与 ihu 考试共用的私有题库放在 `DATA_DIR/exam-private/qiaoqiao-quiz-bank.json`，至少含两道合法选择题），再部署本目录静态文件（含 `ihu-exam.css`、`ihu-exam.js`）。房间、收藏、信件沿用现有宠物存档。打开「陪伴足迹」或手账「投稿」时，会请求当前会员的足迹和已公开条目。
 
 联调用同一个测试会员打开两个独立会话。在第一端喂一次虎粮，第二端重新打开「陪伴足迹」，确认当天的喂养次数和成长值一致。在第一端投票，第二端点「刷新票数」后改投，确认总票数不变。撤回选票后，总数应恢复到投票前。退出后检查游客看不到会员的足迹和投票选择。
 

@@ -33,6 +33,7 @@
   let timer = 0;         // 自动进入下一题 / 结算的定时器
   let lbTimer = 0;       // 排行榜自动刷新定时器
   let runSeq = 0;        // 轮次序号：丢弃旧轮次/旧页面返回的异步结果
+  let lbSeq = 0;         // 排行榜请求序号：丢弃切号前或过期的异步榜单结果
   let currentActor = null; // 当前登录身份（'m:<id>' 或 'g'），用于识别登录 / 退出 / 切换账号
   let memberBound = false; // nn-member-change 只绑定一次
 
@@ -239,11 +240,12 @@
     if (runSeq !== seq || boardRef !== board || state !== st || !board.isConnected) return;
     st.submitting = false;
     if (st.ended || st.finished) return;
-    // 会话中途失效：停止本轮并提示重新登录
+    // 会话中途失效：重置当前身份为游客，停止本轮并提示重新登录（避免同账号重登后卡死门禁）
     if (needLogin) {
+      currentActor = 'g';
       resetRound();
       renderLoginGate(board);
-      loadLb();
+      loadLb({ reset: true });
       return;
     }
 
@@ -394,9 +396,10 @@
     } catch (e) {}
     if (runSeq !== seq || state !== st || boardRef !== board || !board || !board.isConnected) return;
     if (needLogin) {
+      currentActor = 'g';
       resetRound();
       renderLoginGate(board);
-      loadLb();
+      loadLb({ reset: true });
       return;
     }
     if (st.finished && !st.ended) {
@@ -482,8 +485,9 @@
       if (runSeq !== seq || boardRef !== board || !board.isConnected) return;
       if (!data) {
         if (needLogin) {
+          currentActor = 'g';
           renderLoginGate(board);
-          loadLb();
+          loadLb({ reset: true });
           return;
         }
         board.innerHTML = `<div class="dq-empty">${esc(errText)} <button type="button" class="qt-end" data-qt-restart>重新加载</button></div>`;
@@ -544,11 +548,21 @@
     return '<ol class="dq-list qt-lb-list">' + rows + '</ol>' + meLine;
   }
 
-  async function loadLb() {
+  function resetLbDom() {
+    lbSeq++;
+    const curBody = document.querySelector('#quizTestLbBoard .qt-lb-body');
+    if (curBody) curBody.innerHTML = '<div class="dq-empty">排行榜加载中…</div>';
+  }
+
+  async function loadLb(opts = {}) {
     const board = document.getElementById('quizTestLbBoard');
     if (!board) return;
     const body = board.querySelector('.qt-lb-body');
     if (!body) return;
+    const seq = ++lbSeq;
+    if (opts && opts.reset) {
+      body.innerHTML = '<div class="dq-empty">排行榜加载中…</div>';
+    }
     try {
       const res = await fetch(API_LB, {
         cache: 'no-store',
@@ -557,9 +571,11 @@
       });
       if (!res.ok) throw new Error('http ' + res.status);
       const data = await res.json();
+      if (seq !== lbSeq) return;
       const curBody = document.querySelector('#quizTestLbBoard .qt-lb-body');
       if (curBody) curBody.innerHTML = lbRowsHtml(data);
     } catch (e) {
+      if (seq !== lbSeq) return;
       const curBody = document.querySelector('#quizTestLbBoard .qt-lb-body');
       if (curBody && !curBody.querySelector('.dq-list, .qt-lb-me')) {
         curBody.innerHTML = '<div class="dq-empty">排行榜暂时加载失败，稍后自动重试～</div>';
@@ -621,21 +637,29 @@
       if (s.loggedIn) startRound();
       else renderLoginGate(board);
     })();
-    loadLb();
+    loadLb({ reset: true });
     if (!memberBound) {
       memberBound = true;
-      // 登录、退出或切换账号：重置本轮（旧 round_id 已失效）并刷新榜单的「我 / 我的最佳」
+      // 登录、退出或切换账号：同步清理旧账号榜单与本轮状态，避免旧「我 / 我的最佳」残留
       window.addEventListener('nn-member-change', async (ev) => {
         const b = document.getElementById('quizTestBoard');
         if (!b || b !== boardRef) return;
-        const s = stateFromEventDetail(ev && ev.detail) || await fetchMemberState();
-        if (!s) return;
+        resetLbDom();
+        const detailState = stateFromEventDetail(ev && ev.detail);
+        const s = detailState || await fetchMemberState();
         if (b !== boardRef || !b.isConnected) return;
+        if (!s) {
+          currentActor = null;
+          resetRound();
+          b.innerHTML = '<div class="dq-empty">登录状态确认失败，请稍后重试 <button type="button" class="qt-end" data-qt-restart>重新加载</button></div>';
+          loadLb({ reset: true });
+          return;
+        }
         const key = actorKeyOf(s);
         const changed = key !== currentActor;
         currentActor = key;
         if (!changed) {
-          loadLb();
+          loadLb({ reset: true });
           return;
         }
         if (!s.loggedIn) {
@@ -644,7 +668,7 @@
         } else {
           startRound();
         }
-        loadLb();
+        loadLb({ reset: true });
       });
     }
     if (!lbTimer) {

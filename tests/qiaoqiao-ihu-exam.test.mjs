@@ -59,6 +59,9 @@ function createMemoryDb() {
     );
   };
 
+  const stats = { rankCountQueries: 0, mineQueries: 0 };
+  let topQueryDelayHook = null;
+
   const qGet = async (sql, params = []) => {
     const s = sql.replace(/\s+/g, ' ').trim();
     if (/COUNT\(\*\) AS c FROM admin_users/.test(s)) return { c: 1 };
@@ -83,17 +86,30 @@ function createMemoryDb() {
       const r = roundsByKey.get(params[0]);
       return r ? { ...r } : null;
     }
-    if (/ROW_NUMBER\(\) OVER/.test(s) && /WHERE k\.member_id = \?/.test(s)) {
-      const list = rankedBest();
+    if (/WHERE r\.member_id = \? AND r\.status = 'completed'/.test(s) && /LIMIT 1/.test(s)) {
+      stats.mineQueries++;
       const memberId = Number(params[0]);
-      const idx = list.findIndex((r) => Number(r.member_id) === memberId);
-      if (idx < 0) return null;
-      const r = list[idx];
       const u = users.get(memberId);
+      if (!u || Number(u.disabled) || (u.huya_uid && hiddenUids.has(u.huya_uid))) return null;
+      const list = rankedBest();
+      const r = list.find((it) => Number(it.member_id) === memberId);
+      if (!r) return null;
       return {
-        rank: idx + 1, right_count: r.right_count, question_count: r.question_count, duration_ms: r.duration_ms,
+        right_count: r.right_count, question_count: r.question_count, duration_ms: r.duration_ms, finished_at: r.finished_at,
         username: u.username, display_name: u.display_name, leaderboard_visibility: u.leaderboard_visibility,
       };
+    }
+    if (/SELECT COUNT\(\*\)::int AS c FROM \(/.test(s) && /b\.right_count > \?/.test(s)) {
+      stats.rankCountQueries++;
+      const [rc, , dm, , , fa, , , , mid] = params.map(Number);
+      const list = rankedBest();
+      const c = list.filter((b) =>
+        Number(b.right_count) > rc
+        || (Number(b.right_count) === rc && Number(b.duration_ms) < dm)
+        || (Number(b.right_count) === rc && Number(b.duration_ms) === dm && Number(b.finished_at) < fa)
+        || (Number(b.right_count) === rc && Number(b.duration_ms) === dm && Number(b.finished_at) === fa && Number(b.member_id) < mid)
+      ).length;
+      return { c };
     }
     return null;
   };
@@ -156,6 +172,11 @@ function createMemoryDb() {
   const qAll = async (sql) => {
     const s = sql.replace(/\s+/g, ' ').trim();
     if (s.includes('FROM member_quiz_test_rounds r JOIN member_users u')) {
+      if (topQueryDelayHook) {
+        const hook = topQueryDelayHook;
+        topQueryDelayHook = null;
+        await hook();
+      }
       const limited = /LIMIT 20/.test(s);
       const list = rankedBest();
       return (limited ? list.slice(0, 20) : list).map((r) => {
@@ -181,7 +202,14 @@ function createMemoryDb() {
     txChain = p.catch(() => {});
     return p;
   };
-  return { db: { ...api, withTx }, rounds, users, hiddenUids };
+  return {
+    db: { ...api, withTx },
+    rounds,
+    users,
+    hiddenUids,
+    stats,
+    setTopQueryDelayHook: (fn) => { topQueryDelayHook = fn; },
+  };
 }
 
 async function setupService(t, { bank = BANK, dataDir: givenDir } = {}) {
@@ -535,4 +563,82 @@ test('ihu考试：组卷排除当日每日一考题目（两题题库时只考�
   assert.equal(ans.finished, true);
   assert.equal(ans.right, 1);
   assert.equal(ans.total, 1);
+});
+
+test('ihu考试回归：小写多选答案判题一致、未玩过会员不触发全榜排名查询、单飞失效不回填旧隐私快照', async (t) => {
+  const lowerMultiBank = {
+    questions: [
+      { id: 'lm-single', type: 'single', question: '单选', options: { A: '甲', B: '乙' }, answer: 'b', answer_text: '乙' },
+      { id: 'lm-multi-1', type: 'multiple', question: '多选一', options: { A: '一', B: '二', C: '三' }, answer: 'ac', answer_text: '一 / 三' },
+      { id: 'lm-multi-2', type: 'multiple', question: '多选二', options: { A: '红', B: '绿', C: '蓝' }, answer: 'bc', answer_text: '绿 / 蓝' },
+    ],
+  };
+  const { baseUrl, mem } = await setupService(t, { bank: lowerMultiBank });
+  const call = makeClient(baseUrl);
+  const a = { token: TOKEN_A };
+  const c = { token: TOKEN_C };
+
+  // 1. 从未完成过考试的已登录会员查榜单：只走单行个人最佳索引查询，不触发全榜名次统计
+  const lbNever = await call(c, null, '/api/member/quiz-test/leaderboard?limit=20');
+  assert.equal(lbNever.status, 200);
+  assert.equal(lbNever.me, null);
+  assert.equal(mem.stats.mineQueries, 1);
+  assert.equal(mem.stats.rankCountQueries, 0, '未玩过的登录会员不应触发全榜名次扫描');
+
+  // 2. 小写多选答案（'ac' / 'bc'）能正确判对并返回大写 correct_answer
+  const start = await call(a, {}, '/api/member/quiz-test/start');
+  assert.equal(start.status, 200);
+  let q = start.question;
+  let last = null;
+  for (let i = 0; i < start.total; i++) {
+    const raw = lowerMultiBank.questions.find((x) => x.id === q.qid);
+    const rightLetters = [...raw.answer.toUpperCase()]
+      .map((k) => Object.keys(q.options).find((L) => q.options[L] === raw.options[k]))
+      .sort().join('');
+    last = await call(a, { round_id: start.round_id, qid: q.qid, selected: rightLetters }, '/api/member/quiz-test/answer');
+    assert.equal(last.status, 200);
+    assert.equal(last.correct, true, '小写多选答案应判对: ' + q.qid);
+    assert.equal(last.correct_answer, rightLetters);
+    q = last.next;
+  }
+  assert.equal(last.finished, true);
+
+  // 3. single-flight 在途期间发生隐私失效：新请求不会复用旧 epoch 的 flight，也不会把旧快照回填缓存
+  globalThis.__nnQuizTestLbCache?.clear();
+  globalThis.__nnQuizTestLbFlight = null;
+  let releaseOldFlight;
+  const oldFlightEntered = new Promise((resolve) => {
+    mem.setTopQueryDelayHook(async () => {
+      resolve();
+      await new Promise((r) => { releaseOldFlight = r; });
+    });
+  });
+  const req1 = call(a, null, '/api/member/quiz-test/leaderboard?limit=20');
+  await oldFlightEntered;
+  // 模拟在途期间用户被禁用并触发隐私失效（清缓存 + 递增 epoch + 清 flight）
+  mem.users.get(7).disabled = 1;
+  globalThis.__nnQuizTestLbCache?.clear();
+  globalThis.__nnQuizTestLbEpoch = (globalThis.__nnQuizTestLbEpoch || 0) + 1;
+  globalThis.__nnQuizTestLbFlight = null;
+
+  // 新请求应开启新 epoch 的查询，立即看到禁用后的空榜，不会复用旧 flight
+  const res2 = await call({}, null, '/api/member/quiz-test/leaderboard?limit=20');
+  assert.equal(res2.status, 200);
+  assert.deepEqual(res2.items, [], '失效后的新请求不应看到已禁用用户的旧 flight 结果');
+
+  releaseOldFlight();
+  await req1;
+  // 旧 flight 结算后也不能覆盖缓存
+  const res3 = await call({}, null, '/api/member/quiz-test/leaderboard?limit=20');
+  assert.deepEqual(res3.items, [], '旧 epoch flight 完成后不得回填旧快照到缓存');
+});
+
+test('ihu考试前端回归：ihu-exam.js 具备 lbSeq 竞态保护、401 重置 currentActor 与切号同步清榜', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../stars/qiaoqiao/ihu-exam.js', import.meta.url), 'utf8');
+  assert.match(src, /let lbSeq = 0;/, '应有 lbSeq 序号保护');
+  assert.match(src, /if \(seq !== lbSeq\) return;/, 'loadLb 应丢弃过期的异步响应');
+  const gateResets = src.match(/currentActor = 'g';[\s\S]{0,120}renderLoginGate\(/g) || [];
+  assert.equal(gateResets.length, 3, 'start/answer/end 三处 401 门禁均须重置 currentActor = "g"');
+  assert.match(src, /nn-member-change[\s\S]{0,200}resetLbDom\(\);/, '切号事件须同步清空旧榜单 DOM');
 });

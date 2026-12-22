@@ -174,7 +174,7 @@
   z-index: 1;
   box-shadow: none;
 }
-@media (max-width: 1024px) {
+@media (max-width: 1160px) {
   .qt-cert-center {
     position: static;
     transform: none;

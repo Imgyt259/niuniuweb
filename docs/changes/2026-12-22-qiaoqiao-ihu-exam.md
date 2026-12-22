@@ -5,7 +5,7 @@
 - **需求**：为乔乔站「ihu考试」提供与服务端私有题库配套的轮次记录：服务端出题、判题、计时，只有登录会员答完全部题目才进入排行榜（取个人最佳成绩）。
 - **作者**：qwerf3463（本地分支 `fix/qiaoqiao-ihu-exam`，拟单独 PR，等待维护者确认）。
 - **阶段**：拟议（未合并、未执行生产上线）。
-- **涉及组件**：`db.mjs`（`initPgSchema`，API 与采集器启动都会执行；只新增 `CREATE TABLE IF NOT EXISTS` 与 `CREATE INDEX IF NOT EXISTS`，不触碰已有表）。读写方仅 `cosmos.mjs` 的 4 个 `/api/member/quiz-test/*` 路由；前端 `stars/qiaoqiao/quiz-test.js` 通过接口读写。
+- **涉及组件**：`db.mjs`（`initPgSchema`，API 与采集器启动都会执行；只新增 `CREATE TABLE IF NOT EXISTS` 与 `CREATE INDEX IF NOT EXISTS`，不触碰已有表）。读写方仅 `cosmos.mjs` 的 4 个 `/api/member/quiz-test/*` 路由；前端 `stars/qiaoqiao/ihu-exam.js` 通过接口读写。
 - **业务规则**：仅登录会员可参加（游客调用 start/answer/end 返回 401，不创建回合、不写库，只能查看排行榜）；题目与每日一考共用服务端私有文件 `DATA_DIR/exam-private/qiaoqiao-quiz-bank.json`（只取单选/多选题，并按回合创建日排除当日每日一考题目）；`seed` 是服务端随机数，用于派生该轮题目顺序与每题选项映射（映射不下发）；一轮 = 当日排除每日一考题目后的全部可用选择题；`status` 取值 `active`（进行中）、`completed`（答完全部题目）、`ended`（提前结束）、`abandoned`（重开新轮、过期或题库变化）；`status = 'completed'` 且 `member_id` 非空的轮次进入排行榜。
 
 ## 逐项差异
@@ -20,7 +20,7 @@
 ## 执行与回退
 
 - **执行**：随 API 与采集器启动由 `initPgSchema` 幂等建表/建索引；不涉及旧表回填、列变更或数据迁移，无锁表和停机要求。空库安装与重复执行由 `tests/qiaoqiao-ihu-exam-db.test.mjs` 在隔离 schema 中验证（需 `QIAO_TEST_DATABASE_URL`）。
-- **运行代价**：参与者规模与会员数同量级的小表；仅登录会员开始一轮写 1 行（游客不写库），每题 1 次按主键更新（单行事务，`SELECT ... FOR UPDATE` 仅锁本轮行）；排行榜 10 秒进程内缓存前 20 名快照，命中时不查库，未命中并发 single-flight；隐私状态变化与新的完成轮次会清缓存并递增 epoch。非 completed 轮次与已注销会员的轮次超过 24 小时即由任意一次开始新轮触发的全局限批清理（每次最多 500 行，命中 `idx_quiz_test_rounds_cleanup`）删除；登录会员的 completed 轮次长期保留用于个人最佳。
+- **运行代价**：参与者规模与会员数同量级的小表；仅登录会员开始一轮写 1 行（游客不写库），每题 1 次按主键更新（单行事务，`SELECT ... FOR UPDATE` 仅锁本轮行）；排行榜 10 秒进程内缓存前 20 名快照，命中时不查库，未命中并发 single-flight；隐私状态变化与新的完成轮次会清缓存、清空在途 flight 并递增 epoch；榜外登录用户先按 `idx_quiz_test_rounds_best` 单行查个人最佳，未完成过直接返回 `null` 不扫全榜。非 completed 轮次与已注销会员的轮次超过 24 小时即由任意一次开始新轮触发的全局限批清理（每次最多 500 行，`FOR UPDATE SKIP LOCKED`，命中 `idx_quiz_test_rounds_cleanup`）删除；登录会员的 completed 轮次长期保留用于个人最佳。
 - **回退**：回退前端（移除 `#/quizbank` 入口与 `quiz-test.*`）或回退 API 后，保留新表与已写数据不影响其他功能，无需删除；如需彻底清理，先确认旧读写已下线，再单独 `DROP TABLE member_quiz_test_rounds`（会丢失历史轮次，属不可逆操作）。
 - **不涉及**：不改 `member_users`、钱包、每日一考积分与虎粮。
 
