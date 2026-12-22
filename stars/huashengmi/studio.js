@@ -4,11 +4,16 @@ window.HuashengmiStudio = (() => {
 
   const CARDS_KEY = 'hm_holo_cards_v3';
   const WISH_KEY = 'hm_holo_wish_v4';
+  const studioScriptSrc = document.currentScript?.src
+    || document.querySelector('script[src*="/stars/huashengmi/studio.js"]')?.src
+    || '';
+  const verMatch = studioScriptSrc.match(/[?&]v=([^&#]+)/);
+  const verQuery = verMatch ? ('?v=' + encodeURIComponent(decodeURIComponent(verMatch[1]))) : '';
   const MODULE_URLS = {
-    diy: '/stars/huashengmi/studio-diy.js?v=869941414717',
-    cardsPlus: '/stars/huashengmi/cards-plus.js?v=68382aed69d8',
-    cards: '/stars/huashengmi/studio-cards.js?v=22ad854ef2d3',
-    voice: '/stars/huashengmi/studio-voice.js?v=6367d1b1764b'
+    diy: '/stars/huashengmi/studio-diy.js' + verQuery,
+    cardsPlus: '/stars/huashengmi/cards-plus.js' + verQuery,
+    cards: '/stars/huashengmi/studio-cards.js' + verQuery,
+    voice: '/stars/huashengmi/studio-voice.js' + verQuery
   };
 
   let notifyToast = () => {};

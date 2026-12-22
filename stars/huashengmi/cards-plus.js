@@ -205,7 +205,7 @@ window.HuashengmiCardsPlus = (() => {
     }
 
     function tick(ts) {
-      if (!active) { rafId = 0; return; }
+      if (!active || document.hidden) { rafId = 0; lastTs = 0; return; }
       const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
       lastTs = ts;
 
@@ -234,14 +234,24 @@ window.HuashengmiCardsPlus = (() => {
     }
 
     function wake() {
-      if (!active || rafId) return;
+      if (!active || document.hidden || rafId) return;
       lastTs = 0;
       rafId = requestAnimationFrame(tick);
+    }
+
+    function onVisibilityChange() {
+      if (document.hidden) {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        lastTs = 0;
+      } else if (active) {
+        wake();
+      }
     }
 
     function start() {
       active = true;
       cardEl.style.transition = 'none';
+      document.addEventListener('visibilitychange', onVisibilityChange);
       applyTransform();
       wake();
     }
@@ -250,6 +260,7 @@ window.HuashengmiCardsPlus = (() => {
       active = false;
       autoSpin = false;
       dragging = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       onAutoChange(false);
     }
