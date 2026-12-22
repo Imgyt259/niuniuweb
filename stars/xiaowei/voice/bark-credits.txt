@@ -1,0 +1,8 @@
+Real dog bark excerpts (trimmed, filtered, normalized; converted to 24kHz mono WAV)
+ESC-10 subset of ESC-50, K. J. Piczak, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+Dataset: https://github.com/karolpiczak/ESC-50
+Individual recording sources:
+bark-low.wav: zeshoog, Blaffende hond2.wav, CC0, https://freesound.org/people/zeshoog/sounds/59513/
+bark-mid.wav: soundscalpel.com, animals_dog_bark_springer_spaniel_001.wav, CC BY, https://freesound.org/people/soundscalpel.com/sounds/110389/
+bark-high.wav: nfrae, rose_bark.wav, CC0, https://freesound.org/people/nfrae/sounds/100032/
+bark-short.wav and bark-triple.wav: Heigh-hoo, dogs.aiff, CC0, https://freesound.org/people/Heigh-hoo/sounds/30226/
