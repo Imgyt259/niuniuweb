@@ -33,8 +33,8 @@ const SAFE_UPLOAD_FILE_RE = /^\/uploads\/([a-z0-9_-]+)\.(png|jpg|jpeg|webp|gif)(
 
 const STATIC_MAX_FRAME_PIXELS = 25_000_000;   // 25 MP single-frame cap
 const STATIC_MAX_DIM = 8192;
-const ANIM_MAX_TOTAL_PIXELS = 160_000_000;    // total strip pixels cap for multi-frame GIF
-const ANIM_MAX_FRAMES = 300;
+const ANIM_MAX_TOTAL_PIXELS = 32_000_000;     // ~128 MB RGBA cap to protect 512m API container from OOM
+const ANIM_MAX_FRAMES = 120;
 const MIN_SAVINGS_RATIO = 0.88;               // only keep derivative if <= 88% of original size
 
 const THUMB_STATIC_MAX_W = 480;
@@ -149,6 +149,10 @@ export function createMediaPipeline({ uploadsDir, log = () => {}, onDerivativeRe
       log(`[media] skipped oversized dimensions for ${filename}: ${width}x${frameHeight}`);
       return { skipped: true, reason: 'oversized_dimensions' };
     }
+    if (isAnimated && width * frameHeight * Math.min(pages, ANIM_MAX_FRAMES) > ANIM_MAX_TOTAL_PIXELS) {
+      log(`[media] skipped huge animated strip ${filename} (${width}x${frameHeight}x${Math.min(pages, ANIM_MAX_FRAMES)})`);
+      return { skipped: true, reason: 'oversized_animated' };
+    }
 
     const result = {
       filename,
@@ -236,8 +240,9 @@ export function createMediaPipeline({ uploadsDir, log = () => {}, onDerivativeRe
     return result;
   }
 
-  // Serial single-worker background queue so uploads never block and RAM stays strictly bounded
+  // Serial single-worker background queue storing only filenames (never raw multi-MB Buffers in RAM)
   const queue = [];
+  const queuedNames = new Set();
   let running = false;
   const MAX_QUEUE = 32;
 
@@ -246,15 +251,18 @@ export function createMediaPipeline({ uploadsDir, log = () => {}, onDerivativeRe
     running = true;
     try {
       while (queue.length) {
-        const job = queue.shift();
+        const filename = queue.shift();
+        queuedNames.delete(filename);
         try {
-          const res = await processFileBuffer(job.filename, job.buf);
+          const fullPath = path.join(uploadsDir, filename);
+          const buf = await fs.promises.readFile(fullPath);
+          const res = await processFileBuffer(filename, buf);
           if (res && (res.thumbBytes || res.previewBytes)) {
-            log(`[media] derived ${job.filename} orig=${Math.round(res.origBytes / 1024)}KB preview=${res.previewBytes ? Math.round(res.previewBytes / 1024) + 'KB' : '-'} thumb=${res.thumbBytes ? Math.round(res.thumbBytes / 1024) + 'KB' : '-'}`);
+            log(`[media] derived ${filename} orig=${Math.round(res.origBytes / 1024)}KB preview=${res.previewBytes ? Math.round(res.previewBytes / 1024) + 'KB' : '-'} thumb=${res.thumbBytes ? Math.round(res.thumbBytes / 1024) + 'KB' : '-'}`);
             try { onDerivativeReady(res); } catch {}
           }
         } catch (err) {
-          log(`[media] queue job error ${job.filename}: ${err?.message || err}`);
+          log(`[media] queue job error ${filename}: ${err?.message || err}`);
         }
       }
     } finally {
@@ -262,13 +270,16 @@ export function createMediaPipeline({ uploadsDir, log = () => {}, onDerivativeRe
     }
   }
 
-  function enqueue(filename, buf) {
-    if (!filename || !Buffer.isBuffer(buf) || !buf.length) return false;
+  function enqueue(filename) {
+    const safeName = path.basename(String(filename || ''));
+    if (!safeName || safeName !== filename || !extractUploadStem(safeName)) return false;
+    if (queuedNames.has(safeName)) return true;
     if (queue.length >= MAX_QUEUE) {
-      log(`[media] queue full (${MAX_QUEUE}), skipping async derivative for ${filename} (original intact)`);
+      log(`[media] queue full (${MAX_QUEUE}), skipping async derivative for ${safeName} (original intact)`);
       return false;
     }
-    queue.push({ filename, buf });
+    queuedNames.add(safeName);
+    queue.push(safeName);
     setImmediate(() => { drainQueue().catch(() => {}); });
     return true;
   }

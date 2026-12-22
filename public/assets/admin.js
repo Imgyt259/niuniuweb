@@ -248,14 +248,17 @@
       }
     }
 
+    var isSuper = Boolean(state.admin && state.admin.role === 'super_admin');
     var recent = Array.isArray(P.recent) ? P.recent : [];
-    blocks += '<div class="a-card"><h2>最新自动上架的水友内容（先发后审 · 已开启广告/敏感词拦截）<span>' + recent.length + ' · <button type="button" class="a-btn a-btn-soft a-btn-sm" id="btnCleanupUploads" style="margin-left:6px">清理孤儿图片</button></span></h2>' +
+    blocks += '<div class="a-card"><h2>最新自动上架的水友内容（先发后审 · 已开启广告/敏感词拦截）<span>' + recent.length +
+      (isSuper ? ' · <button type="button" class="a-btn a-btn-soft a-btn-sm" id="btnCleanupUploads" style="margin-left:6px">清理孤儿图片</button>' : '') +
+      '</span></h2>' +
       (recent.length
         ? '<div class="a-list">' + recent.map(function (it) { return renderModRow(it, 'recent'); }).join('') + '</div>'
         : '<div class="a-empty">暂时还没有水友投稿内容，水友提交后会自动公开展示在这里供巡检管理。</div>') +
     '</div>';
 
-    var activeBans = Array.isArray(P.active_bans) ? P.active_bans : [];
+    var activeBans = isSuper && Array.isArray(P.active_bans) ? P.active_bans : [];
     if (activeBans.length) {
       blocks += '<div class="a-card"><h2>当前 24h 限制投稿名单 <span>' + activeBans.length + '</span></h2><div class="a-list">' +
         activeBans.map(function (b) {
@@ -267,7 +270,6 @@
       '</div></div>';
     }
 
-    var isSuper = Boolean(state.admin && state.admin.role === 'super_admin');
     if (isSuper) {
       var hiddenUids = Array.isArray(P.hidden_uids) ? P.hidden_uids : [];
       blocks += '<div class="a-card"><h2>水友隐私隐藏名单（全站隐藏弹幕检索、个人页与欧非榜） <span>' + hiddenUids.length + '</span></h2>' +
@@ -292,7 +294,8 @@
     var trigLabel = { auto: '定时 2h', boot: '重启补扫', manual: '手动触发' };
     blocks += '<div class="a-card"><h2>B站切片自动同步记录（每 2 小时持久调度）<span>' +
       (bili.last_sync_at ? ('上次：' + fmtTime(bili.last_sync_at)) : '尚未记录') +
-      ' · <button type="button" class="a-btn a-btn-soft a-btn-sm" data-bili-sync="" style="margin-left:6px">立即同步全员</button></span></h2>' +
+      (isSuper ? ' · <button type="button" class="a-btn a-btn-soft a-btn-sm" data-bili-sync="" style="margin-left:6px">立即同步全员</button>' : '') +
+      '</span></h2>' +
       (biliHist.length
         ? '<div class="a-list">' + biliHist.slice(0, 8).map(function (h) {
             return '<div class="a-item"><div class="a-item-main">' +
