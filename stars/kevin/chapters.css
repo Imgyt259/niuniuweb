@@ -42,10 +42,12 @@
 .letter-intro h2 { margin-bottom:18px }
 .wish-layout .panel { margin:0; width:100% }
 .wish-layout+.section-head { margin-top:22px }
-#notes>.blank-wishes,#notes>p { grid-column:1/-1 }
 #clipSource+small a { display:inline-block; margin-top:7px; overflow-wrap:anywhere }
 #clipSource+small:empty { display:none }
-#wishes .chart-head { margin-bottom:6px }
+#wishes .chart-head,#notes .chart-head { margin-bottom:6px }
+#notes .chart-head { justify-content:space-between; flex-wrap:wrap }
+#notes .wish-list { align-items:start }
+#notes .note p { overflow-wrap:anywhere }
 .chart-head>div { display:flex; align-items:center; gap:12px; font-size:14px }
 .chart-head button { padding:7px 1px }
 .chart-head [aria-pressed=true] { color:var(--rust,var(--blue)); text-decoration:underline 3px; text-underline-offset:6px }
@@ -337,12 +339,11 @@ html.manga {
   [data-page=community] .channel-copy .invitation { margin:4px 0 16px }
   .wish-layout:has(#wishForm) form::before { background:#ed925491; transform:rotate(3deg) }
   #smWallForm textarea,#wishForm textarea { min-height:100px }
-  #wishes .chart-head { border-bottom:2px solid var(--navy); padding-bottom:10px }
+  #wishes .chart-head,#notes .chart-head { border-bottom:2px solid var(--navy); padding-bottom:10px }
   .ranking { margin-top:0 }
   .ranking li:first-child { border-top:0 }
   .ranking li div { min-width:0 }
   .ranking li p { margin-block:3px }
-  #notes { align-items:start }
   #notes .note { min-width:0; padding:24px }
   #notes .note p { margin:2px 0 }
   #notes .note button { padding:5px 7px }

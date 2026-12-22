@@ -1,5 +1,5 @@
 import { base, displayAsset, esc, safeUrl, external, icon, title, page, dateKey, standalone } from './ui.js'
-import { marker } from './community.js'
+import { marker, wallNotes } from './community.js'
 import { receipts } from './member.js'
 import { count, countLabel, checkinState } from './interactions.js'
 import { termDetails } from './sources.js'
@@ -12,7 +12,9 @@ const kinds = {
   love:   {name:'头号护卫', label:'暖一下', unit:'天'},
   devil:  {name:'头号刺客', label:'捅一下', unit:'天'}
 }
-const boardOrder = ['wish','sticker','love','devil','meme']
+const boardKinds = {...kinds, wall:{name:'留言点赞榜',action:'去留言',href:'#/wall?to=write',empty:'还没有留言上榜'}}
+const boardOrder = ['wish','sticker','wall','love','devil','meme']
+const postKinds = {all:'全部',sticker:'表情包',meme:'梗',wish:'许愿',wall:'留言',clip:'切片',gallery:'图片'}
 const periods = {week:'本周', month:'本月', all:'全部'}
 const byTime = (a,b) => b.time - a.time || (b.id || 0) - (a.id || 0)
 export const visibleRows = 10
@@ -29,8 +31,7 @@ function works(d,kind,includeCurated=false) {
     case 'sticker': return d.stickers.map(g=>work(g,g.title,g.downloads))
     case 'wish': return d.notes.filter(n=>String(n.content).startsWith(marker))
       .map(n=>work(n,n.content.slice(marker.length).trim(),likes(n),n.nick))
-    case 'wall': return d.notes.filter(n=>!String(n.content).startsWith(marker))
-      .map(n=>work(n,n.content,n.likes,n.nick))
+    case 'wall': return wallNotes(d).map(n=>work(n,n.content,n.likes,n.nick))
     case 'clip': return d.clips.filter(c=>Number.isSafeInteger(c.id)).map(c=>work(c,c.title,c.likes))
     case 'gallery': return [...d.wallpapers,...d.fanart].map(g=>work(g,g.title,g.downloads))
     default: return []
@@ -48,7 +49,8 @@ function workLine(d,w) {
   let label = '<strong>'+name+'</strong>'
   if (kind === 'meme') {
     const {meaning,source} = termDetails(item,d.clips)
-    label = `<details><summary>${name}</summary><p>${esc(meaning)}
+    const key = id ? 'meme:'+id : 'curated:'+(item.voteId || w.name)
+    label = `<details data-rank-detail="${esc(key)}"><summary>${name}</summary><p>${esc(meaning)}
       ${source ? `<a class="link" href="${esc(source.url)}" ${external}>看原片 ↗</a>` : ''}
       <a class="link" href="#/memes?q=${encodeURIComponent(w.name)}">去梗墙 →</a></p></details>`
   } else if (kind === 'clip') label = `<a href="${esc(safeUrl(item.url))}" ${external}>${name} ↗</a>`
@@ -75,7 +77,7 @@ function listing(lines) {
   const list = (rows,start) => `<ol class="score-lines" start="${start}">${rows.join('')}</ol>`
   const first = list(lines.slice(0,visibleRows),1)
   if (lines.length <= visibleRows) return first
-  return first + `<details class="rank-more">
+  return first + `<details class="rank-more" data-rank-detail="more">
     <summary><span>展开剩余 ${lines.length-visibleRows} 条</span><span>收起</span></summary>
     ${list(lines.slice(visibleRows),visibleRows+1)}</details>`
 }
@@ -100,7 +102,8 @@ function byMember(d,board,kind,items) {
     const allowed = r.visibility === 'public' && r.profile_public === true && Array.isArray(r.work_ids)
     const posts = allowed ? items.filter(w=>r.work_ids.includes(w.id)).sort(byTime) : []
     const name = r.visibility === 'masked' ? '匿名水友' : esc(r.name)
-    return `<div class="work-line"><div>${posts.length ? `<details><summary>${name} · 看作品</summary>
+    const key = posts.map(w=>w.id).sort().join(',')
+    return `<div class="work-line"><div>${posts.length ? `<details data-rank-detail="member:${esc(key)}"><summary>${name} · 看作品</summary>
       ${posts.map(w=>workLine(d,w)).join('')}</details>` : '<strong>'+name+'</strong>'}</div>
       <b class="work-count">${countLabel(r.score,' '+kinds[kind].unit)}</b></div>`
   })
@@ -113,18 +116,20 @@ export function ranks(d) {
   const {boards} = d.contributors || {}
   const filter = d.rank
   const available = key => Object.keys(periods).some(p=>Array.isArray(boards?.[p]?.[key]))
-  const categories = Object.fromEntries(boardOrder.filter(key=>kinds[key].href || available(key)).map(key=>[key,kinds[key].name]))
+  const categories = Object.fromEntries(boardOrder.filter(key=>boardKinds[key].href || available(key)).map(key=>[key,boardKinds[key].name]))
   const kind = Object.hasOwn(categories,filter.kind) ? filter.kind : 'wish'
-  const config = kinds[kind]
-  const hasBoard = available(kind)
+  const config = boardKinds[kind]
+  const isWall = kind === 'wall'
+  const hasBoard = !isWall && available(kind)
   const people = hasBoard && (filter.people || !config.href)
   const windows = Object.fromEntries(Object.entries(periods).filter(([p])=>!people || Array.isArray(boards[p]?.[kind])))
   const period = windows[filter.period] ? filter.period : Object.keys(windows).at(-1)
   // 无账号的梗也进作品榜，但不参与个人成绩汇总。
   const worksOnly = workBoard(d,kind,!people)
-  const start = since(period)
-  const items = worksOnly.filter(w=>w.time >= start)
-  const label = people ? '按水友统计' : (period === 'all' ? '全部作品' : periods[period]+'发布')+' · 按单件作品累计'+(kind === 'sticker' ? '下载量' : '获赞')+'排名'
+  const items = isWall ? worksOnly.filter(w=>w.score != null).slice(0,visibleRows)
+    : worksOnly.filter(w=>w.time >= since(period))
+  const label = isWall ? '按留言累计获赞排名 · 前十' : people ? '按水友统计'
+    : (period === 'all' ? '全部作品' : periods[period]+'发布')+' · 按单件作品累计'+(kind === 'sticker' ? '下载量' : '获赞')+'排名'
   const body = people ? byMember(d,boards[period][kind],kind,worksOnly) : ranked(items,w=>workLine(d,w))
   const wait = !d.notesStatus ? '正在翻榜单…' : d.notesStatus === 'error' ? '榜单没刷新成功' : ''
   const line = people ? '还没有水友上榜' : config.empty
@@ -141,7 +146,7 @@ export function ranks(d) {
       <div class="rank-controls">${selector(categories,kind,'board')}</div>
       <div class="rank-options">
         ${hasBoard && config.href ? '<div>'+selector({people:'水友榜',works:'作品榜'},people?'people':'works','scope')+'</div>' : ''}
-        <div>${selector(windows,period,'period')}</div>
+        ${isWall ? '' : '<div>'+selector(windows,period,'period')+'</div>'}
         <button data-action="retry" title="刷新榜单" aria-label="刷新榜单">${icon('refresh')}</button>
       </div>
       <small>${label}</small>
@@ -154,7 +159,7 @@ export function ranks(d) {
 
 export function switchRank(button,d) {
   const {board,period,scope} = button.dataset
-  if (board && Object.hasOwn(kinds,board)) {
+  if (board && Object.hasOwn(boardKinds,board)) {
     d.rank.kind = board
     history.replaceState(history.state,'','#/fun?tab=rank&board='+board)
   } else if (period && Object.hasOwn(periods,period)) d.rank.period = period
@@ -167,30 +172,42 @@ export function switchRank(button,d) {
 }
 
 function myWorks(d,me) {
-  const book = me ? null : receipts(d.account)
-  const ids = new Set(Array.isArray(me?.posts) ? me.posts : book?.posts)
-  const posts = ['meme','sticker','wish','wall','clip','gallery'].flatMap(kind=>works(d,kind))
+  // 主站可以先返回打卡累计，再接入账号投稿列表。
+  const hasAccountPosts = Array.isArray(me?.posts)
+  const selected = d.myPostKind || 'all'
+  const types = selected === 'all' ? Object.keys(postKinds).filter(kind=>kind !== 'all') : [selected]
+  const ids = new Set(hasAccountPosts ? me.posts : receipts(d.account).posts)
+  const posts = types.flatMap(kind=>works(d,kind))
     .filter(w=>ids.has(w.kind+':'+w.id)).sort(byTime)
-  const sides = Object.values(book?.days || {})
   const stats = Object.entries(kinds).map(([key,k])=>{
-    const items = posts.filter(p=>p.kind === key)
     const visits = key === 'love' || key === 'devil'
-    let score = count(me?.stats?.[key])
-    if (book && visits) score = sides.filter(v=>v === key).length
-    if (book && !visits && d.notesStatus === 'ready' && items.every(w=>w.score != null)) {
-      score = items.reduce((n,w)=>n+w.score,0)
-    }
-    const amount = book && d.notesStatus === 'ready' ? items.length : count(me?.counts?.[key])
+    // 本机投稿回执只用于找作品，不能代表账号的完整贡献。
+    const score = count(me?.stats?.[key])
+    if (visits) return `<div><dt>${k.label}</dt><dd>${countLabel(score)}</dd><small>天</small></div>`
+
+    const amount = count(me?.counts?.[key])
     return `<div><dt>${k.label}</dt><dd>${countLabel(score)}</dd>
-      <small>${visits ? '天' : countLabel(amount,' 条投稿')}</small></div>`
+      <small>${countLabel(amount,' 条投稿')}</small></div>`
   }).join('')
   const badges = Object.entries(kinds).filter(([key])=>Array.isArray(me?.titles) && me.titles.includes(key))
   const labels = badges.map(([,k])=>`<b>${icon('cup')}${k.name}</b>`).join('')
-  const missing = d.notesStatus === 'error' ? '投稿没刷新出来' : !d.notesStatus ? '正在翻稿子…' : '还没有收录的投稿，先去补个梗？'
-  return `<div class="my-totals">${me ? '<p>账号累计</p>' : ''}<dl>${stats}</dl></div>
+  let missing = '暂时查不到投稿'
+  if (d.notesStatus === 'error') missing = '投稿没刷新出来'
+  else if (!d.notesStatus) missing = '正在翻稿子…'
+  else if (hasAccountPosts && !ids.size) missing = '还没有收录的投稿，先去补个梗？'
+  else if (selected !== 'all') missing = '这类暂时没有可显示的投稿'
+  return `<div class="my-totals"><dl>${stats}</dl></div>
     ${labels ? '<div class="rank-titles">'+labels+'</div>' : ''}
     ${title('我的投稿','<button data-action="retry" aria-label="刷新投稿">'+icon('refresh')+'</button>')}
+    <div class="my-post-filters" role="group" aria-label="投稿分类">${selector(postKinds,selected,'post-kind')}</div>
     ${posts.length ? listing(posts.map(w=>'<li>'+workLine(d,w)+'</li>')) : '<p>'+missing+'</p>'}`
+}
+
+export function switchMyPosts(kind,d,render) {
+  if (!d.account || !Object.hasOwn(postKinds,kind)) return
+  d.myPostKind = kind
+  render()
+  document.querySelector('.my-post-filters [aria-pressed=true]')?.focus({preventScroll:true})
 }
 
 export function passport(d) {
