@@ -680,6 +680,40 @@ test('Policy A RBAC, CSRF on DELETE, last-super-admin protection, watchlist sync
   assert.equal(existsSync(orphanPath), false);
 });
 
+test('liaoliao guides POST checkIpBanned destructures { ban } so unbanned IPs are not falsely blocked with 403', async (t) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'nncm-guides-ban-'));
+  t.after(() => rmSync(dataDir, { recursive: true, force: true }));
+  const db = createMemoryDb();
+  const rl = makeRateLimiter();
+  const svc = await createCosmosService({
+    db,
+    dataDir,
+    log() {},
+    checkRateLimit: rl.checkRateLimit,
+    checkRateLimitInfo: rl.checkRateLimitInfo,
+    getClientIp: () => '10.9.9.9',
+  });
+  t.after(() => svc.close());
+
+  // 未被封禁的 IP 提交（未登录应走到 handler 的 401，而不是被误判 403 封禁）
+  const unbanned = await callSvc(svc, {
+    method: 'POST',
+    path: '/api/liaoliao/guides',
+    body: { action: 'draft', title: 'test' },
+  });
+  assert.notEqual(unbanned.status, 403);
+
+  // 真实被封禁的 IP 才返回 403
+  const bannedHash = crypto.createHash('sha1').update('10.9.9.9').digest('hex').slice(0, 12);
+  db.state.banned_ips.push({ ip_hash: bannedHash, reason: 'spam', banned_by: 'super1', expires_at: Date.now() + 60_000, created_at: Date.now() });
+  const banned = await callSvc(svc, {
+    method: 'POST',
+    path: '/api/liaoliao/guides',
+    body: { action: 'draft', title: 'test' },
+  });
+  assert.equal(banned.status, 403);
+});
+
 test('admin frontend static guardrails: no external scripts, preload=none on songs audio, Policy A UI gating', () => {
   const adminHtml = readFileSync(new URL('../public/admin.html', import.meta.url), 'utf8');
   const adminJs = readFileSync(new URL('../public/assets/admin.js', import.meta.url), 'utf8');

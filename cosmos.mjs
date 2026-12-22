@@ -2655,7 +2655,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const reqIp = getClientIp(req);
       const write = req.method === 'POST';
       if (write) {
-        const ban = await checkIpBanned(reqIp);
+        const { ban } = await checkIpBanned(reqIp);
         if (ban) {
           sendJson(res, 403, { error: '当前网络已被临时限制投稿，请稍后再试' });
           return true;
