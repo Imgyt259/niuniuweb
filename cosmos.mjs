@@ -3,6 +3,15 @@ import { passwordStatus, publicQuestions, pendingMetadata, publicHistoryResult, 
 import { SnapshotCache, errorCode } from './runtime.mjs';
 import { AnalysisBusy } from './analysis-control.mjs';
 import { createMediaPipeline } from './media-pipeline.mjs';
+import {
+  BILI_UA,
+  BILI_ALLOWED_HOSTS,
+  normalizeBiliCover,
+  extractBvidFromUrl,
+  parseUpInput,
+  parseStarSlugsJson,
+  createBiliSyncEngine,
+} from './bili-sync.mjs';
 // 牛牛宇宙 · NIUNIU COSMOS 社区后端模块（PostgreSQL 16 异步连接池 + 本地图片/视频上传托管 + 多水友管理员 RBAC 协作）
 import crypto from 'node:crypto';
 import { readPet, actOnPet, insertSubmission, grantDailyQuizReward } from './qiaoqiao-pet.mjs';
@@ -629,7 +638,14 @@ function detectPlatform(urlStr) {
   return 'other';
 }
 
-export async function createCosmosService({ db, dataDir, log, getLiveOverviewToday, getLivePulse, getUserChatCountInRoom, checkRateLimit, getClientIp, onHiddenUidsChange, onPrivacyStateChange }) {
+export async function createCosmosService({ db, dataDir, log, getLiveOverviewToday, getLivePulse, getUserChatCountInRoom, checkRateLimit, checkRateLimitInfo, getClientIp, onHiddenUidsChange, onPrivacyStateChange, biliSyncOptions }) {
+  const rateLimitDetailed = typeof checkRateLimitInfo === 'function'
+    ? checkRateLimitInfo
+    : (key, bucket, maxReq, windowMs) => {
+        const ok = typeof checkRateLimit === 'function' ? Boolean(checkRateLimit(key, bucket, maxReq, windowMs)) : true;
+        return { ok, retryAfterSec: ok ? 0 : Math.ceil(windowMs / 1000), remaining: ok ? 1 : 0 };
+      };
+  const biliEngine = createBiliSyncEngine({ log, ...(biliSyncOptions || {}) });
   const notifyPrivacyChange = (opts = {}) => {
     if (typeof onPrivacyStateChange === 'function') {
       onPrivacyStateChange(opts);
@@ -2102,71 +2118,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     fs.createReadStream(full).pipe(res);
   }
 
-  // ---------- B站切片全自动同步引擎 + SSRF 安全封面代理 ----------
-  const BILI_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-  const BILI_ALLOWED_HOSTS = new Set(['i0.hdslb.com', 'i1.hdslb.com', 'i2.hdslb.com', 'archive.biliimg.com', 's1.hdslb.com', 's2.hdslb.com']);
-  const BILI_CONTEXT_RE = /牛牛|苏弟|苏哥|苏神|danking|蛋神|蛋总|蛋肯|蛋君王|蛋舰长|团播|解说杯|鲤鱼炫|乔乔乔大王|扎啤|电饭煲|豆奶|米崽|护苏宝|冷库冻蛋|自游切片|瓦片君|橙留香|璀璨星光|鸭鸭蛋|库巴亚西|城南一|怪人协会|瓦解说/i;
-  const BILI_BAD_TITLE_RE = /第五人格|金铲铲|云顶之弈|画皮|海克斯|永眠镇|破轮|爱哭鬼|伯千|四抓|三跑|年锦|ivl|ijl|mrc|axiz|狗头|虎牙明凯|集梦1995|下厨记|山歌集|伏特加|花生米别炸|领花生米|超自然|包桑|正恒|嘉映/i;
-  const BILI_VOD_RE = /直播回放|全程录播|弹幕版\]|\[202\d-\d{2}-\d{2}/i;
-
-  const BILI_STAR_RULES = {
-    liaoliao:   { queries: ['牛牛传媒', '无畏契约护苏宝', '自游切片', '冷库冻蛋', '你似那璀璨星光', 'FPS蛋舰长', '了了牛牛', '怪人协会 面试'], match: /(?<![不完死得算疯哭笑跑走])了了/ },
-    liyuxuan:   { queries: ['鲤鱼炫', '牛牛 鲤鱼炫'], match: /鲤鱼炫|炫姐/ },
-    qiaoqiao:   { queries: ['乔乔乔大王', '乔乔 牛牛', '乔乔 虎牙'], match: /乔乔/ },
-    huashengmi: { queries: ['牛牛 花生米', '花生米 虎牙'], match: /花生米/ },
-    xiaowei:    { queries: ['牛牛 小唯', '小唯 虎牙'], match: /小唯/ },
-    bangbang:   { queries: ['牛牛 邦邦', '邦邦 虎牙'], match: /邦邦/ },
-    kevin:      {
-      queries: ['扎啤哥 凯文', '牛牛 凯文'],
-      match: /凯文|扎啤哥|扎啤帮/,
-      // 只认标题/简介里的牛牛系强上下文，避免多主播切片 UP（如「你似那璀璨星光」）把 AJ凯文 误归给凯文KING
-      contextRe: /扎啤哥|扎啤帮|凯文\s*king|牛牛|苏弟|苏哥|苏神|danking|蛋神|蛋总|蛋啃|蛋肯|蛋君王|蛋舰长|鲤鱼炫|乔乔|猛虎王|虎神|文杰|大权|aak|迷你|施姐|了了|邦邦|花生米|小唯|小爽|锅盖|冰川鱼|电饭煲|牛人|团播|八角笼|铁[o欧]/i,
-      badRe: /aj\s*凯文|扎啤圣诞帽|巅峰赛|绿裤子|悦桐|克里斯|女驸马/i,
-    },
-    xiaoshuang: { queries: ['牛牛 小爽', '小爽 虎牙', '小爽 跑路'], match: /小爽/ },
-  };
-
-  function stripBiliHtml(str) {
-    return String(str || '')
-      .replace(/<[^>]+>/g, '')
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  function parseBiliDurSec(durStr) {
-    const parts = String(durStr || '').split(':').map((x) => parseInt(x, 10) || 0);
-    if (parts.length === 2) return parts[0] * 60 + parts[1];
-    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
-    return 0;
-  }
-
-  function fmtBiliDur(durStr) {
-    const sec = parseBiliDurSec(durStr);
-    if (!sec) return String(durStr || '');
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  }
-
-  function normalizeBiliCover(rawPic) {
-    let u = String(rawPic || '').trim();
-    if (!u) return '';
-    if (u.startsWith('//')) u = 'https:' + u;
-    if (u.startsWith('http://')) u = 'https://' + u.slice(7);
-    try {
-      const parsed = new URL(u);
-      if (!BILI_ALLOWED_HOSTS.has(parsed.hostname.toLowerCase())) return '';
-      return '/api/bili-cover?url=' + encodeURIComponent(u);
-    } catch {
-      return '';
-    }
-  }
-
+  // ---------- B站切片定点 UP 主同步引擎 + SSRF 安全封面代理 ----------
   function biliCacheKeyFromUrl(rawUrl) {
     let target;
     try {
@@ -2177,7 +2129,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     if ((target.protocol !== 'https:' && target.protocol !== 'http:') || !BILI_ALLOWED_HOSTS.has(target.hostname.toLowerCase())) {
       return '';
     }
-    const fetchUrl = target.toString().includes('@') ? target.toString() : `${target.toString()}@640w_400h_1c.webp`;
+    target.search = '';
+    target.hash = '';
+    const baseUrl = target.toString();
+    const fetchUrl = baseUrl.includes('@') ? baseUrl : `${baseUrl}@640w_400h_1c.webp`;
     return crypto.createHash('sha1').update(fetchUrl).digest('hex');
   }
 
@@ -2363,144 +2318,31 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     } catch {}
   }
 
-  async function syncBiliClips(targetSlug = '', trigger = 'auto') {
+  async function syncBiliClips(targetOrOpts = '', trigger = 'auto') {
     if (biliSyncRunning) return { ok: false, error: '同步正在进行中，请稍候' };
     biliSyncRunning = true;
+    const opts = (targetOrOpts && typeof targetOrOpts === 'object')
+      ? targetOrOpts
+      : { starSlug: String(targetOrOpts || '').trim().toLowerCase() };
     try {
-      const spiRes = await fetch('https://api.bilibili.com/x/frontend/finger/spi', {
-        signal: AbortSignal.timeout(10000),
-        headers: { 'User-Agent': BILI_UA },
-      });
-      const spiJson = await spiRes.json().catch(() => null);
-      const b3 = spiJson && spiJson.data && spiJson.data.b_3;
-      const b4 = spiJson && spiJson.data && spiJson.data.b_4;
-      if (!b3) return { ok: false, error: '无法初始化 B站公开检索会话' };
-      const cookie = `buvid3=${b3}; buvid4=${b4 || ''}`;
-
-      const slugs = targetSlug && BILI_STAR_RULES[targetSlug] ? [targetSlug] : Object.keys(BILI_STAR_RULES);
-      const queryCache = new Map();
-
-      async function searchBili(kw, order = 'pubdate', page = 1) {
-        const ck = `${kw}|${order}|${page}`;
-        if (queryCache.has(ck)) return queryCache.get(ck);
-        const url = `https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword=${encodeURIComponent(kw)}&order=${order}&page=${page}&page_size=25`;
-        const r = await fetch(url, {
-          signal: AbortSignal.timeout(10000),
-          headers: { 'User-Agent': BILI_UA, 'Referer': 'https://search.bilibili.com/', 'Cookie': cookie },
-        });
-        const j = await r.json().catch(() => null);
-        const list = (j && j.code === 0 && j.data && Array.isArray(j.data.result)) ? j.data.result : [];
-        queryCache.set(ck, list);
-        await new Promise((res) => setTimeout(res, 220));
-        return list;
-      }
-
-      let added = 0;
-      let updated = 0;
-      const perStar = {};
-
-      // 兼顾「最新发布」与「高播放经典名场面」，并汇总为共享候选池（绕过 B站对“了”字的停用词忽略）
-      const allPool = new Map();
-      const deepKws = new Set(['牛牛传媒', '无畏契约护苏宝', '自游切片', '冷库冻蛋', '你似那璀璨星光', 'FPS蛋舰长']);
-      for (const slug of slugs) {
-        const qList = BILI_STAR_RULES[slug].queries;
-        for (let qi = 0; qi < qList.length; qi++) {
-          const kw = qList[qi];
-          const modes = deepKws.has(kw)
-            ? [['pubdate', 1], ['pubdate', 2], ['click', 1], ['click', 2]]
-            : (qi === 0 ? [['pubdate', 1], ['pubdate', 2], ['click', 1]] : [['pubdate', 1], ['click', 1]]);
-          for (const [ord, pg] of modes) {
-            const items = await searchBili(kw, ord, pg);
-            for (const x of items) {
-              const bvid = String(x.bvid || '').trim();
-              if (bvid && !allPool.has(bvid)) allPool.set(bvid, x);
-            }
-          }
-        }
-      }
-      const poolItems = Array.from(allPool.values());
-
-      for (const slug of slugs) {
-        const rule = BILI_STAR_RULES[slug];
-        const blocked = new Set((await db.qAll('SELECT bvid FROM bili_blocked WHERE star_slug = ?', slug)).map((x) => x.bvid));
-        const byBvid = new Map();
-
-        for (const x of poolItems) {
-          const bvid = String(x.bvid || '').trim();
-          if (!bvid || blocked.has(bvid) || byBvid.has(bvid)) continue;
-          const title = stripBiliHtml(x.title);
-          const rawDesc = stripBiliHtml(x.description);
-          const author = stripBiliHtml(x.author);
-          const tag = stripBiliHtml(x.tag);
-          const hay = `${title} ${rawDesc} ${author} ${tag}`;
-          if (!rule.match.test(`${title} ${rawDesc}`)) continue;
-          if (!BILI_CONTEXT_RE.test(hay) || BILI_BAD_TITLE_RE.test(`${title} ${author}`)) continue;
-          if (rule.contextRe && !rule.contextRe.test(`${title} ${rawDesc}`)) continue;
-          if (rule.badRe && rule.badRe.test(`${title} ${rawDesc} ${author}`)) continue;
-          const durSec = parseBiliDurSec(x.duration);
-          if (durSec > 40 * 60 || BILI_VOD_RE.test(title)) continue;
-          const cover = normalizeBiliCover(x.pic);
-          if (!cover) continue;
-          const cleanDesc = (rawDesc && rawDesc !== '-' && rawDesc.toLowerCase() !== 'none')
-            ? rawDesc.slice(0, 140)
-            : `UP主 ${author} 分享的 B站精选切片${tag ? ' · ' + tag.split(',').slice(0, 3).join(' / ') : ''}`;
-          byBvid.set(bvid, {
-            bvid,
-            title: title.slice(0, 88),
-            description: cleanDesc,
-            url: `https://www.bilibili.com/video/${bvid}`,
-            cover_url: cover,
-            duration: fmtBiliDur(x.duration),
-            tags: tag.split(',').filter(Boolean).slice(0, 4).join(','),
-            author_nick: author.slice(0, 28) || 'B站UP主',
-            play_count: Number(x.play) || 0,
-            pub_ts: (Number(x.pubdate) || 0) * 1000,
-          });
-        }
-
-        const picked = Array.from(byBvid.values())
-          .sort((a, b) => (b.pub_ts - a.pub_ts) || (b.play_count - a.play_count))
-          .slice(0, 60);
-
-        let starAdded = 0;
-        for (const c of picked) {
-          const exists = await db.qGet('SELECT id FROM clips WHERE star_slug = ? AND bvid = ?', slug, c.bvid);
-          if (exists) {
-            await db.qRun(`
-              UPDATE clips SET title = ?, description = ?, cover_url = ?, duration = ?, tags = ?, author_nick = ?, play_count = ?, pub_ts = ?
-              WHERE id = ?
-            `, c.title, c.description, c.cover_url, c.duration, c.tags, c.author_nick, c.play_count, c.pub_ts, exists.id);
-            updated++;
-          } else {
-            await db.qRun(`
-              INSERT INTO clips (star_slug, title, platform, url, cover_url, duration, tags, featured, author_nick, status, bvid, description, play_count, pub_ts, source, created_at)
-              VALUES (?, ?, 'bilibili', ?, ?, ?, ?, 0, ?, 'approved', ?, ?, ?, ?, 'bili_auto', ?)
-            `, slug, c.title, c.url, c.cover_url, c.duration, c.tags, c.author_nick, c.bvid, c.description, c.play_count, c.pub_ts, c.pub_ts || Date.now());
-            added++;
-            starAdded++;
-          }
-        }
-        perStar[slug] = { matched: picked.length, added: starAdded };
-      }
-
-      lastBiliSyncAt = Date.now();
-      invalidateHomeCache();
-      await recordBiliSyncRun({
-        at: lastBiliSyncAt,
+      const result = await biliEngine.syncWatchUps({
+        db,
+        upId: Number(opts.upId) || 0,
+        starSlug: String(opts.starSlug || '').trim().toLowerCase(),
         trigger,
-        target: targetSlug || 'all',
-        ok: true,
-        added,
-        updated,
+        invalidateHomeCache,
+        recordBiliSyncRun,
       });
-      if (log) log(`[bili-sync] trigger=${trigger} target=${targetSlug || 'all'} added=${added} updated=${updated}`);
-      return { ok: true, added, updated, per_star: perStar, synced_at: lastBiliSyncAt };
+      if (result.ok) {
+        lastBiliSyncAt = result.synced_at || Date.now();
+      }
+      return result;
     } catch (e) {
       const errMsg = String(e && e.message || e);
       await recordBiliSyncRun({
         at: Date.now(),
         trigger,
-        target: targetSlug || 'all',
+        target: opts.upId ? `up:${opts.upId}` : (opts.starSlug || 'all'),
         ok: false,
         added: 0,
         updated: 0,
@@ -2513,43 +2355,59 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
   }
 
-  // 启动 10 秒后检查数据库持久化记录：若空库或距上次同步已满 2 小时则自动补扫，不再因重启重置倒计时
+  // 启动 10 秒后检查数据库持久化记录：仅当配置了启用的定点 UP 主且距上次同步已满 2 小时时自动补扫
   const biliBootTimer = setTimeout(async () => {
     try {
-      const [cntRow, meta] = await Promise.all([
-        db.qGet("SELECT COUNT(*) AS c FROM clips WHERE source = 'bili_auto' AND status = 'approved'"),
+      const [upCntRow, meta] = await Promise.all([
+        db.qGet('SELECT COUNT(*) AS c FROM bili_watch_ups WHERE enabled = 1').catch(() => ({ c: 0 })),
         getBiliSyncMeta(),
       ]);
-      const cnt = Number(cntRow && cntRow.c) || 0;
+      const upCnt = Number(upCntRow && upCntRow.c) || 0;
+      if (upCnt <= 0) return;
       const elapsed = Date.now() - (Number(meta.last_sync_at) || 0);
-      if (cnt < 6 || !meta.last_sync_at || elapsed >= BILI_SYNC_INTERVAL_MS) {
-        await syncBiliClips('', 'boot');
+      if (!meta.last_sync_at || elapsed >= BILI_SYNC_INTERVAL_MS) {
+        await syncBiliClips({}, 'boot');
       }
     } catch {}
   }, 10000);
-  const biliSyncTimer = setInterval(() => { syncBiliClips('', 'auto'); }, BILI_SYNC_INTERVAL_MS);
+  const biliSyncTimer = setInterval(() => { syncBiliClips({}, 'auto'); }, BILI_SYNC_INTERVAL_MS);
 
-  // 定期清理孤儿上传文件（数据库不再引用且超过 1 小时的 /uploads/* 文件）
+  // 定期清理孤儿上传文件（数据库不再引用且超过宽限期的 /uploads/* 文件及 /uploads/bili_cache/* 封面缓存）
   async function cleanupOrphanUploads(minAgeMs = 3600 * 1000) {
     let files = [];
-    try { files = fs.readdirSync(uploadsDir); } catch { return { scanned: 0, removed: 0, freed_bytes: 0 }; }
-    const [pRows, cRows, gRows, ctRows, songRows] = await Promise.all([
+    try { files = fs.readdirSync(uploadsDir); } catch { return { scanned: 0, removed: 0, freed_bytes: 0, bili_cache_removed: 0 }; }
+    const [pRows, cRows, gRows, ctRows, songRows, upRows] = await Promise.all([
       db.qAll("SELECT cover_url FROM star_profiles WHERE cover_url LIKE '/uploads/%'"),
-      db.qAll("SELECT cover_url, url FROM clips WHERE cover_url LIKE '/uploads/%' OR url LIKE '/uploads/%'"),
+      db.qAll("SELECT cover_url, url FROM clips WHERE cover_url <> '' OR url LIKE '/uploads/%'"),
       db.qAll("SELECT image_url FROM gallery_items WHERE image_url LIKE '/uploads/%'"),
       db.qAll("SELECT avatar_url FROM community_contributors WHERE avatar_url LIKE '/uploads/%'").catch(() => []),
       db.qAll("SELECT audio_url FROM daily_songs WHERE audio_url LIKE '/uploads/%'").catch(() => []),
+      db.qAll("SELECT face_url FROM bili_watch_ups WHERE face_url <> ''").catch(() => []),
     ]);
     const used = new Set();
+    const usedBiliKeys = new Set();
     const mark = (u) => {
       const s = String(u || '').trim();
-      if (s.startsWith('/uploads/')) used.add(path.basename(s.split('?')[0]));
+      if (s.startsWith('/uploads/bili_cache/')) {
+        const base = path.basename(s.split('?')[0]);
+        const m = base.match(/^([0-9a-f]{40})\./i);
+        if (m) usedBiliKeys.add(m[1].toLowerCase());
+      } else if (s.startsWith('/uploads/')) {
+        used.add(path.basename(s.split('?')[0]));
+      } else if (s.startsWith('/api/bili-cover?')) {
+        try {
+          const parsed = new URL(s, 'http://local');
+          const key = biliCacheKeyFromUrl(parsed.searchParams.get('url') || '');
+          if (key) usedBiliKeys.add(key);
+        } catch {}
+      }
     };
     for (const r of pRows) mark(r.cover_url);
     for (const r of cRows) { mark(r.cover_url); mark(r.url); }
     for (const r of gRows) mark(r.image_url);
     for (const r of ctRows) mark(r.avatar_url);
     for (const r of songRows) mark(r.audio_url);
+    for (const r of upRows) mark(r.face_url);
 
     const nowMs = Date.now();
     let removed = 0;
@@ -2569,7 +2427,31 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     const derivClean = mediaPipeline.cleanupOrphanDerivatives(used, minAgeMs);
     removed += derivClean.removed;
     freedBytes += derivClean.freed_bytes;
-    return { scanned: files.length, removed, freed_bytes: freedBytes };
+
+    // 同步回收 uploads/bili_cache 中已无任何切片或白名单 UP 主引用的旧封面缓存（至少 24h 宽限，手工触发时沿用 minAgeMs）
+    const biliMinAgeMs = Math.max(minAgeMs, 5 * 60 * 1000);
+    let biliCacheRemoved = 0;
+    try {
+      for (const name of fs.readdirSync(biliCacheDir)) {
+        const m = name.match(/^([0-9a-f]{40})\.(webp|jpg|jpeg|png|gif|img)$/i);
+        if (!m) continue;
+        const key = m[1].toLowerCase();
+        if (usedBiliKeys.has(key)) continue;
+        const fp = path.join(biliCacheDir, name);
+        try {
+          const st = fs.statSync(fp);
+          if (!st.isFile()) continue;
+          if (nowMs - st.mtimeMs < biliMinAgeMs) continue;
+          fs.unlinkSync(fp);
+          biliCacheFiles.delete(key);
+          biliCacheRemoved++;
+          removed++;
+          freedBytes += st.size;
+        } catch {}
+      }
+    } catch {}
+
+    return { scanned: files.length, removed, freed_bytes: freedBytes, bili_cache_removed: biliCacheRemoved };
   }
   const orphanCleanTimer = setInterval(() => {
     cleanupOrphanUploads().catch(() => {});
@@ -2773,7 +2655,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const reqIp = getClientIp(req);
       const write = req.method === 'POST';
       if (write) {
-        const ban = await checkIpBanned(reqIp);
+        const { ban } = await checkIpBanned(reqIp);
         if (ban) {
           sendJson(res, 403, { error: '当前网络已被临时限制投稿，请稍后再试' });
           return true;
@@ -2829,8 +2711,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       res.setHeader('Cache-Control', 'private, no-store');
     }
 
-    if (req.method === 'POST' && (pathname.startsWith('/api/member/') || pathname.startsWith('/api/admin/'))) {
-      const allowAudioStream = /^\/api\/admin\/star\/[a-z0-9_-]+\/songs$/i.test(pathname);
+    if ((req.method === 'POST' || req.method === 'DELETE') && (pathname.startsWith('/api/member/') || pathname.startsWith('/api/admin/'))) {
+      const allowAudioStream = req.method === 'POST' && /^\/api\/admin\/star\/[a-z0-9_-]+\/songs$/i.test(pathname);
       if (!verifySameOriginPost(req, res, sendJson, { allowAudioStream })) return true;
     }
 
@@ -4340,10 +4222,6 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 403, { error: '当前网络已被管理员临时限制投稿（24小时内），请文明发言' });
         return true;
       }
-      if (!checkRateLimit(ip, 'cosmos_submit', 8, 10 * 60 * 1000)) {
-        sendJson(res, 429, { error: '投稿太频繁啦，请稍后再试' });
-        return true;
-      }
       const body = await readJsonBody(req, MAX_JSON_BODY);
       const member = await getMemberFromReq(req);
       const memberId = member ? member.id : 0;
@@ -4351,7 +4229,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const slug = safeStr(body.star_slug, 32).toLowerCase();
       const title = safeStr(body.title, 80);
       const clipUrl = safeHttpUrl(body.url);
-      const duration = safeStr(body.duration, 16);
+      let duration = safeStr(body.duration, 16);
       const tags = safeStr(body.tags, 60);
       const authorNick = memberVerified === 1
         ? safeStr(member.huya_nick || member.display_name || member.username, 24)
@@ -4360,19 +4238,55 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       if (!title || !clipUrl) { sendJson(res, 400, { error: '请填写切片标题与有效的 B站/抖音/虎牙 链接' }); return true; }
       const safeCheck = checkSubmissionSafety([title, tags, authorNick], { allowUrl: true });
       if (!safeCheck.ok) { sendJson(res, 400, { error: safeCheck.error }); return true; }
+
+      const bvid = extractBvidFromUrl(clipUrl);
+      const dupRow = bvid
+        ? await db.qGet("SELECT id FROM clips WHERE star_slug = ? AND bvid = ? AND status != 'rejected' LIMIT 1", slug, bvid)
+        : await db.qGet("SELECT id FROM clips WHERE star_slug = ? AND url = ? AND status != 'rejected' LIMIT 1", slug, clipUrl);
+      if (dupRow) {
+        sendJson(res, 409, { error: '该切片已经收录过啦，无需重复投稿' });
+        return true;
+      }
+
+      // 切片独立分级限流：游客 IP 6次/10分；普通登录会员 20次/10分；已绑定虎牙认证会员 40次/10分
+      const rlKey = memberId > 0 ? `m:${memberId}` : ip;
+      const rlMax = memberVerified === 1 ? 40 : (memberId > 0 ? 20 : 6);
+      const rl = rateLimitDetailed(rlKey, 'cosmos_submit_clip', rlMax, 10 * 60 * 1000);
+      if (!rl.ok) {
+        const waitSec = Math.max(1, Number(rl.retryAfterSec) || 60);
+        sendJson(res, 429, {
+          error: `切片投稿太频繁啦，请等待 ${waitSec} 秒后再继续投稿`,
+          retry_after_sec: waitSec,
+        }, { 'Retry-After': String(waitSec) });
+        return true;
+      }
+
       let coverUrl = safeImageUrl(body.cover_url);
       if (!coverUrl && body.cover_data) {
         const up = saveUploadedImage(body.cover_data);
         if (up.error) { sendJson(res, 400, { error: up.error }); return true; }
         coverUrl = up.url;
       }
+      let playCount = 0;
+      let pubTs = 0;
+      let description = '';
+      if (bvid && !coverUrl) {
+        const brief = await biliEngine.fetchVideoBrief(bvid);
+        if (brief) {
+          if (brief.cover_url) coverUrl = brief.cover_url;
+          if (!duration && brief.duration) duration = brief.duration;
+          if (brief.play_count > 0) playCount = brief.play_count;
+          if (brief.pub_ts > 0) pubTs = brief.pub_ts;
+          if (brief.description) description = brief.description;
+        }
+      }
       const platform = safeStr(body.platform, 20) || detectPlatform(clipUrl);
       const info = await insertSubmission(db, slug, memberId, 'submit', `
-        INSERT INTO clips (star_slug, title, platform, url, cover_url, duration, tags, featured, author_nick, status, ip_hash, member_id, member_verified, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, 'approved', ?, ?, ?, ?) RETURNING id
-      `, slug, title, platform, clipUrl, coverUrl, duration, tags, authorNick, ipHash, memberId, memberVerified, Date.now());
+        INSERT INTO clips (star_slug, title, platform, url, cover_url, duration, tags, featured, author_nick, status, bvid, description, play_count, pub_ts, source, ip_hash, member_id, member_verified, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, 'approved', ?, ?, ?, ?, 'manual', ?, ?, ?, ?) RETURNING id
+      `, slug, title, platform, clipUrl, coverUrl, duration, tags, authorNick, bvid, description, playCount, pubTs, ipHash, memberId, memberVerified, Date.now());
       invalidateHomeCache();
-      sendJson(res, 201, { ok: true, id: Number(info.lastInsertRowid), status: 'approved', member_verified: memberVerified, message: '名场面切片已发布，已立刻上架！' });
+      sendJson(res, 201, { ok: true, id: Number(info.lastInsertRowid), status: 'approved', member_verified: memberVerified, bvid, message: '名场面切片已发布，已立刻上架！' });
       return true;
     }
 
@@ -5001,12 +4915,23 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           await db.qRun('INSERT INTO bili_blocked (star_slug, bvid, created_at) VALUES (?, ?, ?) ON CONFLICT (star_slug, bvid) DO NOTHING', item.star_slug, item.bvid, Date.now());
         }
       } else if (action === 'delete') {
+        if (admin.role !== 'super_admin') {
+          sendJson(res, 403, { error: '仅总站长可彻底删除内容，分站管理员请使用「下架」移入回收站' });
+          return true;
+        }
         await db.qRun(`DELETE FROM ${tbl} WHERE id = ?`, id);
         if (tbl === 'clips' && item.bvid) {
           await db.qRun('INSERT INTO bili_blocked (star_slug, bvid, created_at) VALUES (?, ?, ?) ON CONFLICT (star_slug, bvid) DO NOTHING', item.star_slug, item.bvid, Date.now());
         }
       } else if (action === 'ban_ip_24h') {
+        if (admin.role !== 'super_admin') {
+          sendJson(res, 403, { error: '全站封禁 IP 仅限总站长操作，分站管理员请使用「下架」处理单站内容' });
+          return true;
+        }
         await db.qRun(`UPDATE ${tbl} SET status = 'rejected' WHERE id = ?`, id);
+        if (tbl === 'clips' && item.bvid) {
+          await db.qRun('INSERT INTO bili_blocked (star_slug, bvid, created_at) VALUES (?, ?, ?) ON CONFLICT (star_slug, bvid) DO NOTHING', item.star_slug, item.bvid, Date.now());
+        }
         const targetHash = safeStr(item.ip_hash, 32);
         if (!targetHash) {
           sendJson(res, 400, { error: '该条历史投稿未记录来源标识，已下架内容但无法封禁 IP' });
@@ -5034,6 +4959,284 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       await addAudit(admin, `moderate:${action}`, type, id, `${item.star_slug}: ${item.title || item.term || item.content || ''}`);
       invalidateHomeCache();
       sendJson(res, 200, { ok: true });
+      return true;
+    }
+
+    // 全站内容统一检索与服务端分页（突破 60 / 120 条截断；分站管理员自动限定在授权站点）
+    if (pathname === '/api/admin/content' && req.method === 'GET') {
+      const typeParam = String(url.searchParams.get('type') || 'all').trim().toLowerCase();
+      const allowedTypes = ['all', 'clip', 'wall', 'gallery', 'meme'];
+      const type = allowedTypes.includes(typeParam) ? typeParam : 'all';
+      const starParam = safeStr(url.searchParams.get('star') || 'all', 32).toLowerCase();
+      const statusParam = String(url.searchParams.get('status') || 'approved').trim().toLowerCase();
+      const status = ['all', 'approved', 'rejected', 'pending'].includes(statusParam) ? statusParam : 'approved';
+      const sourceParam = String(url.searchParams.get('source') || 'all').trim().toLowerCase();
+      const source = ['all', 'bili_auto', 'manual'].includes(sourceParam) ? sourceParam : 'all';
+      const upMid = safeStr(url.searchParams.get('up_mid') || '', 24).replace(/[^\d]/g, '');
+      const q = safeStr(url.searchParams.get('q') || '', 60);
+      const page = Math.max(1, Math.min(200, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1));
+      const limit = Math.max(1, Math.min(50, Number.parseInt(url.searchParams.get('limit') || '30', 10) || 30));
+      const offset = (page - 1) * limit;
+
+      let targetSlugs = null; // null 表示全站不限
+      if (starParam && starParam !== 'all') {
+        if (!STAR_BY_SLUG.has(starParam)) { sendJson(res, 400, { error: '无效的主播筛选' }); return true; }
+        if (!canManageStar(admin, starParam)) { sendJson(res, 403, { error: '无权查看该主播内容' }); return true; }
+        targetSlugs = [starParam];
+      } else if (admin.role !== 'super_admin' && !admin.allowed_stars.includes('*')) {
+        targetSlugs = admin.allowed_stars.filter((s) => STAR_BY_SLUG.has(s));
+        if (!targetSlugs.length) {
+          sendJson(res, 200, {
+            items: [],
+            pagination: { page, limit, total: 0, total_pages: 1 },
+            counts: { clip: 0, wall: 0, gallery: 0, meme: 0, total: 0 },
+          });
+          return true;
+        }
+      }
+
+      const buildScope = (alias = '') => {
+        const prefix = alias ? `${alias}.` : '';
+        const clauses = [];
+        const params = [];
+        if (targetSlugs) {
+          clauses.push(`${prefix}star_slug IN (${targetSlugs.map(() => '?').join(',')})`);
+          params.push(...targetSlugs);
+        }
+        if (status !== 'all') {
+          clauses.push(`${prefix}status = ?`);
+          params.push(status);
+        }
+        return { clauses, params };
+      };
+
+      const decorateItem = (row, kind) => {
+        const base = { ...row, _type: kind, id: Number(row.id) };
+        if (kind === 'clip') {
+          const resolvedCover = resolveClipCoverUrl(row.cover_url || '');
+          const cv = mediaPipeline.resolveVariants(resolvedCover);
+          return { ...base, cover_url: resolvedCover, thumb_url: cv.thumb_url || resolvedCover };
+        }
+        if (kind === 'gallery') {
+          const gv = mediaPipeline.attachGalleryVariants(row);
+          return { ...base, thumb_url: gv.thumb_url || gv.preview_url || gv.image_url };
+        }
+        return base;
+      };
+
+      const buildSingleSpec = (kind) => {
+        const { clauses, params } = buildScope();
+        if (kind === 'clip') {
+          if (source === 'bili_auto') clauses.push("COALESCE(source, 'manual') = 'bili_auto'");
+          else if (source === 'manual') clauses.push("COALESCE(source, 'manual') != 'bili_auto'");
+          if (upMid) { clauses.push('up_mid = ?'); params.push(upMid); }
+          if (q) {
+            const like = `%${q}%`;
+            clauses.push('(title ILIKE ? OR author_nick ILIKE ? OR bvid ILIKE ? OR url ILIKE ? OR tags ILIKE ?)');
+            params.push(like, like, like, like, like);
+          }
+          return { table: 'clips', where: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
+        }
+        if (source === 'bili_auto' || upMid) {
+          return { table: null, empty: true, where: 'WHERE 1=0', params: [] };
+        }
+        if (kind === 'wall') {
+          if (q) {
+            const like = `%${q}%`;
+            clauses.push('(nick ILIKE ? OR content ILIKE ? OR huya_uid ILIKE ?)');
+            params.push(like, like, like);
+          }
+          return { table: 'wall_notes', where: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
+        }
+        if (kind === 'gallery') {
+          if (q) {
+            const like = `%${q}%`;
+            clauses.push('(title ILIKE ? OR author_nick ILIKE ? OR tags ILIKE ? OR kind ILIKE ?)');
+            params.push(like, like, like, like);
+          }
+          return { table: 'gallery_items', where: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
+        }
+        if (q) {
+          const like = `%${q}%`;
+          clauses.push('(term ILIKE ? OR meaning ILIKE ? OR category ILIKE ? OR author_nick ILIKE ?)');
+          params.push(like, like, like, like);
+        }
+        return { table: 'memes', where: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
+      };
+
+      const specs = {
+        clip: buildSingleSpec('clip'),
+        wall: buildSingleSpec('wall'),
+        gallery: buildSingleSpec('gallery'),
+        meme: buildSingleSpec('meme'),
+      };
+
+      const countOne = async (spec) => {
+        if (spec.empty || !spec.table) return 0;
+        const row = await db.qGet(`SELECT COUNT(*)::int AS c FROM ${spec.table} ${spec.where}`, ...spec.params);
+        return Number(row && row.c) || 0;
+      };
+
+      const [cClip, cWall, cGal, cMeme] = await Promise.all([
+        countOne(specs.clip),
+        countOne(specs.wall),
+        countOne(specs.gallery),
+        countOne(specs.meme),
+      ]);
+      const counts = { clip: cClip, wall: cWall, gallery: cGal, meme: cMeme, total: cClip + cWall + cGal + cMeme };
+
+      let items = [];
+      let total = 0;
+      if (type !== 'all') {
+        total = counts[type] || 0;
+        const spec = specs[type];
+        if (!spec.empty && spec.table && total > 0) {
+          const rows = await db.qAll(
+            `SELECT * FROM ${spec.table} ${spec.where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+            ...spec.params, limit, offset
+          );
+          items = rows.map((r) => decorateItem(r, type));
+        }
+      } else {
+        total = counts.total;
+        if (total > 0) {
+          const unionParts = [];
+          const unionParams = [];
+          if (!specs.clip.empty) {
+            unionParts.push(`SELECT 'clip'::text AS _type, id, star_slug, status, created_at FROM clips ${specs.clip.where}`);
+            unionParams.push(...specs.clip.params);
+          }
+          if (!specs.wall.empty) {
+            unionParts.push(`SELECT 'wall'::text AS _type, id, star_slug, status, created_at FROM wall_notes ${specs.wall.where}`);
+            unionParams.push(...specs.wall.params);
+          }
+          if (!specs.gallery.empty) {
+            unionParts.push(`SELECT 'gallery'::text AS _type, id, star_slug, status, created_at FROM gallery_items ${specs.gallery.where}`);
+            unionParams.push(...specs.gallery.params);
+          }
+          if (!specs.meme.empty) {
+            unionParts.push(`SELECT 'meme'::text AS _type, id, star_slug, status, created_at FROM memes ${specs.meme.where}`);
+            unionParams.push(...specs.meme.params);
+          }
+          if (unionParts.length) {
+            const pageRefs = await db.qAll(
+              `SELECT _type, id, created_at FROM (${unionParts.join(' UNION ALL ')}) u ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+              ...unionParams, limit, offset
+            );
+            const idsByType = { clip: [], wall: [], gallery: [], meme: [] };
+            for (const ref of pageRefs) {
+              if (idsByType[ref._type]) idsByType[ref._type].push(Number(ref.id));
+            }
+            const fetchByIds = async (tbl, ids) => {
+              if (!ids.length) return new Map();
+              const rows = await db.qAll(`SELECT * FROM ${tbl} WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids);
+              return new Map(rows.map((r) => [Number(r.id), r]));
+            };
+            const [mClip, mWall, mGal, mMeme] = await Promise.all([
+              fetchByIds('clips', idsByType.clip),
+              fetchByIds('wall_notes', idsByType.wall),
+              fetchByIds('gallery_items', idsByType.gallery),
+              fetchByIds('memes', idsByType.meme),
+            ]);
+            const byType = { clip: mClip, wall: mWall, gallery: mGal, meme: mMeme };
+            items = pageRefs
+              .map((ref) => {
+                const row = byType[ref._type] && byType[ref._type].get(Number(ref.id));
+                return row ? decorateItem(row, ref._type) : null;
+              })
+              .filter(Boolean);
+          }
+        }
+      }
+
+      sendJson(res, 200, {
+        items,
+        pagination: {
+          page,
+          limit,
+          total,
+          total_pages: Math.max(1, Math.min(200, Math.ceil(total / limit))),
+        },
+        counts,
+      });
+      return true;
+    }
+
+    // 批量审核/下架/恢复/物理删除（上限 100 条；delete 仅总站长；editor 逐条强校验 canManageStar）
+    if (pathname === '/api/admin/content/batch' && req.method === 'POST') {
+      const body = await readJsonBody(req, 64 * 1024);
+      const action = String(body.action || '').trim();
+      if (!['takedown', 'approve', 'delete'].includes(action)) {
+        sendJson(res, 400, { error: '不支持的批量操作类型' });
+        return true;
+      }
+      if (action === 'delete' && admin.role !== 'super_admin') {
+        sendJson(res, 403, { error: '仅总站长可执行批量彻底删除，分站管理员请使用「批量下架」' });
+        return true;
+      }
+      const rawItems = Array.isArray(body.items) ? body.items : [];
+      if (!rawItems.length || rawItems.length > 100) {
+        sendJson(res, 400, { error: '单次批量操作请选择 1–100 条内容' });
+        return true;
+      }
+      const tableMap = { wall: 'wall_notes', meme: 'memes', clip: 'clips', gallery: 'gallery_items' };
+      const normalized = [];
+      const dedup = new Set();
+      for (const it of rawItems) {
+        const t = String(it && it.type || '');
+        const id = Number(it && it.id || 0);
+        if (!tableMap[t] || !Number.isSafeInteger(id) || id <= 0) {
+          sendJson(res, 400, { error: '批量参数包含无效记录' });
+          return true;
+        }
+        const k = `${t}:${id}`;
+        if (dedup.has(k)) continue;
+        dedup.add(k);
+        normalized.push({ type: t, tbl: tableMap[t], id });
+      }
+
+      // 先全量查出并鉴权，任一越权项则整批拒绝
+      const loaded = [];
+      for (const entry of normalized) {
+        const row = await db.qGet(`SELECT * FROM ${entry.tbl} WHERE id = ?`, entry.id);
+        if (!row) continue;
+        if (!canManageStar(admin, row.star_slug)) {
+          sendJson(res, 403, { error: `无权操作主播 ${row.star_slug} 的内容，已中止整批操作` });
+          return true;
+        }
+        loaded.push({ ...entry, row });
+      }
+      if (!loaded.length) {
+        sendJson(res, 200, { ok: true, affected: 0 });
+        return true;
+      }
+
+      const nowMs = Date.now();
+      await db.withTx(async (tx) => {
+        for (const { tbl, id, row } of loaded) {
+          if (action === 'approve') {
+            await tx.qRun(`UPDATE ${tbl} SET status = 'approved' WHERE id = ?`, id);
+            if (tbl === 'clips' && row.bvid) {
+              await tx.qRun('DELETE FROM bili_blocked WHERE star_slug = ? AND bvid = ?', row.star_slug, row.bvid);
+            }
+          } else if (action === 'takedown') {
+            await tx.qRun(`UPDATE ${tbl} SET status = 'rejected' WHERE id = ?`, id);
+            if (tbl === 'clips' && row.bvid) {
+              await tx.qRun('INSERT INTO bili_blocked (star_slug, bvid, created_at) VALUES (?, ?, ?) ON CONFLICT (star_slug, bvid) DO NOTHING', row.star_slug, row.bvid, nowMs);
+            }
+          } else if (action === 'delete') {
+            await tx.qRun(`DELETE FROM ${tbl} WHERE id = ?`, id);
+            if (tbl === 'clips' && row.bvid) {
+              await tx.qRun('INSERT INTO bili_blocked (star_slug, bvid, created_at) VALUES (?, ?, ?) ON CONFLICT (star_slug, bvid) DO NOTHING', row.star_slug, row.bvid, nowMs);
+            }
+          }
+        }
+      });
+
+      const summary = loaded.slice(0, 5).map((x) => `${x.type}#${x.id}(${x.row.star_slug})`).join(', ');
+      await addAudit(admin, `batch:${action}`, 'content', String(loaded.length), `count=${loaded.length} ${summary}${loaded.length > 5 ? '…' : ''}`);
+      invalidateHomeCache();
+      sendJson(res, 200, { ok: true, affected: loaded.length });
       return true;
     }
 
@@ -5239,24 +5442,42 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       if (kindRoute === 'clips') {
         const title = safeStr(body.title, 80);
         const clipUrl = safeClipUrl(body.url);
-        const duration = safeStr(body.duration, 16);
+        let duration = safeStr(body.duration, 16);
         const tags = safeStr(body.tags, 60);
         const featured = body.featured ? 1 : 0;
         if (!title || !clipUrl) { sendJson(res, 400, { error: '请填写切片标题与有效链接' }); return true; }
+        const bvid = extractBvidFromUrl(clipUrl);
+        if (bvid) {
+          const dup = await db.qGet("SELECT id FROM clips WHERE star_slug = ? AND bvid = ? AND status != 'rejected' LIMIT 1", slug, bvid);
+          if (dup) { sendJson(res, 409, { error: `该 B站切片 (${bvid}) 已收录在该主播下，无需重复发布` }); return true; }
+        }
         let coverUrl = safeImageUrl(body.cover_url);
         if (body.cover_data) {
           const up = saveUploadedImage(body.cover_data);
           if (up.error) { sendJson(res, 400, { error: up.error }); return true; }
           coverUrl = up.url;
         }
+        let playCount = 0;
+        let pubTs = 0;
+        let description = '';
+        if (bvid && !coverUrl) {
+          const brief = await biliEngine.fetchVideoBrief(bvid);
+          if (brief) {
+            if (brief.cover_url) coverUrl = brief.cover_url;
+            if (!duration && brief.duration) duration = brief.duration;
+            if (brief.play_count > 0) playCount = brief.play_count;
+            if (brief.pub_ts > 0) pubTs = brief.pub_ts;
+            if (brief.description) description = brief.description;
+          }
+        }
         const platform = safeStr(body.platform, 20) || detectPlatform(clipUrl);
         const info = await db.qRun(`
-          INSERT INTO clips (star_slug, title, platform, url, cover_url, duration, tags, featured, author_nick, status, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved', ?) RETURNING id
-        `, slug, title, platform, clipUrl, coverUrl, duration, tags, featured, admin.display_name || admin.username, tsNow);
+          INSERT INTO clips (star_slug, title, platform, url, cover_url, duration, tags, featured, author_nick, status, bvid, description, play_count, pub_ts, source, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, 'manual', ?) RETURNING id
+        `, slug, title, platform, clipUrl, coverUrl, duration, tags, featured, admin.display_name || admin.username, bvid, description, playCount, pubTs, tsNow);
         await addAudit(admin, 'create_clip', 'clip', info.lastInsertRowid, `${slug}: ${title}`);
         invalidateHomeCache();
-        sendJson(res, 201, { ok: true, id: Number(info.lastInsertRowid) });
+        sendJson(res, 201, { ok: true, id: Number(info.lastInsertRowid), bvid });
         return true;
       }
 
@@ -5489,6 +5710,13 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         await db.qRun('UPDATE admin_users SET allowed_stars = ? WHERE id = ?', JSON.stringify(allowed), targetId);
       }
       if (typeof body.disabled === 'boolean' && targetId !== admin.id) {
+        if (body.disabled && target.role === 'super_admin') {
+          const activeSuper = await db.qGet("SELECT COUNT(*)::int AS c FROM admin_users WHERE role = 'super_admin' AND disabled = 0 AND id <> ?", targetId);
+          if (!(Number(activeSuper && activeSuper.c) > 0)) {
+            sendJson(res, 400, { error: '不能停用全站最后一位启用中的总站长账号' });
+            return true;
+          }
+        }
         await db.qRun('UPDATE admin_users SET disabled = ? WHERE id = ?', body.disabled ? 1 : 0, targetId);
         if (body.disabled) await db.qRun('DELETE FROM admin_sessions WHERE admin_id = ?', targetId);
       }
@@ -5501,32 +5729,228 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
-    // 管理员手动触发 B站切片同步
-    if (pathname === '/api/admin/bili/sync' && req.method === 'POST') {
-      const body = await readJsonBody(req, 16 * 1024).catch(() => ({}));
-      const targetSlug = safeStr(body.star_slug, 32).toLowerCase();
-      if (!targetSlug) {
-        if (admin.role !== 'super_admin') {
-          sendJson(res, 403, { error: '仅总站长可同步全员切片' });
-          return true;
-        }
-      } else if (!canManageStar(admin, targetSlug)) {
-        sendJson(res, 403, { error: '无权同步该主播切片' });
+    // 总站长专属：B站定点 UP 主白名单管理、解析与同步（已彻底停用全站关键词盲搜）
+    if (pathname === '/api/admin/bili/ups' && req.method === 'GET') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可管理 B站定点 UP 主采集' }); return true; }
+      const [upsRaw, syncMeta, blockedRows] = await Promise.all([
+        db.qAll('SELECT * FROM bili_watch_ups ORDER BY enabled DESC, id ASC'),
+        getBiliSyncMeta(),
+        db.qAll('SELECT star_slug, bvid, created_at FROM bili_blocked ORDER BY created_at DESC LIMIT 100'),
+      ]);
+      const ups = upsRaw.map((u) => ({
+        ...u,
+        id: Number(u.id),
+        enabled: Number(u.enabled) === 1,
+        max_pages: Number(u.max_pages) || 1,
+        last_added: Number(u.last_added) || 0,
+        total_synced: Number(u.total_synced) || 0,
+        star_slugs: parseStarSlugsJson(u.star_slugs, STAR_BY_SLUG),
+        face_url: resolveClipCoverUrl(u.face_url || ''),
+      }));
+      sendJson(res, 200, {
+        ups,
+        bili_sync: syncMeta,
+        blocked: blockedRows,
+        has_cookie: biliEngine.hasCookie(),
+        sync_running: biliSyncRunning,
+      });
+      return true;
+    }
+
+    if (pathname === '/api/admin/bili/ups/resolve' && req.method === 'POST') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可解析或搜索 UP 主' }); return true; }
+      const body = await readJsonBody(req, 16 * 1024);
+      const parsed = parseUpInput(body.input);
+      if (parsed.kind === 'empty') {
+        sendJson(res, 400, { error: '请输入 B站 UP 主主页链接、UID 或昵称' });
         return true;
       }
-      const result = await syncBiliClips(targetSlug, 'manual');
-      if (result.ok) {
-        await addAudit(admin, 'sync_bili', 'clips', targetSlug || 'all', `added=${result.added} updated=${result.updated}`);
+      if (parsed.kind === 'mid') {
+        const resUp = await biliEngine.resolveUpByMid(parsed.value);
+        if (resUp.ok) {
+          sendJson(res, 200, { ok: true, mode: 'direct', up: resUp.up, candidates: [resUp.up] });
+          return true;
+        }
+        sendJson(res, 200, {
+          ok: true,
+          mode: 'direct_fallback',
+          risk_blocked: Boolean(resUp.riskBlocked),
+          warning: resUp.error,
+          up: {
+            mid: parsed.value,
+            name: `UP_${parsed.value}`,
+            face_url: '',
+            fans: 0,
+            sign: '',
+            space_url: `https://space.bilibili.com/${parsed.value}`,
+          },
+          candidates: [],
+        });
+        return true;
       }
-      sendJson(res, result.ok ? 200 : 500, result);
+      const searchRes = await biliEngine.searchUpByName(parsed.value);
+      if (!searchRes.ok) {
+        sendJson(res, 502, { ok: false, error: searchRes.error, risk_blocked: Boolean(searchRes.riskBlocked) });
+        return true;
+      }
+      sendJson(res, 200, { ok: true, mode: 'search', candidates: searchRes.candidates });
+      return true;
+    }
+
+    if (pathname === '/api/admin/bili/ups' && req.method === 'POST') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可添加定点 UP 主' }); return true; }
+      const body = await readJsonBody(req, 16 * 1024);
+      const parsed = parseUpInput(body.mid || body.space_url || body.input);
+      const mid = parsed.kind === 'mid' ? parsed.value : '';
+      if (!/^\d{1,16}$/.test(mid)) {
+        sendJson(res, 400, { error: '请提供有效的 B站 UP 主 UID 或主页链接（space.bilibili.com/数字）' });
+        return true;
+      }
+      const bindMode = body.bind_mode === 'all' ? 'all' : 'single';
+      let starSlugs = parseStarSlugsJson(body.star_slugs, STAR_BY_SLUG);
+      if (bindMode === 'single') {
+        starSlugs = starSlugs.filter((s) => s !== '*').slice(0, 1);
+        if (!starSlugs.length) {
+          sendJson(res, 400, { error: '专属绑定模式必须指定 1 位主播' });
+          return true;
+        }
+      } else if (!starSlugs.length) {
+        starSlugs = ['*'];
+      }
+      const enabled = body.enabled === false ? 0 : 1;
+      const maxPages = Math.max(1, Math.min(3, Math.trunc(Number(body.max_pages) || 1)));
+      const excludeKeywords = safeStr(body.exclude_keywords, 200);
+      const note = safeStr(body.note, 160);
+      let name = safeStr(body.name, 40);
+      let faceUrl = safeImageUrl(body.face_url);
+      if (faceUrl && !faceUrl.startsWith('/api/bili-cover?')) faceUrl = normalizeBiliCover(faceUrl) || '';
+      if (!name) name = `UP_${mid}`;
+      const spaceUrl = `https://space.bilibili.com/${mid}`;
+      const nowMs = Date.now();
+      try {
+        const info = await db.qRun(`
+          INSERT INTO bili_watch_ups (mid, name, face_url, space_url, bind_mode, star_slugs, enabled, max_pages, exclude_keywords, note, added_by, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+        `, mid, name, faceUrl, spaceUrl, bindMode, JSON.stringify(starSlugs), enabled, maxPages, excludeKeywords, note, admin.display_name || admin.username, nowMs, nowMs);
+        await addAudit(admin, 'create_bili_up', 'bili_watch_up', info.lastInsertRowid, `${name} (mid=${mid}, mode=${bindMode}, stars=${starSlugs.join(',')})`);
+        sendJson(res, 201, { ok: true, id: Number(info.lastInsertRowid), mid, name });
+      } catch (e) {
+        if (e && e.code === '23505') {
+          sendJson(res, 409, { error: `UID 为 ${mid} 的 UP 主已在采集白名单中` });
+          return true;
+        }
+        throw e;
+      }
+      return true;
+    }
+
+    const mBiliUp = pathname.match(/^\/api\/admin\/bili\/ups\/(\d+)$/);
+    if (mBiliUp && (req.method === 'POST' || req.method === 'DELETE')) {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可管理定点 UP 主' }); return true; }
+      const targetId = Number(mBiliUp[1]);
+      const target = await db.qGet('SELECT * FROM bili_watch_ups WHERE id = ?', targetId);
+      if (!target) { sendJson(res, 404, { error: '未找到该定点 UP 主配置' }); return true; }
+
+      if (req.method === 'DELETE') {
+        const cntRow = await db.qGet("SELECT COUNT(*)::int AS c FROM clips WHERE up_mid = ? AND status != 'rejected'", target.mid).catch(() => ({ c: 0 }));
+        await db.qRun('DELETE FROM bili_watch_ups WHERE id = ?', targetId);
+        await addAudit(admin, 'delete_bili_up', 'bili_watch_up', targetId, `${target.name} (mid=${target.mid})`);
+        sendJson(res, 200, { ok: true, kept_clips: Number(cntRow && cntRow.c) || 0 });
+        return true;
+      }
+
+      const body = await readJsonBody(req, 16 * 1024);
+      const nextBindMode = body.bind_mode != null ? (body.bind_mode === 'all' ? 'all' : 'single') : target.bind_mode;
+      let nextStars = body.star_slugs != null
+        ? parseStarSlugsJson(body.star_slugs, STAR_BY_SLUG)
+        : parseStarSlugsJson(target.star_slugs, STAR_BY_SLUG);
+      if (nextBindMode === 'single') {
+        nextStars = nextStars.filter((s) => s !== '*').slice(0, 1);
+        if (!nextStars.length) {
+          sendJson(res, 400, { error: '专属绑定模式必须指定 1 位主播' });
+          return true;
+        }
+      } else if (!nextStars.length) {
+        nextStars = ['*'];
+      }
+      const nextName = body.name != null ? (safeStr(body.name, 40) || target.name) : target.name;
+      const nextEnabled = typeof body.enabled === 'boolean' ? (body.enabled ? 1 : 0) : Number(target.enabled);
+      const nextMaxPages = body.max_pages != null
+        ? Math.max(1, Math.min(3, Math.trunc(Number(body.max_pages) || 1)))
+        : (Number(target.max_pages) || 1);
+      const nextExclude = body.exclude_keywords != null ? safeStr(body.exclude_keywords, 200) : target.exclude_keywords;
+      const nextNote = body.note != null ? safeStr(body.note, 160) : target.note;
+
+      await db.qRun(`
+        UPDATE bili_watch_ups
+        SET name = ?, bind_mode = ?, star_slugs = ?, enabled = ?, max_pages = ?, exclude_keywords = ?, note = ?, updated_at = ?
+        WHERE id = ?
+      `, nextName, nextBindMode, JSON.stringify(nextStars), nextEnabled, nextMaxPages, nextExclude, nextNote, Date.now(), targetId);
+      await addAudit(admin, 'update_bili_up', 'bili_watch_up', targetId, `${nextName} (mid=${target.mid}, enabled=${nextEnabled}, mode=${nextBindMode})`);
+      sendJson(res, 200, { ok: true });
+      return true;
+    }
+
+    if (pathname === '/api/admin/bili/blocked/remove' && req.method === 'POST') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可解除切片屏蔽' }); return true; }
+      const body = await readJsonBody(req, 16 * 1024);
+      const slug = safeStr(body.star_slug, 32).toLowerCase();
+      const bvid = safeStr(body.bvid, 32);
+      if (!slug || !bvid) { sendJson(res, 400, { error: '参数不完整' }); return true; }
+      await db.qRun('DELETE FROM bili_blocked WHERE star_slug = ? AND bvid = ?', slug, bvid);
+      await addAudit(admin, 'unblock_bili', 'bili_blocked', bvid, `${slug}: ${bvid}`);
+      sendJson(res, 200, { ok: true });
+      return true;
+    }
+
+    // 总站长手动触发 B站定点 UP 主同步
+    if (pathname === '/api/admin/bili/sync' && req.method === 'POST') {
+      if (admin.role !== 'super_admin') {
+        sendJson(res, 403, { error: '仅总站长可触发 B站定点 UP 主同步' });
+        return true;
+      }
+      const body = await readJsonBody(req, 16 * 1024).catch(() => ({}));
+      const upId = Number(body.up_id) || 0;
+      const targetSlug = safeStr(body.star_slug, 32).toLowerCase();
+      const result = await syncBiliClips({ upId, starSlug: targetSlug }, 'manual');
+      if (result.ok) {
+        await addAudit(admin, 'sync_bili', 'clips', upId ? `up:${upId}` : (targetSlug || 'all'), `added=${result.added} updated=${result.updated}`);
+      }
+      sendJson(res, result.status || (result.ok ? 200 : 500), result);
       return true;
     }
 
     if (pathname === '/api/admin/logs' && req.method === 'GET') {
-      const rows = admin.role === 'super_admin'
-        ? await db.qAll('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 60')
-        : await db.qAll('SELECT * FROM audit_logs WHERE admin_id = ? ORDER BY id DESC LIMIT 40', admin.id);
-      sendJson(res, 200, { logs: rows });
+      const page = Math.max(1, Math.min(100, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1));
+      const limit = Math.max(1, Math.min(100, Number.parseInt(url.searchParams.get('limit') || '40', 10) || 40));
+      const offset = (page - 1) * limit;
+      const where = [];
+      const params = [];
+      if (admin.role !== 'super_admin') {
+        where.push('admin_id = ?');
+        params.push(admin.id);
+      } else {
+        const filterAdminId = Number(url.searchParams.get('admin_id') || 0);
+        if (Number.isSafeInteger(filterAdminId) && filterAdminId > 0) {
+          where.push('admin_id = ?');
+          params.push(filterAdminId);
+        }
+      }
+      const actionQ = safeStr(url.searchParams.get('action') || '', 40);
+      if (actionQ) {
+        where.push('action ILIKE ?');
+        params.push(`%${actionQ}%`);
+      }
+      const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+      const [totRow, rows] = await Promise.all([
+        db.qGet(`SELECT COUNT(*)::int AS c FROM audit_logs ${whereSql}`, ...params),
+        db.qAll(`SELECT * FROM audit_logs ${whereSql} ORDER BY id DESC LIMIT ? OFFSET ?`, ...params, limit, offset),
+      ]);
+      const total = Number(totRow && totRow.c) || 0;
+      sendJson(res, 200, {
+        logs: rows,
+        pagination: { page, limit, total, total_pages: Math.max(1, Math.ceil(total / limit)) },
+      });
       return true;
     }
 

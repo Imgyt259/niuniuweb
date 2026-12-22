@@ -99,14 +99,14 @@ test('P0-3: global admin endpoints require super_admin on backend and hide globa
   assert.match(cosmosSrc.slice(cleanIdx, cleanIdx + 240), /admin\.role !== 'super_admin'/);
 
   const syncIdx = cosmosSrc.indexOf("pathname === '/api/admin/bili/sync'");
-  assert.match(cosmosSrc.slice(syncIdx, syncIdx + 420), /if\s*\(!targetSlug\)\s*\{\s*if\s*\(admin\.role !== 'super_admin'\)/);
+  assert.match(cosmosSrc.slice(syncIdx, syncIdx + 260), /admin\.role !== 'super_admin'/);
 
   const bansIdx = cosmosSrc.indexOf("SELECT ip_hash, reason, banned_by, expires_at, created_at FROM banned_ips");
   assert.ok(bansIdx > 0);
   assert.match(cosmosSrc.slice(bansIdx - 120, bansIdx), /admin\.role === 'super_admin'/);
 
-  assert.match(adminJs, /isSuper\s*\?\s*' · <button[^>]*id="btnCleanupUploads"/);
-  assert.match(adminJs, /isSuper\s*\?\s*' · <button[^>]*data-bili-sync=""/);
+  assert.match(adminJs, /isSuper\s*\?\s*' <button[^>]*id="btnCleanupUploads"/);
+  assert.match(adminJs, /if\s*\(syncAll\s*&&\s*isSuperAdmin\(\)\)/);
 });
 
 test('P0-4 & P1-2: image proxies enforce rate limit, manual redirects, bounded reads, and syncBiliClips has timeouts', () => {
@@ -125,10 +125,11 @@ test('P0-4 & P1-2: image proxies enforce rate limit, manual redirects, bounded r
   assert.match(ghBlock, /readResponseBufferBounded\(upstream,\s*512 \* 1024\)/);
   assert.match(ghBlock, /checkRateLimit\(getClientIp\(req\),\s*'gh_avatar'/);
 
-  const syncIdx = cosmosSrc.indexOf('async function syncBiliClips(');
-  const syncBlock = cosmosSrc.slice(syncIdx, syncIdx + 1400);
-  const timeoutMatches = syncBlock.match(/AbortSignal\.timeout\(10000\)/g) || [];
-  assert.equal(timeoutMatches.length, 2);
+  const biliSyncSrc = fs.readFileSync(new URL('../bili-sync.mjs', import.meta.url), 'utf8');
+  const timeoutMatches = biliSyncSrc.match(/AbortSignal\.timeout\(10000\)/g) || [];
+  assert.ok(timeoutMatches.length >= 2);
+  assert.match(biliSyncSrc, /redirect:\s*'manual'/);
+  assert.match(biliSyncSrc, /readJsonBounded\(/);
 });
 
 test('P1-1: db.mjs guards ALTER TABLE statements behind information_schema.columns check', () => {

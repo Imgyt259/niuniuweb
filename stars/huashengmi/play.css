@@ -1275,7 +1275,9 @@
 .sec-letter { margin-top: 12px; font-size: 14px; line-height: 1.78; display: grid; gap: 10px; }
 .sec-sign { margin-top: 14px; text-align: right; font-size: 13.5px; font-weight: 850; color: var(--accent); }
 
-.peanut-pet { --pet-inset: env(safe-area-inset-bottom, 0px); position: fixed; right: 22px; bottom: 18px; z-index: 42; display: flex; flex-direction: column; align-items: center; pointer-events: none; user-select: none; touch-action: none; }
+.peanut-pet { --pet-inset: env(safe-area-inset-bottom, 0px); position: fixed; right: 22px; bottom: 18px; z-index: 42; display: flex; flex-direction: column; align-items: center; pointer-events: none; user-select: none; touch-action: none; transition: opacity .25s ease, visibility .25s ease; }
+body.cover-open .peanut-pet,
+.peanut-pet.is-cover-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
 .peanut-pet.is-dragging { z-index: 55; }
 .pet-bubble { pointer-events: none; max-width: 248px; margin-bottom: 6px; padding: 9px 13px; border-radius: 18px 18px 18px 6px; background: rgba(255,252,245,.96); color: #46230d; border: 1.5px solid #ecd1b0; box-shadow: 0 8px 20px rgba(45,22,10,.22); font-size: 12.6px; font-weight: 750; line-height: 1.48; }
 .pet-bubble a { pointer-events: auto; display: inline-block; margin-top: 4px; color: #b54e16; text-decoration: underline; font-weight: 850; }

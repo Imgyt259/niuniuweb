@@ -33,10 +33,12 @@ window.addEventListener('nn-member-change', event => {
 | `GET /api/cosmos/star/<slug>` | 目标站档案与内容，如 `star`、`notes`、`clips` 和 `memes`。按返回的可用字段渲染 |
 | `POST /api/cosmos/submit/wall` | `star_slug`、`nick`、`content`。绑定账号昵称由服务端决定，留言长度 2–240 字符 |
 | `POST /api/cosmos/submit/meme` | `star_slug`、`term`、`meaning`，可附 `category`、`example`、`author_nick` |
-| `POST /api/cosmos/submit/clip` | `star_slug`、`title`、`url`，可附时长、标签、作者与封面 |
+| `POST /api/cosmos/submit/clip` | `star_slug`、`title`、`url`，可附时长、标签、作者与封面。同主播重复 BV/链接返回 `409`（不扣限流）；B 站 BV 链接未传封面时自动尝试补全封面与时长 |
 | `POST /api/cosmos/submit/gallery` | `star_slug`、`title`、`image_data` 或合规的 `image_url`，`kind` 可选 `wallpaper`、`sticker`、`fanart` |
 | `POST /api/cosmos/wall/<id>/like`、`POST /api/cosmos/gallery/<id>/{like,download}` | 给留言/图库点赞或记录下载计数。已有互动走原路由，不能改成再次投稿 |
-| `GET /api/admin/pending`、`POST /api/admin/moderate` | 管理员巡检及处理，按 `type`、`id`、`action` 识别操作。普通投稿者不要调用管理接口 |
+| `GET /api/admin/content`、`POST /api/admin/content/batch` | 后台全站统一检索分页（单页上限 50、页码上限 200）与批量操作（单批上限 100）。分站管理员自动限定在授权站点；物理删除与封 IP 仅总站长可用 |
+| `GET /api/admin/pending`、`POST /api/admin/moderate` | 管理员巡检及单条处理，按 `type`、`id`、`action` 识别操作；`delete` 与 `ban_ip_24h` 仅总站长可执行（分站管理员返回 `403`）。详见[后台与定点采集说明](ADMIN-GUIDE.md) |
+| `GET/POST /api/admin/bili/ups*`、`POST /api/admin/bili/sync`、`POST /api/admin/bili/blocked/remove` | 总站长专属：B 站定点 UP 主白名单解析、增删改查、手动同步与解除 BV 屏蔽（全站关键词搜索已彻底停用） |
 
 **留言示例**　用本地完整服务发送同源 JSON，`Content-Type` 为 `application/json`。公开留言允许游客提供昵称。不要额外传入身份或审核字段。
 
@@ -45,8 +47,8 @@ window.addEventListener('nn-member-change', event => {
 ```
 
 - 通用四类投稿经服务端限流、封禁及内容校验后，当前成功返回 201，包含 `ok`、`id`、`status`、`member_verified` 和 `message`。当前成功状态为 `approved`，属于先发后审。表单以实际响应为准，失败保留输入，勿自动重复 POST。
-- 缺字段、内容不合规等可能返回 400，限流返回 429。留言、梗、切片共享每 IP 每 10 分钟 8 次的投稿额度，图片使用每 10 分钟 6 次的独立额度。避免为了显示进度而重复提交。
-- 审核类型为 `wall`、`meme`、`clip`、`gallery`。后台可 `approve`、`reject`、`takedown` 等，服务端从记录确定归属。跨站越权应拒绝。验收时检查当前站、首页、旧标签页和缓存，撤下内容不应因刷新而重新出现。公开资源 URL 不能当作私密存储。
+- 缺字段、内容不合规等可能返回 400，重复切片返回 409（不扣额度），限流返回 429（带 `retry_after_sec` 与 `Retry-After` 头）。留言与梗共享每 IP 每 10 分钟 8 次额度；切片投稿使用独立分级额度（游客按 IP 6 次/10 分钟、普通登录会员按账号 20 次/10 分钟、已绑定虎牙认证会员按账号 40 次/10 分钟）；图片使用每 10 分钟 6 次的独立额度。避免为了显示进度而重复提交。
+- 审核类型为 `wall`、`meme`、`clip`、`gallery`。分站管理员可对授权站点执行 `approve`、`reject`、`takedown`、`pin`、`feature` 与批量下架/恢复；物理彻底删除（`delete`）和全站 24h 封禁 IP（`ban_ip_24h`）仅限总站长（`super_admin`），所有管理写接口（含 `POST` 与 `DELETE`）均校验同源来源。验收时检查当前站、首页、旧标签页和缓存，撤下内容不应因刷新而重新出现。公开资源 URL 不能当作私密存储。
 - 新投稿类型必须说明身份、输入上限、反滥用、图片处理、审核入口、审计、撤回和缓存失效。了了小课堂的 `GET/POST /api/liaoliao/guides` 有[独立草稿与审批逻辑](../liaoliao-guides.mjs)，不能套用通用投稿的发布状态。
 
 ## 已有专用能力

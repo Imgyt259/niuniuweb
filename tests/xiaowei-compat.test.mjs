@@ -18,8 +18,8 @@ test('all four modes preserve the allowlisted frame URL; changed resources carry
   assert.match(app,/legacy\/index\.html\?mode='\+mode\+'&v=20261221-xw5/);
   assert.match(read('server.mjs'),/xwFramePath \+ '\?mode=' \+ mode \+ '&v=20261221-xw5'/);
   assert.match(read('dev-preview.mjs'),/mode=\(cards\|cheer\|club\|wall\)&v=20261221-xw5/);
-  for(const rel of ['stars/xiaowei/source-content.js','stars/xiaowei/legacy/app.js','stars/xiaowei/legacy/universe.js','stars/xiaowei/legacy/universe.css']){
-    const hash=crypto.createHash('sha256').update(read(rel)).digest('hex').slice(0,12);
+  for(const rel of ['stars/xiaowei/source-content.js','stars/xiaowei/legacy/app.js','stars/xiaowei/legacy/universe.js','stars/xiaowei/legacy/universe.css','stars/xiaowei/legacy/cozy-home.css','stars/xiaowei/legacy/cozy-home.js']){
+    const hash=crypto.createHash('sha256').update(read(rel).replace(/\r\n/g, '\n')).digest('hex').slice(0,12);
     assert.ok(frame.includes('/'+rel+'?v='+hash),rel);
   }
   assert.doesNotMatch(frame,/legacy\/source-content\.js/);
