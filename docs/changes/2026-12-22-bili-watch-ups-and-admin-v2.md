@@ -3,7 +3,7 @@
 ## 标题、阶段与负责人
 
 - **需求**：停用 B 站全站关键词盲搜，切换为总站长维护的定点 UP 主白名单采集；补齐手工投稿 B 站 `bvid` 去重；支撑全站内容管理真实分页与按来源/UP 主筛选。
-- **分支 / 状态**：`feat/bili-watch-ups-and-admin-v2` / **拟议（待维护者审阅与隔离验收）**。
+- **提交 / 阶段**：`main` `55fad22` / **已执行并上线**（镜像 `niuniu-data-board:v20261222-admin-bili-55fad22`，回退目标 `niuniu-data-board:v20261222-pr79-cc537e6`）。
 - **读写方与执行路径**：
   - 结构初始化由 [db.mjs](../../db.mjs) 的 `initPgSchema` 在 API（[server.mjs](../../server.mjs)）与采集器（[collector.mjs](../../collector.mjs)）启动时幂等执行。
   - 业务读写位于 [cosmos.mjs](../../cosmos.mjs) 与 [bili-sync.mjs](../../bili-sync.mjs)。
@@ -34,5 +34,7 @@
 
 ## 验收与后续
 
-- 详见本分支自动化测试 `tests/bili-admin-v2.test.mjs`、`tests/reaudit-wave1.test.mjs` 及本地验证记录。
-- 上线后由维护者在此补充实际执行日期、回填行数及复核结果。
+- **发布前备份**：`2026-12-22 22:45 +08:00` 完成逻辑热备 `niuniu-pre-deploy-20261222-2245.sql.gz`（42 MB）。
+- **实际发布与验收**：`2026-12-22 22:46 +08:00` 执行 `bash deploy.sh v20261222-admin-bili-55fad22` 通过，API / Collector 均为 `healthy` 且双心跳推进，Caddy 切换完成。
+- **结构与数据对账**：`bili_watch_ups`、`clips.up_mid` 及 3 个新索引均已就绪；`backfill-clip-bvid.mjs` 扫描 89 条无 `bvid` 记录，回填 3 条标准 B 站 `BV` 号，其余 86 条安全跳过；存量 `clips` 全部保留（`bili_auto` 上架 558 / 下架 2；`manual` 上架 88 / 下架 1）。
+- **回归测试**：本地 `tests/bili-admin-v2.test.mjs`（4/4）、`npm test`（75 通过 / 0 失败 / 3 跳过）、`tests/deploy-script.mjs`（8/8）及 `1440px` / `390px` 界面回归均通过；本机未配独立测试 PG 导致 3 个外部数据库用例未在本机运行，生产升级后已完成接口鉴权（`/admin` 200、未登录管理接口 401）与健康检查复核。
