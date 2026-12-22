@@ -81,10 +81,12 @@
         '<div class="sm-notice-list">' +
           (notices.length ? notices.slice(0, 5).map(function (n) {
             var kCls = n.kind === '请假' ? ' is-leave' : (n.kind === '活动' ? ' is-act' : '');
+            var rawLink = String(n.link || '').trim();
+            var safeLink = /^(#|\/(?!\/)|https?:\/\/)/i.test(rawLink) ? rawLink : '';
             return '<div class="sm-notice-row">' +
               '<span class="sm-n-date">' + esc(n.date || '最新') + '</span>' +
               '<span class="sm-n-kind' + kCls + '">' + esc(n.kind || '公告') + '</span>' +
-              '<div class="sm-n-txt">' + esc(n.text) + (n.link ? ('<br><a class="sm-n-link" href="' + esc(n.link) + '">' + esc(n.link_text || '去看看') + '<svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></a>') : '') + '</div>' +
+              '<div class="sm-n-txt">' + esc(n.text) + (safeLink ? ('<br><a class="sm-n-link" href="' + esc(safeLink) + '">' + esc(n.link_text || '去看看') + '<svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></a>') : '') + '</div>' +
             '</div>';
           }).join('') : '<div style="font-size:13px;color:var(--sm-muted)">暂无最新公告，欢迎随时逛逛切片、画廊与留言墙。</div>') +
         '</div>' +

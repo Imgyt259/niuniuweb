@@ -68,7 +68,11 @@ async function getHiddenUidSet() {
     new Set((await qAll('SELECT uid FROM hidden_uids')).map(row => String(row.uid))));
 }
 let privacyVersion = 0;
-function invalidatePrivacyCaches({ displayUid } = {}) {
+function invalidatePrivacyCaches({ displayUid, cosmeticsOnly } = {}) {
+  if (cosmeticsOnly) {
+    apiCache.deletePrefix('cosmos_pulse:');
+    return;
+  }
   privacyVersion++;
   if (displayUid) {
     apiCache.deletePrefix('cosmos_pulse:');

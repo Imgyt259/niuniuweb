@@ -404,6 +404,45 @@ function safeStr(v, maxLen = 200) {
   return Array.from(String(v == null ? '' : v).trim()).slice(0, maxLen).join('');
 }
 
+export function sanitizeNoticeLink(raw) {
+  const s = safeStr(raw, 120);
+  if (!s) return '';
+  if (/^(#|\/(?!\/)|https?:\/\/)/i.test(s)) return s;
+  return '';
+}
+
+async function readResponseBufferBounded(upstream, maxBytes) {
+  const declared = Number(upstream.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    try { await upstream.body?.cancel(); } catch {}
+    throw new Error('UPSTREAM_TOO_LARGE');
+  }
+  if (!upstream.body || typeof upstream.body.getReader !== 'function') {
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    if (buf.length > maxBytes) throw new Error('UPSTREAM_TOO_LARGE');
+    return buf;
+  }
+  const reader = upstream.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+      total += chunk.length;
+      if (total > maxBytes) {
+        try { await reader.cancel(); } catch {}
+        throw new Error('UPSTREAM_TOO_LARGE');
+      }
+      chunks.push(chunk);
+    }
+  } finally {
+    try { reader.releaseLock(); } catch {}
+  }
+  return Buffer.concat(chunks, total);
+}
+
 function hashClientIp(ip) {
   return crypto.createHash('sha1').update(String(ip || 'unknown')).digest('hex').slice(0, 12);
 }
@@ -622,15 +661,49 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
 
   const biliCacheDir = path.join(uploadsDir, 'bili_cache');
   fs.mkdirSync(biliCacheDir, { recursive: true });
+  const MAX_BILI_CACHE_ENTRIES = 4000;
   const biliCacheFiles = new Map();
+  const biliCoverInFlight = new Map();
+  function rememberBiliCacheFile(key, filename) {
+    if (biliCacheFiles.has(key)) biliCacheFiles.delete(key);
+    biliCacheFiles.set(key, filename);
+    while (biliCacheFiles.size > MAX_BILI_CACHE_ENTRIES) {
+      const oldest = biliCacheFiles.keys().next().value;
+      if (!oldest) break;
+      biliCacheFiles.delete(oldest);
+    }
+  }
   try {
     for (const f of fs.readdirSync(biliCacheDir)) {
       const m = f.match(/^([0-9a-f]{40})\.(webp|jpg|jpeg|png|gif)$/i);
-      if (m) biliCacheFiles.set(m[1].toLowerCase(), f);
+      if (m) rememberBiliCacheFile(m[1].toLowerCase(), f);
     }
   } catch {}
   const ghAvatarDir = path.join(uploadsDir, 'gh_avatars');
   fs.mkdirSync(ghAvatarDir, { recursive: true });
+  const ghAvatarInFlight = new Map();
+  const MAX_GH_AVATAR_FILES = 400;
+  const GH_AVATAR_ALLOWED_HOST = /^(?:github\.com|(?:[a-z0-9-]+\.)*githubusercontent\.com)$/i;
+  let lastGhAvatarPruneAt = 0;
+  function pruneGhAvatarCacheIfNeeded() {
+    const nowMs = Date.now();
+    if (nowMs - lastGhAvatarPruneAt < 5 * 60 * 1000) return;
+    lastGhAvatarPruneAt = nowMs;
+    try {
+      const files = fs.readdirSync(ghAvatarDir)
+        .filter((f) => f.endsWith('.img'))
+        .map((f) => {
+          const fp = path.join(ghAvatarDir, f);
+          try { return { fp, mtimeMs: fs.statSync(fp).mtimeMs }; } catch { return null; }
+        })
+        .filter(Boolean);
+      if (files.length <= MAX_GH_AVATAR_FILES) return;
+      files.sort((a, b) => a.mtimeMs - b.mtimeMs);
+      for (const item of files.slice(0, files.length - MAX_GH_AVATAR_FILES)) {
+        try { fs.unlinkSync(item.fp); } catch {}
+      }
+    } catch {}
+  }
 
   // ---------- 开源共建者贡献榜（1 小时缓存 + 站内 GitHub 头像代理） ----------
   const GH_REPO = 'Soonkeira/niuniuweb';
@@ -843,6 +916,37 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       });
   }
 
+  async function fetchGithubAvatarUpstream(login) {
+    let curUrl = `https://github.com/${encodeURIComponent(login)}.png?size=120`;
+    for (let hops = 0; hops <= 2; hops++) {
+      const parsed = new URL(curUrl);
+      if (parsed.protocol !== 'https:' || !GH_AVATAR_ALLOWED_HOST.test(parsed.hostname)) {
+        return null;
+      }
+      const upstream = await fetch(parsed.toString(), {
+        signal: AbortSignal.timeout(8000),
+        redirect: 'manual',
+        headers: { 'User-Agent': 'niuniu-cosmos-avatar' },
+      });
+      if (upstream.status >= 300 && upstream.status < 400) {
+        const loc = upstream.headers.get('location');
+        try { await upstream.body?.cancel(); } catch {}
+        if (!loc || hops === 2) return null;
+        curUrl = new URL(loc, parsed).toString();
+        continue;
+      }
+      if (!upstream.ok) {
+        try { await upstream.body?.cancel(); } catch {}
+        return null;
+      }
+      const buf = await readResponseBufferBounded(upstream, 512 * 1024);
+      const info = detectImageType(buf);
+      if (!info || buf.length <= 100) return null;
+      return { buf, info };
+    }
+    return null;
+  }
+
   async function serveGithubAvatar(req, res, rawLogin) {
     const login = String(rawLogin || '').trim();
     if (!/^[a-zA-Z0-9-]{1,39}$/.test(login)) {
@@ -850,58 +954,71 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       res.end();
       return;
     }
-    const cacheFile = path.join(ghAvatarDir, `${login.toLowerCase()}.img`);
+    const cacheKey = login.toLowerCase();
+    const cacheFile = path.join(ghAvatarDir, `${cacheKey}.img`);
     try {
       const st = fs.statSync(cacheFile);
       if (st.isFile() && st.size > 100 && (Date.now() - st.mtimeMs) < 3600 * 1000) {
         const buf = fs.readFileSync(cacheFile);
         const info = detectImageType(buf);
-        const etag = `"ghav-${crypto.createHash('sha1').update(buf).digest('hex').slice(0, 12)}"`;
-        res.writeHead(200, {
-          'Content-Type': (info && info.ct) || 'image/png',
-          'Content-Length': buf.length,
-          'ETag': etag,
-          'Cache-Control': 'public, max-age=600, must-revalidate',
-        });
-        res.end(req.method === 'HEAD' ? undefined : buf);
-        return;
+        if (info) {
+          const etag = `"ghav-${crypto.createHash('sha1').update(buf).digest('hex').slice(0, 12)}"`;
+          res.writeHead(200, {
+            'Content-Type': info.ct,
+            'Content-Length': buf.length,
+            'ETag': etag,
+            'Cache-Control': 'public, max-age=600, must-revalidate',
+          });
+          res.end(req.method === 'HEAD' ? undefined : buf);
+          return;
+        }
       }
     } catch {}
 
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
+    if (!checkRateLimit(getClientIp(req), 'gh_avatar', 60, 60 * 1000)) {
+      res.writeHead(429, { 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
+
     try {
-      const upstream = await fetch(`https://github.com/${encodeURIComponent(login)}.png?size=120`, {
-        signal: ctrl.signal,
-        redirect: 'follow',
-        headers: { 'User-Agent': 'niuniu-cosmos-avatar' },
-      });
-      if (!upstream.ok) {
+      let pending = ghAvatarInFlight.get(cacheKey);
+      if (!pending) {
+        pending = fetchGithubAvatarUpstream(login)
+          .then((fetched) => {
+            if (fetched) {
+              try {
+                const tmpPath = `${cacheFile}.${process.pid}.${Date.now()}.tmp`;
+                fs.writeFileSync(tmpPath, fetched.buf);
+                fs.chmodSync(tmpPath, 0o644);
+                fs.renameSync(tmpPath, cacheFile);
+                pruneGhAvatarCacheIfNeeded();
+              } catch {}
+            }
+            return fetched;
+          })
+          .finally(() => {
+            if (ghAvatarInFlight.get(cacheKey) === pending) ghAvatarInFlight.delete(cacheKey);
+          });
+        ghAvatarInFlight.set(cacheKey, pending);
+      }
+      const fetched = await pending;
+      if (!fetched) {
         res.writeHead(302, { Location: '/assets/logo.png', 'Cache-Control': 'no-store' });
         res.end();
         return;
       }
-      const buf = Buffer.from(await upstream.arrayBuffer());
-      const info = detectImageType(buf);
-      if (!info || buf.length > 512 * 1024) {
-        res.writeHead(302, { Location: '/assets/logo.png', 'Cache-Control': 'no-store' });
-        res.end();
-        return;
-      }
-      try { fs.writeFileSync(cacheFile, buf); } catch {}
-      const etag = `"ghav-${crypto.createHash('sha1').update(buf).digest('hex').slice(0, 12)}"`;
+      const etag = `"ghav-${crypto.createHash('sha1').update(fetched.buf).digest('hex').slice(0, 12)}"`;
       res.writeHead(200, {
-        'Content-Type': info.ct,
-        'Content-Length': buf.length,
+        'Content-Type': fetched.info.ct,
+        'Content-Length': fetched.buf.length,
         'ETag': etag,
         'Cache-Control': 'public, max-age=600, must-revalidate',
       });
-      res.end(req.method === 'HEAD' ? undefined : buf);
+      res.end(req.method === 'HEAD' ? undefined : fetched.buf);
     } catch {
       res.writeHead(302, { Location: '/assets/logo.png', 'Cache-Control': 'no-store' });
       res.end();
-    } finally {
-      clearTimeout(timer);
     }
   }
 
@@ -1132,6 +1249,12 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   }
 
   function invalidatePrivacyState(opts = {}) {
+    if (opts.cosmeticsOnly) {
+      privacyCache.delete('members');
+      if (opts.clearHome !== false) invalidateHomeCache();
+      notifyPrivacyChange({ cosmeticsOnly: true });
+      return;
+    }
     globalThis.__nnCoinLbCache?.clear();
     if (opts.displayUid) {
       privacyCache.delete('members');
@@ -1297,7 +1420,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
     const fname = `${Date.now().toString(36)}-${crypto.randomBytes(6).toString('hex')}${info.ext}`;
     fs.writeFileSync(path.join(uploadsDir, fname), buf);
-    mediaPipeline.enqueue(fname, buf);
+    mediaPipeline.enqueue(fname);
     return { url: `/uploads/${fname}`, bytes: buf.length, ct: info.ct };
   }
 
@@ -1339,7 +1462,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       announcement: row.announcement,
       tags: safeJsonParse(row.tags_json, roster.tags || []),
       schedule: Array.isArray(parsedSchedule) && parsedSchedule.length ? parsedSchedule : defs.schedule,
-      notices: Array.isArray(parsedNotices) && parsedNotices.length ? parsedNotices : defs.notices,
+      notices: Array.isArray(parsedNotices) && parsedNotices.length
+        ? parsedNotices.map((n) => (n && typeof n === 'object' ? { ...n, link: sanitizeNoticeLink(n.link) } : n))
+        : defs.notices,
       persona: Array.isArray(parsedPersona) && parsedPersona.length ? parsedPersona : defs.persona,
       milestones: Array.isArray(parsedMilestones) && parsedMilestones.length ? parsedMilestones : defs.milestones,
       cover_url: customCover || defaultCover,
@@ -2092,7 +2217,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       res.end();
       return;
     }
-    const fetchUrl = target.toString().includes('@') ? target.toString() : `${target.toString()}@640w_400h_1c.webp`;
+    // Strip arbitrary query/hash strings so callers cannot cache-bust disk/RAM with ?x=1..N
+    target.search = '';
+    target.hash = '';
+    const baseUrl = target.toString();
+    const fetchUrl = baseUrl.includes('@') ? baseUrl : `${baseUrl}@640w_400h_1c.webp`;
     const key = crypto.createHash('sha1').update(fetchUrl).digest('hex');
 
     const existing = biliCacheFiles.get(key);
@@ -2117,65 +2246,78 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       if (st.isFile() && st.size > 100) {
         const buf = fs.readFileSync(legacyPath);
         const info = detectImageType(buf);
-        const ext = info ? info.ext : '.webp';
-        const filename = `${key}${ext}`;
-        const finalPath = path.join(biliCacheDir, filename);
-        fs.renameSync(legacyPath, finalPath);
-        try { fs.chmodSync(finalPath, 0o644); } catch {}
-        biliCacheFiles.set(key, filename);
-        redirectBiliCache(res, filename);
-        return;
+        if (info) {
+          const filename = `${key}${info.ext}`;
+          const finalPath = path.join(biliCacheDir, filename);
+          fs.renameSync(legacyPath, finalPath);
+          try { fs.chmodSync(finalPath, 0o644); } catch {}
+          rememberBiliCacheFile(key, filename);
+          redirectBiliCache(res, filename);
+          return;
+        }
       }
     } catch {}
 
+    if (!checkRateLimit(getClientIp(req), 'bili_cover', 120, 60 * 1000)) {
+      res.writeHead(429, { 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
+
     async function fetchUpstreamCover(u) {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 10000);
-      try {
-        return await fetch(u, {
-          signal: ctrl.signal,
-          headers: { 'User-Agent': BILI_UA, 'Referer': 'https://www.bilibili.com/' },
-        });
-      } finally {
-        clearTimeout(timer);
-      }
+      return await fetch(u, {
+        signal: AbortSignal.timeout(10000),
+        redirect: 'manual',
+        headers: { 'User-Agent': BILI_UA, 'Referer': 'https://www.bilibili.com/' },
+      });
     }
 
     try {
-      let upstream = await fetchUpstreamCover(fetchUrl);
-      if (!upstream.ok && fetchUrl !== target.toString()) {
-        upstream = await fetchUpstreamCover(target.toString());
+      let pending = biliCoverInFlight.get(key);
+      if (!pending) {
+        pending = (async () => {
+          let upstream = await fetchUpstreamCover(fetchUrl);
+          if (!upstream.ok && fetchUrl !== baseUrl) {
+            try { await upstream.body?.cancel(); } catch {}
+            upstream = await fetchUpstreamCover(baseUrl);
+          }
+          if (!upstream.ok || (upstream.status >= 300 && upstream.status < 400)) {
+            try { await upstream.body?.cancel(); } catch {}
+            return { status: 502 };
+          }
+          const buf = await readResponseBufferBounded(upstream, 3 * 1024 * 1024);
+          const info = detectImageType(buf);
+          if (!info || buf.length <= 100) {
+            return { status: 502 };
+          }
+          const filename = `${key}${info.ext}`;
+          const finalPath = path.join(biliCacheDir, filename);
+          try {
+            const tmpPath = `${finalPath}.${process.pid}.${Date.now()}.tmp`;
+            fs.writeFileSync(tmpPath, buf);
+            fs.chmodSync(tmpPath, 0o644);
+            fs.renameSync(tmpPath, finalPath);
+            rememberBiliCacheFile(key, filename);
+          } catch {}
+          return { status: 200, buf, ct: info.ct };
+        })().finally(() => {
+          if (biliCoverInFlight.get(key) === pending) biliCoverInFlight.delete(key);
+        });
+        biliCoverInFlight.set(key, pending);
       }
-      if (!upstream.ok) {
+      const result = await pending;
+      if (!result || result.status !== 200) {
         res.writeHead(502, { 'Cache-Control': 'no-store' });
         res.end();
         return;
       }
-      const buf = Buffer.from(await upstream.arrayBuffer());
-      const info = detectImageType(buf);
-      const ctHeader = String(upstream.headers.get('content-type') || '').toLowerCase();
-      const ext = info
-        ? info.ext
-        : (ctHeader.includes('jpeg') || ctHeader.includes('jpg') ? '.jpg' : ctHeader.includes('png') ? '.png' : ctHeader.includes('gif') ? '.gif' : '.webp');
-      const ct = info ? info.ct : (upstream.headers.get('content-type') || 'image/webp');
-      const filename = `${key}${ext}`;
-      const finalPath = path.join(biliCacheDir, filename);
-      if (buf.length > 100 && buf.length < 3 * 1024 * 1024) {
-        try {
-          const tmpPath = `${finalPath}.${process.pid}.${Date.now()}.tmp`;
-          fs.writeFileSync(tmpPath, buf);
-          fs.chmodSync(tmpPath, 0o644);
-          fs.renameSync(tmpPath, finalPath);
-          biliCacheFiles.set(key, filename);
-        } catch {}
-      }
       res.writeHead(200, {
-        'Content-Type': ct,
-        'Content-Length': buf.length,
+        'Content-Type': result.ct,
+        'Content-Length': result.buf.length,
         'Cache-Control': 'public, max-age=604800, immutable',
       });
       if (req.method === 'HEAD') { res.end(); return; }
-      res.end(buf);
+      res.end(result.buf);
     } catch {
       res.writeHead(504, { 'Cache-Control': 'no-store' });
       res.end();
@@ -2226,6 +2368,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     biliSyncRunning = true;
     try {
       const spiRes = await fetch('https://api.bilibili.com/x/frontend/finger/spi', {
+        signal: AbortSignal.timeout(10000),
         headers: { 'User-Agent': BILI_UA },
       });
       const spiJson = await spiRes.json().catch(() => null);
@@ -2242,6 +2385,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         if (queryCache.has(ck)) return queryCache.get(ck);
         const url = `https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword=${encodeURIComponent(kw)}&order=${order}&page=${page}&page_size=25`;
         const r = await fetch(url, {
+          signal: AbortSignal.timeout(10000),
           headers: { 'User-Agent': BILI_UA, 'Referer': 'https://search.bilibili.com/', 'Cookie': cookie },
         });
         const j = await r.json().catch(() => null);
@@ -3251,6 +3395,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     if (pathname === '/api/member/shop/equip' && req.method === 'POST') {
       const member = await getMemberFromReq(req);
       if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      if (!checkRateLimit('member:' + member.id, 'shop_equip', 20, 60 * 1000) || !checkRateLimit(ip, 'shop_equip_ip', 60, 60 * 1000)) {
+        sendJson(res, 429, { error: '切换装扮太频繁，请稍后再试' });
+        return true;
+      }
       const body = await readJsonBody(req);
       const item = shopCatalog.find((x) => x.id === String(body.item_id || ''));
       if (!item) { sendJson(res, 400, { error: '装扮不存在' }); return true; }
@@ -3267,7 +3415,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         return { ok: true, item_id: item.id, category: item.category };
       });
       if (result.error) { sendJson(res, result.status, result); return true; }
-      invalidatePrivacyState({clearHome:true});
+      invalidatePrivacyState({ cosmeticsOnly: true, clearHome: true });
       sendJson(res, 200, result);
       return true;
     }
@@ -4695,7 +4843,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
 
       const approvedCount = filt(aNotes).length + filt(aMemes).length + filt(aClips).length + filt(aGal).length;
       const [activeBans, hiddenUids, biliSync] = await Promise.all([
-        db.qAll('SELECT ip_hash, reason, banned_by, expires_at, created_at FROM banned_ips WHERE expires_at > ? ORDER BY created_at DESC LIMIT 40', Date.now()),
+        admin.role === 'super_admin'
+          ? db.qAll('SELECT ip_hash, reason, banned_by, expires_at, created_at FROM banned_ips WHERE expires_at > ? ORDER BY created_at DESC LIMIT 40', Date.now())
+          : Promise.resolve([]),
         admin.role === 'super_admin'
           ? db.qAll('SELECT uid, nick, reason, added_by, created_at FROM hidden_uids ORDER BY created_at DESC LIMIT 100')
           : Promise.resolve([]),
@@ -4905,8 +5055,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
-    // 管理员解封 IP / 手动清理孤儿上传文件
+    // 总站长专属：解封 IP / 手动清理全站孤儿上传文件
     if (pathname === '/api/admin/bans/unban' && req.method === 'POST') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可解封 IP' }); return true; }
       const body = await readJsonBody(req, 16 * 1024);
       const ipHash = safeStr(body.ip_hash, 32);
       if (!ipHash) { sendJson(res, 400, { error: 'ip_hash required' }); return true; }
@@ -4917,6 +5068,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     if (pathname === '/api/admin/uploads/cleanup' && req.method === 'POST') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可清理全站孤儿图片' }); return true; }
       const result = await cleanupOrphanUploads(5 * 60 * 1000);
       await addAudit(admin, 'cleanup_uploads', 'uploads', 'all', `removed=${result.removed} freed=${result.freed_bytes}B`);
       sendJson(res, 200, { ok: true, ...result });
@@ -5052,7 +5204,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           date: safeStr(it && it.date, 16) || '最新',
           kind: ['活动', '请假', '公告'].includes(String(it && it.kind)) ? String(it.kind) : '公告',
           text: safeStr(it && it.text, 160),
-          link: safeStr(it && it.link, 120),
+          link: sanitizeNoticeLink(it && it.link),
           link_text: safeStr(it && it.link_text, 20),
         })).filter((x) => x.text);
         nextNotices = JSON.stringify(clean);
@@ -5451,7 +5603,12 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     if (pathname === '/api/admin/bili/sync' && req.method === 'POST') {
       const body = await readJsonBody(req, 16 * 1024).catch(() => ({}));
       const targetSlug = safeStr(body.star_slug, 32).toLowerCase();
-      if (targetSlug && !canManageStar(admin, targetSlug)) {
+      if (!targetSlug) {
+        if (admin.role !== 'super_admin') {
+          sendJson(res, 403, { error: '仅总站长可同步全员切片' });
+          return true;
+        }
+      } else if (!canManageStar(admin, targetSlug)) {
         sendJson(res, 403, { error: '无权同步该主播切片' });
         return true;
       }
