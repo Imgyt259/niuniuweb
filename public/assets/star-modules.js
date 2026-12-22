@@ -407,9 +407,9 @@
     if (kind === 'clip') {
       fields =
         '<div class="sm-field"><label>切片标题 *</label><input class="sm-inp" name="title" required maxlength="80" placeholder="例如：1v4 极限翻盘名场面"></div>' +
-        '<div class="sm-field"><label>视频外链 *（B站 / 抖音 / 虎牙链接）</label><input class="sm-inp" name="url" type="url" required placeholder="https://www.bilibili.com/video/BV..."></div>' +
+        '<div class="sm-field"><label>视频外链 *（B站 / 抖音 / 虎牙链接，贴 B站 BV 链接留空封面将自动补全）</label><input class="sm-inp" name="url" type="url" required placeholder="https://www.bilibili.com/video/BV..."></div>' +
         '<div class="sm-field"><label>自定义封面图（选填，原图 ≤ 8MB，自动压缩为 WebP；GIF ≤ 3MB）</label><input class="sm-inp" name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></div>' +
-        '<div class="sm-field"><label>你的署名</label><input class="sm-inp" name="author_nick" maxlength="24" placeholder="匿名水友"></div>';
+        '<div class="sm-field"><label>你的署名（登录并绑定虎牙后连续投稿额度更高）</label><input class="sm-inp" name="author_nick" maxlength="24" placeholder="匿名水友"></div>';
     } else if (kind === 'meme') {
       fields =
         '<div class="sm-field"><label>梗名 / 黑话 *</label><input class="sm-inp" name="term" required maxlength="40" placeholder="输入直播间高频黑话"></div>' +
@@ -587,7 +587,13 @@
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
           });
           var j = await r.json();
-          if (!r.ok) throw new Error(j.error || '提交失败');
+          if (!r.ok) {
+            var errMsg = j.error || '提交失败';
+            if (r.status === 429 && j.retry_after_sec && errMsg.indexOf(String(j.retry_after_sec)) < 0) {
+              errMsg += '（请约 ' + j.retry_after_sec + ' 秒后再试）';
+            }
+            throw new Error(errMsg);
+          }
           sf.reset();
           ctx.toast(j.message || '投稿成功，已立即公开上架！');
           refreshStarData();

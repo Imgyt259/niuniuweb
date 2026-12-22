@@ -4,10 +4,21 @@ import { readFileSync, existsSync } from 'node:fs';
 import pg from 'pg';
 if (!process.send || !process.env.NNCM_TEST_DATABASE_URL) throw Error('Run test/replay.mjs');
 globalThis.fetch = async (url) => {
-  if (String(url).startsWith('https://api.bilibili.com/')) {
-    return Response.json({code:0,data:{b_3:'offline',result:[{
-      bvid:'BV1234567890',title:'牛牛传媒 邦邦 虎牙',pic:'https://i0.hdslb.com/bfs/archive/test.jpg',duration:'1:02'
-    }]}});
+  const s = String(url);
+  if (s.startsWith('https://api.bilibili.com/x/web-interface/nav')) {
+    return Response.json({code:0,data:{wbi_img:{
+      img_url:'https://i0.hdslb.com/bfs/wbi/7cd084941338484aae1ad9425b84077c.png',
+      sub_url:'https://i0.hdslb.com/bfs/wbi/4932caff0ff746eab6f01bf08b70ac45.png'
+    }}});
+  }
+  if (s.startsWith('https://api.bilibili.com/x/space/wbi/arc/search')) {
+    return Response.json({code:0,data:{list:{vlist:[{
+      bvid:'BV1234567890',title:'牛牛传媒 邦邦 虎牙',pic:'https://i0.hdslb.com/bfs/archive/test.jpg',
+      length:'01:02',author:'邦邦切片君',play:1234,created:Math.floor(Date.now()/1000)
+    }]}}});
+  }
+  if (s.startsWith('https://api.bilibili.com/')) {
+    return Response.json({code:0,data:{b_3:'offline',b_4:'offline4',result:[]}});
   }
   throw Error('offline fixture');
 };

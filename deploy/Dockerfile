@@ -4,7 +4,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
-COPY analysis-control.mjs runtime.mjs collector.mjs server.mjs cosmos.mjs media-pipeline.mjs media-backfill.mjs exam-engine.mjs exam-beta.mjs qiaoqiao-pet.mjs qiaoqiao-week.mjs liaoliao-guides.mjs db.mjs jce.mjs migrate.mjs migrate-pg.mjs rollup.mjs spending.mjs config*.json lottery_catalog.json ./
+COPY analysis-control.mjs runtime.mjs collector.mjs server.mjs cosmos.mjs bili-sync.mjs backfill-clip-bvid.mjs media-pipeline.mjs media-backfill.mjs exam-engine.mjs exam-beta.mjs qiaoqiao-pet.mjs qiaoqiao-week.mjs liaoliao-guides.mjs db.mjs jce.mjs migrate.mjs migrate-pg.mjs rollup.mjs spending.mjs config*.json lottery_catalog.json ./
 COPY public ./public
 COPY stars ./stars
 # 构建期自检：node:sqlite + FTS5 trigram + sharp 可用 + 时区生效

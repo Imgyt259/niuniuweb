@@ -166,6 +166,7 @@ async function checkDashboard(db,read,stats) {
   const a = await read('overview?range=custom&from=2026-12-18&to=2026-12-19');
   const b = await read('overview?range=custom&from=2026-12-18&to=2026-12-20');
   assert.notEqual(a.range.to,b.range.to);
+  await post('admin/bili/ups',{mid:'998877',name:'邦邦切片君',bind_mode:'single',star_slugs:['bangbang']},201);
   await post('admin/bili/sync',{star_slug:'bangbang'});
   assert((await read(star)).clips.some(c=>c.bvid==='BV1234567890'));
   const member = {cookie:'nn_member_sid='+'b'.repeat(64),'Content-Type':'application/json'};

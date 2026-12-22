@@ -486,6 +486,28 @@ export async function initPgSchema(db, opts = {}) {
       PRIMARY KEY (star_slug, bvid)
     );
 
+    CREATE TABLE IF NOT EXISTS bili_watch_ups (
+      id BIGSERIAL PRIMARY KEY,
+      mid TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL DEFAULT '',
+      face_url TEXT NOT NULL DEFAULT '',
+      space_url TEXT NOT NULL DEFAULT '',
+      bind_mode TEXT NOT NULL DEFAULT 'single',
+      star_slugs TEXT NOT NULL DEFAULT '[]',
+      enabled INTEGER NOT NULL DEFAULT 1,
+      max_pages INTEGER NOT NULL DEFAULT 1,
+      exclude_keywords TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      last_sync_at BIGINT NOT NULL DEFAULT 0,
+      last_status TEXT NOT NULL DEFAULT '',
+      last_error TEXT NOT NULL DEFAULT '',
+      last_added INTEGER NOT NULL DEFAULT 0,
+      total_synced BIGINT NOT NULL DEFAULT 0,
+      added_by TEXT NOT NULL DEFAULT '',
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS banned_ips (
       ip_hash TEXT PRIMARY KEY,
       reason TEXT NOT NULL DEFAULT '',
@@ -683,6 +705,7 @@ export async function initPgSchema(db, opts = {}) {
           ('memes', 'member_verified', 'INTEGER NOT NULL DEFAULT 0'),
           ('clips', 'member_id', 'BIGINT NOT NULL DEFAULT 0'),
           ('clips', 'member_verified', 'INTEGER NOT NULL DEFAULT 0'),
+          ('clips', 'up_mid', 'TEXT NOT NULL DEFAULT '''''),
           ('gallery_items', 'member_id', 'BIGINT NOT NULL DEFAULT 0'),
           ('gallery_items', 'member_verified', 'INTEGER NOT NULL DEFAULT 0'),
           ('community_contributors', 'link_url_2', 'TEXT NOT NULL DEFAULT '''''),
@@ -711,6 +734,9 @@ export async function initPgSchema(db, opts = {}) {
     CREATE INDEX IF NOT EXISTS idx_sessions_room_start ON live_sessions(room_id, start_ts);
     CREATE INDEX IF NOT EXISTS idx_clips_bvid ON clips(star_slug, bvid);
     CREATE INDEX IF NOT EXISTS idx_clips_star_status ON clips(star_slug, status, featured DESC, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_clips_source_status_created ON clips(source, status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_clips_up_mid ON clips(up_mid) WHERE up_mid <> '';
+    CREATE INDEX IF NOT EXISTS idx_bili_watch_ups_enabled ON bili_watch_ups(enabled, id);
     CREATE INDEX IF NOT EXISTS idx_gallery_star_kind_status ON gallery_items(star_slug, kind, status, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_memes_star_status ON memes(star_slug, status, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_wall_star_status ON wall_notes(star_slug, status, pinned DESC, created_at DESC);
