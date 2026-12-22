@@ -160,7 +160,6 @@
       <a href="https://www.bilibili.com/video/BV1fWU3zKE16/" target="_blank" rel="noopener noreferrer">B站舞蹈合集 ↗</a>
       <a href="/data#/room/31456621">数据看板</a>
       <a href="/admin">管理员后台</a>
-      <button type="button" class="footer-feedback-btn" id="openFeedbackBtn">💡 意见反馈</button>
     </div>
     <div class="footer-credit">
       <span>花生米的练舞室 · 粉丝共建主题页（By <strong>Lvvvv</strong>）</span>
@@ -975,37 +974,6 @@
     </div>
   </dialog>
 
-  <!-- ==================== 弹窗 8：意见反馈 & 想法愿望箱 ==================== -->
-  <dialog id="feedbackDialog" aria-labelledby="feedbackTitle">
-    <form method="dialog"><button type="submit" aria-label="关闭意见反馈箱">×</button></form>
-    <div class="fb-head">
-      <span class="gc-kicker">IDEA &amp; FEEDBACK BOX · 给 Lvvvv 提建议</span>
-      <h2 id="feedbackTitle">💡 意见反馈 &amp; 想法愿望箱</h2>
-      <p>对「花生米的练舞室」有新点子、想加的玩法或发现问题都可以写在这里！提交后由管理员审核筛选有效建议，通过后展示在下方愿望箱供大家点赞顶帖，作者会择优改进～</p>
-    </div>
-    <form class="fb-form" id="feedbackForm">
-      <div class="fb-form-row">
-        <select name="cat" aria-label="反馈类型">
-          <option value="功能点子">✨ 新功能点子</option>
-          <option value="内容建议">🎵 歌曲/素材建议</option>
-          <option value="页面问题">🛠️ 页面/兼容问题</option>
-          <option value="其他想法">💬 其他想法</option>
-        </select>
-        <input type="text" name="nick" aria-label="昵称或联系方式（选填）" maxlength="24" placeholder="昵称 / 联系方式（选填）">
-      </div>
-      <textarea name="content" aria-label="意见或想法内容" required maxlength="220" rows="3" placeholder="写下你的好点子、改进建议或遇到的问题（最多 220 字）…"></textarea>
-      <div class="fb-form-foot">
-        <span>提交后经管理员审核筛选，有效建议将公开展示供大家点赞</span>
-        <button type="submit" class="st-btn-primary" id="feedbackSubmitBtn">提交审核 💌</button>
-      </div>
-    </form>
-    <div class="fb-list-head">
-      <strong>📬 管理员精选有效建议（<span id="fbCount">0</span>）</strong>
-      <span>按热度展示 · 点 🐾 顶一下</span>
-    </div>
-    <div class="fb-list" id="feedbackList"></div>
-  </dialog>
-
   <!-- ==================== 弹窗 7：相册沉浸灯箱 ==================== -->
   <dialog id="lightbox" aria-labelledby="photoTitle">
     <form method="dialog"><button type="submit" aria-label="关闭图片">×</button></form>
@@ -1082,17 +1050,25 @@
     </div>
   </dialog>
 
-  <!-- ==================== 弹窗 12：小游戏正在加急制作中 ==================== -->
-  <dialog id="pvzGameDialog" class="studio-dialog rd-dialog" aria-labelledby="pvzTitle">
-    <form method="dialog"><button type="submit" aria-label="关闭提示">×</button></form>
-    <div class="st-head" style="text-align:center;padding:12px 6px 6px">
-      <img src="/stars/huashengmi/assets/pet-3500.webp" width="88" height="88" alt="花生米" style="margin:0 auto 10px;display:block">
-      <span class="gc-kicker">COMING SOON · 敬请期待</span>
-      <h2 id="pvzTitle">🚧 正在加急制作中…</h2>
-      <p style="margin-top:8px">植物大战僵尸杂交版小游戏正在重新打磨设计与画面中，很快就会以更棒的样子和米崽们见面！</p>
-    </div>
-    <div style="display:flex;justify-content:center;margin-top:14px">
-      <form method="dialog"><button type="submit" class="st-btn-primary">好哒，先去逛逛 🐾</button></form>
+  <!-- ==================== 弹窗 12：花生米大战僵尸 · 练舞院守卫记 ==================== -->
+  <dialog id="pvzGameDialog" class="pvz-theater-dialog" aria-labelledby="pvzTitle">
+    <div class="pvz-theater-shell">
+      <div class="pvz-theater-bar">
+        <div class="pvz-theater-title">
+          <span aria-hidden="true">🌻</span>
+          <h2 id="pvzTitle">花生米大战僵尸 · 练舞院守卫记</h2>
+        </div>
+        <div class="pvz-theater-actions">
+          <button type="button" class="pvz-theater-btn" id="pvzFullscreenBtn" aria-label="切换全屏">⛶ 全屏</button>
+          <button type="button" class="pvz-theater-btn is-close" id="pvzCloseBtn" aria-label="关闭游戏">× 关闭</button>
+        </div>
+      </div>
+      <iframe
+        id="pvzFrame"
+        class="pvz-theater-frame"
+        title="花生米大战僵尸 · 练舞院守卫记"
+        allow="fullscreen"
+      ></iframe>
     </div>
   </dialog>
 

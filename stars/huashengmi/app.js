@@ -248,7 +248,6 @@
       tierList.setDancePool(clipsEngine.getDancePool(enrichedClips, cfg));
     }
     updateCheckinAndStatsUI();
-    renderFeedbackList();
   }
 
   let cfg = FALLBACK_CONFIG;
@@ -862,7 +861,6 @@
         (visible.length ? '<div class="vhs-grid">' + visible.map(c => {
           const isLocal = safeUrl(c.url, true) && /\.(?:mp4|webm)(?:\?|$)/i.test(c.url || '');
           const catBadge = '<span class="vhs-cat-tag">' + esc(c._catMeta?.emoji || '🎬') + ' ' + esc(c._catMeta?.label || '切片') + '</span>';
-          const fixBtn = '<button type="button" class="vhs-fix-btn" data-hm-clip-fix="' + esc(c._bvid || c.id || '') + '" data-hm-clip-raw="' + esc(c._rawTitle || c.title) + '" title="分类或歌名识别不准？点此反馈给管理员人工纠正">纠偏</button>';
           if (isLocal) {
             return '<article class="vhs-card"><div class="vhs-thumb"><video controls playsinline preload="metadata"' + (c.cover_url ? ' poster="' + esc(c.cover_url) + '"' : '') + ' src="' + esc(c.url) + '"></video>' + catBadge + '</div><div class="vhs-body"><div class="vhs-title" title="' + esc(c._rawTitle) + '">' + esc(c._cleanTitle) + '</div><div class="vhs-foot"><span>@' + esc(c.author_nick || '水友') + '</span><a href="' + esc(c.url) + '" download>下载</a></div></div></article>';
           }
@@ -875,7 +873,7 @@
             '</a>' +
             '<div class="vhs-body">' +
               '<a class="vhs-title" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer" title="原题：' + esc(c._rawTitle) + '">' + esc(c._cleanTitle) + '</a>' +
-              '<div class="vhs-foot"><span>@' + esc(c.author_nick || 'UP主') + verifiedBadge(c.member_verified) + '</span><span class="vhs-foot-r">' + esc(fmtPlay(c.play_count)) + ' ' + fixBtn + '</span></div>' +
+              '<div class="vhs-foot"><span>@' + esc(c.author_nick || 'UP主') + verifiedBadge(c.member_verified) + '</span><span class="vhs-foot-r">' + esc(fmtPlay(c.play_count)) + ' ↗</span></div>' +
             '</div>' +
           '</article>';
         }).join('') + '</div>' : '<div class="plush-empty"><img src="/stars/huashengmi/assets/pet-peanut.webp" alt=""><h3>这个分区暂时还没有切片</h3><a class="pg-btn is-solid" href="#/submit?kind=clip">+ 投稿第一条切片</a></div>') +
@@ -1128,8 +1126,8 @@
         '<div class="arcade-grid">' +
           '<button type="button" class="arcade-card is-pvz" data-open-pvz>' +
             '<span class="ac-ico">🌻</span>' +
-            '<span class="ac-body"><strong>植物大战僵尸 · 杂交版</strong><span>正在加急制作中，全新玩法与画面即将上线，敬请期待！</span></span>' +
-            '<span class="ac-go">正在加急制作中 →</span>' +
+            '<span class="ac-body"><strong>花生米大战僵尸 · 练舞院守卫记</strong><span>经典庭院塔防 · 3 关演进 · 8 种花生米守卫，支持点选与拖动种植！</span></span>' +
+            '<span class="ac-go">立即开玩 →</span>' +
           '</button>' +
           '<button type="button" class="arcade-card is-tier" data-open-tier>' +
             '<span class="ac-ico">🏆</span>' +
@@ -1339,25 +1337,6 @@
     }
     const ccatBtn = event.target.closest('[data-hm-ccat]');
     if (ccatBtn) { ui.clipCat = ccatBtn.dataset.hmCcat || 'all'; ui.clipLimit = 12; render(); return; }
-    const fixBtn = event.target.closest('[data-hm-clip-fix]');
-    if (fixBtn) {
-      event.preventDefault();
-      event.stopPropagation();
-      const raw = fixBtn.dataset.hmClipRaw || '';
-      const bid = fixBtn.dataset.hmClipFix || '';
-      const dlg = document.getElementById('feedbackDialog');
-      const form = document.getElementById('feedbackForm');
-      if (dlg && form) {
-        const catSel = form.querySelector('select[name="cat"]');
-        const ta = form.querySelector('textarea[name="content"]');
-        if (catSel) catSel.value = '内容建议';
-        if (ta) ta.value = `【切片纠偏】${bid ? '(' + bid + ') ' : ''}原题「${raw.slice(0, 60)}」建议修改分类为：___，建议标题为：___`;
-        renderFeedbackList();
-        if (!dlg.open) dlg.showModal();
-        ta?.focus();
-      }
-      return;
-    }
     const sortBtn = event.target.closest('[data-hm-csort]');
     if (sortBtn) { ui.clipSort = sortBtn.dataset.hmCsort === 'hot' ? 'hot' : 'latest'; ui.clipLimit = 12; render(); return; }
     const galSortBtn = event.target.closest('[data-hm-gsort]');
@@ -1383,8 +1362,7 @@
 
   async function like(button) {
     const gallery = button.hasAttribute('data-hm-glike');
-    const isFb = button.hasAttribute('data-hm-fblike');
-    const id = gallery ? button.dataset.hmGlike : (isFb ? button.dataset.hmFblike : button.dataset.hmWlike);
+    const id = gallery ? button.dataset.hmGlike : button.dataset.hmWlike;
     const liked = gallery ? visitLikedPhotos : visitLikedNotes;
     const source = gallery ? 'gallery' : 'wall';
     const key = source + '/' + id;
@@ -1408,8 +1386,6 @@
         syncDerivedModules(data);
         if (route === 'gallery') render();
         play?.addXp?.(3);
-      } else if (isFb) {
-        renderFeedbackList();
       } else {
         const host = route === 'wall' ? document.getElementById('hmWallLettersHost') : null;
         if (host) {
@@ -1651,104 +1627,6 @@
     if (route === 'home' || !data) load();
   }
 
-  function renderFeedbackList() {
-    const listEl = document.getElementById('feedbackList');
-    const countEl = document.getElementById('fbCount');
-    if (!listEl) return;
-    const raw = (data && Array.isArray(data.notes))
-      ? data.notes.filter(n => isFeedbackNote(n) && Number(n.pinned) === 1)
-      : [];
-    const items = raw
-      .map(parseFeedbackNote)
-      .sort((a, b) => (b.likes - a.likes) || (Number(b.id) - Number(a.id)));
-    if (countEl) countEl.textContent = String(items.length);
-    listEl.textContent = '';
-    if (!items.length) {
-      const empty = document.createElement('div');
-      empty.className = 'fb-empty';
-      empty.textContent = '暂无已审核通过的建议，欢迎提交你的好点子（管理员审核通过后会展示在这里）～';
-      listEl.append(empty);
-      return;
-    }
-    items.forEach(item => {
-      const card = document.createElement('article');
-      card.className = 'fb-item';
-      const top = document.createElement('div');
-      top.className = 'fb-item-top';
-      const cat = document.createElement('span');
-      cat.className = 'fb-cat';
-      cat.textContent = item.cat;
-      const author = document.createElement('span');
-      author.className = 'fb-author';
-      author.textContent = '@' + item.author;
-      top.append(cat, author);
-
-      const text = document.createElement('p');
-      text.className = 'fb-text';
-      text.textContent = item.text;
-
-      const foot = document.createElement('div');
-      foot.className = 'fb-item-foot';
-      const time = document.createElement('span');
-      time.textContent = item.created_at ? String(item.created_at).slice(0, 10) : '刚刚';
-      const likeBtn = document.createElement('button');
-      likeBtn.type = 'button';
-      likeBtn.className = 'fb-like-btn';
-      likeBtn.dataset.hmFblike = item.id;
-      likeBtn.textContent = '🐾 ' + item.likes.toLocaleString('zh-CN');
-      if (visitLikedNotes.has(item.id)) likeBtn.disabled = true;
-      likeBtn.addEventListener('click', () => like(likeBtn));
-      foot.append(time, likeBtn);
-
-      card.append(top, text, foot);
-      listEl.append(card);
-    });
-  }
-
-  function setupFeedbackBox() {
-    const btn = document.getElementById('openFeedbackBtn');
-    const dlg = document.getElementById('feedbackDialog');
-    const form = document.getElementById('feedbackForm');
-    const submitBtn = document.getElementById('feedbackSubmitBtn');
-    if (!btn || !dlg) return;
-
-    btn.addEventListener('click', () => {
-      renderFeedbackList();
-      if (!dlg.open) dlg.showModal();
-    });
-
-    dlg.addEventListener('click', e => {
-      if (e.target !== dlg) return;
-      const r = dlg.getBoundingClientRect();
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
-    });
-
-    form?.addEventListener('submit', async e => {
-      e.preventDefault();
-      const fd = new FormData(form);
-      const cat = String(fd.get('cat') || '功能点子').trim();
-      const nick = String(fd.get('nick') || '').trim();
-      const content = String(fd.get('content') || '').trim();
-      if (!content) { toast('请先写下你的想法或建议～'); return; }
-      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '发送中…'; }
-      try {
-        await requestJson('/api/cosmos/submit/wall', {
-          star_slug: slug,
-          nick: nick || '热心米崽',
-          content: `[意见反馈] 【${cat}】${content}`
-        }, 15000);
-        form.reset();
-        toast('💌 已提交给管理员审核！管理员精选通过后会展示在愿望箱供大家点赞～');
-        await load({ afterWrite: true });
-        renderFeedbackList();
-      } catch (err) {
-        toast(err.message || '发送失败，请稍后重试');
-      } finally {
-        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = '提交审核 💌'; }
-      }
-    });
-  }
-
   // ---------- 今日打卡、全站人气展示与随机看一支舞 ----------
   let cosmosUv = 0;
 
@@ -1909,7 +1787,6 @@
     setupPanoramicBackdrop();
     setupPlaylistSongs();
     setupQuickNoteBar();
-    setupFeedbackBox();
     setupCheckinAndStats();
     setupRandomDance();
     play?.init?.({ toast, config: cfg });
@@ -1917,14 +1794,63 @@
     danmuBoard?.init?.({ toast });
     tierList?.init?.({ toast, profile });
     const pvzDlg = document.getElementById('pvzGameDialog');
-    if (pvzDlg) {
+    const pvzFrame = document.getElementById('pvzFrame');
+    const pvzCloseBtn = document.getElementById('pvzCloseBtn');
+    const pvzFsBtn = document.getElementById('pvzFullscreenBtn');
+    if (pvzDlg && pvzFrame) {
+      const buildPvzSrcdoc = () => {
+        const assetLink = document.querySelector('link[href*="/stars/huashengmi/pages.css"]');
+        const verMatch = assetLink?.href?.match(/[?&]v=([^&#]+)/);
+        const ver = verMatch ? encodeURIComponent(verMatch[1]) : '1';
+        return '<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8" />' +
+          '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />' +
+          '<title>花生米大战僵尸 · 练舞院塔防</title>' +
+          '<link rel="stylesheet" href="/stars/huashengmi/pvz/styles/game.css?v=' + ver + '" /></head><body>' +
+          '<div id="mobile-top-rail" aria-label="移动端快捷工具栏"></div>' +
+          '<div id="stage-outer"><div id="game-canvas" role="application" aria-label="花生米大战僵尸战斗画面">' +
+          '<svg id="svg-sprite-bank" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden"><defs id="svg-defs"></defs></svg>' +
+          '<div id="scene-layer"></div><div id="hud-layer"></div><div id="fx-layer" aria-hidden="true"></div>' +
+          '<div id="modal-layer"></div><div id="toast-tip" role="status" aria-live="polite"></div></div></div>' +
+          '<button type="button" id="reopen-portrait-hint" class="stone-btn reopen-portrait-btn" aria-label="查看横屏建议">横屏提示</button>' +
+          '<div id="portrait-hint" aria-hidden="true"><div class="hint-board"><h2>建议横屏游玩</h2>' +
+          '<p>旋转设备以获得完整的庭院视野与更舒适的放卡手感</p>' +
+          '<button type="button" id="dismiss-portrait" class="wood-btn green-btn">继续当前视图</button></div></div>' +
+          '<script type="module" src="/stars/huashengmi/pvz/src/main.js?v=' + ver + '"></script></body></html>';
+      };
+      const openPvz = () => {
+        if (pvzDlg.open) return;
+        pvzFrame.srcdoc = buildPvzSrcdoc();
+        pvzDlg.showModal();
+      };
+      const closePvz = () => {
+        if (document.fullscreenElement === pvzDlg) {
+          document.exitFullscreen?.().catch(() => {});
+        }
+        if (pvzDlg.open) pvzDlg.close();
+      };
       document.addEventListener('click', e => {
-        if (e.target.closest('[data-open-pvz]') && !pvzDlg.open) pvzDlg.showModal();
+        if (e.target.closest('[data-open-pvz]')) openPvz();
+      });
+      pvzCloseBtn?.addEventListener('click', closePvz);
+      pvzFsBtn?.addEventListener('click', () => {
+        if (document.fullscreenElement === pvzDlg) {
+          document.exitFullscreen?.().catch(() => {});
+        } else {
+          pvzDlg.requestFullscreen?.().catch(() => {});
+        }
+      });
+      document.addEventListener('fullscreenchange', () => {
+        if (pvzFsBtn) {
+          pvzFsBtn.textContent = document.fullscreenElement === pvzDlg ? '⤢ 退出全屏' : '⛶ 全屏';
+        }
+      });
+      pvzDlg.addEventListener('close', () => {
+        pvzFrame.removeAttribute('srcdoc');
       });
       pvzDlg.addEventListener('click', e => {
         if (e.target !== pvzDlg) return;
         const r = pvzDlg.getBoundingClientRect();
-        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) pvzDlg.close();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closePvz();
       });
     }
     if (tierList && clipsEngine) {
