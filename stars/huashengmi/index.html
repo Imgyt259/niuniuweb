@@ -11,6 +11,23 @@
   <link rel="stylesheet" href="/stars/huashengmi/style.css?v=__V_CSS__">
   <link rel="stylesheet" href="/stars/huashengmi/pages.css?v=__V_CSS__">
   <link rel="stylesheet" href="/stars/huashengmi/play.css?v=__V_CSS__">
+  <script type="importmap">
+    {
+      "imports": {
+        "/stars/huashengmi/pvz/src/main.js": "/stars/huashengmi/pvz/src/main.js?v=__V_JS__",
+        "/stars/huashengmi/pvz/src/art/sprites.js": "/stars/huashengmi/pvz/src/art/sprites.js?v=__V_JS__",
+        "/stars/huashengmi/pvz/src/audio/sfx.js": "/stars/huashengmi/pvz/src/audio/sfx.js?v=__V_JS__",
+        "/stars/huashengmi/pvz/src/engine/fixedLoop.js": "/stars/huashengmi/pvz/src/engine/fixedLoop.js?v=__V_JS__",
+        "/stars/huashengmi/pvz/src/model/catalog.js": "/stars/huashengmi/pvz/src/model/catalog.js?v=__V_JS__",
+        "/stars/huashengmi/pvz/src/model/storage.js": "/stars/huashengmi/pvz/src/model/storage.js?v=__V_JS__",
+        "/stars/huashengmi/pvz/src/ui/battleModals.js": "/stars/huashengmi/pvz/src/ui/battleModals.js?v=__V_JS__",
+        "/stars/huashengmi/pvz/src/ui/battleScreen.js": "/stars/huashengmi/pvz/src/ui/battleScreen.js?v=__V_JS__",
+        "/stars/huashengmi/pvz/src/ui/chooseScreen.js": "/stars/huashengmi/pvz/src/ui/chooseScreen.js?v=__V_JS__",
+        "/stars/huashengmi/pvz/src/ui/homeScreen.js": "/stars/huashengmi/pvz/src/ui/homeScreen.js?v=__V_JS__",
+        "/stars/huashengmi/pvz/src/ui/unitDetail.js": "/stars/huashengmi/pvz/src/ui/unitDetail.js?v=__V_JS__"
+      }
+    }
+  </script>
   <script defer src="/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
   <script defer src="/stars/huashengmi/local-media.js?v=__V_JS__"></script>
   <script defer src="/stars/huashengmi/profile.js?v=__V_JS__"></script>
@@ -1177,12 +1194,13 @@
           <button type="button" class="pvz-theater-btn is-close" id="pvzCloseBtn" aria-label="关闭游戏">× 关闭</button>
         </div>
       </div>
-      <iframe
-        id="pvzFrame"
+      <div
+        id="pvzHost"
         class="pvz-theater-frame"
-        title="花生米大战僵尸 · 练舞院守卫记"
-        allow="fullscreen"
-      ></iframe>
+        role="region"
+        aria-label="花生米大战僵尸 · 练舞院守卫记"
+        data-css="/stars/huashengmi/pvz/styles/game.css?v=__V_CSS__"
+      ></div>
     </div>
   </dialog>
 
@@ -1194,7 +1212,7 @@
       <button type="button" class="pet-actor" id="petActor" aria-controls="petDock" aria-expanded="false" aria-label="毛绒花生米桌宠：跳舞时点击切倍速、头顶滑动摸头、按住拖拽">
         <span class="pet-dance-glow" id="petDanceGlow" hidden aria-hidden="true"></span>
         <span class="pet-eat-aura" id="petEatAura" hidden aria-hidden="true"></span>
-        <video class="pet-dance-vid" id="petDanceVid" hidden muted loop playsinline></video>
+        <video class="pet-dance-vid" id="petDanceVid" hidden muted loop playsinline preload="metadata"></video>
         <canvas class="pet-dance-canvas" id="petDanceCanvas" width="320" height="320" hidden aria-hidden="true"></canvas>
         <img id="petImg" src="/stars/huashengmi/assets/pet-peanut.webp" width="122" height="122" alt="毛绒花生米" draggable="false">
         <span class="pet-fx" id="petFx" aria-hidden="true"></span>

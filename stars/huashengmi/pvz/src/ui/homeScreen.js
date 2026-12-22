@@ -1,6 +1,6 @@
 // 花生米大战僵尸 · 主菜单（木柱招牌 + 练舞室远景 + 共享图鉴 + 音效/减少动态设置）
 import { buildHomeBackdropSvg } from '../art/sprites.js';
-import { LEVELS, getAvailablePlants, buildLevelDerivedMeta } from '../data/catalog.js';
+import { LEVELS, getAvailablePlants, buildLevelDerivedMeta } from '../model/catalog.js';
 import { renderAlmanacGridHtml } from './unitDetail.js';
 
 export function createHomeScreen(

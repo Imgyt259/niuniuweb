@@ -1,5 +1,5 @@
 // 花生米大战僵尸 · 暂停菜单（含离开确认与 Esc 逐级返回）与真实战果结算弹窗
-import { PLANTS, ZOMBIES } from '../data/catalog.js';
+import { PLANTS, ZOMBIES } from '../model/catalog.js';
 import { renderIcon } from '../art/sprites.js';
 import { renderPlantSummaryStrip, renderAlmanacGridHtml } from './unitDetail.js';
 

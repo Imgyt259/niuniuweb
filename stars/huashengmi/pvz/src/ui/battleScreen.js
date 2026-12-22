@@ -9,7 +9,7 @@ import {
   getPlantById,
   getPlantDescription,
   buildLevelDerivedMeta,
-} from '../data/catalog.js';
+} from '../model/catalog.js';
 import { buildBattleBackdropSvg, renderIcon } from '../art/sprites.js';
 import { createFixedStepClock } from '../engine/fixedLoop.js';
 
@@ -256,7 +256,8 @@ export function createBattleScreen(
 
   function syncTopRailPlacement() {
     if (!state || !topToolsRoot) return;
-    const isCompact = document.body.classList.contains('is-compact-landscape');
+    const hostRoot = mount.rootEl || document.body;
+    const isCompact = hostRoot.classList.contains('is-compact-landscape');
     const host = isCompact && mobileTopRail ? mobileTopRail : hudLayer.querySelector('#tools-slot');
     if (host && topToolsRoot.parentElement !== host) {
       host.appendChild(topToolsRoot);
@@ -1447,10 +1448,24 @@ export function createBattleScreen(
     updateWaveHud();
   }
 
+  function stopLoop() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  function startLoop() {
+    if (!active || document.hidden || !state || state.paused || rafId !== null) return;
+    clock?.resetClock?.();
+    rafId = requestAnimationFrame(loop);
+  }
+
   function loop(ts) {
-    if (!active) return;
+    rafId = null;
+    if (!active || document.hidden || !state || state.paused) return;
     clock.tick(ts);
-    if (active) {
+    if (active && !document.hidden && state && !state.paused) {
       rafId = requestAnimationFrame(loop);
     }
   }
@@ -1557,18 +1572,23 @@ export function createBattleScreen(
       onRender: renderFrame,
     });
     active = true;
-    rafId = requestAnimationFrame(loop);
+    startLoop();
     document.addEventListener('visibilitychange', handleVisibilityChange);
   }
 
   function handleVisibilityChange() {
-    if (document.hidden && state && !state.paused && !state.ended) {
-      cancelSelection();
-      setPaused(true);
-      onAutoPause?.({
-        levelName: state.levelName,
-        triggerEl: getTopRoot().querySelector('#menu-btn'),
-      });
+    if (document.hidden) {
+      stopLoop();
+      if (state && !state.paused && !state.ended) {
+        cancelSelection();
+        setPaused(true);
+        onAutoPause?.({
+          levelName: state.levelName,
+          triggerEl: getTopRoot().querySelector('#menu-btn'),
+        });
+      }
+    } else if (active && state && !state.paused && !state.ended) {
+      startLoop();
     }
   }
 
@@ -1576,14 +1596,16 @@ export function createBattleScreen(
     if (!state) return;
     state.paused = Boolean(flag);
     clock?.setPaused(state.paused);
+    if (state.paused) {
+      stopLoop();
+    } else {
+      startLoop();
+    }
   }
 
   function destroy() {
     active = false;
-    if (rafId !== null) {
-      cancelAnimationFrame(rafId);
-      rafId = null;
-    }
+    stopLoop();
     cleanupDrag();
     clearTimeout(statusTimer);
     clearTimeout(cardCalloutTimer);

@@ -1,5 +1,6 @@
 /* 露珠小院 · 经典庭院塔防视觉样式 */
-:root {
+:host,
+.pvz-root {
   --ink: #462b1b;
   --ink-dark: #2c1910;
   --wood-light: #d68e4d;
@@ -19,8 +20,14 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html,
-body {
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pvz-root {
+  position: relative;
   margin: 0;
   width: 100%;
   height: 100%;
@@ -2053,7 +2060,7 @@ button:disabled {
   display: inline-block;
 }
 
-body.is-compact-landscape {
+.pvz-root.is-compact-landscape {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2061,12 +2068,12 @@ body.is-compact-landscape {
   padding-top: 2px;
 }
 
-body.is-compact-landscape #stage-outer {
+.pvz-root.is-compact-landscape #stage-outer {
   overflow: hidden;
   border-radius: 12px;
 }
 
-body.is-compact-landscape #mobile-top-rail {
+.pvz-root.is-compact-landscape #mobile-top-rail {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2077,11 +2084,11 @@ body.is-compact-landscape #mobile-top-rail {
   flex-shrink: 0;
 }
 
-body.is-compact-landscape #mobile-top-rail:empty {
+.pvz-root.is-compact-landscape #mobile-top-rail:empty {
   display: none;
 }
 
-body.is-compact-landscape .battle-top-controls {
+.pvz-root.is-compact-landscape .battle-top-controls {
   position: relative;
   display: flex;
   align-items: center;
@@ -2091,7 +2098,7 @@ body.is-compact-landscape .battle-top-controls {
   justify-content: center;
 }
 
-body.is-compact-landscape .battle-top-controls #card-tray {
+.pvz-root.is-compact-landscape .battle-top-controls #card-tray {
   position: relative;
   left: auto;
   top: auto;
@@ -2102,49 +2109,49 @@ body.is-compact-landscape .battle-top-controls #card-tray {
   border-radius: 11px;
 }
 
-body.is-compact-landscape .battle-top-controls #dew-bank {
+.pvz-root.is-compact-landscape .battle-top-controls #dew-bank {
   width: 60px;
   margin-right: 2px;
 }
 
-body.is-compact-landscape .battle-top-controls #dew-bank .dew-icon {
+.pvz-root.is-compact-landscape .battle-top-controls #dew-bank .dew-icon {
   width: 34px;
   height: 32px;
 }
 
-body.is-compact-landscape .battle-top-controls #dew-bank .dew-count {
+.pvz-root.is-compact-landscape .battle-top-controls #dew-bank .dew-count {
   width: 58px;
   height: 22px;
   line-height: 19px;
   font-size: 15px;
 }
 
-body.is-compact-landscape .battle-top-controls .seed-card {
+.pvz-root.is-compact-landscape .battle-top-controls .seed-card {
   width: 56px;
   height: 58px;
   border-width: 2.5px;
   border-radius: 7px;
 }
 
-body.is-compact-landscape .battle-top-controls .seed-card .card-art {
+.pvz-root.is-compact-landscape .battle-top-controls .seed-card .card-art {
   width: 38px;
   height: 38px;
   margin-top: -10px;
 }
 
-body.is-compact-landscape .battle-top-controls .seed-card .card-cost {
+.pvz-root.is-compact-landscape .battle-top-controls .seed-card .card-cost {
   height: 19px;
   line-height: 18px;
   font-size: 15px;
 }
 
-body.is-compact-landscape .battle-top-controls .seed-card .cooldown-mask {
+.pvz-root.is-compact-landscape .battle-top-controls .seed-card .cooldown-mask {
   font-size: 15px;
 }
 
-body.is-compact-landscape .battle-top-controls .shovel-btn,
-body.is-compact-landscape .battle-top-controls .info-tool-btn,
-body.is-compact-landscape .battle-top-controls #menu-btn {
+.pvz-root.is-compact-landscape .battle-top-controls .shovel-btn,
+.pvz-root.is-compact-landscape .battle-top-controls .info-tool-btn,
+.pvz-root.is-compact-landscape .battle-top-controls #menu-btn {
   position: relative;
   left: auto;
   right: auto;
@@ -2152,7 +2159,7 @@ body.is-compact-landscape .battle-top-controls #menu-btn {
   flex-shrink: 0;
 }
 
-body.is-compact-landscape .battle-top-controls .shovel-btn {
+.pvz-root.is-compact-landscape .battle-top-controls .shovel-btn {
   width: 52px;
   height: 54px;
   padding: 5px;
@@ -2160,22 +2167,22 @@ body.is-compact-landscape .battle-top-controls .shovel-btn {
   border-radius: 11px;
 }
 
-body.is-compact-landscape .battle-top-controls .info-tool-btn {
+.pvz-root.is-compact-landscape .battle-top-controls .info-tool-btn {
   width: 52px;
   height: 54px;
   border-width: 3px;
   border-radius: 11px;
 }
 
-body.is-compact-landscape .battle-top-controls .info-tool-btn strong {
+.pvz-root.is-compact-landscape .battle-top-controls .info-tool-btn strong {
   font-size: 20px;
 }
 
-body.is-compact-landscape .battle-top-controls .info-tool-btn span {
+.pvz-root.is-compact-landscape .battle-top-controls .info-tool-btn span {
   font-size: 12px;
 }
 
-body.is-compact-landscape .battle-top-controls #menu-btn {
+.pvz-root.is-compact-landscape .battle-top-controls #menu-btn {
   min-width: 72px;
   height: 52px;
   padding: 6px 14px;
@@ -2184,13 +2191,13 @@ body.is-compact-landscape .battle-top-controls #menu-btn {
   border-radius: 11px;
 }
 
-body.is-compact-landscape .battle-top-controls .card-callout {
+.pvz-root.is-compact-landscape .battle-top-controls .card-callout {
   top: 70px;
   font-size: 14px;
 }
 
 /* 横屏下扩大露珠透明拾取热区，使 CSS 命中框 >= 44×44 */
-body.is-compact-landscape .dew-token {
+.pvz-root.is-compact-landscape .dew-token {
   width: 96px;
   height: 96px;
   padding: 15px;

@@ -2210,15 +2210,6 @@
       toast(`🐾 打卡成功！连续来练舞室 ${nextStreak} 天，桌宠亲密度 +12！`);
     });
 
-    // 读取全站真实访客数（只读，失败静默忽略）
-    requestJson('/api/cosmos/home', undefined, 6000).then(h => {
-      const uv = Number(h?.site_visits?.total_uv || h?.visits?.total_uv || 0);
-      if (uv > 0) {
-        cosmosUv = uv;
-        updateCheckinAndStatsUI();
-      }
-    }).catch(() => {});
-
     updateCheckinAndStatsUI();
   }
 
@@ -2284,18 +2275,20 @@
     danmuBoard?.init?.({ toast });
     tierList?.init?.({ toast, profile });
     const pvzDlg = document.getElementById('pvzGameDialog');
-    const pvzFrame = document.getElementById('pvzFrame');
+    const pvzHost = document.getElementById('pvzHost');
     const pvzCloseBtn = document.getElementById('pvzCloseBtn');
     const pvzFsBtn = document.getElementById('pvzFullscreenBtn');
-    if (pvzDlg && pvzFrame) {
-      const buildPvzSrcdoc = () => {
-        const assetLink = document.querySelector('link[href*="/stars/huashengmi/pages.css"]');
-        const verMatch = assetLink?.href?.match(/[?&]v=([^&#]+)/);
-        const ver = verMatch ? encodeURIComponent(verMatch[1]) : '1';
-        return '<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8" />' +
-          '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />' +
-          '<title>花生米大战僵尸 · 练舞院塔防</title>' +
-          '<link rel="stylesheet" href="/stars/huashengmi/pvz/styles/game.css?v=' + ver + '" /></head><body>' +
+    if (pvzDlg && pvzHost) {
+      let pvzApp = null;
+      let pvzLoading = false;
+      const mountPvzStageDom = shadow => {
+        shadow.innerHTML = '';
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = pvzHost.dataset.css || '/stars/huashengmi/pvz/styles/game.css';
+        const root = document.createElement('div');
+        root.className = 'pvz-root';
+        root.innerHTML =
           '<div id="mobile-top-rail" aria-label="移动端快捷工具栏"></div>' +
           '<div id="stage-outer"><div id="game-canvas" role="application" aria-label="花生米大战僵尸战斗画面">' +
           '<svg id="svg-sprite-bank" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden"><defs id="svg-defs"></defs></svg>' +
@@ -2304,13 +2297,39 @@
           '<button type="button" id="reopen-portrait-hint" class="stone-btn reopen-portrait-btn" aria-label="查看横屏建议">横屏提示</button>' +
           '<div id="portrait-hint" aria-hidden="true"><div class="hint-board"><h2>建议横屏游玩</h2>' +
           '<p>旋转设备以获得完整的庭院视野与更舒适的放卡手感</p>' +
-          '<button type="button" id="dismiss-portrait" class="wood-btn green-btn">继续当前视图</button></div></div>' +
-          '<script type="module" src="/stars/huashengmi/pvz/src/main.js?v=' + ver + '"></script></body></html>';
+          '<button type="button" id="dismiss-portrait" class="wood-btn green-btn">继续当前视图</button></div></div>';
+        shadow.append(link, root);
+        return new Promise(resolve => {
+          link.addEventListener('load', resolve, { once: true });
+          link.addEventListener('error', resolve, { once: true });
+          setTimeout(resolve, 600);
+        });
       };
-      const openPvz = () => {
-        if (pvzDlg.open) return;
-        pvzFrame.srcdoc = buildPvzSrcdoc();
+      const unmountPvz = () => {
+        if (pvzApp) {
+          pvzApp.destroy();
+          pvzApp = null;
+        }
+        if (pvzHost.shadowRoot) pvzHost.shadowRoot.innerHTML = '';
+      };
+      const openPvz = async () => {
+        if (pvzDlg.open || pvzLoading) return;
+        pvzLoading = true;
         pvzDlg.showModal();
+        try {
+          const shadow = pvzHost.shadowRoot || pvzHost.attachShadow({ mode: 'open' });
+          const [mod] = await Promise.all([
+            import('/stars/huashengmi/pvz/src/main.js'),
+            mountPvzStageDom(shadow)
+          ]);
+          if (!pvzDlg.open) { unmountPvz(); return; }
+          pvzApp = mod.mountPvzGame(shadow, pvzHost);
+        } catch {
+          toast('小游戏加载失败，请刷新重试');
+          if (pvzDlg.open) pvzDlg.close();
+        } finally {
+          pvzLoading = false;
+        }
       };
       const closePvz = () => {
         if (document.fullscreenElement === pvzDlg) {
@@ -2333,10 +2352,9 @@
         if (pvzFsBtn) {
           pvzFsBtn.textContent = document.fullscreenElement === pvzDlg ? '⤢ 退出全屏' : '⛶ 全屏';
         }
+        pvzApp?.resize?.();
       });
-      pvzDlg.addEventListener('close', () => {
-        pvzFrame.removeAttribute('srcdoc');
-      });
+      pvzDlg.addEventListener('close', unmountPvz);
       pvzDlg.addEventListener('click', e => {
         if (e.target !== pvzDlg) return;
         const r = pvzDlg.getBoundingClientRect();

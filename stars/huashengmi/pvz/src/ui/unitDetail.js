@@ -1,5 +1,5 @@
 // 花生米大战僵尸 · 跨页面共享单位详情组件（图鉴 / 选卡 / 战斗详情共用单一数据源）
-import { PLANTS, ZOMBIES, LEVEL_CONFIG, getPlantDescription, buildLevelDerivedMeta } from '../data/catalog.js';
+import { PLANTS, ZOMBIES, LEVEL_CONFIG, getPlantDescription, buildLevelDerivedMeta } from '../model/catalog.js';
 import { renderIcon } from '../art/sprites.js';
 
 const PLANT_TACTICS = {

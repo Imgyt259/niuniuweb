@@ -6,7 +6,7 @@ import {
   getAvailablePlants,
   getPlantById,
   buildLevelDerivedMeta,
-} from '../data/catalog.js';
+} from '../model/catalog.js';
 import { buildBattleBackdropSvg, renderIcon } from '../art/sprites.js';
 import {
   renderPlantSummaryStrip,
