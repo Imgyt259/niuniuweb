@@ -4,11 +4,11 @@
 
 ## 页面文件
 
-- `index.html`、`style.css`、`app.js` 负责双面舞台、软软桌宠、签到护照、69 款小卡、人生四格与应援现场。
-- `session.js` 负责浏览器存档、动效开关与图片预载。主视觉优先显示，其余照片打开页面即开始排队下载。
-- `universe.js`、`universe.css` 负责档案、投稿、直播数据、应援墙、切片与回放、写真及站内导航。
-- `source-content.js` 提供基本资料和公开内容快照。在线数据优先，直播数字只取接口结果。替换额外脚本或样式后，记得更新 `index.html` 里相应的版本参数。
-- `assets/` 存放小唯写真、直播截图、软软形象、软软原声短片和界面字体，字体许可见 `assets/OFL-ZCOOL.txt`。站内切片使用原视频封面和外链。
+- `index.html`、`style.css`、`app.js` 负责新版融合写真首页、兔形玻璃菜单、实时直播状态、精选切片/留言及内嵌页切换。
+- `photo-manifest.js`、`photo-quality.js` 负责小唯写真与图库的分级响应式缩略图、取消陈旧滑动加载及按需解码（不再首屏全量预载全部大图）。
+- `legacy/`（`app.js`、`style.css`、`session.js`、`universe.js`、`universe.css`、`source-content.js`）配合服务端受控模板 `public/xiaowei-frame.html` 提供双面舞台、软软桌宠、签到护照、69 款小卡、人生四格与 609 应援现场（通过 `/stars/xiaowei/legacy/index.html?mode=<cards|cheer|club|wall>&v=20261221-xw5` 白名单路由承载）。
+  > 维护注意：`stars/xiaowei/app.js`、`public/xiaowei-frame.html` 与 `server.mjs` 的 `xwFrames` 当前共享固定版本参数 `20261221-xw5`，且 `getStarDirHash` 仅扫描分站顶层目录；修改 `legacy/` 或上述文件时须同步核对版本参数，以免触发 404 或 1 年 immutable 强缓存锁死。
+- `assets/` 存放小唯写真（含分级 WebP 缩略图）、软软形象、软软原声短片（H.264）与界面子集字体（许可见 `assets/OFL-*.txt`）。站内切片使用原视频封面和外链。
 
 ## 在线与本机记录
 

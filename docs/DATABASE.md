@@ -1,0 +1,36 @@
+# 数据模型与迁移要求
+
+业务数据使用同一 PostgreSQL 16 数据库。新增玩法先复用主站账号、授权、投稿审核和账本。确实需要独立业务表时，用现有会员标识关联，不能再建一套登录用户、密码、会话或第二套数据库。
+
+## 当前模型索引
+
+表、列、约束与索引以 [db.mjs](../db.mjs) 的 `initPgSchema` 为准。下表按领域找入口，新增表或调整归属时同步更新。
+
+| 领域 | 现有表 | 归属与约束 |
+| --- | --- | --- |
+| 会员 | `member_users`、`member_sessions`、`member_huya_codes` | 服务端会话决定身份，绑定码、会话和密码资料不公开 |
+| 管理与审计 | `admin_users`、`admin_sessions`、`audit_logs`、`banned_ips`、`hidden_uids` | 与会员权限分离，检查站点授权、封禁及隐私策略 |
+| 主播与投稿 | `star_profiles`、`wall_notes`、`memes`、`clips`、`gallery_items`、`bili_blocked`、`daily_songs` | 使用站点标识和已有状态机制，公共查询必须遵守审核结果 |
+| 社区互动 | `star_checkins`、`star_clip_likes`、`star_votes`、`qiaoqiao_pets`、`qiaoqiao_ballots` | 分清会员、站点、周期及重复提交的业务键 |
+| 了了小课堂 | `liaoliao_guides`、`liaoliao_guide_editors` | 既有例外，建表与权限逻辑见 [liaoliao-guides.mjs](../liaoliao-guides.mjs)，新功能不要照搬请求期建表 |
+| 钱包与考试 | `member_wallets`、`member_wallet_transactions`、`member_cosmetics`、`member_exam_attempts` | 余额、流水与奖励需要一致的事务和防重语义 |
+| 每日答题 | `member_daily_quiz_questions`、`member_daily_quiz_answers`、`member_quiz_scores` | 作答记录按 `(actor_key, day_key)` 唯一，区分游客记录与会员奖励 |
+| 采集与聚合 | `rooms`、`users`、`chats`、`gifts`、`online_samples`、`exp_samples`、`live_sessions`、`daily_room_stats`、`meta` | `users` 是采集侧资料，不能当作会员账号。改表同步评估采集、汇总、清理、读接口 |
+| 访问与贡献 | `site_visitors`、`site_daily_visits`、`community_contributors` | 保护访问标识、隐藏信息和人工维护字段 |
+
+## 改表时要交付什么
+
+1. **先提方案**。写明业务目标、为何现有表无法满足、涉及的生产读写方和兼容要求。删表、删列、改类型、改唯一键、批量回填或权限迁移必须先由维护者确认方案。未经授权不得在真实数据库执行。
+2. **给出实现位置**。当前 [API](../server.mjs) 与 [采集器](../collector.mjs) 启动都会调用 `initPgSchema`。常规兼容增量按现有模式维护空库定义和存量升级逻辑，核查并发启动、重复执行与旧结构。仅改 `CREATE TABLE IF NOT EXISTS` 不会给已有表加列；同名列或索引存在也不代表定义正确。
+3. **评估运行代价**。检查锁级别、等待和语句超时、事务边界、索引大小、表重写、WAL、磁盘余量及采集影响。大表回填、重索引和破坏性操作不要放在启动、请求或逐条采集路径。一次性操作随 PR 提供可审查的独立步骤、执行角色、前置条件、停止与续跑方式。不能假定仓库存在自动迁移器。
+4. **同一 PR 留痕**。在本页对应领域更新当前语义或链接；复制 [变更模板](changes/README.md) 到 `docs/changes/YYYY-MM-DD-<主题>.md`，并在下方登记。每一项列、索引、约束、默认、枚举、单位、精度或数据修复均要逐条填写。PR 正文写摘要和链接。影响接口时同步 [API.md](API.md)。
+5. **先扩展，再切换，最后清理**。新字段先允许旧写入，读端兼容空值。必要时按稳定主键分批回填，校验覆盖和一致性后切读。改名、删列先停止所有旧读写，经过回退窗口再单独清理。会丢数据的操作要有经验证的备份和恢复办法，单纯回退镜像无法恢复删除的数据。
+6. **提供隔离库证据**。空库安装、旧结构升级、重复执行、锁等待或失败恢复、旧 API / 采集器与新结构兼容、新代码写入后旧代码回退读写。对写入接口测并发重复、越权、跨账号和隐私。附结构差异、行数或汇总对账、查询计划、耗时与跳过项。只用合成数据，禁止提交数据库转储。
+
+## 变更登记
+
+从本规范引入后开始登记。历史结构见源码与 Git 历史，不能把规划中的表写成已存在。
+
+| 变更记录 | 影响对象 | 状态与实现 PR |
+| --- | --- | --- |
+| 本次仅建立索引与流程 | 无结构或数据变化 | 无迁移 |
