@@ -60,7 +60,11 @@ export function mountPvzGame(shadowRoot, hostEl) {
     Object.assign(settings, patch);
     saveData.settings = settings;
     applyMotionPreference();
-    persistSave(saveData);
+    if (!persistSave(saveData) && toastEl) {
+      toastEl.textContent = '浏览器存储不可用，本次设置未保存';
+      toastEl.classList.add('is-visible');
+      setTimeout(() => toastEl.classList.remove('is-visible'), 2400);
+    }
   }
 
   svgDefs.innerHTML = buildSpriteDefs();
@@ -163,12 +167,14 @@ export function mountPvzGame(shadowRoot, hostEl) {
     selectedDeck = retryDeck;
 
     const lv = getLevelById(resultEvent.levelId || activeLevelId);
+    let saveFailed = false;
     if (resultEvent.win) {
       saveData = recordLevelVictory(saveData, {
         levelIndex: lv.index,
         levelId: lv.id,
         mowersRemaining: resultEvent.mowersRemaining,
       });
+      saveFailed = Boolean(saveData?._saveFailed);
     }
 
     const nextLevel = LEVELS[lv.index + 1] || null;
@@ -176,6 +182,7 @@ export function mountPvzGame(shadowRoot, hostEl) {
     battleModals.openResult({
       ...resultEvent,
       preview: false,
+      saveFailed,
       hasNextLevel: Boolean(nextLevel),
       nextLevelCode: nextLevel ? nextLevel.id : null,
       onGoHome: () => navigate('home'),

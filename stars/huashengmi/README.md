@@ -21,17 +21,17 @@
 
 ## 共享能力与本机数据边界
 
-- **主站共享能力**：会员登录状态、投稿审核与公开展示均沿用牛牛宇宙同源体系（`/assets/member-ui.js`、`window.NNMemberUI`、`/api/member/me`、`/assets/star-modules.js` 及既有投稿/点赞接口），未另建账号或投稿系统。
-- **仅存本机的数据**：毛绒桌宠状态、星空祈愿小卡进度、舞台榜排序、每日打卡降级记录以及「花生米大战僵尸」通关/图鉴进度均保存在当前浏览器的 `localStorage` 中（登录水友通过 `profile.js` 按会员 ID 做前端键名隔离，但**不等于服务端云存档**，换设备或清理站点数据不会自动同步）。
+- **主站共享能力**：会员登录态通过 `profile.js` 调用同源 `/api/member/me` 读取，页面共享互动复用 `/assets/star-modules.js` 及既有投稿/点赞/下载接口，未另建账号或投稿系统。
+- **仅存本机的数据**：毛绒桌宠状态、星空祈愿小卡进度、舞台榜排序、统一每日打卡记录（首页打卡与小卡签到共用北京时间口径）以及「花生米大战僵尸」通关/图鉴进度均保存在当前浏览器的 `localStorage` 中（登录水友通过 `profile.js` 按会员 ID 做前端键名隔离，首次登录可选择认领一次本机游客档案，但**不等于服务端云存档**，换设备可通过存档码导入导出，清理站点数据不会自动同步）。
 
 ## 调用的接口与降级表现
 
 - **读取接口**：
   - `GET /api/cosmos/star/huashengmi`：加载主播档案、直播状态、切片、画廊、表情包、黑话与应援墙（仅在 `#/home` 且页面可见时每 60 秒轮询刷新）。
-  - `GET /api/highlights?room=31456621&range=<today|yesterday|7d|30d|all>&limit=40&sort=peak` 与 `GET /api/room/31456621?range=...`：驱动游乐厅虎牙弹幕热词榜与活跃水友展示。
+  - `GET /api/highlights?room=31456621&range=<today|yesterday|7d|30d>&limit=40&sort=peak` 与 `GET /api/room/31456621?range=...`：驱动游乐厅虎牙弹幕热词榜与活跃水友展示（仅四档：今日 / 昨日 / 近 7 天 / 近 30 天）。
   - `GET /api/member/me`：读取当前水友登录态以区分本机档案命名空间。
 - **写入与互动接口**：
-  - `POST /api/cosmos/submit/{wall,clip,gallery,meme}`：公开留言、切片（含 B 站亲唱投稿）、图库与黑话投稿，统一进入主站审核与限流防线。
+  - `POST /api/cosmos/submit/{wall,clip,gallery,meme}`：公开留言、切片（含 B 站亲唱与语音切片投稿，提交即公开为切片，管理员精选后收入对应专属列表）、图库与黑话投稿，统一进入主站审核与限流防线。
   - `POST /api/cosmos/{wall|gallery}/<id>/like`：留言与图库点赞。
   - `POST /api/cosmos/star/huashengmi/checkin`：打卡请求若后端未启用则自动降级为本机记录，不阻塞前端体验。
 - **失败与空状态**：
@@ -52,12 +52,13 @@
 
 ## 维护与验收方法
 
-1. **语法与差异检查**：
+1. **语法、回归测试与差异检查**：
    - 对 `stars/huashengmi/` 下全部 `.js` 文件执行 `node --check`；
+   - 运行分站自动回归测试 `node --test stars/huashengmi/regression.test.mjs`（纯虚构夹具，不向线上写入）；
    - 执行 `git diff --check upstream/main...HEAD` 确认无格式告警，且单站 PR 仅修改 `stars/huashengmi/` 目录。
 2. **双端预览与核心路径实测**：
    - 在仓库根目录运行 `node dev-preview.mjs`，使用桌面端（`1440px`）与手机端（`390px`）打开 `http://127.0.0.1:3000/star/huashengmi`：
-     - 验证开场封面入场动画、封面停留与局部按钮点击时不触发欢迎声、点击/滑动揭幕进入主页后立即播放入站欢迎原声，以及直达 `#/clips`、`#/gallery`、`#/wall`、`#/arcade` 不闪现封面且不误播欢迎声；
-     - 在 `#/arcade` 打开「花生米大战僵尸」剧场弹窗，确认 Network 面板中 `game.css` 与全部 11 个 `pvz/src/**` 模块均携带统一 `?v=` 返回 `200`，暂停或切后台后无 `rAF` 空转，关闭弹窗后 Shadow DOM 清空；
-     - 切换弹幕热词榜时间范围（今日 / 昨日 / 近 7 天 / 近 30 天 / 全部），确认桌面端与手机端均无横向溢出与控制台报错。
+     - 验证开场封面入场动画、封面停留与局部按钮点击时不触发欢迎声、封面打开时焦点不穿透背景、点击/上滑揭幕进入主页后立即播放入站欢迎原声，以及直达 `#/clips`、`#/gallery`、`#/wall`、`#/arcade` 不闪现封面且不误播欢迎声；
+     - 在 `#/arcade` 打开「花生米大战僵尸」剧场弹窗，确认 Network 面板中 `game.css` 与全部 11 个 `pvz/src/**` 模块均携带统一 `?v=` 返回 `200`，样式加载失败显示重试且不挂载破损画面，暂停或切后台后无 `rAF` 空转，关闭弹窗后 Shadow DOM 清空；
+     - 切换弹幕热词榜时间范围（今日 / 昨日 / 近 7 天 / 近 30 天），确认桌面端与手机端均无横向溢出与控制台报错。
    - 涉及登录、投稿与审核的写入场景，须按根目录 [README.md](../../README.md) 启动本地全栈环境与独立 PostgreSQL 验证。

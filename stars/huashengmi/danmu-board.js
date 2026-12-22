@@ -298,21 +298,31 @@ window.HuashengmiDanmuBoard = (() => {
     ]);
 
     const roomOk = roomRes.ok;
+    const primaryHighlightOk = Boolean(hlResults[0]?.ok);
+    const fallbackHighlightOk = hlResults.slice(1).some(r => r.ok);
+    const allHighlightsOk = hlResults.every(r => r.ok);
     const highlightsOk = hlResults.some(r => r.ok);
+    const hlStatus = {};
+    hlRanges.forEach((r, idx) => { hlStatus[r] = Boolean(hlResults[idx]?.ok); });
     const mergedItems = [];
     for (const r of hlResults) {
       if (r.ok && Array.isArray(r.items)) mergedItems.push(...r.items);
     }
 
     const pack = {
+      range,
       room: roomOk ? roomRes.value : null,
       highlights: highlightsOk ? { items: mergedItems } : null,
       roomOk,
       highlightsOk,
+      primaryHighlightOk,
+      fallbackHighlightOk,
+      allHighlightsOk,
+      hlStatus,
       loadedAt: Date.now()
     };
 
-    if (roomOk && hlResults.every(r => r.ok)) {
+    if (roomOk && allHighlightsOk) {
       cache.set(range, { at: Date.now(), data: pack });
     }
     return pack;
@@ -355,22 +365,43 @@ window.HuashengmiDanmuBoard = (() => {
 
     const hlItems = Array.isArray(pack.highlights?.items) ? pack.highlights.items : [];
     const sourceNotes = [];
-    if (!pack.highlightsOk) sourceNotes.push('高光数据暂不可用，当前仅依据近期弹幕样本');
-    else if (!pack.roomOk) sourceNotes.push('近期弹幕暂不可用，当前仅依据高光关键词');
-    else if (!hlItems.length) sourceNotes.push('所选时段暂无高光记录，当前仅依据近期样本');
+    let hasPartialFail = false;
+    if (!pack.primaryHighlightOk) {
+      hasPartialFail = true;
+      if (pack.range === '7d' || pack.range === '30d') {
+        sourceNotes.push(pack.fallbackHighlightOk
+          ? `${rangeLabel}高光不可用，当前只显示近期样本`
+          : `${rangeLabel}高光不可用，当前仅依据近期弹幕样本`);
+      } else {
+        sourceNotes.push('高光数据暂不可用，当前仅依据近期弹幕样本');
+      }
+    } else if (!pack.allHighlightsOk) {
+      hasPartialFail = true;
+      sourceNotes.push('部分补充高光样本暂不可用，当前显示已加载时段');
+    }
+    if (!pack.roomOk) {
+      hasPartialFail = true;
+      sourceNotes.push('近期弹幕暂不可用，当前仅依据高光关键词');
+    } else if (pack.primaryHighlightOk && !hlItems.length) {
+      sourceNotes.push('所选时段暂无高光记录，当前仅依据近期样本');
+    }
 
     const words = computeHotWords(pack);
+    const retryInline = hasPartialFail ? ' <button type="button" class="st-btn-soft" id="dmRetryBtn" style="margin-left:6px;padding:2px 8px;font-size:11.5px">重试缺失项</button>' : '';
     const noteHtml = sourceNotes.length
-      ? `<div class="dm-source-note">⚠️ ${esc(sourceNotes.join('；'))}</div>`
+      ? `<div class="dm-source-note">⚠️ ${esc(sourceNotes.join('；'))}${retryInline}</div>`
       : '';
 
     if (!words.length) {
       return `${noteHtml}<div class="dm-empty">这个时段还没有重复出现的热词，换个时间段看看吧～</div>`;
     }
 
+    const displayTitle = (!pack.primaryHighlightOk && (pack.range === '7d' || pack.range === '30d'))
+      ? `${rangeLabel}（近期样本）· 弹幕热词榜`
+      : `${rangeLabel} · 弹幕热词榜`;
     const summaryHtml =
       `<div class="dm-summary">` +
-        `<strong>${esc(rangeLabel)} · 弹幕热词榜</strong>` +
+        `<strong>${esc(displayTitle)}</strong>` +
         `<span class="dm-summary-sub">根据高光关键词和该时段最后一批弹幕估算，分值仅表示相对热度</span>` +
       `</div>` +
       noteHtml;
@@ -401,8 +432,17 @@ window.HuashengmiDanmuBoard = (() => {
     const activeTab = curTab;
     const rangeLabel = RANGES.find(r => r.id === activeRange)?.label || '今日';
 
-    dialogEl.querySelectorAll('[data-dm-range]').forEach(b => b.classList.toggle('is-on', b.dataset.dmRange === activeRange));
-    dialogEl.querySelectorAll('[data-dm-tab]').forEach(b => b.classList.toggle('is-on', b.dataset.dmTab === activeTab));
+    dialogEl.querySelectorAll('[data-dm-range]').forEach(b => {
+      const on = b.dataset.dmRange === activeRange;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    dialogEl.querySelectorAll('[data-dm-tab]').forEach(b => {
+      const on = b.dataset.dmTab === activeTab;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
     if (statusEl) statusEl.textContent = `正在读取虎牙 31456621 ${rangeLabel}弹幕数据…`;
     bodyEl.innerHTML = '<div class="dm-loading">🐾 正在整理所选时段的弹幕记录…</div>';
 
@@ -411,10 +451,15 @@ window.HuashengmiDanmuBoard = (() => {
       if (mySeq !== reqSeq) return;
 
       const failedForTab = activeTab === 'chatters' ? !pack.roomOk : (!pack.roomOk && !pack.highlightsOk);
+      const partialFail = activeTab === 'hotwords' && !failedForTab && (!pack.roomOk || !pack.primaryHighlightOk || !pack.allHighlightsOk);
       if (statusEl) {
-        statusEl.textContent = failedForTab
-          ? `虎牙 31456621 · ${rangeLabel}数据读取失败`
-          : `虎牙 31456621 · ${rangeLabel}弹幕榜单`;
+        if (failedForTab) {
+          statusEl.textContent = `虎牙 31456621 · ${rangeLabel}数据读取失败`;
+        } else if (activeTab === 'hotwords' && !pack.primaryHighlightOk && (activeRange === '7d' || activeRange === '30d')) {
+          statusEl.textContent = `虎牙 31456621 · ${rangeLabel}高光不可用（当前为近期样本）`;
+        } else {
+          statusEl.textContent = `虎牙 31456621 · ${rangeLabel}弹幕榜单`;
+        }
       }
       bodyEl.innerHTML = activeTab === 'chatters'
         ? renderChatters(pack, rangeLabel)
@@ -424,6 +469,7 @@ window.HuashengmiDanmuBoard = (() => {
 
       if (fromManualRefresh) {
         if (failedForTab) toastFn('刷新失败，请稍后重试');
+        else if (partialFail) toastFn(`${rangeLabel}部分数据暂不可用，已显示可用样本`);
         else toastFn(`已刷新${rangeLabel}弹幕榜单`);
       }
     } catch (err) {
@@ -454,14 +500,28 @@ window.HuashengmiDanmuBoard = (() => {
     const rangeHost = document.getElementById('dmRangeTabs');
     if (rangeHost) {
       rangeHost.innerHTML = RANGES.map(r =>
-        `<button type="button" class="dm-pill${r.id === curRange ? ' is-on' : ''}" data-dm-range="${r.id}">${r.label}</button>`
+        `<button type="button" class="dm-pill${r.id === curRange ? ' is-on' : ''}" data-dm-range="${r.id}" aria-pressed="${r.id === curRange}">${r.label}</button>`
       ).join('');
     }
     const tabHost = document.getElementById('dmTypeTabs');
     if (tabHost) {
       tabHost.innerHTML = TABS.map(t =>
-        `<button type="button" class="dm-tab${t.id === curTab ? ' is-on' : ''}" data-dm-tab="${t.id}">${t.label}</button>`
+        `<button type="button" role="tab" aria-selected="${t.id === curTab}" tabindex="${t.id === curTab ? 0 : -1}" class="dm-tab${t.id === curTab ? ' is-on' : ''}" data-dm-tab="${t.id}">${t.label}</button>`
       ).join('');
+      tabHost.addEventListener('keydown', e => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+        const tabs = [...tabHost.querySelectorAll('[role="tab"]')];
+        const idx = tabs.indexOf(document.activeElement);
+        if (idx < 0 || !tabs.length) return;
+        e.preventDefault();
+        let nextIdx = idx;
+        if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = tabs.length - 1;
+        tabs[nextIdx].focus();
+        tabs[nextIdx].click();
+      });
     }
 
     dialogEl.addEventListener('click', e => {

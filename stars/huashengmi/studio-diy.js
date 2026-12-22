@@ -135,6 +135,7 @@ window.HuashengmiStudio?._register('diy', ctx => {
         .map(g => ({
           type: 'img',
           src: g.image_url,
+          thumb: g.thumb_url || g.preview_url || g.image_url,
           isUserPhoto: true,
           label: String(g.title || '拍立得美图').replace(/\[(UR|SSR|SR|R)\]/ig, '').trim().slice(0, 7) || '拍立得',
           size: 240
@@ -149,6 +150,7 @@ window.HuashengmiStudio?._register('diy', ctx => {
         .map(g => ({
           type: 'img',
           src: g.image_url,
+          thumb: g.thumb_url || g.preview_url || g.image_url,
           isUserPhoto: false,
           isAnimated: /\.gif(?:\?|$)/i.test(g.image_url),
           label: String(g.title || '表情包').trim().slice(0, 7) || '表情包',
@@ -824,7 +826,10 @@ window.HuashengmiStudio?._register('diy', ctx => {
         }
         if (item.type === 'img') {
           const im = document.createElement('img');
-          im.src = item.src;
+          im.loading = 'lazy';
+          im.decoding = 'async';
+          im.src = item.thumb || item.src;
+          if (item.thumb && item.thumb !== item.src) im.dataset.fallback = item.src;
           im.alt = item.label;
           btn.append(im);
         } else {

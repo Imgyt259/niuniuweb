@@ -16,11 +16,13 @@ window.HuashengmiProfile = (() => {
   const state = {
     ready: false,
     loggedIn: false,
+    identityStatus: 'pending',
     scope: 'guest',
     member: null,
     label: '游客本地档案',
     shortLabel: '游客',
-    huyaVerified: false
+    huyaVerified: false,
+    pendingGuestMerge: false
   };
 
   function safeParse(raw, fallback) {
@@ -39,6 +41,26 @@ window.HuashengmiProfile = (() => {
 
   function lsSet(key, val) {
     try { localStorage.setItem(key, val); return true; } catch { return false; }
+  }
+
+  function lsRemove(key) {
+    try { localStorage.removeItem(key); return true; } catch { return false; }
+  }
+
+  function writeBatch(entries) {
+    if (!Array.isArray(entries) || !entries.length) return true;
+    const prev = entries.map(e => ({ key: e.key, raw: lsGet(e.key) }));
+    for (let i = 0; i < entries.length; i++) {
+      const ok = entries[i].value === null ? lsRemove(entries[i].key) : lsSet(entries[i].key, entries[i].value);
+      if (!ok) {
+        for (let j = i - 1; j >= 0; j--) {
+          if (prev[j].raw === null) lsRemove(prev[j].key);
+          else lsSet(prev[j].key, prev[j].raw);
+        }
+        return false;
+      }
+    }
+    return true;
   }
 
   function ssGet(key) {
@@ -121,15 +143,20 @@ window.HuashengmiProfile = (() => {
     const raw = lsGet(key);
     if (raw != null) return safeParse(raw, fallback);
 
-    // 首次升级时无感迁移旧本地存档
+    // 首次升级时无感迁移旧本地存档（仅在写入确认后标记已迁移）
     const migratedFlag = `${PREFIX}:migrated:${scope}:${mod}`;
     if (!lsGet(migratedFlag)) {
       const legacy = readLegacyModule(mod);
-      lsSet(migratedFlag, '1');
       if (legacy != null) {
-        lsSet(key, JSON.stringify(legacy));
+        if (writeBatch([
+          { key, value: JSON.stringify(legacy) },
+          { key: migratedFlag, value: '1' }
+        ])) {
+          return legacy;
+        }
         return legacy;
       }
+      lsSet(migratedFlag, '1');
     }
     return fallback;
   }
@@ -162,7 +189,7 @@ window.HuashengmiProfile = (() => {
     if (Array.isArray(guestData.altCards) && guestData.altCards.length) {
       const mAlts = Array.isArray(out.altCards) ? out.altCards : [];
       const seen = new Set(mAlts.map(x => String(x?.id || '')));
-      out.altCards = mAlts.concat(guestData.altCards.filter(x => x && !seen.has(String(x.id || '')))).slice(0, 60);
+      out.altCards = mAlts.concat(guestData.altCards.filter(x => x && !seen.has(String(x.id || ''))));
     }
     if (Array.isArray(guestData.claimedGifts) && guestData.claimedGifts.length) {
       out.claimedGifts = [...new Set([...(Array.isArray(out.claimedGifts) ? out.claimedGifts : []), ...guestData.claimedGifts])].slice(-80);
@@ -220,21 +247,62 @@ window.HuashengmiProfile = (() => {
     };
   }
 
-  function mergeGuestIntoMember(memberScope) {
-    const mergedFlag = `${PREFIX}:merged_guest:${memberScope}`;
-    if (lsGet(mergedFlag)) return;
-
+  function hasUnclaimedGuestData() {
+    if (lsGet(deviceKey('guest_claimed_by'))) return false;
     const gWish = read('wish', null, 'guest');
     const gPet = read('pet', null, 'guest');
     const gLikes = read('likes', null, 'guest');
     const gCheckin = read('checkin', null, 'guest');
+    const gCheckinV1 = read('checkin_v1', null, 'guest');
+    return Boolean(gWish || gPet || gLikes || gCheckin || gCheckinV1);
+  }
 
-    if (gWish) write('wish', mergeWish(read('wish', null, memberScope), gWish), memberScope);
-    if (gPet) write('pet', mergePet(read('pet', null, memberScope), gPet), memberScope);
-    if (gLikes) write('likes', mergeLikes(read('likes', null, memberScope), gLikes), memberScope);
-    if (gCheckin) write('checkin', mergeCheckin(read('checkin', null, memberScope), gCheckin), memberScope);
+  function mergeGuestIntoMember(memberScope, { force = false } = {}) {
+    const mergedFlag = `${PREFIX}:merged_guest:${memberScope}`;
+    if (lsGet(mergedFlag)) return { ok: true, already: true };
+    const claimedBy = lsGet(deviceKey('guest_claimed_by'));
+    if (claimedBy && claimedBy !== memberScope) {
+      return { ok: false, error: '当前设备的游客档案已归属其他账号，避免重复继承' };
+    }
 
-    lsSet(mergedFlag, String(Date.now()));
+    const gWish = read('wish', null, 'guest');
+    const gPet = read('pet', null, 'guest');
+    const gLikes = read('likes', null, 'guest');
+    const gCheckin = readMergedCheckinRecord('guest');
+    if (!gWish && !gPet && !gLikes && !gCheckin.lastDay) {
+      lsSet(mergedFlag, String(Date.now()));
+      return { ok: true, empty: true };
+    }
+    if (!force && !claimedBy) {
+      state.pendingGuestMerge = true;
+      return { ok: false, pending: true };
+    }
+
+    const entries = [];
+    if (gWish) entries.push({ key: scopedKey('wish', memberScope), value: JSON.stringify(mergeWish(read('wish', null, memberScope), gWish)) });
+    if (gPet) entries.push({ key: scopedKey('pet', memberScope), value: JSON.stringify(mergePet(read('pet', null, memberScope), gPet)) });
+    if (gLikes) entries.push({ key: scopedKey('likes', memberScope), value: JSON.stringify(mergeLikes(read('likes', null, memberScope), gLikes)) });
+    if (gCheckin.lastDay) entries.push({ key: scopedKey('checkin', memberScope), value: JSON.stringify(mergeCheckin(readMergedCheckinRecord(memberScope), gCheckin)) });
+    entries.push({ key: mergedFlag, value: String(Date.now()) });
+    entries.push({ key: deviceKey('guest_claimed_by'), value: memberScope });
+
+    if (!writeBatch(entries)) {
+      return { ok: false, storageError: true, error: '存储写入失败，游客档案合并未完成' };
+    }
+    state.pendingGuestMerge = false;
+    emitChange('import');
+    return { ok: true };
+  }
+
+  function claimGuestArchive(accept = true) {
+    if (!state.loggedIn) return { ok: false, error: '请先登录水友账号' };
+    if (!accept) {
+      lsSet(`${PREFIX}:merged_guest:${state.scope}`, 'declined');
+      state.pendingGuestMerge = false;
+      emitChange('identity');
+      return { ok: true, declined: true };
+    }
+    return mergeGuestIntoMember(state.scope, { force: true });
   }
 
   function normalizeCheckin(raw) {
@@ -251,9 +319,30 @@ window.HuashengmiProfile = (() => {
     };
   }
 
+  function readMergedCheckinRecord(scope = state.scope) {
+    const cur = normalizeCheckin(read('checkin', null, scope));
+    const v1 = read('checkin_v1', null, scope) || (scope === 'guest' ? safeParse(lsGet('hm_checkin_v1'), null) : null);
+    if (v1 && typeof v1 === 'object' && typeof v1.lastDate === 'string' && v1.lastDate) {
+      const today = getTodayKey();
+      const newerDay = v1.lastDate > cur.lastDay ? v1.lastDate : cur.lastDay;
+      const merged = {
+        ...cur,
+        lastDay: newerDay,
+        streak: Math.max(cur.streak, Math.max(0, Number(v1.streak) || 0)),
+        totalDays: Math.max(cur.totalDays, Math.max(0, Number(v1.total) || 0)),
+        koiReadyDay: newerDay === today && !cur.koiReadyDay ? today : cur.koiReadyDay
+      };
+      if (merged.lastDay !== cur.lastDay || merged.streak !== cur.streak || merged.totalDays !== cur.totalDays || merged.koiReadyDay !== cur.koiReadyDay) {
+        write('checkin', merged, scope);
+      }
+      return merged;
+    }
+    return cur;
+  }
+
   function getCheckin() {
     const today = getTodayKey();
-    const data = normalizeCheckin(read('checkin', null));
+    const data = readMergedCheckinRecord();
     const checkedInToday = data.lastDay === today;
     const koiClaimedToday = data.koiUsedDay === today;
     const koiAvailable = checkedInToday && data.koiReadyDay === today && !koiClaimedToday;
@@ -269,7 +358,7 @@ window.HuashengmiProfile = (() => {
   function doCheckin() {
     const today = getTodayKey();
     const yesterday = getYesterdayKey();
-    const cur = normalizeCheckin(read('checkin', null));
+    const cur = readMergedCheckinRecord();
     if (cur.lastDay === today) {
       return { ok: false, already: true, state: getCheckin() };
     }
@@ -281,7 +370,25 @@ window.HuashengmiProfile = (() => {
       totalDays: cur.totalDays + 1,
       koiReadyDay: today
     };
-    write('checkin', next);
+    const bonusDust = 3;
+    const bonusXp = 8;
+    const curWish = read('wish', null);
+    const nextWish = (curWish && typeof curWish === 'object')
+      ? Object.assign({}, curWish, { dust: Math.max(0, Number(curWish.dust) || 0) + bonusDust })
+      : { dust: bonusDust };
+    const saved = writeBatch([
+      { key: scopedKey('checkin'), value: JSON.stringify(next) },
+      { key: scopedKey('wish'), value: JSON.stringify(nextWish) }
+    ]);
+    if (!saved) {
+      return {
+        ok: false,
+        already: false,
+        storageError: true,
+        error: '浏览器存储写入失败（空间不足或无痕模式禁用），本次签到未保存',
+        state: getCheckin()
+      };
+    }
     const snapshot = getCheckin();
     emitChange('checkin');
     return {
@@ -289,8 +396,9 @@ window.HuashengmiProfile = (() => {
       already: false,
       streak,
       totalDays: next.totalDays,
-      bonusDust: 3,
-      bonusXp: 8,
+      bonusDust,
+      bonusXp,
+      dustApplied: true,
       state: snapshot
     };
   }
@@ -305,9 +413,9 @@ window.HuashengmiProfile = (() => {
       koiCardTitle: card ? String(card.title || '') : '',
       koiCardRarity: card ? String(card.rarity || '') : ''
     };
-    write('checkin', next);
-    emitChange('checkin');
-    return getCheckin();
+    const saved = write('checkin', next);
+    if (saved) emitChange('checkin');
+    return Object.assign(getCheckin(), { saved });
   }
 
   function encodeUtf8Base64(str) {
@@ -332,9 +440,81 @@ window.HuashengmiProfile = (() => {
       wish: read('wish', null),
       pet: read('pet', null),
       likes: read('likes', null),
-      checkin: read('checkin', null)
+      checkin: readMergedCheckinRecord()
     };
     return 'HSM4-' + encodeUtf8Base64(JSON.stringify(payload));
+  }
+
+  function isPlainObject(v) {
+    return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+  }
+
+  function isNonNegFinite(v) {
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  }
+
+  function validateBackupPayload(json) {
+    if (!isPlainObject(json) || json.v !== 4) {
+      return '存档版本不兼容，请确认完整复制了存档码';
+    }
+    if (json.wish != null) {
+      const w = json.wish;
+      if (!isPlainObject(w)) return '存档中的小卡数据格式损坏';
+      if (w.owned != null && (!Array.isArray(w.owned) || !w.owned.every(id => typeof id === 'string' && id.trim().length > 0 && id.length <= 120))) {
+        return '存档中的已收藏卡 ID 格式无效';
+      }
+      if (w.counts != null) {
+        if (!isPlainObject(w.counts)) return '存档中的卡册计数格式无效';
+        for (const [k, v] of Object.entries(w.counts)) {
+          if (!k || k.length > 120 || !isNonNegFinite(v) || v > 999999) return '存档中的卡册计数超出有效范围';
+        }
+      }
+      for (const f of ['dust', 'total', 'urPity', 'ssrPity', 'sinceLastUr']) {
+        if (w[f] != null && (!isNonNegFinite(w[f]) || w[f] > 9999999)) return '存档中的祈愿数值无效';
+      }
+      if (w.altCards != null && (!Array.isArray(w.altCards) || !w.altCards.every(a => isPlainObject(a) && typeof a.id === 'string' && a.id && typeof a.baseId === 'string' && a.baseId))) {
+        return '存档中的异画记录格式无效';
+      }
+      if (w.albumPages != null && (!Array.isArray(w.albumPages) || !w.albumPages.every(p => isPlainObject(p) && Array.isArray(p.slots) && p.slots.every(s => typeof s === 'string')))) {
+        return '存档中的活页卡册格式无效';
+      }
+      if (w.claimedGifts != null && (!Array.isArray(w.claimedGifts) || !w.claimedGifts.every(g => typeof g === 'string'))) {
+        return '存档中的礼物记录格式无效';
+      }
+    }
+    if (json.pet != null) {
+      const p = json.pet;
+      if (!isPlainObject(p)) return '存档中的桌宠数据格式损坏';
+      for (const f of ['xp', 'feeds', 'wipes', 'pats']) {
+        if (p[f] != null && (!isNonNegFinite(p[f]) || p[f] > 99999999)) return '存档中的桌宠数值无效';
+      }
+      if (p.badges != null && (!Array.isArray(p.badges) || !p.badges.every(b => typeof b === 'string'))) {
+        return '存档中的徽章列表格式无效';
+      }
+    }
+    if (json.likes != null) {
+      const l = json.likes;
+      if (!isPlainObject(l)) return '存档中的点赞数据格式损坏';
+      for (const sub of ['photos', 'notes']) {
+        if (l[sub] != null) {
+          if (!isPlainObject(l[sub])) return '存档中的点赞记录格式无效';
+          for (const v of Object.values(l[sub])) {
+            if (!isNonNegFinite(v)) return '存档中的点赞时间戳无效';
+          }
+        }
+      }
+    }
+    if (json.checkin != null) {
+      const c = json.checkin;
+      if (!isPlainObject(c)) return '存档中的签到数据格式损坏';
+      if (c.lastDay != null && (typeof c.lastDay !== 'string' || (c.lastDay !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(c.lastDay)))) {
+        return '存档中的签到日期格式无效';
+      }
+      for (const f of ['streak', 'totalDays']) {
+        if (c[f] != null && (!isNonNegFinite(c[f]) || c[f] > 99999)) return '存档中的签到天数无效';
+      }
+    }
+    return '';
   }
 
   function importBackup(rawCode) {
@@ -344,13 +524,16 @@ window.HuashengmiProfile = (() => {
     }
     try {
       const json = JSON.parse(decodeUtf8Base64(text.slice(5)));
-      if (!json || typeof json !== 'object' || json.v !== 4) {
-        return { ok: false, error: '存档版本不兼容，请确认完整复制了存档码' };
+      const err = validateBackupPayload(json);
+      if (err) return { ok: false, error: err };
+      const entries = [];
+      if (json.wish && isPlainObject(json.wish)) entries.push({ key: scopedKey('wish'), value: JSON.stringify(json.wish) });
+      if (json.pet && isPlainObject(json.pet)) entries.push({ key: scopedKey('pet'), value: JSON.stringify(json.pet) });
+      if (json.likes && isPlainObject(json.likes)) entries.push({ key: scopedKey('likes'), value: JSON.stringify(json.likes) });
+      if (json.checkin && isPlainObject(json.checkin)) entries.push({ key: scopedKey('checkin'), value: JSON.stringify(normalizeCheckin(json.checkin)) });
+      if (!writeBatch(entries)) {
+        return { ok: false, error: '浏览器存储空间不足或已禁用，存档未导入，原有数据已保留' };
       }
-      if (json.wish && typeof json.wish === 'object') write('wish', json.wish);
-      if (json.pet && typeof json.pet === 'object') write('pet', json.pet);
-      if (json.likes && typeof json.likes === 'object') write('likes', json.likes);
-      if (json.checkin && typeof json.checkin === 'object') write('checkin', json.checkin);
       emitChange('import');
       return { ok: true };
     } catch {
@@ -401,6 +584,7 @@ window.HuashengmiProfile = (() => {
           const nextScope = 'u_' + String(m.id);
           const nick = String(m.display_name || m.username || ('水友#' + m.id)).trim();
           state.loggedIn = true;
+          state.identityStatus = 'member';
           state.scope = nextScope;
           state.member = {
             id: m.id,
@@ -413,10 +597,15 @@ window.HuashengmiProfile = (() => {
           state.huyaVerified = Boolean(m.huya_uid);
           state.label = state.huyaVerified ? `@${nick}（虎牙已认证 · 本地档案）` : `@${nick}（本地档案）`;
           mergeGuestIntoMember(nextScope);
+        } else {
+          state.identityStatus = 'guest';
         }
+      } else {
+        state.identityStatus = 'error';
       }
     } catch {
-      // dev-preview 或网络超时静默降级为游客本地档案
+      // dev-preview 或网络超时静默降级为游客本地档案，标记状态避免误合并
+      state.identityStatus = 'error';
     } finally {
       clearTimeout(timer);
       state.ready = true;
@@ -438,6 +627,8 @@ window.HuashengmiProfile = (() => {
     getCheckin,
     doCheckin,
     consumeKoiDraw,
+    hasUnclaimedGuestData,
+    claimGuestArchive,
     exportBackup,
     importBackup,
     onReady,

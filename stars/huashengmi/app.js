@@ -128,10 +128,28 @@
     } catch {}
   }
 
+  function syncLikeButtonsInDom() {
+    view.querySelectorAll('[data-hm-glike]').forEach(btn => {
+      const id = btn.dataset.hmGlike;
+      const liked = visitLikedPhotos.has(id);
+      btn.disabled = liked;
+      btn.classList.toggle('is-liked', liked);
+    });
+    view.querySelectorAll('[data-hm-wlike]').forEach(btn => {
+      const id = btn.dataset.hmWlike;
+      const liked = visitLikedNotes.has(id);
+      btn.disabled = liked;
+      btn.classList.toggle('is-liked', liked);
+    });
+  }
+
   profile?.onChange?.((snap, reason) => {
-    if (reason === 'identity' || reason === 'import') {
+    if (reason === 'identity' || reason === 'import' || reason === 'checkin') {
       loadLikesFromProfile();
-      if (data && (route === 'gallery' || route === 'wall' || route === 'home')) render();
+      syncLikeButtonsInDom();
+      updateCheckinAndStatsUI();
+      play?.updateDexBar?.();
+      studio?.syncArcadeCounters?.();
     }
   });
 
@@ -143,6 +161,18 @@
       if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return '';
       if (sameOrigin && url.origin !== location.origin) return '';
       return text;
+    } catch { return ''; }
+  }
+
+  function safeBiliUrl(raw) {
+    const text = String(raw || '').trim();
+    if (!text || /[\\\u0000-\u001f]/.test(text)) return '';
+    try {
+      const url = new URL(text);
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return '';
+      const host = url.hostname.toLowerCase();
+      if (host === 'b23.tv' || host === 'bilibili.com' || host.endsWith('.bilibili.com')) return url.href;
+      return '';
     } catch { return ''; }
   }
 
@@ -252,14 +282,55 @@
     const allPhotos = d.wallpapers.concat(d.fanart);
     studio?.syncGalleryCards?.(allPhotos);
     studio?.syncStickerPouch?.(Array.isArray(d.stickers) ? d.stickers : []);
-    const clips = d.clips.filter(c => safeUrl(c.url, true));
-    const approvedSongs = clips.filter(c => isBgmTrackClip(c) && Number(c.featured) === 1);
-    play?.syncApprovedTracks?.(approvedSongs);
-    const approvedBiliSongs = clips.filter(c => isBgmLinkClip(c) && Number(c.featured) === 1);
-    play?.syncApprovedBiliTracks?.(approvedBiliSongs);
-    const approvedVoices = clips.filter(c => isVoiceClip(c) && Number(c.featured) === 1);
-    studio?.syncApprovedVoiceClips?.(approvedVoices);
     const allRawClips = Array.isArray(d.clips) ? d.clips : [];
+
+    // 托管音频继续严格同源；亲唱和视频语音分别验证 B 站及 b23.tv 外链并去重
+    const approvedSongs = [];
+    const seenSongUrl = new Set();
+    const approvedBiliSongs = [];
+    const seenBiliSongUrl = new Set();
+    const approvedVoices = [];
+    const seenVoiceUrl = new Set();
+
+    allRawClips.forEach(c => {
+      if (!c || Number(c.featured) !== 1) return;
+      if (isBgmTrackClip(c)) {
+        const audioUrl = safeUrl(c.url, true);
+        if (audioUrl && !seenSongUrl.has(audioUrl)) {
+          seenSongUrl.add(audioUrl);
+          approvedSongs.push(c);
+        }
+        return;
+      }
+      if (isBgmLinkClip(c)) {
+        const biliUrl = safeBiliUrl(c.url);
+        if (biliUrl && !seenBiliSongUrl.has(biliUrl)) {
+          seenBiliSongUrl.add(biliUrl);
+          approvedBiliSongs.push({ ...c, url: biliUrl });
+        }
+        return;
+      }
+      if (isVoiceClip(c)) {
+        const rawTags = String(c.tags || '');
+        const biliUrl = safeBiliUrl(c.url);
+        if (biliUrl || /\bbili\b|voice-link/i.test(rawTags)) {
+          if (biliUrl && !seenVoiceUrl.has(biliUrl)) {
+            seenVoiceUrl.add(biliUrl);
+            approvedVoices.push({ ...c, url: biliUrl });
+          }
+        } else {
+          const audioUrl = safeUrl(c.url, true);
+          if (audioUrl && !seenVoiceUrl.has(audioUrl)) {
+            seenVoiceUrl.add(audioUrl);
+            approvedVoices.push({ ...c, url: audioUrl });
+          }
+        }
+      }
+    });
+
+    play?.syncApprovedTracks?.(approvedSongs);
+    play?.syncApprovedBiliTracks?.(approvedBiliSongs);
+    studio?.syncApprovedVoiceClips?.(approvedVoices);
     const pubClips = allRawClips.filter(c => !isSpecialClip(c));
     const enrichedClips = clipsEngine ? clipsEngine.enrichAll(pubClips, cfg) : pubClips;
     if (tierList && clipsEngine) {
@@ -543,17 +614,17 @@
       const k = String(item.bvid || item.id || item.song || item.title || '').trim().toLowerCase();
       if (k) stageKeys.add(k);
     });
-    const stageCount = stageKeys.size > 0
-      ? stageKeys.size
-      : new Set(performed.map(s => String(s.name).trim().toLowerCase())).size;
+    const stageCount = stageKeys.size;
+    const songCount = new Set(performed.map(s => String(s.name).trim().toLowerCase())).size;
 
     const liveDays = calcLiveDays();
 
     if (stageCountEl && stageSepEl) {
-      const hasStage = stageCount > 0;
+      const hasStage = stageCount > 0 || songCount > 0;
       stageCountEl.hidden = !hasStage;
       stageSepEl.hidden = !hasStage;
-      if (hasStage) stageCountEl.textContent = stageCount + ' 支舞台';
+      if (stageCount > 0) stageCountEl.textContent = stageCount + ' 支舞台视频';
+      else if (songCount > 0) stageCountEl.textContent = songCount + ' 首合集曲目';
     }
     if (daysEl && daysSepEl) {
       daysEl.hidden = false;
@@ -562,8 +633,17 @@
     }
   }
 
+  function setBackgroundInert(inert) {
+    Array.from(document.body.children).forEach(el => {
+      if (el === coverEl) return;
+      if (el.tagName === 'DIALOG' || el.tagName === 'SCRIPT' || el.id === 'toast') return;
+      el.inert = Boolean(inert);
+    });
+  }
+
   function syncCoverQuietState() {
     const quiet = route === 'home' && coverVisible && !coverDismissed;
+    setBackgroundInert(quiet);
     play?.setCoverQuiet?.(quiet, route === 'home');
     if (quiet) {
       if (driftLayer) driftLayer.textContent = '';
@@ -588,10 +668,19 @@
     document.body.classList.remove('cover-open');
     syncCoverQuietState();
 
+    const focusAfterDismiss = () => {
+      if (immediate) return;
+      const target = document.getElementById('brandLogo') || document.querySelector('main');
+      if (target && typeof target.focus === 'function') {
+        try { target.focus({ preventScroll: true }); } catch {}
+      }
+    };
+
     if (immediate || reducedMotionQuery.matches) {
       coverEl.hidden = true;
       coverEl.classList.remove('is-leaving');
       window.dispatchEvent(new Event('resize'));
+      focusAfterDismiss();
       return;
     }
 
@@ -600,6 +689,7 @@
       coverEl.hidden = true;
       coverEl.classList.remove('is-leaving');
       window.dispatchEvent(new Event('resize'));
+      focusAfterDismiss();
     }, 600);
   }
 
@@ -1161,7 +1251,7 @@
                 '<div class="id-top-strip"><span>BACK SIDE · 米米米简介</span><span>🥜 × 🐾</span></div>' +
                 '<p style="margin:14px 0;font-size:13.8px;line-height:1.72">' + esc(s.bio) + '</p>' +
                 '<div class="id-rows">' +
-                  '<div class="id-row"><span>已跳舞台</span><b>4 首（BV1fWU3zKE16）</b></div>' +
+                  '<div class="id-row"><span>合集曲目</span><b>' + ((Array.isArray(cfg.performedSongs) && cfg.performedSongs.length) ? (cfg.performedSongs.length + ' 首（BV1fWU3zKE16）') : '待同步') + '</b></div>' +
                   '<div class="id-row"><span>隐藏技能</span><b>干饭 &amp; 嘴硬不认流口水</b></div>' +
                 '</div>' +
               '</div>' +
@@ -1218,17 +1308,21 @@
     }));
     const fallbackCover = d.star.cover_url || '/stars/huashengmi/cover.jpg';
     const featuredClips = allClips.filter(c => Number(c.featured) === 1).slice(0, 3);
-    const catCounts = clipsEngine ? clipsEngine.countByCategory(allClips) : { all: allClips.length };
+    const plat = ui.clipPlat || 'all';
+    const cat = ui.clipCat || 'all';
+    const platClips = plat === 'all' ? allClips : allClips.filter(c => c.platform === plat);
+    const catCounts = clipsEngine ? clipsEngine.countByCategory(platClips) : { all: platClips.length };
     const danceTimeline = clipsEngine ? clipsEngine.getDancePool(allClips, cfg) : [];
+    const performedSongs = Array.isArray(cfg.performedSongs) && cfg.performedSongs.length ? cfg.performedSongs : FALLBACK_CONFIG.performedSongs;
 
     const channels = [
       {
         label: 'CH 01 · 舞蹈合集 BV1fWU3zKE16',
-        tag: '💃 练舞室镇馆合集 · 已跳 4 首',
+        tag: '💃 练舞室镇馆合集 · 共 ' + performedSongs.length + ' 首曲目',
         title: cfg.danceVideoTitle || FALLBACK_CONFIG.danceVideoTitle,
         desc: cfg.danceVideoSubtitle || FALLBACK_CONFIG.danceVideoSubtitle,
         url: safeUrl(cfg.danceVideoUrl) || FALLBACK_CONFIG.danceVideoUrl,
-        songs: cfg.performedSongs || FALLBACK_CONFIG.performedSongs
+        songs: performedSongs
       }
     ].concat(featuredClips.map((c, idx) => ({
       label: `CH 0${idx + 2} · 管理员精选`,
@@ -1242,15 +1336,13 @@
     const chIdx = Math.min(ui.tvChannel, channels.length - 1);
     const activeCh = channels[chIdx] || channels[0];
 
-    const plat = ui.clipPlat || 'all';
-    const cat = ui.clipCat || 'all';
-    const filtered = allClips.filter(c => {
-      if (plat !== 'all' && c.platform !== plat) return false;
-      if (cat !== 'all' && c._cat !== cat) return false;
-      return true;
-    });
+    const filtered = platClips.filter(c => cat === 'all' || c._cat === cat);
     const sorted = filtered.slice();
-    if (ui.clipSort === 'hot') sorted.sort((a, b) => (Number(b.play_count) || 0) - (Number(a.play_count) || 0));
+    if (ui.clipSort === 'hot') {
+      sorted.sort((a, b) => ((Number(b.play_count) || 0) - (Number(a.play_count) || 0)) || (itemIdNum(b) - itemIdNum(a)));
+    } else {
+      sorted.sort((a, b) => (itemTime(b) - itemTime(a)) || (itemIdNum(b) - itemIdNum(a)));
+    }
     const visible = sorted.slice(0, ui.clipLimit);
     const remain = sorted.length - visible.length;
     const plats = [['all', '全平台'], ['bilibili', 'B站'], ['douyin', '抖音'], ['huya', '虎牙'], ['local', '站内直放']];
@@ -1416,9 +1508,11 @@
         (list.length ? '<div class="polaroid-grid">' + list.map((g, idx) => {
           const rTag = rarityMap.get(String(g.id)) || 'SR';
           const rIco = rTag === 'UR' ? '🌟' : (rTag === 'SSR' ? '💜' : '🩵');
+          const imgSrc = g.preview_url || g.thumb_url || g.image_url;
+          const fbChain = [...new Set([g.thumb_url, g.image_url, '/stars/huashengmi/assets/pet-peanut.webp'].filter(u => u && u !== imgSrc))];
           return '<article class="polaroid-card" style="--rot:' + rots[idx % rots.length] + '">' +
             '<span class="polaroid-rarity-tag r-' + esc(rTag) + '">' + rIco + ' 小卡 ' + esc(rTag) + '</span>' +
-            '<img src="' + esc(g.preview_url || g.thumb_url || g.image_url) + '" alt="' + esc(g.title) + '" data-sm-lb="' + esc(g.id) + '" loading="lazy" decoding="async">' +
+            '<img src="' + esc(imgSrc) + '" data-fallbacks="' + esc(fbChain.join('|')) + '" alt="' + esc(g.title) + '" data-sm-lb="' + esc(g.id) + '" loading="lazy" decoding="async">' +
             '<div class="polaroid-cap"><div><strong>' + esc(g.title) + '</strong><span>@' + esc(g.author_nick || '水友分享') + verifiedBadge(g.member_verified) + '</span></div></div>' +
             '<div class="polaroid-acts">' +
               '<button type="button" class="polaroid-like-btn' + (visitLikedPhotos.has(String(g.id)) ? ' is-liked' : '') + '" data-hm-glike="' + esc(g.id) + '" title="' + (visitLikedPhotos.has(String(g.id)) ? '本次访问已给这张照片点过赞' : '给这张照片点赞（提升 3D 小卡稀有度）') + '">♥ ' + g.likes + (visitLikedPhotos.has(String(g.id)) ? ' 已赞' : ' 赞') + '</button>' +
@@ -1445,12 +1539,15 @@
           const srTag = stickerRarityMap.get(String(g.id)) || 'SR';
           const srIco = srTag === 'UR' ? '🌟' : (srTag === 'SSR' ? '💜' : '🩵');
           const liked = visitLikedPhotos.has(String(g.id));
+          const stkSrc = g.thumb_url || g.preview_url || g.image_url;
+          const stkFbChain = [...new Set([g.preview_url, g.image_url, '/stars/huashengmi/assets/pet-peanut.webp'].filter(u => u && u !== stkSrc))];
           return '<article class="sticker-item">' +
             '<span class="sticker-rarity-tag r-' + esc(srTag) + '">' + srIco + ' 小卡 ' + esc(srTag) + '</span>' +
-            '<img src="' + esc(g.thumb_url || g.preview_url || g.image_url) + '" alt="' + esc(g.title) + '" data-sm-lb="' + esc(g.id) + '" loading="lazy" decoding="async">' +
+            '<img src="' + esc(stkSrc) + '" data-fallbacks="' + esc(stkFbChain.join('|')) + '" alt="' + esc(g.title) + '" data-sm-lb="' + esc(g.id) + '" loading="lazy" decoding="async">' +
             '<div class="sticker-name">' + esc(g.title) + '</div>' +
             '<div class="sticker-btns">' +
               '<button type="button" class="polaroid-like-btn' + (liked ? ' is-liked' : '') + '" data-hm-glike="' + esc(g.id) + '" title="' + (liked ? '本次访问已给这张表情包点过赞' : '给这张表情包点赞（提升 3D 小卡稀有度）') + '">♥ ' + Number(g.likes || 0) + (liked ? ' 已赞' : ' 赞') + '</button>' +
+              '<button type="button" class="polaroid-dl" data-sm-copy="' + esc(g.image_url) + '" title="复制表情包到剪贴板">复制</button>' +
               '<a class="polaroid-dl" href="' + esc(g.image_url) + '" download data-sm-dl="' + esc(g.id) + '">保存 ↓</a>' +
             '</div>' +
           '</article>';
@@ -1532,7 +1629,7 @@
       fields =
         '<div class="sub-field"><label>切片标题 *</label><input class="post-inp" name="title" required maxlength="80" placeholder="例如：花生米跳 Magnetic 高甜名场面"></div>' +
         '<div class="sub-field"><label>视频外链 *（B站 / 抖音 / 虎牙）</label><input class="post-inp" name="url" type="url" required placeholder="https://www.bilibili.com/video/BV..."></div>' +
-        '<div class="sub-field"><label>自定义封面图（选填，≤ 8MB）</label><input class="post-inp" name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-hm-file-preview><img class="sub-preview" id="hmSubPreview" hidden alt="封面预览"></div>' +
+        '<div class="sub-field"><label>自定义封面图（选填，静图源 ≤ 8MB 自动压缩至 ≤ 2MB，GIF ≤ 3MB）</label><input class="post-inp" name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-hm-file-preview><img class="sub-preview" id="hmSubPreview" hidden alt="封面预览"></div>' +
         '<div class="sub-field"><label>你的署名</label><input class="post-inp" name="author_nick" maxlength="24" placeholder="某只米崽"></div>';
     } else if (kind === 'meme') {
       fields =
@@ -1550,7 +1647,7 @@
         '</select></div>' +
         '<div class="sub-field" id="aspectField"' + (kind === 'sticker' ? ' hidden' : '') + '><label>画面方向</label><select class="post-inp" name="aspect"><option value="auto">根据图片自动识别</option><option value="desktop">横屏壁纸</option><option value="mobile">竖屏写真</option><option value="square">方形</option></select></div>' +
         '<div class="sub-field"><label>作品标题 *</label><input class="post-inp" name="title" required maxlength="60" placeholder="给作品起个可爱的名字"></div>' +
-        '<div class="sub-field"><label>选择图片 *（PNG / JPG / WebP / GIF，≤ 8MB）</label><input class="post-inp" name="file" type="file" required accept="image/png,image/jpeg,image/webp,image/gif" data-hm-file-preview><img class="sub-preview" id="hmSubPreview" hidden alt="图片预览"></div>' +
+        '<div class="sub-field"><label>选择图片 *（静图源 ≤ 8MB 自动压缩至 ≤ 2MB 发送，动图 GIF ≤ 3MB）</label><input class="post-inp" name="file" type="file" required accept="image/png,image/jpeg,image/webp,image/gif" data-hm-file-preview><img class="sub-preview" id="hmSubPreview" hidden alt="图片预览"></div>' +
         '<div class="sub-field"><label>你的署名</label><input class="post-inp" name="author_nick" maxlength="24" placeholder="米崽分享"></div>';
     }
 
@@ -1563,7 +1660,7 @@
         tabs.map(t => '<button type="button" class="sub-tab-card' + (kind === t[0] ? ' is-on' : '') + '" data-sm-skind="' + t[0] + '">' + t[1] + '<span>' + t[2] + '</span></button>').join('') +
       '</div>' +
       '<form class="sub-panel" id="hmSubmitForm" method="post" data-hm-kind="' + esc(kind) + '">' +
-        '<div class="pg-meta">投递至 <b>花生米的练舞室</b> 独立站，提交后会公开展示。请确保有权分享，图片不超过 8 MB。</div>' +
+        '<div class="pg-meta">投递至 <b>花生米的练舞室</b> 独立站，提交后会公开展示。请确保有权分享；静态图源文件不超过 8 MB（发送前自动压缩至 ≤ 2 MB），动图 GIF 不超过 3 MB。</div>' +
         fields +
         '<div><button type="submit" class="pg-btn is-solid" id="hmSubmitBtn">✨ 立即发布上架</button></div>' +
       '</form>' +
@@ -1578,7 +1675,7 @@
         '<div><span class="pg-kicker">PEANUT ARCADE · 练舞室游乐厅</span><h2 class="pg-title">🎮 练舞室游乐厅 · 全部小游戏、榜单与工坊</h2></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
           '<button type="button" class="club-pill is-blue" data-open-dance-pet>💃 桌宠跳舞台</button>' +
-          '<button type="button" class="club-pill is-yellow" data-open-dex>🐾 桌宠衣橱 <em id="dexBarCount">Lv.1</em></button>' +
+          '<button type="button" class="club-pill is-yellow" data-open-dex>🐾 桌宠衣橱 <em id="dexBarCount">Lv.--</em></button>' +
         '</div>' +
       '</div>' +
 
@@ -1630,7 +1727,7 @@
               '<img src="/stars/huashengmi/assets/pet-3500.webp" width="82" height="82" alt="">' +
               '<span><strong>K-Pop 镭射小卡祈愿机</strong><span class="wow-desc">真实 3D 彩虹镭射反光 + 透明爆率 &amp; 10连/30抽金光大保底！支持星辉定轨兑换，并自动联动拍立得墙美图入池！</span></span>' +
             '</span>' +
-            '<span class="wow-cta">🌟 立即祈愿抽卡 &amp; 看卡册 (<em id="cardDockCount">0/14</em>) →</span>' +
+            '<span class="wow-cta">🌟 立即祈愿抽卡 &amp; 看卡册 (<em id="cardDockCount">--/--</em>) →</span>' +
           '</button>' +
           '<button type="button" class="wow-card is-voice" data-open-voice>' +
             '<span class="wow-card-badge">🔊 鬼畜叠音 · 拼句连播</span>' +
@@ -1665,9 +1762,24 @@
     document.getElementById('photoTitle').textContent = title;
     document.getElementById('count').textContent = (photoIndex + 1) + ' / ' + photos.length;
     photo.alt = title;
-    photo.src = item.preview_url || item.image_url;
-    document.getElementById('save').href = item.image_url;
+    const lbSrc = item.preview_url || item.image_url;
+    const lbFb = [...new Set([item.image_url, '/stars/huashengmi/assets/pet-peanut.webp'].filter(u => u && u !== lbSrc))];
+    delete photo.dataset.triedFb;
+    photo.dataset.fallbacks = lbFb.join('|');
+    photo.src = lbSrc;
+    const saveLink = document.getElementById('save');
+    if (saveLink) {
+      saveLink.href = item.image_url;
+      saveLink.dataset.hmLbDl = String(item.id);
+    }
   }
+
+  document.getElementById('save')?.addEventListener('click', e => {
+    const id = e.currentTarget?.dataset?.hmLbDl;
+    if (id) {
+      fetch('/api/cosmos/gallery/' + encodeURIComponent(id) + '/download', { method: 'POST' }).catch(() => {});
+    }
+  });
 
   function openLightbox(item) {
     const all = [...(data.wallpapers || []), ...(data.fanart || []), ...(data.stickers || [])];
@@ -1777,7 +1889,59 @@
       image.tabIndex = 0;
       image.setAttribute('role', 'button');
     });
+    play?.updateDexBar?.();
+    studio?.syncArcadeCounters?.();
   }
+
+  const submitDrafts = {};
+  const submitDraftFiles = {};
+
+  function saveCurrentSubmitDraft() {
+    const form = document.getElementById('hmSubmitForm');
+    if (!form) return;
+    const kind = form.dataset.hmKind || ui.submitKind || 'clip';
+    const fields = {};
+    form.querySelectorAll('input:not([type="file"]), textarea, select').forEach(el => {
+      if (el.name) fields[el.name] = el.value;
+    });
+    submitDrafts[kind] = fields;
+  }
+
+  function restoreSubmitDraft(kind) {
+    const form = document.getElementById('hmSubmitForm');
+    if (!form) return;
+    const saved = submitDrafts[kind];
+    if (saved) {
+      form.querySelectorAll('input:not([type="file"]), textarea, select').forEach(el => {
+        if (el.name && Object.hasOwn(saved, el.name)) el.value = saved[el.name];
+      });
+      if (form.querySelector('#aspectField')) updateAspect(form);
+    }
+    const savedFile = submitDraftFiles[kind];
+    const img = form.querySelector('#hmSubPreview');
+    const fileInput = form.querySelector('input[type="file"]');
+    if (savedFile && img) {
+      img.src = savedFile.previewUrl;
+      img.hidden = false;
+      if (fileInput) fileInput.required = false;
+    }
+  }
+
+  // 捕获阶段拦截投稿类型标签：重复点击当前标签不触发共享模块重绘，切换类型时保留草稿
+  view.addEventListener('click', event => {
+    const tab = event.target.closest('[data-sm-skind]');
+    if (!tab) return;
+    const nextKind = tab.dataset.smSkind;
+    if (!nextKind) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    if (nextKind === ui.submitKind) return;
+    saveCurrentSubmitDraft();
+    ui.submitKind = nextKind;
+    history.replaceState(null, '', '#/submit?kind=' + nextKind);
+    render();
+    restoreSubmitDraft(nextKind);
+  }, true);
 
   view.addEventListener('click', event => {
     if (event.target.closest('#hmToggleArchSub')) {
@@ -1880,9 +2044,26 @@
     }
   }
 
+  const MAX_STATIC_SOURCE_BYTES = 8 * 1024 * 1024;
+  const MAX_STATIC_SEND_BYTES = 2 * 1024 * 1024;
+  const MAX_GIF_SEND_BYTES = 3 * 1024 * 1024;
+
+  function dataUrlByteSize(dataUrl) {
+    const str = String(dataUrl || '');
+    const comma = str.indexOf(',');
+    if (comma < 0) return 0;
+    const b64 = str.slice(comma + 1).replace(/\s+/g, '');
+    const pad = b64.endsWith('==') ? 2 : (b64.endsWith('=') ? 1 : 0);
+    return Math.max(0, Math.floor((b64.length * 3) / 4) - pad);
+  }
+
   function checkFile(file) {
-    if (file.size > 8 * 1024 * 1024) throw new Error('图片超过 8 MB 上限，请压缩后重试');
     if (!/^image\/(jpeg|png|gif|webp)$/i.test(file.type)) throw new Error('请使用 JPG、PNG、GIF 或 WebP 图片');
+    if (/^image\/gif$/i.test(file.type)) {
+      if (file.size > MAX_GIF_SEND_BYTES) throw new Error('动图 GIF 发送上限为 3 MB，请压缩或裁剪后再上传');
+      return;
+    }
+    if (file.size > MAX_STATIC_SOURCE_BYTES) throw new Error('静态图源文件超过 8 MB 上限，请先缩小后重试');
   }
 
   async function prepareUploadImage(file, maxDim = 1600) {
@@ -1893,24 +2074,61 @@
     await image.decode().catch(() => { throw new Error('图片无法读取，请换一张'); });
     const natW = image.naturalWidth || 1;
     const natH = image.naturalHeight || 1;
-    // 动图 GIF 保持原文件不重绘，小图（≤ 800KB 且未超尺寸）直接原样上传
-    if (/^image\/gif$/i.test(file.type) || (file.size <= 800 * 1024 && Math.max(natW, natH) <= maxDim)) {
+    const rawBytes = dataUrlByteSize(rawDataUrl);
+
+    if (/^image\/gif$/i.test(file.type)) {
+      if (rawBytes > MAX_GIF_SEND_BYTES) throw new Error('动图 GIF 发送上限为 3 MB，请压缩或裁剪后再上传');
       return { dataUrl: rawDataUrl, width: natW, height: natH };
     }
-    const scale = Math.min(1, maxDim / Math.max(natW, natH));
-    const cw = Math.max(1, Math.round(natW * scale));
-    const ch = Math.max(1, Math.round(natH * scale));
+    if (rawBytes <= 800 * 1024 && Math.max(natW, natH) <= maxDim) {
+      return { dataUrl: rawDataUrl, width: natW, height: natH };
+    }
+
     const canvas = document.createElement('canvas');
-    canvas.width = cw;
-    canvas.height = ch;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return { dataUrl: rawDataUrl, width: natW, height: natH };
-    ctx.drawImage(image, 0, 0, cw, ch);
-    const preferMime = /^image\/png$/i.test(file.type) ? 'image/webp' : 'image/jpeg';
-    let compressed = canvas.toDataURL(preferMime, 0.85);
-    if (!compressed || !compressed.startsWith('data:image/')) compressed = canvas.toDataURL('image/jpeg', 0.85);
-    const finalUrl = compressed.length < rawDataUrl.length ? compressed : rawDataUrl;
-    return { dataUrl: finalUrl, width: cw, height: ch };
+    if (!ctx) {
+      if (rawBytes <= MAX_STATIC_SEND_BYTES) return { dataUrl: rawDataUrl, width: natW, height: natH };
+      throw new Error('当前浏览器无法压缩图片，且原图超过 2 MB 发送上限，请先手动压缩');
+    }
+
+    const preferMimes = /^image\/png$/i.test(file.type)
+      ? ['image/webp', 'image/jpeg']
+      : ['image/jpeg', 'image/webp'];
+    const baseScale = Math.min(1, maxDim / Math.max(natW, natH));
+    const scaleSteps = [1, 0.85, 0.72, 0.58, 0.45];
+    const qualities = [0.85, 0.75, 0.65, 0.52];
+
+    let bestUrl = rawBytes <= MAX_STATIC_SEND_BYTES ? rawDataUrl : '';
+    let bestBytes = rawBytes <= MAX_STATIC_SEND_BYTES ? rawBytes : Infinity;
+    let bestW = natW;
+    let bestH = natH;
+
+    for (const step of scaleSteps) {
+      const cw = Math.max(1, Math.round(natW * baseScale * step));
+      const ch = Math.max(1, Math.round(natH * baseScale * step));
+      canvas.width = cw;
+      canvas.height = ch;
+      ctx.clearRect(0, 0, cw, ch);
+      ctx.drawImage(image, 0, 0, cw, ch);
+      for (const q of qualities) {
+        for (const mime of preferMimes) {
+          const candidate = canvas.toDataURL(mime, q);
+          if (!candidate || !candidate.startsWith('data:image/')) continue;
+          const bytes = dataUrlByteSize(candidate);
+          if (bytes <= MAX_STATIC_SEND_BYTES) {
+            if (bytes < bestBytes) {
+              bestUrl = candidate;
+              bestBytes = bytes;
+              bestW = cw;
+              bestH = ch;
+            }
+            return { dataUrl: bestUrl, width: bestW, height: bestH };
+          }
+        }
+      }
+    }
+    if (bestUrl) return { dataUrl: bestUrl, width: bestW, height: bestH };
+    throw new Error('静态图压缩后仍超过 2 MB 发送上限，请裁切或降低分辨率后再试');
   }
 
   async function submitForm(event) {
@@ -1943,12 +2161,14 @@
         }
         if (button) button.textContent = '发送中…';
       } else {
-        type = form.dataset.hmKind === 'sticker' ? 'gallery' : form.dataset.hmKind;
+        const submitKind = form.dataset.hmKind || ui.submitKind || 'clip';
+        type = submitKind === 'sticker' ? 'gallery' : submitKind;
         for (const [name, value] of fd) {
           if (typeof value === 'string') payload[name] = value.trim();
         }
         if (type === 'clip' && !/^https?:\/\//i.test(safeUrl(payload.url))) throw new Error('请填写有效的视频链接');
-        const file = form.querySelector('input[type="file"]')?.files?.[0];
+        const file = form.querySelector('input[type="file"]')?.files?.[0] || submitDraftFiles[submitKind]?.file;
+        if (type === 'gallery' && !file) throw new Error('请先选择要上传的图片');
         if (file) {
           if (button) button.textContent = '压缩优化图片中…';
           const maxDim = type === 'clip' ? 960 : (payload.kind === 'sticker' ? 800 : 1600);
@@ -1964,6 +2184,13 @@
       }
       const result = await requestJson('/api/cosmos/submit/' + type, payload, 30000);
       form.reset();
+      if (form.id === 'hmSubmitForm') {
+        const submitKind = form.dataset.hmKind || ui.submitKind || 'clip';
+        delete submitDrafts[submitKind];
+        delete submitDraftFiles[submitKind];
+        const fileInput = form.querySelector('input[type="file"]');
+        if (fileInput && submitKind !== 'clip') fileInput.required = true;
+      }
       const preview = form.querySelector('#hmSubPreview');
       if (preview) { preview.hidden = true; preview.removeAttribute('src'); }
       if (archive) form.hidden = true;
@@ -2004,6 +2231,7 @@
       const host = document.getElementById('lexGridHost');
       if (host) host.innerHTML = renderLexGridHtml(data);
     }
+    if (event.target?.closest?.('#hmSubmitForm')) saveCurrentSubmitDraft();
   });
 
   function updateAspect(form) {
@@ -2013,12 +2241,15 @@
   view.addEventListener('change', async event => {
     const input = event.target;
     if (input.matches('select[name="kind"]')) updateAspect(input.form);
+    if (input.closest?.('#hmSubmitForm') && input.type !== 'file') saveCurrentSubmitDraft();
     if (!input.matches('[data-hm-file-preview]')) return;
+    const submitKind = input.form?.dataset?.hmKind || ui.submitKind || 'clip';
     const file = input.files?.[0];
     const img = document.getElementById('hmSubPreview');
     if (!img) return;
     img.hidden = true;
     img.removeAttribute('src');
+    delete submitDraftFiles[submitKind];
     if (!file) return;
     try {
       checkFile(file);
@@ -2026,7 +2257,10 @@
       if (input.files?.[0] !== file) return;
       img.src = url;
       await img.decode();
-      if (input.files?.[0] === file) img.hidden = false;
+      if (input.files?.[0] === file) {
+        img.hidden = false;
+        submitDraftFiles[submitKind] = { file, previewUrl: url };
+      }
     } catch (error) {
       if (input.files?.[0] !== file) return;
       input.value = '';
@@ -2065,9 +2299,14 @@
       loading = null;
       renderMessage();
       if (failed || !data) return;
-      // 从首页切到表单时，迟到的响应不能清空用户输入。
-      const editing = view.querySelector('form:not([hidden])');
-      if (initial || !editing || (afterWrite && route === 'wall' && editing.dataset.pending)) render();
+      // 从首页切到表单时，迟到的响应不能清空用户输入；留言墙提交后只局部刷新来信区。
+      if (afterWrite && route === 'wall') {
+        const host = document.getElementById('hmWallLettersHost');
+        if (host) host.innerHTML = renderWallLettersSection(data);
+      } else {
+        const editing = view.querySelector('form:not([hidden])');
+        if (initial || !editing) render();
+      }
       if (initial) {
         const first = data.notes.find(n => !isInternalNote(n));
         if (first) {
@@ -2116,9 +2355,7 @@
     if (route === 'home' || !data) load();
   }
 
-  // ---------- 今日打卡、全站人气展示与随机看一支舞 ----------
-  let cosmosUv = 0;
-
+  // ---------- 今日打卡、收录状态展示与随机看一支舞 ----------
   function getTodayKey() {
     if (profile?.getTodayKey) return profile.getTodayKey();
     return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
@@ -2130,24 +2367,30 @@
   }
 
   function readCheckin() {
+    if (profile?.getCheckin) {
+      const ck = profile.getCheckin();
+      return { lastDate: ck.lastDay || '', streak: ck.streak || 0, total: ck.totalDays || 0, checkedInToday: Boolean(ck.checkedInToday) };
+    }
     try {
-      const saved = profile ? profile.read('checkin_v1', null) : JSON.parse(localStorage.getItem('hm_checkin_v1') || 'null');
+      const saved = JSON.parse(localStorage.getItem('hm_checkin_v1') || 'null');
       if (saved && typeof saved === 'object') {
+        const lastDate = String(saved.lastDate || '');
         return {
-          lastDate: String(saved.lastDate || ''),
+          lastDate,
           streak: Math.max(0, Number(saved.streak) || 0),
-          total: Math.max(0, Number(saved.total) || 0)
+          total: Math.max(0, Number(saved.total) || 0),
+          checkedInToday: lastDate === getTodayKey()
         };
       }
     } catch {}
-    return { lastDate: '', streak: 0, total: 0 };
+    return { lastDate: '', streak: 0, total: 0, checkedInToday: false };
   }
 
   function writeCheckin(rec) {
     try {
-      if (profile) profile.write('checkin_v1', rec);
-      else localStorage.setItem('hm_checkin_v1', JSON.stringify(rec));
-    } catch {}
+      localStorage.setItem('hm_checkin_v1', JSON.stringify(rec));
+      return true;
+    } catch { return false; }
   }
 
   function updateCheckinAndStatsUI() {
@@ -2173,13 +2416,16 @@
     }
 
     if (statsEl) {
-      const parts = [];
-      if (cosmosUv > 0) parts.push(`牛牛宇宙已有 ${cosmosUv.toLocaleString('zh-CN')}+ 位水友来过`);
-      const pubNotes = (data && Array.isArray(data.notes)) ? data.notes.filter(n => !isInternalNote(n)).length : 0;
-      const pubClips = (data && Array.isArray(data.clips)) ? data.clips.filter(c => !isSpecialClip(c)).length : 0;
-      if (pubClips > 0) parts.push(`收录 ${pubClips} 条切片`);
-      if (pubNotes > 0) parts.push(`${pubNotes} 封米崽来信`);
-      statsEl.textContent = parts.length ? parts.join(' · ') : '练舞室实时同步中…';
+      if (!data) {
+        statsEl.textContent = failed ? '练舞室数据暂不可用' : '正在加载练舞室数据…';
+      } else {
+        const parts = [];
+        const pubNotes = Array.isArray(data.notes) ? data.notes.filter(n => !isInternalNote(n)).length : 0;
+        const pubClips = Array.isArray(data.clips) ? data.clips.filter(c => !isSpecialClip(c)).length : 0;
+        if (pubClips > 0) parts.push(`近期收录 ${pubClips} 条切片`);
+        if (pubNotes > 0) parts.push(`${pubNotes} 封近期米崽来信`);
+        statsEl.textContent = parts.length ? parts.join(' · ') : '暂无公开切片与来信，欢迎去投喂站投稿～';
+      }
     }
   }
 
@@ -2187,15 +2433,35 @@
     const btn = document.getElementById('hmCheckinBtn');
     btn?.addEventListener('click', async () => {
       const today = getTodayKey();
-      const rec = readCheckin();
-      if (rec.lastDate === today) {
-        toast(`今天已经打过卡啦！当前连续 ${Math.max(1, rec.streak)} 天，累计 ${Math.max(1, rec.total)} 天 🐾`);
-        return;
+      let nextStreak = 1;
+      let bonusXp = 8;
+      if (profile?.doCheckin) {
+        const res = profile.doCheckin();
+        if (res.already) {
+          toast(`今天已经打过卡啦！当前连续 ${Math.max(1, res.state.streak)} 天，累计 ${Math.max(1, res.state.totalDays)} 天 🐾`);
+          return;
+        }
+        if (!res.ok) {
+          toast(res.error || '浏览器存储写入失败（空间不足或无痕模式禁用），本次打卡未保存');
+          return;
+        }
+        nextStreak = res.streak;
+        bonusXp = res.bonusXp || 8;
+      } else {
+        const rec = readCheckin();
+        if (rec.lastDate === today) {
+          toast(`今天已经打过卡啦！当前连续 ${Math.max(1, rec.streak)} 天，累计 ${Math.max(1, rec.total)} 天 🐾`);
+          return;
+        }
+        nextStreak = rec.lastDate === getYesterdayKey() ? rec.streak + 1 : 1;
+        if (!writeCheckin({ lastDate: today, streak: nextStreak, total: rec.total + 1 })) {
+          toast('浏览器存储写入失败（空间不足或无痕模式禁用），本次打卡未保存');
+          return;
+        }
       }
-      const nextStreak = rec.lastDate === getYesterdayKey() ? rec.streak + 1 : 1;
-      const nextRec = { lastDate: today, streak: nextStreak, total: rec.total + 1 };
-      writeCheckin(nextRec);
-      play?.addXp?.(12, `🐾 练舞室第 ${nextStreak} 天打卡成功！亲密度 +12`);
+      play?.addXp?.(bonusXp, `🐾 练舞室第 ${nextStreak} 天打卡成功！亲密度 +${bonusXp}`);
+      play?.earnBadge?.('checkin');
+      if (nextStreak >= 3) play?.earnBadge?.('koi3');
 
       // 若后端白名单已开启，自动同步全站打卡计数
       if (data?.interactions?.writable) {
@@ -2207,7 +2473,7 @@
         } catch {}
       }
       updateCheckinAndStatsUI();
-      toast(`🐾 打卡成功！连续来练舞室 ${nextStreak} 天，桌宠亲密度 +12！`);
+      toast(`🐾 打卡成功！连续来练舞室 ${nextStreak} 天，星辉 +3、桌宠亲密度 +${bonusXp}，并解锁今日免费锦鲤首抽！`);
     });
 
     updateCheckinAndStatsUI();
@@ -2257,13 +2523,7 @@
     });
   }
 
-  async function boot() {
-    try {
-      const local = await requestJson('/stars/huashengmi/site-config.json', undefined, 4500);
-      cfg = { ...FALLBACK_CONFIG, ...local };
-    } catch {
-      toast('部分互动资源未加载，请稍后刷新页面。');
-    }
+  function boot() {
     setupPanoramicBackdrop();
     setupCover();
     setupPlaylistSongs();
@@ -2281,13 +2541,25 @@
     if (pvzDlg && pvzHost) {
       let pvzApp = null;
       let pvzLoading = false;
-      const mountPvzStageDom = shadow => {
+      let pvzSessionId = 0;
+      const renderPvzStateBox = (shadow, message, allowRetry = false) => {
+        shadow.innerHTML =
+          '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;height:100%;min-height:260px;padding:24px;color:#fff8ee;font:600 15px/1.6 system-ui,sans-serif;text-align:center;background:#1e1610">' +
+            '<p style="margin:0">' + esc(message) + '</p>' +
+            (allowRetry ? '<button type="button" id="pvzRetryBtn" style="padding:8px 18px;border:0;border-radius:999px;background:#f4b942;color:#2b1a0c;font:700 14px/1.2 system-ui,sans-serif;cursor:pointer">🔄 重试加载</button>' : '') +
+          '</div>';
+        if (allowRetry) {
+          shadow.getElementById('pvzRetryBtn')?.addEventListener('click', () => loadPvzIntoDialog());
+        }
+      };
+      const mountPvzStageDom = (shadow, sessionId) => {
         shadow.innerHTML = '';
         const link = document.createElement('link');
         link.rel = 'stylesheet';
         link.href = pvzHost.dataset.css || '/stars/huashengmi/pvz/styles/game.css';
         const root = document.createElement('div');
         root.className = 'pvz-root';
+        root.hidden = true;
         root.innerHTML =
           '<div id="mobile-top-rail" aria-label="移动端快捷工具栏"></div>' +
           '<div id="stage-outer"><div id="game-canvas" role="application" aria-label="花生米大战僵尸战斗画面">' +
@@ -2298,38 +2570,68 @@
           '<div id="portrait-hint" aria-hidden="true"><div class="hint-board"><h2>建议横屏游玩</h2>' +
           '<p>旋转设备以获得完整的庭院视野与更舒适的放卡手感</p>' +
           '<button type="button" id="dismiss-portrait" class="wood-btn green-btn">继续当前视图</button></div></div>';
-        shadow.append(link, root);
-        return new Promise(resolve => {
-          link.addEventListener('load', resolve, { once: true });
-          link.addEventListener('error', resolve, { once: true });
-          setTimeout(resolve, 600);
+        const loadingOverlay = document.createElement('div');
+        loadingOverlay.style.cssText = 'display:flex;align-items:center;justify-content:center;height:100%;min-height:260px;color:#fff8ee;font:600 15px/1.6 system-ui,sans-serif;background:#1e1610';
+        loadingOverlay.textContent = '🌻 正在加载庭院样式与关卡资源…';
+        shadow.append(link, loadingOverlay, root);
+        return new Promise((resolve, reject) => {
+          let settled = false;
+          const finish = (ok, err) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            if (sessionId !== pvzSessionId) {
+              reject(new Error('stale'));
+              return;
+            }
+            if (ok) {
+              loadingOverlay.remove();
+              root.hidden = false;
+              resolve();
+            } else {
+              reject(err || new Error('样式加载失败'));
+            }
+          };
+          const timer = setTimeout(() => finish(false, new Error('样式加载超时')), 5000);
+          link.addEventListener('load', () => finish(true), { once: true });
+          link.addEventListener('error', () => finish(false, new Error('游戏样式加载失败')), { once: true });
         });
       };
       const unmountPvz = () => {
+        pvzSessionId++;
+        pvzLoading = false;
         if (pvzApp) {
           pvzApp.destroy();
           pvzApp = null;
         }
         if (pvzHost.shadowRoot) pvzHost.shadowRoot.innerHTML = '';
       };
-      const openPvz = async () => {
-        if (pvzDlg.open || pvzLoading) return;
+      const loadPvzIntoDialog = async () => {
+        if (pvzLoading || !pvzDlg.open) return;
         pvzLoading = true;
-        pvzDlg.showModal();
+        const sessionId = ++pvzSessionId;
+        const shadow = pvzHost.shadowRoot || pvzHost.attachShadow({ mode: 'open' });
         try {
-          const shadow = pvzHost.shadowRoot || pvzHost.attachShadow({ mode: 'open' });
           const [mod] = await Promise.all([
             import('/stars/huashengmi/pvz/src/main.js'),
-            mountPvzStageDom(shadow)
+            mountPvzStageDom(shadow, sessionId)
           ]);
-          if (!pvzDlg.open) { unmountPvz(); return; }
+          if (sessionId !== pvzSessionId || !pvzDlg.open) {
+            if (!pvzDlg.open) unmountPvz();
+            return;
+          }
           pvzApp = mod.mountPvzGame(shadow, pvzHost);
-        } catch {
-          toast('小游戏加载失败，请刷新重试');
-          if (pvzDlg.open) pvzDlg.close();
+        } catch (err) {
+          if (sessionId !== pvzSessionId || !pvzDlg.open) return;
+          renderPvzStateBox(shadow, (err?.message && err.message !== 'stale' ? err.message : '小游戏资源加载失败') + '，请点击重试或关闭窗口', true);
         } finally {
-          pvzLoading = false;
+          if (sessionId === pvzSessionId) pvzLoading = false;
         }
+      };
+      const openPvz = () => {
+        if (pvzDlg.open || pvzLoading) return;
+        pvzDlg.showModal();
+        loadPvzIntoDialog();
       };
       const closePvz = () => {
         if (document.fullscreenElement === pvzDlg) {
@@ -2371,19 +2673,50 @@
     startRealNotesDrift();
     setInterval(() => { if (route === 'home' && !document.hidden) load(); }, 60000);
     window.addEventListener('online', () => { if (failed) load(); });
+
+    // 异步补充站点配置，不阻塞封面交互与首屏入口
+    requestJson('/stars/huashengmi/site-config.json', undefined, 4500).then(local => {
+      cfg = { ...FALLBACK_CONFIG, ...local };
+      setupPlaylistSongs();
+      updateCoverMetrics();
+      if (data) syncDerivedModules(data);
+      else if (tierList && clipsEngine) tierList.setDancePool(clipsEngine.getDancePool([], cfg));
+      const editing = view.querySelector('form:not([hidden])');
+      if (data && !editing) render();
+    }).catch(() => {
+      toast('部分互动配置未加载，已使用默认配置运行。');
+    });
   }
 
   document.addEventListener('error', event => {
     const img = event.target;
     if (!(img instanceof HTMLImageElement)) return;
+    const tried = new Set((img.dataset.triedFb || '').split('|').filter(Boolean));
+    const curSrc = img.getAttribute('src') || '';
+    if (curSrc) tried.add(curSrc);
+    if (img.dataset.fallbacks) {
+      const candidates = img.dataset.fallbacks.split('|').filter(Boolean);
+      const next = candidates.find(u => !tried.has(u));
+      if (next) {
+        tried.add(next);
+        img.dataset.triedFb = [...tried].join('|');
+        img.src = next;
+        return;
+      }
+    }
     const fb = img.dataset.fallback;
-    if (fb && img.getAttribute('src') !== fb) {
+    if (fb && !tried.has(fb)) {
+      tried.add(fb);
+      img.dataset.triedFb = [...tried].join('|');
       img.src = fb;
       return;
     }
     if (img.id !== 'avatar' && !img.matches('.id-main-person img, .vhs-thumb img')) return;
-    const src = img.getAttribute('src');
-    if (src && src !== cover && !src.includes('/api/bili-cover')) img.src = cover;
+    if (curSrc && curSrc !== cover && !curSrc.includes('/api/bili-cover') && !tried.has(cover)) {
+      tried.add(cover);
+      img.dataset.triedFb = [...tried].join('|');
+      img.src = cover;
+    }
   }, true);
 
   boot();

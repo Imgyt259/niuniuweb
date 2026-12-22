@@ -31,18 +31,36 @@ window.HuashengmiStudio = (() => {
   const scriptPromises = new Map();
 
   const media = window.HuashengmiMedia;
+  const IMAGE_CACHE_MAX = 48;
+  const GIF_CACHE_MAX = 12;
   const imageCache = new Map();
+  function putBounded(map, key, val, limit) {
+    if (map.has(key)) map.delete(key);
+    map.set(key, val);
+    while (map.size > limit) {
+      const oldest = map.keys().next().value;
+      if (oldest === undefined) break;
+      map.delete(oldest);
+    }
+  }
   function loadImage(src) {
     if (!src) return Promise.resolve(null);
-    if (imageCache.has(src)) return imageCache.get(src);
+    if (imageCache.has(src)) {
+      const hit = imageCache.get(src);
+      putBounded(imageCache, src, hit, IMAGE_CACHE_MAX);
+      return hit;
+    }
     const p = new Promise(resolve => {
       const img = new Image();
       if (!/^data:/i.test(src) && !/^blob:/i.test(src)) img.crossOrigin = 'anonymous';
       img.onload = () => resolve(img);
-      img.onerror = () => resolve(null);
+      img.onerror = () => {
+        if (imageCache.get(src) === p) imageCache.delete(src);
+        resolve(null);
+      };
       img.src = src;
     });
-    imageCache.set(src, p);
+    putBounded(imageCache, src, p, IMAGE_CACHE_MAX);
     return p;
   }
 
@@ -83,7 +101,11 @@ window.HuashengmiStudio = (() => {
   const gifFramesCache = new Map();
   function decodeGifFrames(src) {
     if (!src || typeof window.ImageDecoder !== 'function') return Promise.resolve(null);
-    if (gifFramesCache.has(src)) return gifFramesCache.get(src);
+    if (gifFramesCache.has(src)) {
+      const hit = gifFramesCache.get(src);
+      putBounded(gifFramesCache, src, hit, GIF_CACHE_MAX);
+      return hit;
+    }
     const p = (async () => {
       let decoder = null;
       try {
@@ -127,8 +149,11 @@ window.HuashengmiStudio = (() => {
       } finally {
         try { decoder?.close?.(); } catch {}
       }
-    })();
-    gifFramesCache.set(src, p);
+    })().then(res => {
+      if (!res && gifFramesCache.get(src) === p) gifFramesCache.delete(src);
+      return res;
+    });
+    putBounded(gifFramesCache, src, p, GIF_CACHE_MAX);
     return p;
   }
 
@@ -241,14 +266,25 @@ window.HuashengmiStudio = (() => {
     if (!dockEl) return;
     try {
       const prof = window.HuashengmiProfile;
-      const saved = prof?.getJson ? prof.getJson(WISH_KEY, null) : JSON.parse(localStorage.getItem(WISH_KEY) || 'null');
-      const owned = saved && saved.owned && typeof saved.owned === 'object' ? Object.keys(saved.owned).filter(k => saved.owned[k] > 0).length : 0;
-      const baseTotal = Array.isArray(cfg.holoCards) && cfg.holoCards.length ? cfg.holoCards.length : 14;
-      const extraGallery = Array.isArray(lastGalleryItems) ? lastGalleryItems.length : 0;
-      const extraStickers = Array.isArray(lastStickerItems) ? lastStickerItems.length : 0;
-      const total = baseTotal + extraGallery + extraStickers;
-      dockEl.textContent = `${Math.min(owned, total)}/${total}`;
-    } catch {}
+      const saved = prof?.read ? prof.read('wish', null) : JSON.parse(localStorage.getItem(WISH_KEY) || 'null');
+      const ownedArr = Array.isArray(saved?.owned) ? saved.owned : [];
+      const baseList = Array.isArray(cfg.holoCards) && cfg.holoCards.length ? cfg.holoCards : [];
+      const poolIds = new Set(baseList.map(c => c && c.id).filter(Boolean));
+      const baseFallbackCount = poolIds.size || 14;
+      if (Array.isArray(lastGalleryItems)) {
+        lastGalleryItems.forEach(g => { if (g && g.id != null) poolIds.add('gal-' + g.id); });
+      }
+      if (Array.isArray(lastStickerItems)) {
+        lastStickerItems.forEach(g => { if (g && g.id != null) poolIds.add('stk-' + g.id); });
+      }
+      const total = poolIds.size || baseFallbackCount;
+      const ownedCount = poolIds.size
+        ? new Set(ownedArr.filter(id => poolIds.has(id))).size
+        : Math.min(new Set(ownedArr).size, total);
+      dockEl.textContent = `${ownedCount}/${total}`;
+    } catch {
+      dockEl.textContent = '--/--';
+    }
   }
 
   function init(opts = {}) {
@@ -287,6 +323,7 @@ window.HuashengmiStudio = (() => {
 
   return {
     init,
+    syncArcadeCounters: updateInitialCardDockCount,
     _register(name, factory) {
       factories[name] = factory;
     },

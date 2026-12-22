@@ -48,6 +48,7 @@ window.HuashengmiStudio?._register('cards', ctx => {
         sfx: true,
         bannerId: 'standard',
         altCards: [],
+        cardMeta: {},
         albumPages: defaultAlbumPages(),
         daily: null,
         claimedGifts: [],
@@ -82,7 +83,8 @@ window.HuashengmiStudio?._register('cards', ctx => {
           if (SLEEVE_KEYS.includes(saved.sleeve)) wish.sleeve = saved.sleeve;
           if (typeof saved.sfx === 'boolean') wish.sfx = saved.sfx;
           if (typeof saved.bannerId === 'string') wish.bannerId = saved.bannerId;
-          if (Array.isArray(saved.altCards)) wish.altCards = saved.altCards.slice(0, 60);
+          if (Array.isArray(saved.altCards)) wish.altCards = saved.altCards.filter(a => a && typeof a === 'object' && a.id && a.baseId).slice();
+          if (saved.cardMeta && typeof saved.cardMeta === 'object') wish.cardMeta = Object.assign({}, saved.cardMeta);
           if (Array.isArray(saved.albumPages) && saved.albumPages.length) {
             wish.albumPages = saved.albumPages.slice(0, 6).map(p => ({
               title: String(p?.title || '我的活页手账').slice(0, 20),
@@ -105,9 +107,10 @@ window.HuashengmiStudio?._register('cards', ctx => {
     hydrateWish();
     const saveWish = () => {
       try {
-        if (profile) profile.write('wish', wish);
-        else localStorage.setItem(WISH_KEY, JSON.stringify(wish));
-      } catch {}
+        if (profile) return Boolean(profile.write('wish', wish));
+        localStorage.setItem(WISH_KEY, JSON.stringify(wish));
+        return true;
+      } catch { return false; }
     };
 
     const getCardCount = id => Math.max(0, Number(wish.counts[id]) || (wish.owned.includes(id) ? 1 : 0));
@@ -118,11 +121,44 @@ window.HuashengmiStudio?._register('cards', ctx => {
     const starsText = r => '★'.repeat(STAR_COUNT[r] || 2);
     const getActiveBanner = () => (plus.BANNERS || []).find(b => b.id === wish.bannerId) || (plus.BANNERS || [])[0] || { id: 'standard', name: '阳光练舞室 · 常驻全池', tagline: '', upWeight: 1, match: () => false };
 
+    const MAX_ALT_CARDS = 60;
+    const ARCHIVED_PLACEHOLDER_IMG = '/stars/huashengmi/assets/pet-peanut.webp';
+
+    function rememberCardMeta(c) {
+      if (!c || !c.id || c.isArchived || c.isAltCard) return;
+      if (!wish.cardMeta || typeof wish.cardMeta !== 'object') wish.cardMeta = {};
+      wish.cardMeta[c.id] = {
+        title: String(c.title || '典藏小卡').slice(0, 48),
+        rarity: String(c.rarity || 'SR'),
+        no: String(c.no || 'ARC'),
+        isPhotoCard: Boolean(c.isPhotoCard),
+        isStickerCard: Boolean(c.isStickerCard)
+      };
+    }
+
+    function makeArchivedCard(id) {
+      const meta = (wish.cardMeta && wish.cardMeta[id]) || {};
+      return {
+        id,
+        no: meta.no || 'ARC',
+        rarity: meta.rarity || 'SR',
+        title: meta.title || `典藏小卡 (${String(id).slice(0, 12)})`,
+        subtitle: '📦 已移出当前图库池（保留收藏记录）',
+        image: ARCHIVED_PLACEHOLDER_IMG,
+        thumb: ARCHIVED_PLACEHOLDER_IMG,
+        bg: ARCHIVED_PLACEHOLDER_IMG,
+        isPhotoCard: Boolean(meta.isPhotoCard),
+        isStickerCard: Boolean(meta.isStickerCard),
+        isArchived: true,
+        note: '该素材当前不在最新图库池中或已撤下，系统为你保留收藏编号与记录，不展示已撤下原图。'
+      };
+    }
+
     function materializeAltCards() {
       const styles = plus.ALT_STYLES || [];
       return (wish.altCards || []).map((rec, idx) => {
-        const base = pool.find(c => c.id === rec.baseId) || basePool[0];
-        if (!base) return null;
+        const liveBase = pool.find(c => c.id === rec.baseId);
+        const base = liveBase || makeArchivedCard(rec.baseId);
         const st = styles.find(s => s.key === rec.styleKey) || styles[0] || { key: 'vintage', badge: '⚗️ 异画', suffix: '· 异画', desc: '' };
         const boosted = base.rarity === 'R' ? 'SR' : (base.rarity === 'SR' ? 'SSR' : 'UR');
         return {
@@ -131,16 +167,34 @@ window.HuashengmiStudio?._register('cards', ctx => {
           no: 'ALT.' + String(idx + 1).padStart(2, '0'),
           rarity: boosted,
           title: `${base.title.split('·')[0].trim()} ${st.suffix}`,
-          subtitle: `${st.badge} · 熔炼工坊限定异画`,
+          subtitle: liveBase ? `${st.badge} · 熔炼工坊限定异画` : `${st.badge} · 熔炼异画（底图暂离池）`,
           note: `${st.desc} ${base.note || ''}`.trim(),
           isAltCard: true,
+          isArchived: !liveBase,
           altStyle: st.key,
           altBadge: st.badge
         };
       }).filter(Boolean);
     }
 
-    const getAllCards = () => pool.concat(materializeAltCards());
+    function materializeArchivedOwnedCards(altList) {
+      const known = new Set(pool.map(c => c.id));
+      altList.forEach(c => known.add(c.id));
+      const archived = [];
+      for (const id of wish.owned) {
+        if (!id || known.has(id)) continue;
+        known.add(id);
+        archived.push(makeArchivedCard(id));
+      }
+      return archived;
+    }
+
+    const isDrawableCard = c => Boolean(c && !c.isAltCard && !c.isArchived && pool.some(p => p.id === c.id));
+    const getAllCards = () => {
+      const alts = materializeAltCards();
+      const archived = materializeArchivedOwnedCards(alts);
+      return pool.concat(alts, archived);
+    };
     const findCardById = id => getAllCards().find(c => c.id === id) || null;
 
     let currentCard = pool[0] || null;
@@ -613,6 +667,17 @@ window.HuashengmiStudio?._register('cards', ctx => {
         return c;
       });
       pool = galleryCards.concat(stickerCards, effectiveBase);
+      let metaUpdated = false;
+      pool.forEach(c => {
+        if (wish.owned.includes(c.id)) {
+          const prev = wish.cardMeta?.[c.id];
+          if (!prev || prev.title !== c.title || prev.rarity !== c.rarity) {
+            rememberCardMeta(c);
+            metaUpdated = true;
+          }
+        }
+      });
+      if (metaUpdated) saveWish();
       if (wish.favId && pool.some(c => c.id === wish.favId) && (!currentCard || currentCard.id === pool[0]?.id)) {
         currentCard = pool.find(c => c.id === wish.favId);
       } else if (!currentCard || !pool.some(c => c.id === currentCard.id)) {
@@ -652,7 +717,8 @@ window.HuashengmiStudio?._register('cards', ctx => {
           title: cleanTitle,
           subtitle: `📸 拍立得墙 · ♥ ${likes} 赞（人气评级 ${rarity}）`,
           image: g.image_url,
-          bg: g.image_url,
+          thumb: g.thumb_url || g.preview_url || g.image_url,
+          bg: g.preview_url || g.image_url,
           isPhotoCard: true,
           note: `来自星光拍立得馆的真实高阶照片卡！当前获赞 ♥ ${likes}（点赞越多稀有度越高），作者：@${g.author_nick || '水友分享'}。`
         };
@@ -677,7 +743,8 @@ window.HuashengmiStudio?._register('cards', ctx => {
           title: `${cleanTitle} · 表情包卡`,
           subtitle: `${isGif ? '🎞️ 动图表情包' : '😆 表情包'} · ♥ ${likes} 赞（人气评级 ${rarity}）`,
           image: g.image_url,
-          bg: g.image_url,
+          thumb: g.thumb_url || g.preview_url || g.image_url,
+          bg: g.preview_url || g.image_url,
           isPhotoCard: false,
           isStickerCard: true,
           note: `来自毛绒表情包贴纸袋的${isGif ? '会动表情包闪卡' : '搞怪表情包小卡'}！当前获赞 ♥ ${likes}（点赞越多稀有度越高），作者：@${g.author_nick || '水友分享'}。`
@@ -751,7 +818,11 @@ window.HuashengmiStudio?._register('cards', ctx => {
       if (dustEl) dustEl.textContent = String(wish.dust);
       if (totEl) totEl.textContent = `${wish.total} 抽`;
       const targetCard = pool.find(c => c.id === wish.targetId);
-      if (targetName) targetName.textContent = targetCard ? `${targetCard.rarity} ${targetCard.title.slice(0, 7)}` : '未定轨';
+      if (targetName) {
+        targetName.textContent = targetCard
+          ? `${targetCard.rarity} ${targetCard.title.slice(0, 7)}`
+          : (wish.targetId ? '目标离池(暂停)' : '未定轨');
+      }
       if (targetPill) targetPill.classList.toggle('is-set', Boolean(targetCard));
       if (sfxBtn) {
         sfxBtn.textContent = wish.sfx ? '🔊 音效开' : '🔇 音效关';
@@ -769,9 +840,27 @@ window.HuashengmiStudio?._register('cards', ctx => {
     function performDailyCheckin() {
       if (!profile) return null;
       const res = profile.doCheckin();
-      if (!res.ok) return res;
-      wish.dust += res.bonusDust;
-      saveWish();
+      if (!res.ok) {
+        if (res.storageError) notifyToast(res.error || '浏览器存储写入失败，本次签到未保存');
+        return res;
+      }
+      if (res.dustApplied) {
+        const storedWish = profile.read('wish', null);
+        if (storedWish && typeof storedWish.dust === 'number') {
+          wish.dust = Math.max(wish.dust, storedWish.dust);
+        } else {
+          wish.dust += res.bonusDust;
+          saveWish();
+        }
+      } else {
+        wish.dust += res.bonusDust;
+        if (!saveWish()) {
+          wish.dust = Math.max(0, wish.dust - res.bonusDust);
+          notifyToast('签到已记录，但小卡星辉保存失败（存储空间不足），请清理浏览器存储后重试');
+          syncHud();
+          return { ...res, wishSaved: false };
+        }
+      }
       playApi?.addXp?.(res.bonusXp);
       playApi?.earnBadge?.('checkin');
       if (res.streak >= 3) playApi?.earnBadge?.('koi3');
@@ -894,6 +983,14 @@ window.HuashengmiStudio?._register('cards', ctx => {
 
     function setTargetCard(c) {
       if (!c) return;
+      if (c.isAltCard) {
+        notifyToast('⚗️ 异画闪卡为熔炼工坊限定，无法通过祈愿定轨获取哦～');
+        return;
+      }
+      if (!isDrawableCard(c)) {
+        notifyToast('该小卡当前不在可抽卡池中，暂无法设置定轨');
+        return;
+      }
       if (wish.targetId === c.id) {
         wish.targetId = '';
         notifyToast('已取消心愿定轨～');
@@ -964,7 +1061,7 @@ window.HuashengmiStudio?._register('cards', ctx => {
         mainBtn.title = has ? `点击查看：${c.title}（再点「赏析」进入全屏独立展示）` : `未解锁 · 点击消耗 ${cost} 米粒星辉定轨兑换`;
         const img = document.createElement('img');
         img.loading = 'lazy';
-        img.src = c.image;
+        img.src = c.thumb || c.image;
         img.alt = has ? c.title : '未解锁小卡';
         img.draggable = false;
         const tag = document.createElement('span');
@@ -987,7 +1084,14 @@ window.HuashengmiStudio?._register('cards', ctx => {
             wish.dust -= cost;
             wish.owned.push(c.id);
             wish.counts[c.id] = 1;
-            saveWish();
+            rememberCardMeta(c);
+            if (!saveWish()) {
+              wish.dust += cost;
+              wish.owned.pop();
+              delete wish.counts[c.id];
+              notifyToast('浏览器存储写入失败，本次星辉兑换未保存，星辉已退回');
+              return;
+            }
             showCard(c);
             triggerWishFlash(c.rarity);
             notifyToast(`🎉 星辉定轨兑换成功！已收入【${c.rarity}】${c.title}！`);
@@ -1013,12 +1117,24 @@ window.HuashengmiStudio?._register('cards', ctx => {
         }
         const upBtn = document.createElement('button');
         upBtn.type = 'button';
-        upBtn.className = 'holo-mini-act' + (isTarget ? ' is-on' : '');
-        upBtn.textContent = isTarget ? '🎯 UP中' : '🎯 定轨';
-        upBtn.addEventListener('click', e => {
-          e.stopPropagation();
-          setTargetCard(c);
-        });
+        if (c.isAltCard) {
+          upBtn.className = 'holo-mini-act';
+          upBtn.disabled = true;
+          upBtn.title = '熔炼工坊限定异画，无法定轨抽取';
+          upBtn.textContent = '⚗️ 熔炼限定';
+        } else if (!isDrawableCard(c)) {
+          upBtn.className = 'holo-mini-act';
+          upBtn.disabled = true;
+          upBtn.title = '该小卡当前不在可抽卡池中';
+          upBtn.textContent = '📦 已离池';
+        } else {
+          upBtn.className = 'holo-mini-act' + (isTarget ? ' is-on' : '');
+          upBtn.textContent = isTarget ? '🎯 UP中' : '🎯 定轨';
+          upBtn.addEventListener('click', e => {
+            e.stopPropagation();
+            setTargetCard(c);
+          });
+        }
         acts.append(upBtn);
 
         item.append(mainBtn, acts);
@@ -1087,6 +1203,7 @@ window.HuashengmiStudio?._register('cards', ctx => {
         dustGained = DUST_GAIN[card.rarity] || 1;
         wish.dust += dustGained;
       }
+      rememberCardMeta(card);
       const newTier = getCardTier(card.id);
       const awakenedTier = !isNew && newTier > prevTier ? newTier : 0;
 
@@ -2084,14 +2201,24 @@ window.HuashengmiStudio?._register('cards', ctx => {
 
     function runAlchemyForge() {
       if (forgeSelectedIds.length !== 3) return;
+      if ((wish.altCards || []).length >= MAX_ALT_CARDS) {
+        notifyToast(`⚗️ 异画卡槽已达上限（${MAX_ALT_CARDS} 张），本次未消耗重复卡`);
+        return;
+      }
       const cauldron = document.querySelector('.forge-cauldron');
       cauldron?.classList.remove('is-forging');
       void cauldron?.offsetWidth;
       cauldron?.classList.add('is-forging');
 
+      // 快照旧状态，确保存储失败时可完整回滚
+      const prevCounts = Object.assign({}, wish.counts);
+      const prevOwned = wish.owned.slice();
+      const prevAltCards = wish.altCards.slice();
+
       // 扣除 3 张多余重复卡
       const pickBaseId = forgeSelectedIds[Math.floor(Math.random() * 3)];
-      forgeSelectedIds.forEach(id => {
+      const consumedIds = forgeSelectedIds.slice();
+      consumedIds.forEach(id => {
         wish.counts[id] = Math.max(1, getCardCount(id) - 1);
       });
       forgeSelectedIds = [];
@@ -2099,13 +2226,21 @@ window.HuashengmiStudio?._register('cards', ctx => {
       const styles = plus.ALT_STYLES || [{ key: 'vintage' }];
       const ownedAltKeys = new Set((wish.altCards || []).filter(a => a.baseId === pickBaseId).map(a => a.styleKey));
       const freshStyles = styles.filter(s => !ownedAltKeys.has(s.key));
-      const chosenStyle = (freshStyles.length ? freshStyles : styles)[Math.floor(Math.random() * (freshStyles.length ? freshStyles.length : styles.length))];
+      const chosenStyle = (freshStyles.length ? freshStyles : styles)[Math.floor(Math.random() * (freshStyles.length ? freshStyles : styles).length)];
 
       const altId = `alt-${pickBaseId}-${chosenStyle.key}-${Date.now().toString(36).slice(-4)}`;
       wish.altCards.unshift({ id: altId, baseId: pickBaseId, styleKey: chosenStyle.key, createdAt: Date.now() });
       wish.owned.push(altId);
       wish.counts[altId] = 1;
-      saveWish();
+      if (!saveWish()) {
+        wish.counts = prevCounts;
+        wish.owned = prevOwned;
+        wish.altCards = prevAltCards;
+        forgeSelectedIds = consumedIds;
+        notifyToast('浏览器存储写入失败，熔炼已撤销，未消耗重复卡');
+        renderForge();
+        return;
+      }
 
       const forgedCard = findCardById(altId);
       renderBinder();
@@ -2371,13 +2506,32 @@ window.HuashengmiStudio?._register('cards', ctx => {
       WishAudio.playFlip();
       setTimeout(() => {
         if (env) { env.hidden = true; env.classList.remove('is-ripping'); }
-        const card = findCardById(g.cid) || pool[0];
-        if (!card) return;
+        const card = findCardById(g.cid);
+        if (!card || card.isArchived) {
+          notifyToast('该盲盒指定的小卡当前不在图库池中，暂无法拆出（已保留口令重试资格，请稍后再试）');
+          return;
+        }
+        if (g.isDemo) {
+          WishAudio.playReveal(card.rarity);
+          notifyToast(`🧪 演示盲盒试拆：【${card.rarity}】${card.title}（演示模式，不计入正式库存）`);
+          openSoloShowcase(card, false);
+          return;
+        }
+        const prevOwned = wish.owned.slice();
+        const prevCounts = Object.assign({}, wish.counts);
+        const prevClaimed = wish.claimedGifts.slice();
         const isNew = !wish.owned.includes(card.id);
         if (isNew) { wish.owned.push(card.id); wish.counts[card.id] = 1; }
         else { wish.counts[card.id] = getCardCount(card.id) + 1; }
-        if (!g.isDemo && g.sig) wish.claimedGifts.push(g.sig);
-        saveWish();
+        rememberCardMeta(card);
+        if (g.sig) wish.claimedGifts.push(g.sig);
+        if (!saveWish()) {
+          wish.owned = prevOwned;
+          wish.counts = prevCounts;
+          wish.claimedGifts = prevClaimed;
+          notifyToast('浏览器存储写入失败，本次拆袋未保存（已保留口令重试资格）');
+          return;
+        }
         showCard(card);
         renderGiftPanel();
         WishAudio.playReveal(card.rarity);
@@ -2422,7 +2576,11 @@ window.HuashengmiStudio?._register('cards', ctx => {
       const btn = e.target.closest('button[data-card-filter]');
       if (!btn) return;
       activeFilter = btn.dataset.cardFilter || 'ALL';
-      document.querySelectorAll('#holoFilterBar button').forEach(b => b.classList.toggle('is-on', b === btn));
+      document.querySelectorAll('#holoFilterBar button').forEach(b => {
+        const on = b === btn;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
       renderBinder();
     });
 
@@ -2533,6 +2691,14 @@ window.HuashengmiStudio?._register('cards', ctx => {
           currentCard = pool.find(c => c.id === wish.favId);
         }
         if (currentCard) showCard(currentCard);
+      } else if (reason === 'checkin') {
+        const storedWish = profile?.read?.('wish', null);
+        if (storedWish && typeof storedWish.dust === 'number') {
+          wish.dust = Math.max(wish.dust, storedWish.dust);
+        }
+        syncHud();
+        syncDailyDot();
+        if (activeTab === 'daily') renderDaily();
       } else {
         syncDailyDot();
         if (activeTab === 'daily') renderDaily();
