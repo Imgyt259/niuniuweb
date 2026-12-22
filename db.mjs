@@ -726,6 +726,12 @@ export async function initPgSchema(db, opts = {}) {
     CREATE INDEX IF NOT EXISTS idx_member_sessions_mid ON member_sessions(member_id);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_member_huya_codes_active ON member_huya_codes(purpose, code) WHERE used_at = 0;
     CREATE INDEX IF NOT EXISTS idx_member_huya_codes_member ON member_huya_codes(member_id, purpose, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_member_wallets_rank ON member_wallets(balance DESC, total_earned DESC, updated_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_member_wallet_tx_mid_id ON member_wallet_transactions(member_id, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_wall_star_member ON wall_notes(star_slug, member_id, created_at DESC) WHERE member_id > 0;
+    CREATE INDEX IF NOT EXISTS idx_clips_star_member ON clips(star_slug, member_id, created_at DESC) WHERE member_id > 0;
+    CREATE INDEX IF NOT EXISTS idx_gallery_star_member ON gallery_items(star_slug, member_id, created_at DESC) WHERE member_id > 0;
+    CREATE INDEX IF NOT EXISTS idx_memes_star_member ON memes(star_slug, member_id, created_at DESC) WHERE member_id > 0;
   `);
 
   if (!skipHeavyIndexes) {

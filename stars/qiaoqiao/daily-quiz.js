@@ -24,7 +24,7 @@
     const o = opts || {};
     const list = (items || []).map((it) => Object.assign({}, it));
     list.forEach((it) => {
-      if (!o.guest && o.meActor && it.actor_key === o.meActor) it.me = true;
+      if (!o.guest && (it.is_me === true || (o.meActor && it.actor_key === o.meActor))) it.me = true;
     });
     list.sort((a, b) => {
       const d = (Number(b.score) || 0) - (Number(a.score) || 0);
@@ -173,7 +173,17 @@
           retry(board, '题目已更新，请重新加载。');
           return;
         }
-        if (!res.ok) throw Error();
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => null);
+          const msg = errBody && typeof errBody.error === 'string' && errBody.error.trim();
+          if (msg && [400, 429, 503].includes(res.status)) {
+            done = false;
+            feedback.className = 'dq-feedback dq-warn';
+            feedback.textContent = msg;
+            return;
+          }
+          throw Error();
+        }
         const result = await res.json();
         if (!result.ok || typeof result.correct !== 'boolean') throw Error();
         done = result.correct;

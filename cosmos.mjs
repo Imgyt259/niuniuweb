@@ -2637,9 +2637,14 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     const dKey = `${day}:${vHash}`;
     const prev = visitDebounce.get(dKey) || 0;
     if (nowMs - prev < 30 * 60 * 1000) return;
-    if (visitDebounce.size > 12000) {
+    if (visitDebounce.size >= 12000) {
       for (const [k, ts] of visitDebounce.entries()) {
         if (!k.startsWith(day + ':') || nowMs - ts > 30 * 60 * 1000) visitDebounce.delete(k);
+      }
+      while (visitDebounce.size >= 12000) {
+        const oldest = visitDebounce.keys().next().value;
+        if (!oldest) break;
+        visitDebounce.delete(oldest);
       }
     }
     visitDebounce.set(dKey, nowMs);
@@ -2752,11 +2757,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     starCache.clear(); // sibling navigation also uses the roster
   }
 
-  // 小课堂首次访问时建表。并发请求共享同一次初始化，失败后可重试。
+  // 小课堂首次访问时建表并种子初始化。并发请求共享同一次初始化，失败后可重试。
   let guideHandler;
   function getGuideHandler() {
     guideHandler ??= postgresGuides(db)
-      .then(store => createGuideHandler(store, { getAdminFromReq, getMemberFromReq, verifySameOriginPost, readJsonBody }))
+      .then(store => createGuideHandler(store, { getAdminFromReq, getMemberFromReq, verifySameOriginPost, readJsonBody, checkSubmissionSafety }))
       .catch(err => { guideHandler = undefined; throw err; });
     return guideHandler;
   }
@@ -2765,8 +2770,16 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   async function handleRequest(req, res, url, pathname, sendJson) {
     if (pathname === '/api/liaoliao/guides') {
       res.setHeader('Cache-Control', 'private, no-store');
+      const reqIp = getClientIp(req);
       const write = req.method === 'POST';
-      if (!checkRateLimit(getClientIp(req), write ? 'liaoliao_guides_write' : 'liaoliao_guides_read', write ? 60 : 180, 60000)) {
+      if (write) {
+        const ban = await checkIpBanned(reqIp);
+        if (ban) {
+          sendJson(res, 403, { error: '当前网络已被临时限制投稿，请稍后再试' });
+          return true;
+        }
+      }
+      if (!checkRateLimit(reqIp, write ? 'liaoliao_guides_write' : 'liaoliao_guides_read', write ? 60 : 180, 60000)) {
         sendJson(res, 429, { error: '操作太频繁，请稍后再试' });
         return true;
       }
@@ -2812,6 +2825,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return false;
     }
 
+    if (pathname.startsWith('/api/member/') || pathname.startsWith('/api/admin/')) {
+      res.setHeader('Cache-Control', 'private, no-store');
+    }
+
     if (req.method === 'POST' && (pathname.startsWith('/api/member/') || pathname.startsWith('/api/admin/'))) {
       const allowAudioStream = /^\/api\/admin\/star\/[a-z0-9_-]+\/songs$/i.test(pathname);
       if (!verifySameOriginPost(req, res, sendJson, { allowAudioStream })) return true;
@@ -2840,36 +2857,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     const ip = getClientIp(req);
 
     try {
-    // ===== 每日一考：按北京时间日期定题，同一天所有用户同一题，零点自动换新 =====
-    const dailyQuizLbCache = globalThis.__nnDailyQuizLbCache || (globalThis.__nnDailyQuizLbCache = new Map());
-
-    // 从题库按日期种子确定性抽 1 题（不随机、不打乱选项，保证所有人同题）
-    async function getDailyQuestion(dayKey, nowMs) {
-      let row = await db.qGet('SELECT question_json FROM member_daily_quiz_questions WHERE day_key = ?', dayKey);
-      if (!row) {
-        let pool = globalThis.__nnExamBankPool;
-        if (!Array.isArray(pool) || !pool.length) {
-          const bank = JSON.parse(fs.readFileSync(path.join(__cosmosDir, 'exam-bank.json'), 'utf8'));
-          pool = validateBank(bank);
-          globalThis.__nnExamBankPool = pool;
-        }
-        let seed = 0;
-        for (const ch of dayKey) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-        const q = pool[seed % pool.length];
-        const chosen = {
-          id: q.id, person: q.person, question: q.question, options: q.options,
-          answer: q.answer, answer_text: q.answer_text, topic: q.topic, source_url: q.source_url,
-        };
-        await db.qRun(
-          'INSERT INTO member_daily_quiz_questions (day_key, question_id, question_json, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (day_key) DO NOTHING',
-          dayKey, q.id, JSON.stringify(chosen), nowMs
-        );
-        row = await db.qGet('SELECT question_json FROM member_daily_quiz_questions WHERE day_key = ?', dayKey);
-      }
-      return safeJsonParse(row && row.question_json, null);
-    }
-
-    // 答题者身份：登录用户用 member:id，游客用 cookie 里的 guest id（不登录也能答题、累计天数）
+    // 答题者身份：登录用户用 member:id，游客用 cookie 里的 guest id（旧 /api/member/daily-quiz/* 已下线）
     async function getQuizActor() {
       const member = await getMemberFromReq(req);
       if (member) {
@@ -2888,106 +2876,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       };
     }
 
-    // 今日题目（公开可见，不含答案）；附带本题者今日是否已答
-    if (pathname === '/api/member/daily-quiz/today' && req.method === 'GET') {
-      if (!checkRateLimit(ip, 'daily_quiz_today', 60, 60 * 1000)) {
-        sendJson(res, 429, { error: '请求过于频繁，请稍后再试' }); return true;
-      }
-      const nowMs = Date.now();
-      const dayKey = beijingDayStr(nowMs);
-      let question;
-      try { question = await getDailyQuestion(dayKey, nowMs); }
-      catch { sendJson(res, 503, { error: '今日题目暂不可用，请稍后再试' }); return true; }
-      if (!question) { sendJson(res, 503, { error: '今日题目暂不可用' }); return true; }
-      const actor = await getQuizActor();
-      const ans = await db.qGet('SELECT correct FROM member_daily_quiz_answers WHERE actor_key = ? AND day_key = ?', actor.actorKey, dayKey);
-      sendJson(res, 200, {
-        date: dayKey,
-        question: {
-          id: question.id, person: question.person, question: question.question,
-          options: question.options, topic: question.topic,
-        },
-        answered: Boolean(ans),
-        logged_in: actor.loggedIn,
-      }, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
-      return true;
-    }
-
-    // 提交答案判题（无需登录，游客也能答；每人每天只记一次，重复提交返回已有结果不重复计数）
-    if (pathname === '/api/member/daily-quiz/submit' && req.method === 'POST') {
-      const actor = await getQuizActor();
-      if (!checkRateLimit(actor.actorKey, 'daily_quiz_submit', 20, 60 * 1000)) {
-        sendJson(res, 429, { error: '提交过于频繁，请稍后再试' }); return true;
-      }
-      const body = await readJsonBody(req, 4 * 1024);
-      const selected = String(body.selected || '').toUpperCase();
-      if (!['A', 'B', 'C', 'D'].includes(selected)) {
-        sendJson(res, 400, { error: '请选择 A / B / C / D 中的一个答案' }); return true;
-      }
-      const nowMs = Date.now();
-      const dayKey = beijingDayStr(nowMs);
-      let question;
-      try { question = await getDailyQuestion(dayKey, nowMs); }
-      catch { sendJson(res, 503, { error: '今日题目暂不可用' }); return true; }
-      if (!question) { sendJson(res, 503, { error: '今日题目暂不可用' }); return true; }
-
-      const result = await db.withTx(async (tx) => {
-        // ON CONFLICT 防同一答题者当天重复计数（唯一键 actor_key+day_key）
-        let existing = await tx.qGet('SELECT correct FROM member_daily_quiz_answers WHERE actor_key = ? AND day_key = ?', actor.actorKey, dayKey);
-        let already = false;
-        if (existing) {
-          already = true;
-        } else {
-          const correct = selected === question.answer ? 1 : 0;
-          await tx.qRun(
-            'INSERT INTO member_daily_quiz_answers (actor_key, member_id, day_key, correct, selected, answered_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (actor_key, day_key) DO NOTHING',
-            actor.actorKey, actor.memberId, dayKey, correct, selected, nowMs
-          );
-          existing = { correct };
-        }
-        const total = await tx.qGet('SELECT COUNT(*)::int AS d FROM member_daily_quiz_answers WHERE actor_key = ? AND correct = 1', actor.actorKey);
-        return { already, correct: Number(existing.correct) === 1, total_days: Number(total && total.d) || 0 };
-      });
-      sendJson(res, 200, {
-        ok: true,
-        correct: result.correct,
-        already: result.already,
-        correct_answer: question.answer,
-        correct_text: question.answer_text,
-        source_url: question.source_url,
-        total_days: result.total_days,
-      }, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
-      return true;
-    }
-
-    // 排行榜：按累计答对天数降序，最多 20 人（30s 内存缓存）
-    if (pathname === '/api/member/daily-quiz/leaderboard' && req.method === 'GET') {
-      if (!checkRateLimit(ip, 'daily_quiz_leaderboard', 60, 60 * 1000)) {
-        sendJson(res, 429, { error: '排行榜请求过于频繁，请稍后再试' }); return true;
-      }
-      const limit = Math.max(5, Math.min(20, Number.parseInt(url.searchParams.get('limit') || '20', 10) || 20));
-      const nowMs = Date.now();
-      const cached = dailyQuizLbCache.get(limit);
-      if (cached && cached.exp > nowMs) {
-        sendJson(res, 200, cached.payload); return true;
-      }
-      const rows = await db.qAll(`
-        SELECT a.actor_key, u.username, u.display_name, u.leaderboard_visibility, COUNT(*)::int AS days
-        FROM member_daily_quiz_answers a
-        LEFT JOIN member_users u ON u.id = a.member_id
-        WHERE a.correct = 1 AND (a.member_id IS NULL OR u.disabled = 0)
-        GROUP BY a.actor_key, u.username, u.display_name, u.leaderboard_visibility
-        ORDER BY days DESC, MAX(a.answered_at) ASC
-        LIMIT ?
-      `, limit);
-      const payload = { items: rows.map((r, i) => ({
-        rank: i + 1,
-        name: r.leaderboard_visibility === 'public' ? String(r.display_name || r.username) : '',
-        days: Number(r.days) || 0,
-        visibility: r.leaderboard_visibility || 'anonymous',
-      })) };
-      dailyQuizLbCache.set(limit, { exp: nowMs + 30 * 1000, payload });
-      sendJson(res, 200, payload);
+    if (pathname.startsWith('/api/member/daily-quiz/')) {
+      sendJson(res, 410, { error: '旧版每日一考接口已下线，请刷新页面使用新版答题' });
       return true;
     }
 
@@ -3194,8 +3084,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
-    // 积分榜：按净积分降序，最多 20 人（10s 内存缓存；前端每 60s 自动刷新）
+    // 积分榜：按净积分降序，最多 20 人（10s 内存缓存；不对外暴露 actor_key，逐请求计算 is_me）
     if (pathname === '/api/member/quiz-leaderboard' && req.method === 'GET') {
+      res.setHeader('Cache-Control', 'private, no-store');
       if (!checkRateLimit(ip, 'quiz_score_lb', 60, 60 * 1000)) {
         sendJson(res, 429, { error: '排行榜请求过于频繁，请稍后再试' }); return true;
       }
@@ -3210,6 +3101,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           FROM member_quiz_scores s
           JOIN member_users u ON u.id = s.member_id
           WHERE u.disabled = 0
+            AND (u.huya_uid IS NULL OR NOT EXISTS (SELECT 1 FROM hidden_uids h WHERE h.uid = u.huya_uid))
           ORDER BY s.score DESC, s.updated_at ASC
           LIMIT ?
         `, limit);
@@ -3217,14 +3109,15 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           exp: nowMs + 10 * 1000,
           list: rows.map((r, i) => {
             const vis = r.leaderboard_visibility || 'anonymous';
+            const label = String(r.display_name || r.username || '居民');
             const name = vis === 'public'
-              ? String(r.display_name || r.username || '')
+              ? label
               : vis === 'masked'
-                ? (String(r.username || '居民').slice(0, 1) + '***')
+                ? (Array.from(label).slice(0, 1).join('') + '***')
                 : '匿名水友';
             return {
               rank: i + 1,
-              actor_key: r.actor_key,
+              _actorKey: r.actor_key,
               name,
               score: Number(r.score) || 0,
               visibility: vis,
@@ -3234,8 +3127,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         cache.set(limit, items);
       }
       const payload = {
-        items: items.list,
-        me_actor: actor.loggedIn ? actor.actorKey : null,
+        items: items.list.map(({ _actorKey, ...pub }) => ({
+          ...pub,
+          is_me: Boolean(actor.loggedIn && _actorKey === actor.actorKey),
+        })),
         logged_in: actor.loggedIn,
       };
       sendJson(res, 200, payload, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
@@ -3260,18 +3155,22 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         FROM member_wallets w
         JOIN member_users u ON u.id = w.member_id
         WHERE u.disabled = 0 AND u.leaderboard_visibility IN ('public', 'masked')
+          AND (u.huya_uid IS NULL OR NOT EXISTS (SELECT 1 FROM hidden_uids h WHERE h.uid = u.huya_uid))
         ORDER BY w.balance DESC, w.total_earned DESC, w.updated_at ASC
         LIMIT ?
       `, limit);
-      const payload = { items: rows.map((r, i) => ({
-        rank: i + 1,
-        name: r.leaderboard_visibility === 'public'
-          ? String(r.display_name || r.username)
-          : (String(r.username || '居民').slice(0, 1) + '***'),
-        balance: Number(r.balance) || 0,
-        total_earned: Number(r.total_earned) || 0,
-        visibility: r.leaderboard_visibility,
-      })) };
+      const payload = { items: rows.map((r, i) => {
+        const label = String(r.display_name || r.username || '居民');
+        return {
+          rank: i + 1,
+          name: r.leaderboard_visibility === 'public'
+            ? label
+            : (Array.from(label).slice(0, 1).join('') + '***'),
+          balance: Number(r.balance) || 0,
+          total_earned: Number(r.total_earned) || 0,
+          visibility: r.leaderboard_visibility,
+        };
+      }) };
       coinLbCache.set(limit, { exp: nowMs + 30 * 1000, payload });
       sendJson(res, 200, payload);
       return true;
@@ -3528,7 +3427,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const body = await readJsonBody(req, 64 * 1024);
       const attemptId = String(body.attempt_id || '').trim();
       if (!/^[0-9a-f-]{36}$/i.test(attemptId)) { sendJson(res, 400, { error: '考试记录无效' }); return true; }
-      if(passwordStatus(body.password)!==200){sendJson(res,403,{error:'请返回大厅重新验证内测密码'});return true;}
+      if (!allowBetaPassword(member, body)) return true;
       const result = await db.withTx(async (tx) => {
         const attempt = await tx.qGet('SELECT * FROM member_exam_attempts WHERE id = ? AND member_id = ? FOR UPDATE', attemptId, member.id);
         if (!attempt) return { error: '找不到这场考试，请重新进入考试大厅', status: 404 };
@@ -4707,6 +4606,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         return { balance: after, previous_balance: before };
       });
       if (result.error) { sendJson(res, result.status || 400, result); return true; }
+      if (!result.duplicate) coinLbCache.clear();
       sendJson(res, 200, { ok: true, duplicate: Boolean(result.duplicate), member_id: memberId,
         delta: result.duplicate ? 0 : delta, balance: result.balance, message: result.duplicate ? '该请求已处理，未重复记账' : '牛币调整成功' });
       return true;
@@ -4796,31 +4696,32 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
-    // 投稿巡检与收件箱（支持待审核历史稿件 + 最新自动上架巡检流 + 已下架恢复）
+    // 投稿巡检与收件箱（支持待审核历史稿件 + 最新自动上架巡检流 + 已下架恢复；分批查询 + SQL 聚合避免全表拉取）
     if (pathname === '/api/admin/pending' && req.method === 'GET') {
       const filt = (rows) => rows.filter((r) => canManageStar(admin, r.star_slug));
-      const [
-        pNotes, pMemes, pClips, pGal,
-        rNotes, rGal, rMemes, rClips,
-        tNotes, tGal, tMemes, tClips,
-        aNotes, aMemes, aClips, aGal,
-      ] = await Promise.all([
+      const [pNotes, pMemes, pClips, pGal] = await Promise.all([
         db.qAll("SELECT * FROM wall_notes WHERE status = 'pending' ORDER BY created_at DESC LIMIT 100"),
         db.qAll("SELECT * FROM memes WHERE status = 'pending' ORDER BY created_at DESC LIMIT 100"),
         db.qAll("SELECT * FROM clips WHERE status = 'pending' ORDER BY created_at DESC LIMIT 100"),
         db.qAll("SELECT * FROM gallery_items WHERE status = 'pending' ORDER BY created_at DESC LIMIT 100"),
+      ]);
+      const [rNotes, rGal, rMemes, rClips] = await Promise.all([
         db.qAll("SELECT * FROM wall_notes WHERE status = 'approved' ORDER BY created_at DESC LIMIT 40"),
         db.qAll("SELECT * FROM gallery_items WHERE status = 'approved' ORDER BY created_at DESC LIMIT 40"),
         db.qAll("SELECT * FROM memes WHERE status = 'approved' ORDER BY created_at DESC LIMIT 30"),
         db.qAll("SELECT * FROM clips WHERE status = 'approved' AND COALESCE(source, '') != 'bili_auto' ORDER BY created_at DESC LIMIT 30"),
+      ]);
+      const [tNotes, tGal, tMemes, tClips] = await Promise.all([
         db.qAll("SELECT * FROM wall_notes WHERE status = 'rejected' ORDER BY created_at DESC LIMIT 20"),
         db.qAll("SELECT * FROM gallery_items WHERE status = 'rejected' ORDER BY created_at DESC LIMIT 20"),
         db.qAll("SELECT * FROM memes WHERE status = 'rejected' ORDER BY created_at DESC LIMIT 20"),
         db.qAll("SELECT * FROM clips WHERE status = 'rejected' ORDER BY created_at DESC LIMIT 20"),
-        db.qAll("SELECT star_slug FROM wall_notes WHERE status = 'approved'"),
-        db.qAll("SELECT star_slug FROM memes WHERE status = 'approved'"),
-        db.qAll("SELECT star_slug FROM clips WHERE status = 'approved'"),
-        db.qAll("SELECT star_slug FROM gallery_items WHERE status = 'approved'"),
+      ]);
+      const [aNotes, aMemes, aClips, aGal] = await Promise.all([
+        db.qAll("SELECT star_slug, COUNT(*)::int AS c FROM wall_notes WHERE status = 'approved' GROUP BY star_slug"),
+        db.qAll("SELECT star_slug, COUNT(*)::int AS c FROM memes WHERE status = 'approved' GROUP BY star_slug"),
+        db.qAll("SELECT star_slug, COUNT(*)::int AS c FROM clips WHERE status = 'approved' GROUP BY star_slug"),
+        db.qAll("SELECT star_slug, COUNT(*)::int AS c FROM gallery_items WHERE status = 'approved' GROUP BY star_slug"),
       ]);
       const notes = filt(pNotes);
       const memes = filt(pMemes);
@@ -4841,7 +4742,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         ...tagType(filt(tClips), 'clip'),
       ].sort((a, b) => (Number(b.created_at) || 0) - (Number(a.created_at) || 0)).slice(0, 30);
 
-      const approvedCount = filt(aNotes).length + filt(aMemes).length + filt(aClips).length + filt(aGal).length;
+      const sumManaged = (rows) => filt(rows).reduce((acc, r) => acc + (Number(r.c) || 0), 0);
+      const approvedCount = sumManaged(aNotes) + sumManaged(aMemes) + sumManaged(aClips) + sumManaged(aGal);
       const [activeBans, hiddenUids, biliSync] = await Promise.all([
         admin.role === 'super_admin'
           ? db.qAll('SELECT ip_hash, reason, banned_by, expires_at, created_at FROM banned_ips WHERE expires_at > ? ORDER BY created_at DESC LIMIT 40', Date.now())
@@ -5633,6 +5535,14 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     } catch (e) {
       if (e && e.code === 'SCRYPT_BUSY') {
         sendJson(res, 429, { error: '系统认证繁忙，请稍后再试' });
+        return true;
+      }
+      if (e && e.message === 'PAYLOAD_TOO_LARGE') {
+        sendJson(res, 413, { error: '提交内容过大，请精简后重试' });
+        return true;
+      }
+      if (e && e.message === 'INVALID_JSON') {
+        sendJson(res, 400, { error: '请求格式不是有效的 JSON' });
         return true;
       }
       throw e;

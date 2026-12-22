@@ -282,10 +282,23 @@ async function mutate(tx, id, body, submission) {
     const { action, task, slot, index } = body;
     switch (action) {
       case 'create':
-      case 'import':
-        requirePet(!row.revision, '已有云端存档，已保留云端进度。', 409);
-        if (action === 'import') s = importLegacy(body.legacy, now);
+      case 'import': {
+        const onlyQuizSeed = action === 'import' && row.revision > 0
+          && !s.xp && !s.began && !s.days && !(s.counts?.feed) && !(s.counts?.pat) && !(s.counts?.play)
+          && !(s.owned?.length) && !(s.favorites?.length) && !s.letter;
+        requirePet(!row.revision || onlyQuizSeed, '已有云端存档，已保留云端进度。', 409);
+        if (action === 'import') {
+          const quizBonus = onlyQuizSeed && s.done?.quiz ? Math.max(0, (s.food || 0) - 6) : 0;
+          const hadQuiz = Boolean(onlyQuizSeed && s.done?.quiz);
+          s = importLegacy(body.legacy, now);
+          if (hadQuiz) {
+            s.done ||= {};
+            s.done.quiz = true;
+            s.food = Math.min(999, (s.food || 0) + quizBonus);
+          }
+        }
         break;
+      }
       case 'pat':
       case 'play':
       case 'feed':

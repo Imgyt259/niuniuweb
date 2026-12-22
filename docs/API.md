@@ -67,7 +67,8 @@ window.addEventListener('nn-member-change', event => {
 
 - GET 返回 `day_key` 与 `question`，含标识、类型、题面和适用的选项或提示，不含标准答案。每 IP 每分钟最多 60 次。
 - POST 传 `day_key`、`qid`、字符串 `answer`。成功读取 `correct`、`delta`、`already_scored`、`score`，以服务端结果更新页面。按参与者和日期避免重复计分，会员奖励在事务内处理。每 IP 每分钟最多 90 次。
-- 过期题目或旧 `POST /api/member/quiz-answer` 返回 409，要求刷新；429 暂停重复操作，503 提示题库暂不可用。新客户端遇到旧版路由拒绝时提示刷新，不自动重放答题。公开题库 URL 必须返回 404。
+- 过期题目或旧 `POST /api/member/quiz-answer` 返回 409，要求刷新；已废弃的 `/api/member/daily-quiz/*` 返回 410；429 暂停重复操作，503 提示题库暂不可用。新客户端遇到旧版路由拒绝时提示刷新，不自动重放答题。公开题库 URL 必须返回 404。
+- `GET /api/member/quiz-leaderboard` 同样使用 `private, no-store`，过滤 `hidden_uids` 并返回逐请求计算的 `is_me` 布尔值，不再对外暴露 `actor_key` 或 `me_actor`。
 - 回归覆盖游客与会员、首次和重复作答、跨日及旧标签页。使用合成题，不要在 PR 中粘贴生产题库。
 
 ## 每次接口变更复制此清单
