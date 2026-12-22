@@ -2918,6 +2918,7 @@ const STARS_DIR = fs.existsSync(path.join(__dirname, 'stars'))
 function getPublicFileEntry(baseDir, relPath) {
   const clean = String(relPath || '').replace(/^\/+/, '');
   if (!clean || clean.includes('..') || clean.includes('\\')) return null;
+  if (/^qiaoqiao\/+quiz-bank\.json$/i.test(clean)) return null;
   const full = path.resolve(baseDir, clean);
   if (!full.startsWith(baseDir + path.sep)) return null;
   let st;
@@ -2973,6 +2974,14 @@ function getStarDirHash(slug, exts) {
   starDirHashCache.set(key, { sig, hash, checkedAt: now });
   return hash;
 }
+
+// The old parent URL is a fixed contract. Never expose the template directory.
+const xwFramePath = '/stars/xiaowei/legacy/index.html';
+const xwFrameTemplate = await fs.promises.readFile(path.join(PUBLIC_DIR, 'xiaowei-frame.html'), 'utf8');
+const xwFrames = new Map(['cards','cheer','club','wall'].map(mode => [
+  xwFramePath + '?mode=' + mode + '&v=20261221-xw5',
+  Buffer.from(xwFrameTemplate.replace('<head>', '<head><meta name="xiaowei-mode" content="' + mode + '">')),
+]));
 
 const pageHtmlCache = new Map();
 function getPageHtml(filename, vars) {
@@ -3865,6 +3874,20 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === xwFramePath) {
+      const frame = xwFrames.get(req.url);
+      if (!frame) {
+        res.writeHead(404, { 'Cache-Control':'no-store' }).end();
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type':'text/html; charset=utf-8',
+        'Cache-Control':'public, max-age=300, must-revalidate',
+        'X-Frame-Options':'SAMEORIGIN',
+      });
+      res.end(req.method === 'HEAD' ? undefined : frame);
+      return;
+    }
     if (pathname.startsWith('/stars/')) {
       const entry = getPublicFileEntry(STARS_DIR, pathname.slice('/stars/'.length));
       if (!entry) {

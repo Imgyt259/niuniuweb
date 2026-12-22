@@ -598,6 +598,17 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       onHiddenUidsChange(opts);
     }
   };
+  // Private to this API instance. Never fall back to the legacy public directory.
+  const quizFile = path.join(dataDir, 'exam-private', 'qiaoqiao-quiz-bank.json');
+  let quizList, quizToday, quizLoading, retryQuizAt = 0;
+  async function readQuizList() {
+    const st = await fs.promises.lstat(quizFile);
+    if (!st.isFile() || st.size > 2 ** 20) throw Error();
+    const { questions } = JSON.parse(await fs.promises.readFile(quizFile, 'utf8'));
+    if (!Array.isArray(questions) || !questions.length || questions.length > 2000 ||
+        new Set(questions.map(q => q.id)).size !== questions.length) throw Error();
+    return questions;
+  }
   const uploadsDir = path.join(dataDir, 'uploads');
   fs.mkdirSync(dataDir, { recursive: true });
   fs.mkdirSync(uploadsDir, { recursive: true });
@@ -2837,7 +2848,6 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     // ===== 你就不会（每日一考）：每天 0 点换题、全员同题；会员每天首次答对 +10 虎粮 =====
-    // 选题算法与前端 daily-quiz.js 完全一致（同一题库 + 按周期洗牌轮换），保证前后端判的是同一题
     // 每 len 天为一轮：用轮次号做种子做 Fisher-Yates 洗牌，轮内每天按顺序取一题；
     // 一轮内每题恰好一次、相邻两天不重复（含两轮交界处）。
     function qiaoQuizShuffle(cycle, len) {
@@ -2873,17 +2883,51 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const pos = dayNum - cycle * len;
       return qiaoQuizCycleOrder(cycle, len)[pos];
     }
-    function qiaoQuizDailyQuestion(dayKey) {
-      let list = globalThis.__nnQiaoQuizBankList;
-      if (!Array.isArray(list)) {
-        try {
-          const bank = JSON.parse(fs.readFileSync(path.join(__cosmosDir, 'stars/qiaoqiao/quiz-bank.json'), 'utf8'));
-          list = Array.isArray(bank && bank.questions) ? bank.questions : [];
-          if (list.length) globalThis.__nnQiaoQuizBankList = list;
-        } catch { return null; }
+    async function qiaoQuizDailyQuestion(dayKey) {
+      if (quizToday?.day_key === dayKey) return quizToday;
+      if (Date.now() < retryQuizAt) return null;
+      try {
+        if (!quizList) {
+          quizLoading ??= readQuizList().finally(() => { quizLoading = null; });
+          quizList = await quizLoading;
+        }
+        const raw = quizList[qiaoQuizDailyIndex(dayKey, quizList.length)];
+        const { id, type, question, hint, topic } = raw;
+        const text = v => typeof v === 'string' && !!v.trim();
+        if (!text(id) || !text(question) || !['single','multiple','number','english','word'].includes(type)) throw Error();
+        const visible = { id, type, question };
+        if (text(hint)) visible.hint = hint;
+        if (text(topic)) visible.topic = topic;
+        if (type === 'single' || type === 'multiple') {
+          const keys = [...'ABCD'].filter(k => text(raw.options?.[k]));
+          if (keys.length < 2 || !text(raw.answer) || ![...raw.answer].every(k => keys.includes(k)) ||
+              (type === 'single' && raw.answer.length !== 1)) throw Error();
+          visible.options = Object.fromEntries(keys.map(k => [k, raw.options[k]]));
+        } else {
+          if (!text(raw.answer_text)) throw Error();
+          if (type !== 'word' && raw.choices != null) {
+            if (!Array.isArray(raw.choices) || !raw.choices.every(text)) throw Error();
+            visible.choices = raw.choices;
+          }
+        }
+        quizToday = { day_key: dayKey, raw, visible };
+        return quizToday;
+      } catch {
+        quizList = null;
+        retryQuizAt = Date.now() + 30000;
+        return null;
       }
-      if (!list.length) return null;
-      return list[qiaoQuizDailyIndex(dayKey, list.length)];
+    }
+    if (pathname === '/api/member/quiz-question' && req.method === 'GET') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      if (!checkRateLimit(ip, 'qiao_quiz_question', 60, 60000)) {
+        sendJson(res, 429, { error: '访问过于频繁，请稍后再试' });
+        return true;
+      }
+      const today = await qiaoQuizDailyQuestion(beijingDayStr());
+      if (!today) sendJson(res, 503, { error: '题库暂不可用，请稍后再试' });
+      else sendJson(res, 200, { day_key: today.day_key, question: today.visible });
+      return true;
     }
     function qiaoQuizJudge(q, answer) {
       const type = q.type || 'single';
@@ -2898,7 +2942,17 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     // 提交答案：后端判题，积分答对 +1 / 答错 -1；会员每天首次答对发放 10 虎粮（写进专属虎虎存档）
+    // A distinct route keeps a new tab from writing to an older API after rollback.
     if (pathname === '/api/member/quiz-answer' && req.method === 'POST') {
+      sendJson(res, 409, { error: '答题页面已更新，请刷新后再答' });
+      return true;
+    }
+    if (pathname === '/api/member/quiz-question/answer' && req.method === 'POST') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      if (!checkRateLimit(ip, 'qiao_quiz_submit', 90, 60000)) {
+        sendJson(res, 429, { error: '提交过于频繁，请稍后再试' });
+        return true;
+      }
       const actor = await getQuizActor();
       if (!checkRateLimit(actor.actorKey, 'quiz_answer', 30, 60 * 1000)) {
         sendJson(res, 429, { error: '提交过于频繁，请稍后再试' }, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
@@ -2907,17 +2961,19 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const body = await readJsonBody(req, 4 * 1024);
       const nowMs = Date.now();
       const dayKey = beijingDayStr(nowMs);
-      const question = qiaoQuizDailyQuestion(dayKey);
+      const question = (await qiaoQuizDailyQuestion(dayKey))?.raw;
       if (!question) {
         sendJson(res, 503, { error: '题库暂不可用，请稍后再试' });
         return true;
       }
-      if (body.qid && String(body.qid) !== String(question.id)) {
+      if (body?.day_key !== dayKey || body.qid !== question.id) {
         sendJson(res, 409, { error: '今日题目已刷新，请刷新页面后再答', qid: question.id });
         return true;
       }
-      const answer = String(body.answer ?? '').trim();
-      if (!answer) {
+      const answer = typeof body.answer === 'string' ? body.answer.trim() : '';
+      if (!answer || (question.options && ['single','multiple'].includes(question.type) &&
+          ((question.type === 'single' && answer.length !== 1) || new Set(answer).size !== answer.length ||
+           ![...answer].every(k => 'ABCD'.includes(k) && question.options[k])))) {
         sendJson(res, 400, { error: '请先作答' });
         return true;
       }
@@ -2928,7 +2984,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 200, {
           ok: true,
           correct,
-          delta,
+          delta: 0,
           score: null,
           reward: 0,
           already_rewarded: false,
@@ -2937,6 +2993,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         }, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
         return true;
       }
+      const expired = new Error('quiz expired');
       const result = await db.withTx(async (tx) => {
         // 每位登录会员每个北京时间自然日仅首次作答计入积分（+1 / -1），防止重复提交刷榜
         const recorded = await tx.qGet(
@@ -2967,13 +3024,23 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           alreadyRewarded = grant.already;
           food = grant.food;
         }
+        // Waiting for the member/pet lock can span midnight. Roll back both writes.
+        if (beijingDayStr() !== dayKey) throw expired;
         return { score: Number(row && row.score) || 0, reward, alreadyRewarded, alreadyScored: !recorded, food };
+      }).catch(err => {
+        if (err !== expired) throw err;
+        return null;
       });
-      globalThis.__nnQuizScoreLbCache && globalThis.__nnQuizScoreLbCache.clear();
+      if (!result) {
+        sendJson(res, 409, { error: '今日题目已刷新，请刷新页面后再答' });
+        return true;
+      }
+      if (!result.alreadyScored) globalThis.__nnQuizScoreLbCache?.clear();
       sendJson(res, 200, {
         ok: true,
         correct,
-        delta,
+        delta: result.alreadyScored ? 0 : delta,
+        already_scored: result.alreadyScored,
         score: result.score,
         reward: result.reward,
         already_rewarded: result.alreadyRewarded,

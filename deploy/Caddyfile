@@ -17,7 +17,15 @@
         header @unversioned_assets Cache-Control "public, max-age=300, must-revalidate"
         file_server
     }
+    # Only this document uses the API. All other star assets stay on Caddy.
+    handle /stars/xiaowei/legacy/index.html {
+        reverse_proxy api:3210 {
+            header_up X-Real-IP {remote_host}
+        }
+    }
     handle_path /stars/* {
+        @private_quiz path /qiaoqiao/quiz-bank.json
+        respond @private_quiz 404
         root * /srv/stars
         @star_assets_unversioned {
             path_regexp ^/[^/]+/assets/.+

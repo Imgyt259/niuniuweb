@@ -69,6 +69,7 @@ function writeAtomic(filePath, buf) {
 function safeJoin(base, rel) {
   const clean = String(rel || '').replace(/^\/+/, '');
   if (!clean || clean.includes('..') || clean.includes('\\')) return null;
+  if (/^qiaoqiao\/+quiz-bank\.json$/i.test(clean)) return null;
   const full = path.resolve(base, clean);
   return full.startsWith(base + path.sep) ? full : null;
 }
@@ -355,6 +356,14 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     sendLocalFile(res, path.join(PUBLIC_DIR, 'star.html'), true);
+    return;
+  }
+  if (p === '/stars/xiaowei/legacy/index.html') {
+    if (!/^\?mode=(cards|cheer|club|wall)&v=20261221-xw5$/.test(u.search)) {
+      res.writeHead(404).end();
+      return;
+    }
+    sendLocalFile(res, path.join(PUBLIC_DIR, 'xiaowei-frame.html'));
     return;
   }
   if (p.startsWith('/stars/')) {
