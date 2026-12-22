@@ -61,6 +61,7 @@ services:
       PORT: 3210
       DATA_DIR: /data
       NNCM_EXAM_BETA_PASSWORD: ${NNCM_EXAM_BETA_PASSWORD:-}
+      NNCM_GRAD_EXAM_BETA_PASSWORD: ${NNCM_GRAD_EXAM_BETA_PASSWORD:-}
       NNCM_EXAM_BANK_PATH: /data/exam-private/exam-bank.json
       NNCM_GRAD_EXAM_BANK_PATH: /data/exam-private/graduate-bank.json
       NIUNIU_DB: /data/niuniu.db

@@ -49,6 +49,11 @@ window.addEventListener('nn-member-change', event => {
 - 审核类型为 `wall`、`meme`、`clip`、`gallery`。后台可 `approve`、`reject`、`takedown` 等，服务端从记录确定归属。跨站越权应拒绝。验收时检查当前站、首页、旧标签页和缓存，撤下内容不应因刷新而重新出现。公开资源 URL 不能当作私密存储。
 - 新投稿类型必须说明身份、输入上限、反滥用、图片处理、审核入口、审计、撤回和缓存失效。了了小课堂的 `GET/POST /api/liaoliao/guides` 有[独立草稿与审批逻辑](../liaoliao-guides.mjs)，不能套用通用投稿的发布状态。
 
+### 公开装扮投影
+
+`GET /api/cosmos/home` 的 `pulse.chats`、`pulse.gifts` 可附加白名单 `cosmetics`（已佩戴类别/商品 ID）和同源头像代理 `avatar`；不新增 UID。 `GET /api/member/coin-leaderboard` 可附加 `cosmetics`（匿名或遮罩为空）。仅当前虎牙绑定且主动公开个人档案及榜单、未被隐藏的账号向他人展示；复用现有缓存、限流、接口及表。
+
+
 ## 已有专用能力
 
 | 模块 | 接口和约束 |
@@ -78,3 +83,16 @@ window.addEventListener('nn-member-change', event => {
 3. 脱敏请求及响应样例、成功码、错误码、前端提示与重试策略。写清哪些字段禁止公开。
 4. 涉及的表及事务、并发、限流、去重键、分页和超时，缓存键、响应头、失效点与跨账号测试。
 5. 旧前端配新 API、新前端配旧 API 的行为，灰度与回退顺序、废弃期限和替代入口；附测试路径与 [迁移记录](changes/README.md) 或无需迁移的原因。
+
+### 居民与研究生考试（内测）
+
+复用现有会员身份、同源校验与限流。
+
+| 路径 | 契约 |
+| --- | --- |
+| POST `/api/member/exam/start` | 已登录；`level,password`；研究生新开必须提供 `paper:A/B/C`。续考使用原等级密码，返回原试卷而非重抽；其他等级返回 409。只回传题目、选项、空数和分值。 |
+| POST `/api/member/exam/submit` | 本人 attempt_id、对应级别 password、answers；新版研究生另附 candidate（name、room）。服务端计分，重复交卷只返原结果；403/429 密码拒绝或限流，503 未配置。 |
+| POST `/api/member/exam/review` | 本人已完成 attempt_id、对应级别 password，才可读取红笔试卷；UUID 格式错误 400，未找到本人记录 404；查库前每会员 20 次/小时、每 IP 60 次/小时。 |
+| GET `/api/member/exam/history` | 本人摘要；不含答案及卷面身份字段；graduate_available 仅在独立密码与题库均配置有效时为 true。 |
+
+评分、私有题库与发布配置参见 [牛币与考试](COIN-OPERATIONS.md)；不新增表或字段。

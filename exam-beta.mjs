@@ -9,10 +9,13 @@ export function passwordStatus(provided, configured=process.env.NNCM_EXAM_BETA_P
  if(typeof provided!=='string'||provided.length>128||!crypto.timingSafeEqual(hash(provided),hash(configured)))return 403;
  return 200;
 }
+export function levelPasswordStatus(level,provided,env=process.env){
+ return passwordStatus(provided,level==='graduate'?(env.NNCM_GRAD_EXAM_BETA_PASSWORD||''):(env.NNCM_EXAM_BETA_PASSWORD||''));
+}
 export const isCurrentQuestion=q=>typeof q?.id==='string'&&q.id.startsWith('v4-');
-export function publicQuestions(questions){return questions.map(({id,person,question,options,topic,type})=>({id,person,question,options,topic,...(type?{type}:{})}));}
+export function publicQuestions(questions){return questions.map(({id,person,question,options,topic,type,points,blanks})=>({id,person,question,options,topic,...(type?{type}:{}),...(points?{points}:{}),...(Array.isArray(blanks)?{blank_count:blanks.length}:{})}));}
 export function pendingMetadata(row){return row?{id:row.id,level:row.level,started_at:Number(row.started_at),expires_at:Number(row.expires_at)}:null}
-export function publicHistoryResult(result){if(!result||typeof result!=='object')return {};const {review,...summary}=result;return summary;}
+export function publicHistoryResult(result){if(!result||typeof result!=='object')return {};const {review,candidate,...summary}=result;return summary;}
 const cached=new Map();
 export function loadPrivateExamPool(file=process.env.NNCM_EXAM_BANK_PATH, appDir=process.cwd(), forbiddenDirs=[],kind='resident'){
  if(!file||!path.isAbsolute(file))throw Error('Private bank path required');
@@ -29,7 +32,6 @@ export function loadPrivateExamPool(file=process.env.NNCM_EXAM_BANK_PATH, appDir
  if(!/^4\.\d+$/.test(String(bank.version))||Number(String(bank.version).split('.')[1])<3)throw Error('Use refined version 4.3 or newer');
  const pool=validateBank(bank,{graduate:kind==='graduate'});
  const graduate=kind==='graduate';
- if(pool.length<(graduate?LEVELS.graduate.count:200)||PEOPLE.some(p=>pool.filter(q=>q.person===p).length<(graduate?LEVELS.graduate.count/2:25))||!pool.every(q=>isCurrentQuestion(q)&&q.id.startsWith('v4-grad-')===graduate))throw Error('Private bank version/size/type invalid');
- if(graduate&&PEOPLE.some(p=>Object.entries({single:15,multi:5,judge:5,fill:5}).some(([type,count])=>pool.filter(q=>q.person===p&&(q.type||'single')===type).length<count)))throw Error('Graduate type distribution invalid');
+ if(pool.length<(graduate?LEVELS.graduate.count:200)||(!graduate&&PEOPLE.some(p=>pool.filter(q=>q.person===p).length<60))||!pool.every(q=>isCurrentQuestion(q)&&q.id.startsWith('v4-grad-')===graduate))throw Error('Private bank version/size/type invalid');
  cached.set(cacheKey,{mtime:stat.mtimeMs,size:stat.size,pool});return pool;
 }

@@ -45,6 +45,12 @@
     var frame=cosmeticClass(n.cosmetics,'frame'),nick=cosmeticClass(n.cosmetics,'nickname');
     return (frame?'<span class="nnc-wall-avatar'+frame+'">'+esc(String(n.nick||'牛').slice(0,1))+'</span>':'')+'<span class="nnc-wall-nick'+nick+'">@'+esc(n.nick)+'</span>';
   }
+  function pulseAuthor(n){
+    var frame=cosmeticClass(n.cosmetics,'frame'),nick=cosmeticClass(n.cosmetics,'nickname');
+    var label=esc(n.nick||'神秘水友'),first=esc(Array.from(n.nick||'牛')[0]||'牛');
+    var avatar=typeof n.avatar==='string'&&n.avatar.startsWith('/api/avatar?u=')?'<img src="'+esc(n.avatar)+'" alt="" loading="lazy" decoding="async" onerror="this.remove()">':'';
+    return '<span class="pulse-author">'+(frame?'<span class="nnc-wall-avatar'+frame+'">'+first+avatar+'</span>':'')+'<b class="'+nick+'">'+label+'</b></span>';
+  }
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -480,12 +486,12 @@
     if (cur.kind === 'gift') {
       track.innerHTML = '<a class="pulse-dock-item" href="' + roomHref + '">' +
         '<span class="pd-room">' + esc(d.star_name || '直播间') + '</span>' +
-        '<span><b>' + esc(d.nick) + '</b> 送出 <b>' + esc(d.item_name) + ' ×' + esc(d.count) + '</b></span>' +
+        '<span>' + pulseAuthor(d) + ' 送出 <b>' + esc(d.item_name) + ' ×' + esc(d.count) + '</b></span>' +
       '</a>';
     } else {
       track.innerHTML = '<a class="pulse-dock-item" href="' + roomHref + '">' +
         '<span class="pd-room">' + esc(d.star_name || '直播间') + '</span>' +
-        '<span><b>' + esc(d.nick) + '：</b>' + esc(d.content) + '</span>' +
+        '<span>' + pulseAuthor(d) + '：' + esc(d.content) + '</span>' +
       '</a>';
     }
   }
@@ -557,7 +563,7 @@
     b.style.left = bx.toFixed(1) + 'px';
     b.style.top = by.toFixed(1) + 'px';
     b.innerHTML =
-      '<div class="live-bubble-head"><span class="live-bubble-dot" style="background:' + esc(ch.accent_color || '#FF6A1A') + '"></span><span>' + esc(ch.star_name || '') + ' · ' + esc(ch.nick) + '</span></div>' +
+      '<div class="live-bubble-head"><span class="live-bubble-dot" style="background:' + esc(ch.accent_color || '#FF6A1A') + '"></span><span>' + esc(ch.star_name || '') + ' · </span>' + pulseAuthor(ch) + '</div>' +
       '<div class="live-bubble-txt">' + esc(ch.content) + '</div>';
     layer.appendChild(b);
 
