@@ -3716,7 +3716,7 @@ function sendJson(res, status, body, extraHeaders = null) {
   const payload = typeof body === 'string' ? body : JSON.stringify(body);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
+    'Cache-Control': res.getHeader('Cache-Control') === 'private, no-store' ? 'private, no-store' : 'no-store',
     'X-Robots-Tag': 'noindex, nofollow',
     ...(extraHeaders || {}),
   });

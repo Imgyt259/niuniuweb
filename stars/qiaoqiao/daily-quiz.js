@@ -163,6 +163,10 @@
           signal: AbortSignal.timeout(8000),
         });
         if (!submit.isConnected) return;
+        if (res.status === 404 || res.status === 405) {
+          feedback.textContent = '答题服务版本已变更，本次未提交。请刷新页面后再答。';
+          return;
+        }
         if (res.status === 409) {
           currentDay = '';
           retry(board, '题目已更新，请重新加载。');
