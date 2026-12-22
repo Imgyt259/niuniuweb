@@ -238,6 +238,7 @@ window.HuashengmiPlay = (() => {
   let isEating = false;
   let isDrooling = false;
   let cravingId = null;
+  let coverQuiet = false;
   let tapCount = 0;
   let tapResetTimer = null;
   let liveAnnounced = false;
@@ -304,7 +305,7 @@ window.HuashengmiPlay = (() => {
   }
 
   function say(text, duration = 4200, htmlLink = null) {
-    if (!petBubble || store.mini) return;
+    if (!petBubble || store.mini || coverQuiet) return;
     petBubble.textContent = '';
     petBubble.append(document.createTextNode(text));
     if (htmlLink) {
@@ -676,6 +677,7 @@ window.HuashengmiPlay = (() => {
   }
 
   function setCraving(snackId) {
+    if (snackId && coverQuiet) return;
     cravingId = snackId;
     if (!petCrave) return;
     if (!snackId || store.mini) { petCrave.hidden = true; return; }
@@ -689,7 +691,7 @@ window.HuashengmiPlay = (() => {
     isDrooling = Boolean(flag);
     if (petDrool) petDrool.hidden = !isDrooling;
     if (petWipeBtn) petWipeBtn.classList.toggle('is-alert', isDrooling);
-    if (isDrooling && !store.mini) {
+    if (isDrooling && !store.mini && !coverQuiet) {
       say(customLine || '唔…刚刚想到炸鸡和奶茶，好像有点流口水了 💧 快点「🧻 擦口水」！', 5000);
     }
   }
@@ -1828,6 +1830,10 @@ window.HuashengmiPlay = (() => {
     setForm(store.form, false);
     setDockOpen(false);
     setMini(store.mini);
+    if (document.body.classList.contains('cover-open')) {
+      coverQuiet = true;
+      if (petEl) petEl.classList.add('is-cover-hidden');
+    }
     syncWalkUI();
     updateDexBar();
     renderSecretNote();
@@ -1958,7 +1964,7 @@ window.HuashengmiPlay = (() => {
     });
 
     setInterval(() => {
-      if (document.hidden || store.mini || store.danceMode) return;
+      if (document.hidden || store.mini || store.danceMode || coverQuiet) return;
       store.hunger = Math.max(20, store.hunger - 2);
       saveStore();
       if (!cravingId && !isDrooling && Math.random() < 0.4) setCraving(pick(Object.keys(SNACKS)));
@@ -1998,19 +2004,34 @@ window.HuashengmiPlay = (() => {
         }));
       syncBgmUI();
     },
+    setCoverQuiet(flag) {
+      const next = Boolean(flag);
+      if (coverQuiet === next) return;
+      coverQuiet = next;
+      if (petEl) petEl.classList.toggle('is-cover-hidden', coverQuiet);
+      if (coverQuiet) {
+        if (petBubble) petBubble.hidden = true;
+        if (petCrave) petCrave.hidden = true;
+        if (petSnackTray) petSnackTray.hidden = true;
+        setDockOpen(false);
+      } else if (!store.mini) {
+        applyPetPos(petX, petY);
+        ensurePetLoop();
+      }
+    },
     onSceneChange(hasDisco) {
       const hotspot = document.getElementById('discoBtn');
       if (hotspot) hotspot.hidden = !hasDisco;
     },
     onRouteChange(routeName) {
-      if (store.mini || !PAGE_LINES[routeName]) return;
+      if (store.mini || coverQuiet || !PAGE_LINES[routeName]) return;
       const now = Date.now();
       if (now - (store.saidPages[routeName] || 0) < 120000) return;
       store.saidPages[routeName] = now;
       say(PAGE_LINES[routeName], 4200);
     },
     setLiveStatus(isOnline) {
-      if (isOnline && !liveAnnounced && !store.mini) {
+      if (isOnline && !liveAnnounced && !store.mini && !coverQuiet) {
         liveAnnounced = true;
         setPose('dance', 3500);
         spawnFx(['🔴', '🐾', '✨']);

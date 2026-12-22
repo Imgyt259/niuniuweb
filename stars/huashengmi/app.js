@@ -42,6 +42,24 @@
   const lightbox = document.getElementById('lightbox');
   const photo = document.getElementById('photo');
   const driftLayer = document.getElementById('notesDriftLayer');
+  const coverEl = document.getElementById('hmCover');
+  const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // 同步判定初始 hash，直达非首页频道或别名时直接隐藏开场封面
+  let coverDismissed = false;
+  (() => {
+    const rawHash = location.hash.replace(/^#\/?/, '').split('?')[0].toLowerCase();
+    const innerRoutes = new Set(['archive', 'clips', 'gallery', 'arcade', 'wall', 'submit', 'memes', 'stickers']);
+    if (innerRoutes.has(rawHash)) {
+      coverDismissed = true;
+      if (coverEl) coverEl.hidden = true;
+      if (home) home.hidden = true;
+      document.body.classList.remove('cover-open');
+      document.body.classList.add('is-inner');
+    } else {
+      document.body.classList.add('cover-open');
+    }
+  })();
 
   const ui = {
     clipPlat: 'all',
@@ -247,6 +265,7 @@
     if (tierList && clipsEngine) {
       tierList.setDancePool(clipsEngine.getDancePool(enrichedClips, cfg));
     }
+    updateCoverMetrics();
     updateCheckinAndStatsUI();
   }
 
@@ -259,6 +278,449 @@
   let lastHomeHtml;
   let driftTimer = null;
   let driftCursor = 0;
+  let coverVisible = true;
+  let isFirstNav = true;
+  let coverAnims = [];
+  let initialDriftNote = null;
+  let initialDriftShown = false;
+  let lastPaperSize = '';
+  let motifFallRaf = 0;
+  let coverMotifNodes = [];
+
+  const COVER_DRAWINGS = {
+    daisy: '<g fill="currentColor">' + [0, 72, 144, 216, 288].map(x => '<ellipse transform="rotate(' + x + ')" cy="-3.4" rx="2.3" ry="3.5"/>').join('') + '</g><circle r="1.7" fill="#fff5db"/>',
+    note: '<path d="M-1.5 4.8V-4.6L5.5-6.2V2.6" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" fill="none"/><ellipse cx="-3.1" cy="4.8" rx="2.3" ry="1.7" transform="rotate(-18 -3.1 4.8)" fill="currentColor"/><ellipse cx="3.9" cy="2.8" rx="2.3" ry="1.7" transform="rotate(-18 3.9 2.8)" fill="currentColor"/>',
+    peanut: '<path d="M0 -6.4C2.9 -6.4 4.2 -4.2 3.3 -1.8C2.8 -0.6 2.8 0.6 3.5 1.9C4.4 4.3 2.9 6.5 0 6.5C-2.9 6.5 -4.4 4.3 -3.5 1.9C-2.8 0.6 -2.8 -0.6 -3.3 -1.8C-4.2 -4.2 -2.9 -6.4 0 -6.4Z" fill="currentColor"/><path d="M-1.4 -3.2h2.8M-1.8 2.4h3.6" stroke="#fff8eb" stroke-width=".7" stroke-linecap="round" opacity=".65"/>',
+    spark: '<path d="M0 -7Q1 -1 6 0Q1 1 0 7Q-1 1 -6 0Q-1 -1 0 -7" fill="currentColor"/>',
+    petal: '<path d="M0 -6.5C3.8 -4.4 4.5 1.6 0 6.2C-4.5 1.6 -3.8 -4.4 0 -6.5Z" fill="currentColor"/>',
+    leaf: '<path d="M0 4 Q-3 2 -8 -1 Q-6 -6 -1 -6 L0 -4 L1 -6 Q7 -6 8 -1 Q3 2 0 4" fill="currentColor"/><path d="M0 3 Q0 6 2 8" stroke="currentColor" stroke-width=".8" fill="none"/>'
+  };
+
+  function cancelCoverMotifsFall() {
+    if (motifFallRaf) {
+      cancelAnimationFrame(motifFallRaf);
+      motifFallRaf = 0;
+    }
+  }
+
+  function settleCoverMotifsNow() {
+    cancelCoverMotifsFall();
+    for (const m of coverMotifNodes) {
+      m.el.style.opacity = String(m.op);
+      m.el.style.transform = 'translate3d(0,0,0) rotate(' + m.rot + 'deg)';
+    }
+  }
+
+  function startCoverMotifsFall() {
+    cancelCoverMotifsFall();
+    if (!coverMotifNodes.length) return;
+    if (reducedMotionQuery.matches || document.body.classList.contains('hm-cover-paused')) {
+      settleCoverMotifsNow();
+      return;
+    }
+    const startTs = performance.now();
+    const maxDelay = 850;
+    const fallSpan = 2600;
+    for (const m of coverMotifNodes) {
+      m.el.style.opacity = '0';
+      m.el.style.transform = 'translate3d(' + m.startX + 'px,' + (-m.drop) + 'px,0) rotate(' + (m.rot + m.spin) + 'deg)';
+    }
+    const tick = now => {
+      const elapsed = now - startTs;
+      let allDone = true;
+      for (const m of coverMotifNodes) {
+        const lt = (elapsed - m.delay) / 1000;
+        if (lt <= 0) {
+          allDone = false;
+          continue;
+        }
+        // 参考 Innei 首页 PaperBackground 的临界阻尼下落公式：轻盈飘落数帧后自然落定静止
+        const rest = (1 + 3.2 * lt) * Math.exp(-3.2 * lt);
+        if (rest > 0.008) {
+          allDone = false;
+          const fade = Math.min(1, lt / 0.45);
+          const dx = Math.sin(lt * 2.3 + m.phase) * m.sway * rest;
+          const dy = -(m.drop + Math.cos((lt * 2.3 + m.phase) * 2.0) * 5) * rest;
+          const deg = m.rot + m.spin * rest;
+          m.el.style.opacity = (m.op * fade).toFixed(3);
+          m.el.style.transform = 'translate3d(' + dx.toFixed(2) + 'px,' + dy.toFixed(2) + 'px,0) rotate(' + deg.toFixed(1) + 'deg)';
+        } else {
+          m.el.style.opacity = String(m.op);
+          m.el.style.transform = 'translate3d(0,0,0) rotate(' + m.rot + 'deg)';
+        }
+      }
+      if (!allDone && elapsed < maxDelay + fallSpan) {
+        motifFallRaf = requestAnimationFrame(tick);
+      } else {
+        settleCoverMotifsNow();
+      }
+    };
+    motifFallRaf = requestAnimationFrame(tick);
+  }
+
+  function drawCoverPaper(force = false) {
+    const canvas = document.getElementById('hmCoverPaper');
+    const details = document.getElementById('hmCoverDetails');
+    if (!canvas || !details) return;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h) return;
+    const sizeKey = w + 'x' + h;
+    if (!force && sizeKey === lastPaperSize) return;
+    lastPaperSize = sizeKey;
+
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const scale = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * scale);
+      canvas.height = Math.round(h * scale);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      let seed = 9143;
+      const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      const layer = document.createElement('canvas');
+      layer.width = layer.height = 160;
+      const c = layer.getContext('2d');
+      if (c) {
+        const dots = c.createImageData(160, 160);
+        for (let i = 0; i < dots.data.length; i += 4) {
+          const v = rnd() > 0.5 ? 255 : 49;
+          dots.data[i] = dots.data[i + 1] = dots.data[i + 2] = v;
+          dots.data[i + 3] = rnd() * (v === 255 ? 44 : 10);
+        }
+        c.putImageData(dots, 0, 0);
+        const pat = ctx.createPattern(layer, 'repeat');
+        if (pat) {
+          ctx.fillStyle = pat;
+          ctx.fillRect(0, 0, w, h);
+        }
+      }
+      for (let i = 0; i < (w * h) / 2600; i++) {
+        const x = rnd() * (w + 260) - 130;
+        const y = rnd() * (h + 240) - 120;
+        const a = rnd() * 6.28;
+        const b = rnd() * 1.3 - 0.65;
+        const l = 20 + rnd() ** 2 * 260;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(a);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(l * 0.52, b * l, l, b * l * 0.68);
+        ctx.lineWidth = rnd() * 0.85 + 0.35;
+        ctx.strokeStyle = rnd() > 0.23
+          ? 'rgba(255,255,255,' + (0.31 + rnd() * 0.54) + ')'
+          : 'rgba(176,159,133,.065)';
+        ctx.stroke();
+        ctx.restore();
+      }
+      for (let i = 0; i < (w * h) / 2700; i++) {
+        const x = rnd() * w;
+        const y = rnd() * h;
+        if (x > w * 0.29 && x < w * 0.71 && y > h * 0.18 && y < h * 0.8) continue;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rnd() * 6.28);
+        ctx.fillStyle = 'rgba(186,137,53,' + (0.08 + rnd() * 0.19) + ')';
+        ctx.fillRect(0, 0, rnd() * 2.7 + 0.4, rnd() * 1.8 + 0.4);
+        ctx.restore();
+      }
+    }
+
+    let seed2 = 4219;
+    const rnd2 = () => { seed2 = (seed2 * 16807) % 2147483647; return seed2 / 2147483647; };
+    const arr = [
+      [5, 11, 13, 0], [8, 23, 12, 1], [15, 78, 13, 4], [20, 44, 11, 2], [26, 14, 18, 5],
+      [34, 23, 12, 0], [39, 56, 10, 3], [24, 66, 15, 1], [9, 91, 14, 0], [45, 11, 11, 3],
+      [59, 17, 12, 4], [73, 36, 11, 3], [82, 42, 15, 2], [87, 19, 14, 0], [94, 76, 16, 4],
+      [74, 64, 15, 1], [66, 81, 13, 5], [53, 89, 11, 3], [81, 90, 15, 0], [94, 32, 11, 4],
+      [29, 92, 10, 3], [71, 9, 14, 0], [83, 70, 12, 1], [4, 58, 11, 2], [36, 84, 12, 4]
+    ];
+    // 0: 小雏菊, 1: 八分音符, 2: 小花生, 3: 四角星芒, 4: 樱花瓣, 5: 银杏叶
+    const shapes = ['daisy', 'note', 'peanut', 'spark', 'petal', 'leaf'];
+    const colors = ['#c49532', '#9b7b56', '#d19b4a', '#caad6a', '#cf8871', '#a9b8a0'];
+    const items = [];
+    details.innerHTML = arr.map(([x, y, size, t], idx) => {
+      if (w < 700 && ((x > 13 && x < 87 && y > 19 && y < 81) || idx % 4 === 3)) return '';
+      const sz = (size * (w < 700 ? 0.78 : 1)).toFixed(1);
+      const op = Number((0.28 + rnd2() * 0.18).toFixed(3));
+      const rot = Number((rnd2() * 360).toFixed(1));
+      const delay = Math.round(rnd2() * 820);
+      const drop = Math.round(72 + rnd2() * 42);
+      const sway = Number((12 + rnd2() * 14).toFixed(1));
+      const phase = Number((rnd2() * 6.28).toFixed(2));
+      const spin = Number(((rnd2() > 0.5 ? 1 : -1) * (14 + rnd2() * 18)).toFixed(1));
+      items.push({ op, rot, delay, drop, sway, phase, spin, startX: Number((Math.sin(phase) * sway).toFixed(1)) });
+      return '<svg style="left:' + x + '%;top:' + y + '%;width:' + sz + 'px;color:' + colors[t] + ';opacity:' + op + ';transform:rotate(' + rot + 'deg)" viewBox="-8 -8 16 16">' + COVER_DRAWINGS[shapes[t]] + '</svg>';
+    }).join('');
+    const svgs = [...details.querySelectorAll('svg')];
+    coverMotifNodes = svgs.map((el, i) => ({ el, ...items[i] }));
+  }
+
+  function cancelCoverEntrance() {
+    coverAnims.forEach(a => { try { a.cancel(); } catch {} });
+    coverAnims = [];
+    cancelCoverMotifsFall();
+  }
+
+  function playCoverEntrance(isFull) {
+    cancelCoverEntrance();
+    if (!coverEl || route !== 'home') return;
+    drawCoverPaper();
+    if (reducedMotionQuery.matches || document.body.classList.contains('hm-cover-paused')) {
+      settleCoverMotifsNow();
+      return;
+    }
+    if (typeof Element.prototype.animate !== 'function') {
+      settleCoverMotifsNow();
+      return;
+    }
+
+    const small = window.innerWidth <= 760;
+    if (!isFull) {
+      settleCoverMotifsNow();
+      const greet = document.getElementById('hmCoverGreet');
+      if (greet) {
+        coverAnims.push(greet.animate(
+          [{ opacity: 0.12, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }],
+          { duration: small ? 230 : 320, easing: 'cubic-bezier(.22, 1, .36, 1)' }
+        ));
+      }
+      return;
+    }
+
+    const times = small ? [40, 115, 235, 350, 470] : [100, 200, 400, 600, 800];
+    const dur = small ? 480 : 600;
+    const dy = small ? 7 : 12;
+    ['#hmCoverHeadshot', '.hm-cover-title', '.hm-cover-byline', '.hm-cover-postscript', '.hm-cover-quick'].forEach((sel, i) => {
+      const el = coverEl.querySelector(sel);
+      if (el) {
+        coverAnims.push(el.animate(
+          [{ opacity: 0, transform: 'translateY(' + dy + 'px)' }, { opacity: 1, transform: 'none' }],
+          { duration: dur, delay: times[i], easing: 'cubic-bezier(.2, .72, .21, 1)', fill: 'backwards' }
+        ));
+      }
+    });
+    startCoverMotifsFall();
+    const wave = coverEl.querySelector('.hm-cover-wave');
+    if (wave) {
+      coverAnims.push(wave.animate(
+        [0, 14, -6, 12, -3, 0].map(n => ({ transform: 'rotate(' + n + 'deg)' })),
+        { delay: 480, duration: 980, easing: 'ease-in-out' }
+      ));
+    }
+  }
+
+  function calcLiveDays() {
+    const raw = String(cfg.debutDate || '2026-12-15').trim();
+    const m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (!m) return 1;
+    const startUtc = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const nowBj = new Date(Date.now() + 8 * 3600 * 1000);
+    const todayUtc = Date.UTC(nowBj.getUTCFullYear(), nowBj.getUTCMonth(), nowBj.getUTCDate());
+    return Math.max(1, Math.floor((todayUtc - startUtc) / 86400000) + 1);
+  }
+
+  function updateCoverMetrics() {
+    const stageCountEl = document.getElementById('hmCoverStageCount');
+    const stageSepEl = document.getElementById('hmCoverStageSep');
+    const daysEl = document.getElementById('hmCoverLiveDays');
+    const daysSepEl = document.getElementById('hmCoverDaysSep');
+    const liveLinkEl = document.getElementById('hmCoverLiveLink');
+
+    if (liveLinkEl && cfg.huyaUrl) {
+      const safe = safeUrl(cfg.huyaUrl);
+      if (safe) liveLinkEl.href = safe;
+    }
+
+    const performed = Array.isArray(cfg.performedSongs) ? cfg.performedSongs.filter(s => s && s.name) : [];
+
+    const rawClips = (data && Array.isArray(data.clips)) ? data.clips : [];
+    const pubClips = rawClips.filter(c => !isSpecialClip(c));
+    const enriched = clipsEngine ? clipsEngine.enrichAll(pubClips, cfg) : pubClips;
+    const dancePool = (clipsEngine && data) ? clipsEngine.getDancePool(enriched, cfg) : [];
+    const stageKeys = new Set();
+    dancePool.forEach(item => {
+      const k = String(item.bvid || item.id || item.song || item.title || '').trim().toLowerCase();
+      if (k) stageKeys.add(k);
+    });
+    const stageCount = stageKeys.size > 0
+      ? stageKeys.size
+      : new Set(performed.map(s => String(s.name).trim().toLowerCase())).size;
+
+    const liveDays = calcLiveDays();
+
+    if (stageCountEl && stageSepEl) {
+      const hasStage = stageCount > 0;
+      stageCountEl.hidden = !hasStage;
+      stageSepEl.hidden = !hasStage;
+      if (hasStage) stageCountEl.textContent = stageCount + ' 支舞台';
+    }
+    if (daysEl && daysSepEl) {
+      daysEl.hidden = false;
+      daysSepEl.hidden = false;
+      daysEl.textContent = '相伴 ' + liveDays + ' 天';
+    }
+  }
+
+  function syncCoverQuietState() {
+    const quiet = route === 'home' && coverVisible && !coverDismissed;
+    play?.setCoverQuiet?.(quiet);
+    if (quiet) {
+      if (driftLayer) driftLayer.textContent = '';
+    } else if (route === 'home' && ui.driftEnabled && initialDriftNote && !initialDriftShown) {
+      initialDriftShown = true;
+      const note = initialDriftNote;
+      setTimeout(() => {
+        if (route === 'home' && !coverVisible && ui.driftEnabled) spawnRealNoteBubble(note);
+      }, 450);
+    }
+  }
+
+  function dismissCover(immediate = false) {
+    if (coverDismissed || !coverEl) return;
+    coverDismissed = true;
+    coverVisible = false;
+    cancelCoverEntrance();
+    const popover = document.getElementById('coverMoreMenu');
+    if (popover) popover.hidden = true;
+    document.getElementById('coverMoreBtn')?.setAttribute('aria-expanded', 'false');
+    document.getElementById('coverMobileBtn')?.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('cover-open');
+    syncCoverQuietState();
+
+    if (immediate || reducedMotionQuery.matches) {
+      coverEl.hidden = true;
+      coverEl.classList.remove('is-leaving');
+      window.dispatchEvent(new Event('resize'));
+      return;
+    }
+
+    coverEl.classList.add('is-leaving');
+    setTimeout(() => {
+      coverEl.hidden = true;
+      coverEl.classList.remove('is-leaving');
+      window.dispatchEvent(new Event('resize'));
+    }, 600);
+  }
+
+  function syncCoverBrush() {
+    const navEl = document.getElementById('coverNav');
+    const brush = document.getElementById('coverBrush');
+    if (!navEl || !brush || navEl.offsetParent === null) return;
+    const active = navEl.querySelector('a[aria-current]');
+    if (!active) return;
+    const navRect = navEl.getBoundingClientRect();
+    const itemRect = active.getBoundingClientRect();
+    brush.style.left = Math.round(itemRect.left - navRect.left) + 'px';
+    brush.style.width = Math.max(24, Math.round(itemRect.width)) + 'px';
+  }
+
+  function setupCover() {
+    if (!coverEl) return;
+    if (!coverDismissed) {
+      drawCoverPaper(true);
+      syncCoverBrush();
+    }
+    updateCoverMetrics();
+
+    // 封面顶部「更多」/ 手机端频道下拉
+    const moreBtn = document.getElementById('coverMoreBtn');
+    const mobileBtn = document.getElementById('coverMobileBtn');
+    const popover = document.getElementById('coverMoreMenu');
+    const setPopOpen = open => {
+      if (!popover) return;
+      popover.hidden = !open;
+      moreBtn?.setAttribute('aria-expanded', String(open));
+      mobileBtn?.setAttribute('aria-expanded', String(open));
+    };
+    moreBtn?.addEventListener('click', e => { e.stopPropagation(); setPopOpen(popover?.hidden); });
+    mobileBtn?.addEventListener('click', e => { e.stopPropagation(); setPopOpen(popover?.hidden); });
+    popover?.addEventListener('click', e => {
+      const a = e.target.closest('a');
+      if (!a) return;
+      setPopOpen(false);
+      if (a.hasAttribute('data-enter-home')) {
+        e.preventDefault();
+        dismissCover(false);
+      }
+    });
+    coverEl.addEventListener('click', e => {
+      if (popover && !popover.hidden && !e.target.closest('#coverMoreMenu, #coverMoreBtn, #coverMobileBtn')) {
+        setPopOpen(false);
+        return;
+      }
+      if (e.target.closest('[data-enter-home]')) {
+        e.preventDefault();
+        dismissCover(false);
+        return;
+      }
+      // 点击空白区域直接揭幕进入原本主页
+      if (e.target.closest('a, button, input, .hm-cover-bar, .hm-cover-metrics')) return;
+      dismissCover(false);
+    });
+
+    document.getElementById('hmCoverBrand')?.addEventListener('click', () => dismissCover(false));
+    document.getElementById('hmCoverJump')?.addEventListener('click', () => dismissCover(false));
+
+    document.getElementById('hmCoverHeadshot')?.addEventListener('click', () => {
+      if (coverDismissed) return;
+      playCoverEntrance(true);
+    });
+
+    const motionBtn = document.getElementById('hmCoverMotionToggle');
+    motionBtn?.addEventListener('click', () => {
+      const paused = document.body.classList.toggle('hm-cover-paused');
+      motionBtn.setAttribute('aria-pressed', String(paused));
+      motionBtn.setAttribute('aria-label', paused ? '恢复封面装饰动效' : '暂停封面装饰动效');
+      motionBtn.title = paused ? '恢复封面装饰动效' : '暂停封面装饰动效';
+      if (paused) {
+        cancelCoverEntrance();
+        settleCoverMotifsNow();
+      }
+    });
+
+    // 滚轮向下 / 触摸上滑 / 键盘方向键揭幕进入原本主页
+    coverEl.addEventListener('wheel', e => {
+      if (coverDismissed) return;
+      if (e.deltaY > 12) {
+        e.preventDefault();
+        dismissCover(false);
+      }
+    }, { passive: false });
+
+    let touchStartY = null;
+    coverEl.addEventListener('touchstart', e => {
+      if (coverDismissed || !e.touches.length) return;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    coverEl.addEventListener('touchend', e => {
+      if (coverDismissed || touchStartY === null || !e.changedTouches.length) return;
+      const dy = touchStartY - e.changedTouches[0].clientY;
+      touchStartY = null;
+      if (dy > 36) dismissCover(false);
+    }, { passive: true });
+
+    window.addEventListener('keydown', e => {
+      if (coverDismissed || document.querySelector('dialog[open]')) return;
+      if (e.key === 'Escape' && popover && !popover.hidden) {
+        setPopOpen(false);
+        return;
+      }
+      if (['ArrowDown', 'PageDown'].includes(e.key) || (e.key === ' ' && !e.target.closest('a, button, input'))) {
+        e.preventDefault();
+        dismissCover(false);
+      }
+    });
+
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(() => requestAnimationFrame(() => {
+        if (!coverDismissed) {
+          drawCoverPaper();
+          syncCoverBrush();
+        }
+      })).observe(coverEl);
+    }
+  }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -372,8 +834,10 @@
       const sc = scenes[current];
       const img = imgs[current];
       if (!sc || sc.hasDisco === false || !img) return;
-      const boxW = host.offsetWidth;
-      const boxH = host.offsetHeight;
+      const hostRect = host.getBoundingClientRect();
+      const heroRect = heroStage.getBoundingClientRect();
+      const boxW = hostRect.width;
+      const boxH = hostRect.height;
       if (!boxW || !boxH) return;
       const anchor = sc.discoAnchor || DISCO_ANCHORS[sc.id] || DISCO_ANCHORS.dance;
       const natW = img.naturalWidth || 1942;
@@ -384,15 +848,13 @@
       const drawH = natH * scale;
       const offX = (boxW - drawW) * posX;
       const offY = (boxH - drawH) * posY;
-      const cx = host.offsetLeft + offX + anchor.x * drawW;
-      const cy = host.offsetTop + offY + anchor.y * drawH;
+      const cx = (hostRect.left - heroRect.left) + offX + anchor.x * drawW;
+      const cy = (hostRect.top - heroRect.top) + offY + anchor.y * drawH;
       const diam = Math.max(52, Math.round(anchor.size * drawH * 1.04));
-      const heroRect = heroStage.getBoundingClientRect();
-      const heroTopAtZero = heroRect.top + window.scrollY;
-      const heroLeftAtZero = heroRect.left + window.scrollX;
-      const safeCy = Math.max(heroTopAtZero + 14, cy);
-      discoBtn.style.left = Math.round(cx - heroLeftAtZero - diam / 2) + 'px';
-      discoBtn.style.top = Math.round(safeCy - heroTopAtZero - diam / 2) + 'px';
+      const left = Math.round(Math.min(Math.max(8, cx - diam / 2), Math.max(8, heroRect.width - diam - 8)));
+      const top = Math.round(Math.min(Math.max(12, cy - diam / 2), Math.max(12, heroRect.height - diam - 12)));
+      discoBtn.style.left = left + 'px';
+      discoBtn.style.top = top + 'px';
       discoBtn.style.right = 'auto';
       discoBtn.style.width = diam + 'px';
       discoBtn.style.height = diam + 'px';
@@ -465,13 +927,14 @@
     window.addEventListener('resize', scheduleDiscoSync, { passive: true });
     scheduleDiscoSync();
 
-    // 平滑滚动压暗
+    // 平滑滚动状态同步（导航浅底切换 + --scroll）
     let ticking = false;
     function syncScroll() {
       ticking = false;
       const maxH = Math.max(320, window.innerHeight * 0.72);
       const ratio = Math.min(1, Math.max(0, window.scrollY / maxH));
       document.documentElement.style.setProperty('--scroll', ratio.toFixed(3));
+      document.body.classList.toggle('is-scrolled', window.scrollY > 10);
     }
     window.addEventListener('scroll', () => {
       if (!ticking) { ticking = true; requestAnimationFrame(syncScroll); }
@@ -482,6 +945,7 @@
   // ---------- 真实粉丝留言飘屏（严格只展示真实留言，无假弹幕） ----------
   function spawnRealNoteBubble(note, isMine = false) {
     if (!driftLayer || !ui.driftEnabled || !note || !note.content) return;
+    if (route === 'home' && coverVisible && !isMine) return;
     if (driftLayer.childElementCount >= 5 && !isMine) return;
     const el = document.createElement('div');
     el.className = 'drift-note' + (isMine ? ' is-mine' : '');
@@ -503,7 +967,7 @@
     clearInterval(driftTimer);
     driftTimer = setInterval(() => {
       const publicNotes = (data && Array.isArray(data.notes)) ? data.notes.filter(n => !isInternalNote(n)) : [];
-      if (document.hidden || !ui.driftEnabled || !publicNotes.length) return;
+      if (document.hidden || !ui.driftEnabled || !publicNotes.length || (route === 'home' && coverVisible)) return;
       const note = publicNotes[driftCursor % publicNotes.length];
       driftCursor += 1;
       spawnRealNoteBubble(note, false);
@@ -1262,6 +1726,14 @@
         : `休息充电中 · 今日弹幕 ${Number(star.live.chats || 0).toLocaleString('zh-CN')} 条`;
     }
 
+    const coverLiveDot = document.getElementById('hmCoverLiveDot');
+    const coverLiveText = document.getElementById('hmCoverLiveText');
+    const coverLiveLink = document.getElementById('hmCoverLiveLink');
+    const roomId = cfg.huyaRoomId || '31456621';
+    if (coverLiveDot) coverLiveDot.hidden = !online;
+    if (coverLiveLink) coverLiveLink.classList.toggle('is-live', online);
+    if (coverLiveText) coverLiveText.textContent = online ? ('直播中 · 虎牙 ' + roomId) : ('虎牙 ' + roomId);
+
     const tagsHost = document.getElementById('profileTags');
     if (tagsHost && !tagsHost.childElementCount) {
       (cfg.defaultProfile?.tags || FALLBACK_CONFIG.defaultProfile.tags).forEach(t => {
@@ -1598,7 +2070,15 @@
       if (initial || !editing || (afterWrite && route === 'wall' && editing.dataset.pending)) render();
       if (initial) {
         const first = data.notes.find(n => !isInternalNote(n));
-        if (first) setTimeout(() => spawnRealNoteBubble(first), 900);
+        if (first) {
+          initialDriftNote = first;
+          if (route === 'home' && !coverVisible && ui.driftEnabled && !initialDriftShown) {
+            initialDriftShown = true;
+            setTimeout(() => {
+              if (route === 'home' && !coverVisible && ui.driftEnabled) spawnRealNoteBubble(first);
+            }, 900);
+          }
+        }
         scrollToSection();
       }
     });
@@ -1606,6 +2086,8 @@
   }
 
   function navigate() {
+    cancelCoverEntrance();
+    const prevRoute = route;
     const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
     const name = path.toLowerCase();
     route = Object.hasOwn(pages, name) ? name : 'home';
@@ -1616,12 +2098,19 @@
       ui.submitKind = ['clip', 'gallery', 'sticker', 'meme'].includes(kind) ? kind : 'clip';
     }
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
-    document.querySelectorAll('nav a').forEach(link => {
+    document.querySelectorAll('.masthead nav a').forEach(link => {
       if (link.hash === '#/' + route) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
+    if (route !== 'home' && !coverDismissed) dismissCover(true);
     render();
     window.scrollTo(0, 0);
+    coverVisible = route === 'home' && !coverDismissed;
+    syncCoverQuietState();
+    if (route === 'home' && !coverDismissed && isFirstNav) {
+      playCoverEntrance(true);
+    }
+    isFirstNav = false;
     scrollToSection();
     play?.onRouteChange?.(route);
     if (route === 'home' || !data) load();
@@ -1785,6 +2274,7 @@
       toast('部分互动资源未加载，请稍后刷新页面。');
     }
     setupPanoramicBackdrop();
+    setupCover();
     setupPlaylistSongs();
     setupQuickNoteBar();
     setupCheckinAndStats();
