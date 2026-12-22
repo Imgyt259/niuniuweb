@@ -690,6 +690,30 @@ export async function initPgSchema(db, opts = {}) {
     );
     CREATE INDEX IF NOT EXISTS idx_quiz_scores_rank ON member_quiz_scores(score DESC, updated_at ASC);
 
+    -- ihu考试：一轮 = 私有题库中除去当日每日一考题目外的全部单选/多选题；题目顺序与选项打乱由 seed 派生，服务端逐题判题并计时
+    -- status: active 进行中 / completed 答完全部题目（可上榜）/ ended 提前结束 / abandoned 重开新轮或过期
+    -- 仅登录会员可参加，actor_key 固定为 'm:<member_id>'、member_id 非空；游客不创建回合、不写库；排行榜仅统计 completed 轮次
+    CREATE TABLE IF NOT EXISTS member_quiz_test_rounds (
+      id BIGSERIAL PRIMARY KEY,
+      round_key TEXT NOT NULL UNIQUE,
+      actor_key TEXT NOT NULL,
+      member_id BIGINT REFERENCES member_users(id) ON DELETE SET NULL,
+      seed BIGINT NOT NULL,
+      question_count INTEGER NOT NULL,
+      order_sig TEXT NOT NULL,
+      answered_count INTEGER NOT NULL DEFAULT 0,
+      right_count INTEGER NOT NULL DEFAULT 0,
+      wrong_count INTEGER NOT NULL DEFAULT 0,
+      first_answered_at BIGINT NOT NULL DEFAULT 0,
+      duration_ms INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at BIGINT NOT NULL,
+      finished_at BIGINT NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_quiz_test_rounds_actor ON member_quiz_test_rounds(actor_key, status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_quiz_test_rounds_best ON member_quiz_test_rounds(member_id, right_count DESC, duration_ms ASC, finished_at ASC, id ASC) WHERE status = 'completed' AND member_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_quiz_test_rounds_cleanup ON member_quiz_test_rounds(created_at) WHERE status <> 'completed' OR member_id IS NULL;
+
     DO $$
     DECLARE
       c RECORD;

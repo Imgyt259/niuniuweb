@@ -123,6 +123,7 @@
     memes: '直播间梗百科',
     wall: 'ihu 应援墙',
     submit: '水友投稿',
+    quizbank: 'ihu考试',
   };
   const platforms = { bilibili: '哔哩哔哩', douyin: '抖音', huya: '虎牙', local: '站内播放' };
   const categories = { clip: '视频切片', gallery: '写真与二创', sticker: '表情包', meme: '直播间新梗' };
@@ -813,7 +814,7 @@
   more.className = 'nav-more';
   more.innerHTML = '<summary>更多</summary><div class="nav-panel"></div>';
   const panel = more.lastElementChild;
-  const primary = ['home', 'works', 'clips', 'gallery', 'wall'];
+  const primary = ['home', 'quizbank', 'works', 'clips', 'gallery', 'wall'];
   for (const item of [...nav.children]) {
     if (!primary.includes(item.hash?.slice(2))) panel.append(item);
   }
@@ -1657,6 +1658,14 @@
       </div><div id="skyHost"></div><div id="wallPost">${ready ? '' : empty('正在读取留言…')}</div>`
     );
   }
+  // ihu考试：题目、判题、计时与排行榜均由服务端接口提供（独立实现在 ihu-exam.js）
+  function quizTestPage() {
+    return (
+      title('ihu考试', 'ihu考试：猛虎王题库全题测试，题目与选项随机打乱，答完自动进入下一题，答完全部题目才计入排行榜；仅登录水友可参加，游客可查看排行榜。') +
+      '<div class="dq-board" id="quizTestBoard"><div class="dq-empty">正在确认登录状态…</div></div>' +
+      '<div class="dq-board qt-lb" id="quizTestLbBoard"><div class="dq-board-title">答题排行 <small>仅登录水友上榜 · 取个人最佳成绩（答对题数多优先，同题数用时短优先） · 每 60 秒自动刷新</small></div><div class="qt-lb-body"><div class="dq-empty">排行榜加载中…</div></div></div>'
+    );
+  }
   function submission() {
     // 复用全站字段和上传压缩逻辑，类型由 URL 决定，便于分享和返回。
     const template = document.createElement('template');
@@ -1733,6 +1742,7 @@
       memes: memePage,
       wall,
       submit: submission,
+      quizbank: quizTestPage,
       clips: () => clipsPage(),
       stickers: () => clipsPage(true),
       gallery: galleryPage,
@@ -1743,6 +1753,7 @@
     daily.mount();
     club.mount(route);
     if (route === 'wall') showWall();
+    if (route === 'quizbank' && window.QuizTest) window.QuizTest.mount();
     if (route === 'home') {
       syncSideNotes();
       if (window.DailyQuiz) window.DailyQuiz.mount();
@@ -2202,7 +2213,7 @@
         if (route === 'wall') {
           showWall();
           jumpToNote();
-        } else if (!['submit', 'works', 'journey', 'vote'].includes(route)) render();
+        } else if (!['submit', 'works', 'journey', 'vote', 'quizbank'].includes(route)) render();
       } else {
         data.star.live = fresh.star.live;
         const changed = JSON.stringify(data.star.notices) !== JSON.stringify(fresh.star.notices);

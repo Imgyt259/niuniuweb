@@ -15,6 +15,7 @@
 | 了了小课堂 | `liaoliao_guides`、`liaoliao_guide_editors` | 既有例外，建表与权限逻辑见 [liaoliao-guides.mjs](../liaoliao-guides.mjs)，新功能不要照搬请求期建表 |
 | 钱包与考试 | `member_wallets`、`member_wallet_transactions`、`member_cosmetics`、`member_exam_attempts` | 余额、流水与奖励需要一致的事务和防重语义 |
 | 每日答题 | `member_daily_quiz_questions`、`member_daily_quiz_answers`、`member_quiz_scores` | 作答记录按 `(actor_key, day_key)` 唯一，区分游客记录与会员奖励 |
+| 乔乔 ihu考试 | `member_quiz_test_rounds` | 一轮一行，`round_key` 唯一；`actor_key` 为登录会员 `m:<member_id>`（仅登录会员可参加，游客不写库），仅 `status = 'completed'` 且 `member_id` 非空的轮次进入排行榜；`seed` 派生题目与选项顺序，服务端判题并记录答对数与用时 |
 | 采集与聚合 | `rooms`、`users`、`chats`、`gifts`、`online_samples`、`exp_samples`、`live_sessions`、`daily_room_stats`、`meta` | `users` 是采集侧资料，不能当作会员账号。改表同步评估采集、汇总、清理、读接口 |
 | 访问与贡献 | `site_visitors`、`site_daily_visits`、`community_contributors` | 保护访问标识、隐藏信息和人工维护字段 |
 
@@ -36,3 +37,4 @@
 | 本次仅建立索引与流程 | 无结构或数据变化 | 无迁移 |
 | [2026-12-22 第二波热路径索引](changes/2026-12-22-wave2-hot-indexes.md) | `member_wallets`、`member_wallet_transactions`、`wall_notes`、`clips`、`gallery_items`、`memes` 新增 6 个轻量索引 | 拟议（`fix/reaudit-wave2-p1-hardening`） |
 | [2026-12-22 定点 UP 主采集与后台 V2](changes/2026-12-22-bili-watch-ups-and-admin-v2.md) | 新增 `bili_watch_ups` 表、`clips.up_mid` 列与 3 个轻量索引；已执行幂等回填 `backfill-clip-bvid.mjs` | 已执行（`main` `55fad22` / 镜像 `v20261222-admin-bili-55fad22`） |
+| [2026-12-22 乔乔 ihu考试轮次表](changes/2026-12-22-qiaoqiao-ihu-exam.md) | 新增 `member_quiz_test_rounds` 表与 3 个索引 | 拟议（`fix/qiaoqiao-ihu-exam`） |
