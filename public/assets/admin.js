@@ -2141,11 +2141,15 @@
   async function boot() {
     try {
       var me = await api('/api/admin/me');
-      if (!me.logged_in) { renderLogin(); return; }
+      if (!me || !me.admin) { renderLogin(); return; }
       state.admin = me.admin;
-      state.stars = me.stars || [];
+      state.stars = Array.isArray(me.manageable_stars) ? me.manageable_stars : (Array.isArray(me.stars) ? me.stars : []);
       if (!state.selectedStar && state.stars.length) state.selectedStar = state.stars[0].slug;
-      await loadOverview();
+      try {
+        await loadOverview();
+      } catch (e) {
+        toast('加载总览数据失败：' + (e && e.message ? e.message : '请稍后重试'));
+      }
       if (isSuperAdmin()) {
         try {
           var upData = await api('/api/admin/bili/ups');
