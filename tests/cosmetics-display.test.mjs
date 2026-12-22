@@ -40,6 +40,31 @@ test('pulse decoration reuses privacy snapshot and both chat/gift authors; globa
  assert.match(pulse,/visibleCosmetics\(u,\{memberPrivacyMap:privacyMap,hiddenUids\}\)/);
  assert.match(pulse,/\.\.\.pulseDecoration\(uid\)/);assert.match(pulse,/\.\.\.pulseDecoration\(r.uid\)/);
  const ui=read('public/assets/cosmos.js');assert.match(ui,/pulseAuthor\(d\)/);assert.match(ui,/pulseAuthor\(ch\)/);
- const app=read('public/assets/app.js');assert.match(app,/cm-author-name'\+cosmeticClass\(cosmetics,'nickname'\)/);
+ const app=read('public/assets/app.js');
+ const chat=app.slice(app.indexOf('  function renderChatModal('),app.indexOf('  function trapModalTab('));
+ const replay=app.slice(app.indexOf('  function renderReplayModal('),app.indexOf('  function attLevelCls('));
+ assert.match(chat,/cm-author-name'\+cosmeticClass\(cosmetics,'nickname'\)/);
+ assert.match(chat,/avatarHTML\(c.avatar,c.nick,'av-20',!!c.anonymous,cosmetics\)/);
+ assert.match(chat,/data-room="" data-range="/);
+ assert.match(chat,/esc\(C.range\)/);
+ assert.doesNotMatch(replay,/C\.range/);
+ assert.match(replay,/esc\(R.room\)/);
  const wallet=read('public/assets/wallet.js');assert.match(wallet,/rankAuthor\(x\)/);
+});
+
+test('render replay and global search with clickable and anonymous rows without cross-scope state',()=>{
+ const app=read('public/assets/app.js');
+ const replay=app.slice(app.indexOf('  function renderReplayModal('),app.indexOf('  function attLevelCls('));
+ const chat=app.slice(app.indexOf('  function renderChatModal('),app.indexOf('  function trapModalTab('));
+ const rows=[{uid:'22',nick:'<test>',content:'hello',clickable:true,cosmetics:[{category:'nickname',item_id:'nick-aurora'}]}, {nick:'匿名',content:'hello',anonymous:true,clickable:false,cosmetics:[{category:'nickname',item_id:'nick-aurora'}]}];
+ const modalRoot={innerHTML:'',querySelector(){return null}};
+ const deps={modalRoot,document:{getElementById(){return null}},IC:{x:'',search:''},esc:v=>String(v??'').replaceAll('<','&lt;').replaceAll('>','&gt;'),safeAvatar:()=>'',avatarHTML:()=>'<i class="av"></i>',verifiedDotHTML:()=>'',cosmeticClass:c=>c?.length?' nick-test':'',fmtClock:()=>'',fmtInt:String,fmtMDHM:()=>'',highlightHTML:String,historyWindowHint:()=>'',MODAL_RANGES:[['7','近7天']]};
+ vm.runInNewContext(replay+'\nrenderReplayModal(false)',{...deps,state:{replayModal:{open:true,room:'31461014',windowSec:30,data:{chats:rows}}}});
+ assert.match(modalRoot.innerHTML,/data-room="31461014"/);
+ assert.doesNotMatch(modalRoot.innerHTML,/data-range=/);
+ vm.runInNewContext(chat+'\nrenderChatModal(false)',{...deps,state:{chatModal:{open:true,q:'hello',range:'7',items:rows}}});
+ assert.match(modalRoot.innerHTML,/data-room="" data-range="7"/);
+ assert.match(modalRoot.innerHTML,/cm-author-name nick-test/);
+ assert.equal((modalRoot.innerHTML.match(/nick-test/g)||[]).length,1);
+ assert.match(modalRoot.innerHTML,/&lt;test&gt;/);
 });

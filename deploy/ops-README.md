@@ -16,7 +16,7 @@
     └── config/          # Caddy 配置缓存
 ```
 
-`deploy/.env` 保存 `DOMAIN=your-domain.example`、`PG_PASSWORD=...`、`NNCM_EXAM_BETA_PASSWORD=...`（居民）、`NNCM_GRAD_EXAM_BETA_PASSWORD=...`（研究生）、`TAG=latest`、`KEEP_CHAT_DAYS=30`、目录路径与分析并发参数等配置，不入库。
+`deploy/.env` 保存 `DOMAIN=your-domain.example`、`PG_PASSWORD=...`、`NNCM_EXAM_BETA_PASSWORD=...`（居民）、`NNCM_GRAD_EXAM_BETA_PASSWORD=...`（研究生）、可选只读 `NNCM_BILI_COOKIE=...`、`TAG=latest`、`KEEP_CHAT_DAYS=30`、目录路径与分析并发参数等配置，不入库。
 
 ### 私有题库文件（不入库、不进 `public/` 或 `uploads/`）
 
@@ -38,6 +38,14 @@
   docker compose exec api node media-backfill.mjs --data-dir /data --dry-run
   docker compose exec api node media-backfill.mjs --data-dir /data
   ```
+- **B 站定点 UP 主采集与历史 BV 号回填（`bili-sync.mjs` / `backfill-clip-bvid.mjs`）**：
+  - 全站关键词盲搜已停用，仅同步总站长在后台配置的 `bili_watch_ups` 白名单 UP 主。若云服务器匿名 WBI 触发 `-352/-401` 风控，可在 `deploy/.env` 填入只读 `NNCM_BILI_COOKIE` 并重启 `api`（严禁把真实 Cookie 提交进仓库或写入数据库/日志）。
+  - 定期孤儿清理（及后台「清理孤儿图片与失效封面」按钮）会同步回收 `uploads/bili_cache/` 中数据库已无引用的过期封面文件。
+  - 为历史上手动投稿的 B 站链接幂等回填 `clips.bvid`（防止与 UP 主采集重复入库）：
+    ```bash
+    docker compose exec api node backfill-clip-bvid.mjs --dry-run
+    docker compose exec api node backfill-clip-bvid.mjs
+    ```
 
 ### Caddy 静态直出与特例路由（`deploy/Caddyfile`）
 

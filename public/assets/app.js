@@ -2624,10 +2624,9 @@
       }).join('');
       var list = '<ul class="um-list">' + d.chats.map(function (c) {
         var canClick = Boolean(c.uid) && c.clickable !== false;
-        var cosmetics=c.anonymous?[]:c.cosmetics,decorated=avatarHTML(c.avatar,c.nick,'av-20',!!c.anonymous,cosmetics)+'<span class="cm-author-name'+cosmeticClass(cosmetics,'nickname')+'">'+esc(c.nick||'神秘水友')+verifiedDotHTML(c.verified)+'</span>';
         var uBtn = canClick
-          ? '<button type="button" class="link-btn cm-author" data-action="view-user" data-uid="'+esc(c.uid)+'" data-nick="'+esc(c.nick)+'" data-avatar="'+esc(safeAvatar(c.avatar))+'" data-room="" data-range="'+esc(C.range)+'">'+decorated+'</button>'
-          : '<span class="cm-author">'+decorated+'</span>';
+          ? '<button type="button" class="link-btn" style="font-size:12px;margin-right:6px" data-action="view-user" data-uid="' + esc(c.uid) + '" data-nick="' + esc(c.nick) + '" data-avatar="' + esc(safeAvatar(c.avatar)) + '" data-room="' + esc(R.room) + '">' + esc(c.nick || '神秘水友') + verifiedDotHTML(c.verified) + '</button>'
+          : '<span style="color:var(--muted);margin-right:6px">' + esc(c.nick || '神秘水友') + verifiedDotHTML(c.verified) + '</span>';
         return '<li><span class="um-time">' + esc(fmtClock(c.ts)) + '</span><span class="um-detail">' + uBtn + esc(c.content || '') + '</span></li>';
       }).join('') + '</ul>';
       body = '<div class="um-body">' + (kws ? '<div class="rp-kw-row">' + kws + '</div>' : '') + list + '</div>';
@@ -4340,9 +4339,10 @@
       var list = '<ul class="um-list">' + C.items.map(function (c) {
         var rTag = c.room_nick ? '<span class="um-room">' + esc(c.room_nick) + '</span>' : '';
         var canClick = Boolean(c.uid) && c.clickable !== false;
+        var cosmetics=c.anonymous?[]:c.cosmetics,decorated=avatarHTML(c.avatar,c.nick,'av-20',!!c.anonymous,cosmetics)+'<span class="cm-author-name'+cosmeticClass(cosmetics,'nickname')+'">'+esc(c.nick||'神秘水友')+verifiedDotHTML(c.verified)+'</span>';
         var uBtn = canClick
-          ? '<button type="button" class="link-btn" style="font-size:12px;margin-right:6px" data-action="view-user" data-uid="' + esc(c.uid) + '" data-nick="' + esc(c.nick) + '" data-avatar="' + esc(safeAvatar(c.avatar)) + '" data-room="" data-range="' + esc(C.range) + '">' + esc(c.nick || '神秘水友') + verifiedDotHTML(c.verified) + '</button>'
-          : '<span style="color:var(--muted);margin-right:6px">' + esc(c.nick || '神秘水友') + verifiedDotHTML(c.verified) + '</span>';
+          ? '<button type="button" class="link-btn cm-author" data-action="view-user" data-uid="'+esc(c.uid)+'" data-nick="'+esc(c.nick)+'" data-avatar="'+esc(safeAvatar(c.avatar))+'" data-room="" data-range="'+esc(C.range)+'">'+decorated+'</button>'
+          : '<span class="cm-author">'+decorated+'</span>';
         return '<li><span class="um-time">' + esc(fmtMDHM(c.ts)) + '</span><span class="um-detail">' + uBtn + highlightHTML(c.content || '', C.q.trim()) + rTag + '</span></li>';
       }).join('') + '</ul>';
       body = '<div class="um-body">' +

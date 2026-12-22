@@ -1440,49 +1440,173 @@
   }
   let starView = false,
     starId = 0;
-  // 每页固定星位，窄屏上触摸区域也不会叠在一起。置顶消息单列。
-  const skyPoints = [
-    [10, 42],
-    [25, 20],
-    [40, 32],
-    [54, 16],
-    [73, 24],
-    [89, 44],
-    [73, 60],
-    [60, 45],
-    [43, 66],
-    [24, 56],
-    [12, 81],
-    [87, 82],
-  ];
   const skyEntries = () =>
     data.notes.filter((n) => !n.pinned && Number.isSafeInteger(n.id) && String(n.content || '').trim());
-  function sky() {
+  // 点下一封 / 点人物时从动画池里随机挑一个（相邻不重复）；新增动图只需往对应数组追加 { still, anim }
+  const skyAnims = [
+    {
+      still: '/stars/qiaoqiao/assets/qiaoqiao-newlook-still.webp',
+      anim: '/stars/qiaoqiao/assets/qiaoqiao-newlook.webp',
+    },
+  ];
+  const skyShortAnims = [
+    {
+      still: '/stars/qiaoqiao/assets/qiaoqiao-short-still.webp',
+      anim: '/stars/qiaoqiao/assets/qiaoqiao-short-anim.webp',
+    },
+  ];
+  let skyPick = 0,
+    shortPick = 0;
+  const pickNextAnim = (pool, last) => {
+    if (pool.length <= 1) return 0;
+    const k = Math.floor(Math.random() * (pool.length - 1));
+    return k >= last ? k + 1 : k;
+  };
+  let skyPlushTimer = 0,
+    skyShortTimer = 0,
+    skyPlushBusy = false,
+    skyShortBusy = false;
+  // 重播动图：先回静帧，下一帧再切动图；地址不带时间戳，重复点击直接走浏览器缓存
+  function playSkyAnim(img, a) {
+    img.src = a.still;
+    requestAnimationFrame(() => {
+      if (img.isConnected) img.src = a.anim;
+    });
+  }
+  // 动画播放期间锁定：不重启、不叠加，完整播完（5.4s 后回静帧）才接受下一次播放
+  function playSkyPlushOnce() {
+    if (skyPlushBusy || skyShortBusy) return;
+    const img = $('skyHost')?.querySelector('.sky-plush img');
+    if (!img) return;
+    const a = skyAnims[skyPick] || skyAnims[0];
+    skyPlushBusy = true;
+    clearTimeout(skyPlushTimer);
+    playSkyAnim(img, a);
+    skyPlushTimer = setTimeout(() => {
+      skyPlushBusy = false;
+      const el = $('skyHost')?.querySelector('.sky-plush img');
+      if (el) el.src = a.still;
+    }, 5400);
+  }
+  function playSkyShortOnce() {
+    if (skyPlushBusy || skyShortBusy) return;
+    const img = $('skyHost')?.querySelector('.sky-short img');
+    if (!img) return;
+    const a = skyShortAnims[shortPick] || skyShortAnims[0];
+    skyShortBusy = true;
+    clearTimeout(skyShortTimer);
+    playSkyAnim(img, a);
+    skyShortTimer = setTimeout(() => {
+      skyShortBusy = false;
+      const el = $('skyHost')?.querySelector('.sky-short img');
+      if (el) el.src = a.still;
+    }, 5400);
+  }
+  // 应援墙语音：点「下一封」或人物时随机播一段（相邻不重复）
+  // 循环逻辑与陪伴语音一致：220ms 防抖、播放中点击不打断不重播、受右上角声音开关控制
+  const SKY_VOICES = [
+    '/stars/qiaoqiao/assets/audio/entry-voice.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-2.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-3.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-4.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-5.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-6.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-7.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-8.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-9.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-10.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-11.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-12.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-13.m4a',
+    '/stars/qiaoqiao/assets/audio/care-voice-14.m4a',
+  ];
+  const SKY_VOICE_WAIT = 220;
+  let skyVoiceTimer = 0,
+    skyVoiceAudio = null,
+    skyVoiceLast = -1,
+    skyVoiceWatched = false;
+  function stopSkyVoice() {
+    clearTimeout(skyVoiceTimer);
+    skyVoiceTimer = 0;
+    if (skyVoiceAudio) {
+      try {
+        skyVoiceAudio.pause();
+        skyVoiceAudio.currentTime = 0;
+      } catch (e) {}
+    }
+  }
+  function watchSkySound() {
+    if (skyVoiceWatched) return;
+    const sound = window.QiaoSound;
+    if (!sound || typeof sound.onChange !== 'function') return;
+    skyVoiceWatched = true;
+    sound.onChange((on) => {
+      if (!on) stopSkyVoice();
+    });
+  }
+  function pickSkyVoice() {
+    const n = SKY_VOICES.length;
+    if (n <= 1) return SKY_VOICES[0];
+    let i = Math.floor(Math.random() * n);
+    if (i === skyVoiceLast) i = (i + 1) % n;
+    skyVoiceLast = i;
+    return SKY_VOICES[i];
+  }
+  function skyVoice() {
+    watchSkySound();
+    const sound = window.QiaoSound;
+    if (!sound || typeof sound.play !== 'function' || !sound.isOn()) {
+      stopSkyVoice();
+      return;
+    }
+    // 正在完整播放：本次点击不打断、不重播，等当前这段播完
+    if (skyVoiceAudio && !skyVoiceAudio.ended && !skyVoiceAudio.paused) return;
+    clearTimeout(skyVoiceTimer);
+    skyVoiceTimer = setTimeout(() => {
+      skyVoiceTimer = 0;
+      if (!sound.isOn() || !$('skyHost')?.querySelector('.night-mail')) return;
+      if (skyVoiceAudio) {
+        try {
+          skyVoiceAudio.pause();
+          skyVoiceAudio.currentTime = 0;
+        } catch (e) {}
+      }
+      const audio = sound.play(pickSkyVoice(), { volume: 0.8 });
+      if (audio) skyVoiceAudio = audio;
+    }, SKY_VOICE_WAIT);
+  }
+  function skyLetter() {
     const entries = skyEntries();
-    if (!entries.length) return '';
     let i = entries.findIndex((n) => n.id === starId);
     if (i < 0) i = 0;
-    const n = entries[i],
-      size = skyPoints.length,
-      start = i - (i % size);
+    const n = entries[i];
     starId = n.id;
-    const page = entries.slice(start, start + size);
-    return `<section class="night-mail" aria-label="星空来信">
-      <div class="sky-map">
-        <svg class="sky-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${skyPoints.slice(0, page.length).join(' ')}" vector-effect="non-scaling-stroke" fill="none" stroke="#dfdfff77" stroke-dasharray="4 5"/></svg>
-        ${page.map((m, k) => `<button class="mail-star" style="left:${skyPoints[k][0]}%;top:${skyPoints[k][1]}%" data-star="${m.id}" aria-label="第 ${start + k + 1} 封，来自 ${esc(m.nick || 'ihu')}" aria-pressed="${m === n}" title="${esc(m.nick || 'ihu')}"><svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M24 1C27 18 30 21 46 24C30 27 27 30 24 47C21 30 18 27 2 24C18 21 21 18 24 1"/></svg></button>`).join('')}
-        <span>点亮星星，读一封来信</span>
-      </div>
-      <div id="skyLetter">
+    return `<div id="skyLetter">
         <div class="letter-index">I H U　 /　 ${number(i + 1)}　·　${entries.length}</div>
         <div aria-live="polite" class="letter-text"><p>${esc(n.content)}</p><small>—— @${esc(n.nick || 'ihu')}${n.member_verified ? ' ✓' : ''}</small></div>
         <div class="letter-tools"><button data-like="${n.id}" ${n.liked ? 'disabled' : ''}>♥ ${num(n.likes)}</button>
         <button data-sky-step="-1" aria-label="上一封" ${entries.length === 1 ? 'disabled' : ''}>←</button><button data-sky-step="1" ${entries.length === 1 ? 'disabled' : ''}>下一封 →</button></div>
+      </div>`;
+  }
+  function sky() {
+    const entries = skyEntries();
+    if (!entries.length) return '';
+    const a = skyAnims[skyPick] || skyAnims[0];
+    const s = skyShortAnims[shortPick] || skyShortAnims[0];
+    return `<section class="night-mail" aria-label="星空来信">
+      <div class="sky-map">
+        <button class="sky-plush" data-sky-step="1" data-sky-play="plush" aria-label="点一下读下一封来信" title="点一下，读一封来信">
+          <img src="${a.still}" alt="捧着信封的乔乔" loading="lazy" decoding="async">
+        </button>
+        <button class="sky-short" data-sky-step="1" data-sky-play="short" type="button" aria-label="点一下读下一封来信" title="点一下，读一封来信"><img src="${s.still}" alt="捧着信封的短发乔乔" loading="lazy" decoding="async"></button>
+        <span>点一下乔乔，读下一封来信</span>
       </div>
+      ${skyLetter()}
     </section>`;
   }
   function skyControls() {
-    return `<div class="filters sky-tabs"><button data-sky-view="notes" aria-pressed="${!starView}">全部留言</button><button data-sky-view="stars" aria-pressed="${starView}">✦ 星空来信</button></div>`;
+    return `<div class="filters sky-tabs"><button data-sky-view="stars" aria-pressed="${starView}">✦ 星空来信</button><button data-sky-view="notes" aria-pressed="${!starView}">全部留言</button></div>`;
   }
   function fillWall() {
     if (!ready) return;
@@ -1506,6 +1630,13 @@
   }
   function showWall() {
     $('wallFilter').hidden = starView;
+    if (!starView) {
+      clearTimeout(skyPlushTimer);
+      clearTimeout(skyShortTimer);
+      skyPlushBusy = false;
+      skyShortBusy = false;
+      stopSkyVoice();
+    }
     $('skyHost').innerHTML = starView && ready ? sky() || empty('还没有星空来信。') : '';
     fillWall();
   }
@@ -1648,7 +1779,7 @@
     const sharedId = query.get('work');
     const requestedNote = Number(new URLSearchParams(params).get('note'));
     if (route === 'wall') {
-      starView = false;
+      starView = !requestedNote;
       starId = requestedNote || 0;
     }
     const sharedWork = route === 'works' && works.find((w) => w.id === sharedId && w.src);
@@ -1933,8 +2064,29 @@
       starId = d.star
         ? Number(d.star)
         : entries[(index + Number(d.skyStep) + entries.length) % entries.length].id;
-      $('skyHost').innerHTML = sky();
-      const target = d.star ? '[data-star="' + starId + '"]' : '[data-sky-step="' + d.skyStep + '"]';
+      const stepNext = Number(d.skyStep) === 1;
+      const who = d.skyPlay || (stepNext ? (Math.random() < 0.5 ? 'plush' : 'short') : '');
+      // 点「下一封」或两个人物形象时随机播一段应援墙语音（上一封、深链跳转不播）
+      if (stepNext) skyVoice();
+      // 动画播放中：只换信纸内容，不重绘人物、不重启动画；等本次播完后再响应新的播放
+      const canPlay = stepNext && !skyPlushBusy && !skyShortBusy;
+      if (canPlay) {
+        if (who === 'plush') skyPick = pickNextAnim(skyAnims, skyPick);
+        else shortPick = pickNextAnim(skyShortAnims, shortPick);
+      }
+      const host = $('skyHost');
+      const letter = host?.querySelector('#skyLetter');
+      if (host && letter) letter.outerHTML = skyLetter();
+      else if (host) host.innerHTML = sky();
+      if (canPlay) {
+        if (who === 'plush') playSkyPlushOnce();
+        else playSkyShortOnce();
+      }
+      const target = d.star
+        ? '[data-star="' + starId + '"]'
+        : d.skyPlay
+          ? '.sky-' + d.skyPlay
+          : '#skyLetter [data-sky-step="' + d.skyStep + '"]';
       view.querySelector(target)?.focus({ preventScroll: true });
       appear(view.querySelector('.letter-text'));
     } else if (d.smLb && Number(d.smLb) < 0) {

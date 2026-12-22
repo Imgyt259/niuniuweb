@@ -110,7 +110,7 @@ const cachedLedger = (key,ttl,build) => ledgerCache.get(key,ttl,build);
 // ---------- 轻量单 IP 限流（防扫描器刷爆检索接口，容量上限 50000 防 OOM） ----------
 const rateBuckets = new Map();
 const RATE_BUCKETS_MAX = 50000;
-function checkRateLimit(ip, bucket, maxReq, windowMs) {
+function checkRateLimitInfo(ip, bucket, maxReq, windowMs) {
   const now = Date.now();
   const k = `${bucket}:${ip}`;
   let b = rateBuckets.get(k);
@@ -123,7 +123,12 @@ function checkRateLimit(ip, bucket, maxReq, windowMs) {
     rateBuckets.set(k, b);
   }
   b.count++;
-  return b.count <= maxReq;
+  const ok = b.count <= maxReq;
+  const retryAfterSec = ok ? 0 : Math.max(1, Math.ceil((b.resetAt - now) / 1000));
+  return { ok, retryAfterSec, remaining: Math.max(0, maxReq - b.count) };
+}
+function checkRateLimit(ip, bucket, maxReq, windowMs) {
+  return checkRateLimitInfo(ip, bucket, maxReq, windowMs).ok;
 }
 const rateCleanTimer = setInterval(() => {
   const now = Date.now();
@@ -3181,6 +3186,7 @@ const cosmos = await createCosmosService({
     }
   },
   checkRateLimit,
+  checkRateLimitInfo,
   getClientIp,
   onHiddenUidsChange: (opts) => invalidatePrivacyCaches(opts || { clearConsumersBase: true }),
   onPrivacyStateChange: (opts) => invalidatePrivacyCaches(opts),
