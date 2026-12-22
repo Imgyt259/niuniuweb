@@ -719,6 +719,8 @@ test('admin frontend static guardrails: no external scripts, preload=none on son
   const adminJs = readFileSync(new URL('../public/assets/admin.js', import.meta.url), 'utf8');
   assert.doesNotMatch(adminHtml, /<script[^>]+src="https?:/i);
   assert.match(adminJs, /preload="none"/);
+  assert.match(adminJs, /if\s*\(!me\s*\|\|\s*!me\.admin\)/);
+  assert.match(adminJs, /me\.manageable_stars/);
   assert.match(adminJs, /\/api\/admin\/content\?/);
   assert.match(adminJs, /\/api\/admin\/content\/batch/);
   assert.match(adminJs, /\/api\/admin\/bili\/ups/);
