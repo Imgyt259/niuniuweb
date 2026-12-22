@@ -2844,9 +2844,30 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 429, { error: '访问过于频繁，请稍后再试' });
         return true;
       }
-      const today = await qiaoQuizDailyQuestion(beijingDayStr());
-      if (!today) sendJson(res, 503, { error: '题库暂不可用，请稍后再试' });
-      else sendJson(res, 200, { day_key: today.day_key, question: today.visible });
+      const dayKey = beijingDayStr();
+      const today = await qiaoQuizDailyQuestion(dayKey);
+      if (!today) {
+        sendJson(res, 503, { error: '题库暂不可用，请稍后再试' });
+        return true;
+      }
+      const actor = await getQuizActor();
+      const payload = { day_key: today.day_key, question: today.visible, logged_in: actor.loggedIn };
+      // 仅登录会员：今天已作答时附带已答状态与正确答案，前端据此锁定并只展示正确答案（刷新/重进同样锁定）。
+      // 游客不返回任何答案信息，避免先用游客身份套出答案再登录刷分。
+      if (actor.loggedIn) {
+        const row = await db.qGet(
+          'SELECT correct, selected FROM member_daily_quiz_answers WHERE actor_key = ? AND day_key = ?',
+          actor.actorKey, dayKey
+        );
+        if (row) {
+          payload.answered = true;
+          payload.correct = Number(row.correct) === 1;
+          payload.selected = String(row.selected || '');
+          payload.correct_answer = String(today.raw.answer || today.raw.answer_text || '');
+          payload.correct_text = qiaoQuizCorrectText(today.raw);
+        }
+      }
+      sendJson(res, 200, payload, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);
       return true;
     }
     function qiaoQuizJudge(q, answer) {
@@ -2859,6 +2880,16 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       }
       const norm = (v) => String(v ?? '').toLowerCase().replace(/[\s.,，。、\/\\\-年月份日]/g, '');
       return Boolean(norm(answer)) && norm(answer) === norm(q.answer_text);
+    }
+    // 正确答案的可读文本：选择题给出「A. 选项 / B. 选项」，其他题型直接返回标准答案文本（仅发给已作答的登录会员）
+    function qiaoQuizCorrectText(q) {
+      if (q.options && (q.type === 'single' || q.type === 'multiple')) {
+        return [...String(q.answer || '')]
+          .filter((k) => q.options[k])
+          .map((k) => k + '. ' + q.options[k])
+          .join(' / ');
+      }
+      return String(q.answer_text ?? '');
     }
 
     // ===== ihu考试（乔乔题库全题测试）：服务端出题、判题、计时与上榜 =====
@@ -2982,7 +3013,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return { picked, correct, correct_answer: correctLetters, correct_text: correctText };
     }
 
-    // 提交答案：后端判题，积分答对 +1 / 答错 -1；会员每天首次答对发放 10 虎粮（写进专属虎虎存档）
+    // 提交答案：后端判题，积分答对 +1 / 答错 -1；会员每天首次答对发放 10 虎粮（写进专属虎虎存档）；
+    // 登录会员每个自然日仅可作答一次（无论对错），重复提交返回首次结果，不重新判题。
     // A distinct route keeps a new tab from writing to an older API after rollback.
     if (pathname === '/api/member/quiz-answer' && req.method === 'POST') {
       sendJson(res, 409, { error: '答题页面已更新，请刷新后再答' });
@@ -3020,12 +3052,13 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       }
       const correct = qiaoQuizJudge(question, answer);
       const delta = correct ? 1 : -1;
-      // 未登录游客：可答题自测，但不写数据库、不上积分榜、不发虎粮
+      // 未登录游客：只能自测对错，不写数据库、不上积分榜、不发虎粮；响应不下发标准答案
       if (!actor.loggedIn) {
         sendJson(res, 200, {
           ok: true,
           correct,
           delta: 0,
+          already: false,
           score: null,
           reward: 0,
           already_rewarded: false,
@@ -3036,7 +3069,26 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       }
       const expired = new Error('quiz expired');
       const result = await db.withTx(async (tx) => {
-        // 每位登录会员每个北京时间自然日仅首次作答计入积分（+1 / -1），防止重复提交刷榜
+        // 每位登录会员每个北京时间自然日仅可作答一次（无论对错）；已作答则直接返回已有作答结果，不重复记分、不发奖
+        const existing = await tx.qGet(
+          'SELECT correct, selected FROM member_daily_quiz_answers WHERE actor_key = ? AND day_key = ?',
+          actor.actorKey, dayKey
+        );
+        if (existing) {
+          const row = await tx.qGet('SELECT score FROM member_quiz_scores WHERE actor_key = ?', actor.actorKey);
+          return {
+            already: true,
+            correct: Number(existing.correct) === 1,
+            selected: String(existing.selected || ''),
+            delta: 0,
+            score: Number(row && row.score) || 0,
+            reward: 0,
+            alreadyRewarded: false,
+            alreadyScored: true,
+            food: null,
+          };
+        }
+        // ON CONFLICT 防并发重复提交：仅首次插入成功才计分/发奖
         const recorded = await tx.qGet(
           `INSERT INTO member_daily_quiz_answers (actor_key, member_id, day_key, correct, selected, answered_at)
            VALUES (?, ?, ?, ?, ?, ?)
@@ -3044,19 +3096,36 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
            RETURNING actor_key`,
           actor.actorKey, actor.memberId, dayKey, correct ? 1 : 0, answer.slice(0, 64), nowMs
         );
-        if (recorded) {
-          await tx.qRun(
-            `INSERT INTO member_quiz_scores (actor_key, member_id, score, right_count, wrong_count, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?)
-             ON CONFLICT (actor_key) DO UPDATE SET
-               score = member_quiz_scores.score + EXCLUDED.score,
-               right_count = member_quiz_scores.right_count + EXCLUDED.right_count,
-               wrong_count = member_quiz_scores.wrong_count + EXCLUDED.wrong_count,
-               member_id = COALESCE(EXCLUDED.member_id, member_quiz_scores.member_id),
-               updated_at = EXCLUDED.updated_at`,
-            actor.actorKey, actor.memberId, delta, correct ? 1 : 0, correct ? 0 : 1, nowMs
+        if (!recorded) {
+          // 并发提交时已有记录：以已存的结果为准，不采用本次提交的判题结果
+          const ans = await tx.qGet(
+            'SELECT correct, selected FROM member_daily_quiz_answers WHERE actor_key = ? AND day_key = ?',
+            actor.actorKey, dayKey
           );
+          const row = await tx.qGet('SELECT score FROM member_quiz_scores WHERE actor_key = ?', actor.actorKey);
+          return {
+            already: true,
+            correct: Boolean(ans) && Number(ans.correct) === 1,
+            selected: String((ans && ans.selected) || ''),
+            delta: 0,
+            score: Number(row && row.score) || 0,
+            reward: 0,
+            alreadyRewarded: false,
+            alreadyScored: true,
+            food: null,
+          };
         }
+        await tx.qRun(
+          `INSERT INTO member_quiz_scores (actor_key, member_id, score, right_count, wrong_count, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (actor_key) DO UPDATE SET
+             score = member_quiz_scores.score + EXCLUDED.score,
+             right_count = member_quiz_scores.right_count + EXCLUDED.right_count,
+             wrong_count = member_quiz_scores.wrong_count + EXCLUDED.wrong_count,
+             member_id = COALESCE(EXCLUDED.member_id, member_quiz_scores.member_id),
+             updated_at = EXCLUDED.updated_at`,
+          actor.actorKey, actor.memberId, delta, correct ? 1 : 0, correct ? 0 : 1, nowMs
+        );
         const row = await tx.qGet('SELECT score FROM member_quiz_scores WHERE actor_key = ?', actor.actorKey);
         let reward = 0, alreadyRewarded = false, food = null;
         if (correct && actor.memberId) {
@@ -3067,7 +3136,17 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         }
         // Waiting for the member/pet lock can span midnight. Roll back both writes.
         if (beijingDayStr() !== dayKey) throw expired;
-        return { score: Number(row && row.score) || 0, reward, alreadyRewarded, alreadyScored: !recorded, food };
+        return {
+          already: false,
+          correct,
+          selected: answer.slice(0, 64),
+          delta,
+          score: Number(row && row.score) || 0,
+          reward,
+          alreadyRewarded,
+          alreadyScored: false,
+          food,
+        };
       }).catch(err => {
         if (err !== expired) throw err;
         return null;
@@ -3079,12 +3158,16 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       if (!result.alreadyScored) globalThis.__nnQuizScoreLbCache?.clear();
       sendJson(res, 200, {
         ok: true,
-        correct,
-        delta: result.alreadyScored ? 0 : delta,
+        correct: result.correct,
+        delta: result.delta,
+        already: result.already,
         already_scored: result.alreadyScored,
         score: result.score,
         reward: result.reward,
         already_rewarded: result.alreadyRewarded,
+        selected: result.selected,
+        correct_answer: String(question.answer || question.answer_text || ''),
+        correct_text: qiaoQuizCorrectText(question),
         food: result.food,
         logged_in: actor.loggedIn,
       }, actor.setCookie ? { 'Set-Cookie': actor.setCookie } : null);

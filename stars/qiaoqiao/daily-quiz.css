@@ -175,7 +175,7 @@
   cursor: pointer;
   transition: border-color .15s, background .15s, transform .1s;
 }
-.dq-opt:hover { border-color: var(--dq-pink-bar); background: #ffe0ee; }
+.dq-opt:hover { border-color: var(--dq-pink-bar); background: #ffe0ee; color: var(--dq-ink); }
 .dq-opt:active { transform: scale(.98); }
 .dq-opt b {
   flex: 0 0 24px;
@@ -192,6 +192,7 @@
 .dq-opt.dq-sel {
   border-color: var(--dq-pink-bar);
   background: #ffd0e2;
+  color: var(--dq-ink);
   box-shadow: 0 0 0 2px var(--dq-pink-bar) inset;
 }
 .dq-opt:disabled { cursor: default; opacity: .75; }
@@ -322,6 +323,17 @@
   box-shadow: 0 3px 8px #ff7eb355;
   transition: filter .15s, transform .1s;
 }
-.dq-submit:hover { filter: brightness(1.06); }
+.dq-submit:hover { filter: brightness(1.06); color: #fff; }
 .dq-submit:active { transform: scale(.97); }
 .dq-submit:disabled { cursor: default; opacity: .6; }
+/* 作答后：只高亮正确答案，其余选项禁用淡化；操作区隐藏，不可再次选择或提交 */
+.dq-opt.dq-answer {
+  border-color: var(--dq-pink-bar);
+  background: #ffd0e2;
+  color: var(--dq-ink);
+  box-shadow: 0 0 0 2px var(--dq-pink-bar) inset;
+  opacity: 1;
+  font-weight: 700;
+}
+.dq-opt.dq-muted { opacity: .45; }
+.dq-actions[hidden] { display: none; }

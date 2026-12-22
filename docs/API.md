@@ -68,11 +68,13 @@ window.addEventListener('nn-member-change', event => {
 
 调用方为 [daily-quiz.js](../stars/qiaoqiao/daily-quiz.js)，服务端在 [cosmos.mjs](../cosmos.mjs)。游客可自测，会员奖励由服务端计算。两条新接口均为 `private, no-store`。
 
-- GET 返回 `day_key` 与 `question`，含标识、类型、题面和适用的选项或提示，不含标准答案。每 IP 每分钟最多 60 次。
-- POST 传 `day_key`、`qid`、字符串 `answer`。成功读取 `correct`、`delta`、`already_scored`、`score`，以服务端结果更新页面。按参与者和日期避免重复计分，会员奖励在事务内处理。每 IP 每分钟最多 90 次。
+- GET 返回 `day_key`、`question`（含标识、类型、题面和适用的选项或提示，不含标准答案）与 `logged_in`；仅登录会员今日已作答时另返回 `answered: true`、`correct`、`selected`、`correct_answer`、`correct_text`，供页面恢复锁定并只展示正确答案。游客响应不含任何答案或作答状态字段。每 IP 每分钟最多 60 次。
+- POST 传 `day_key`、`qid`、字符串 `answer`。每 IP 每分钟最多 90 次，每位答题者每分钟最多 30 次。游客只返回 `ok`、`correct`、`delta: 0`、`already: false`、`score: null`、`reward: 0`、`already_rewarded: false`、`food: null`、`logged_in: false`，**不下发 `correct_answer` / `correct_text`**，不写库、不计分、不发奖。
+- 登录会员每个北京时间自然日仅可作答一次（无论对错）。首次提交由服务端判题，返回 `correct`、`already: false`、`delta`（答对 +1 / 答错 -1）、`already_scored: false`、`score`、`reward`、`already_rewarded`、`selected`、`correct_answer`、`correct_text`、`food`、`logged_in: true`；同日再次提交（含并发）返回首次作答结果 `already: true`、`already_scored: true`、`delta: 0`、`reward: 0`，`correct` / `selected` 以首次记录为准，不重新判题、不重复计分、不补发虎粮。积分与每日首次答对奖励在事务内处理，跨零点回滚。
 - 过期题目或旧 `POST /api/member/quiz-answer` 返回 409，要求刷新；已废弃的 `/api/member/daily-quiz/*` 返回 410；429 暂停重复操作，503 提示题库暂不可用。新客户端遇到旧版路由拒绝时提示刷新，不自动重放答题。公开题库 URL 必须返回 404。
 - `GET /api/member/quiz-leaderboard` 同样使用 `private, no-store`，过滤 `hidden_uids` 并返回逐请求计算的 `is_me` 布尔值，不再对外暴露 `actor_key` 或 `me_actor`。
-- 回归覆盖游客与会员、首次和重复作答、跨日及旧标签页。使用合成题，不要在 PR 中粘贴生产题库。
+- 兼容：新前端遇到旧 API（响应无 `already` 字段）时不显示正确答案与锁定，只按 `correct` / `already_scored` 提示对错，不阻断作答；旧前端遇到新 API 时忽略新增字段，重复提交按 `already_scored: true` 显示「今日已计分」。回退时前端与 API 同版本发布即可，无数据迁移。
+- 回归覆盖游客与会员、首次和重复提交、每日作答一次锁定、游客响应不含答案字段、跨日及旧标签页。使用合成题，不要在 PR 中粘贴生产题库。
 
 ### 现有契约示例 · 乔乔 ihu考试
 

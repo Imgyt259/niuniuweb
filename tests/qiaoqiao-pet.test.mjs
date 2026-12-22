@@ -140,6 +140,15 @@ test('乔乔猫 · 跨设备养成', { skip: !connectionString }, async (t) => {
     assert.equal(guest.correct,true);
     assert.equal(guest.score,null);
     assert.equal(guest.reward,0);
+    // 游客响应不下发标准答案，避免用游客身份套出当日答案后再登录刷分
+    assert.equal(guest.correct_answer,undefined);
+    assert.equal(guest.correct_text,undefined);
+    assert.equal(JSON.stringify(guest).includes('"B. 乙"'),false);
+    const guestToday = await request('',null,route);
+    assert.equal(guestToday.logged_in,false);
+    assert.equal(guestToday.answered,undefined);
+    assert.equal(guestToday.correct_answer,undefined);
+    assert.equal(guestToday.correct_text,undefined);
     assert.equal(Number((await db.qGet('SELECT count(*) AS n FROM member_daily_quiz_answers')).n),0);
     assert.equal((await request(token,body,route+'/answer','https://other.invalid')).status,403);
     // Simulate midnight while waiting for a transactional write, then verify rollback.
@@ -157,14 +166,31 @@ test('乔乔猫 · 跨设备养成', { skip: !connectionString }, async (t) => {
     assert.equal(wrong.score,-1);
     assert.equal(wrong.delta,-1);
     assert.equal(wrong.reward,0);
+    assert.equal(wrong.already,false);
+    // 登录会员每天只能作答一次（无论对错）：再次进入会被锁定，只返回正确答案
+    const lockedState = await request(token, null, route);
+    assert.equal(lockedState.answered,true);
+    assert.equal(lockedState.correct,false);
+    assert.equal(lockedState.correct_answer,'B');
+    assert.equal(lockedState.correct_text,'B. 乙');
+    // 重复提交不再判新答案、不重复计分、不补发虎粮，直接返回首次作答结果
     const retries = await Promise.all(Array.from({length:6},()=>submit()));
-    assert.ok(retries.every(r=>r.status===200 && r.correct && r.score===-1 && r.delta===0 && r.already_scored));
-    assert.equal(retries.reduce((sum,r)=>sum+r.reward,0),10);
-    assert.equal(retries.filter(r=>r.already_rewarded).length,5);
+    assert.ok(retries.every(r=>r.status===200 && r.correct===false && r.already===true && r.score===-1 && r.delta===0 && r.already_scored));
+    assert.equal(retries.reduce((sum,r)=>sum+r.reward,0),0);
+    assert.equal(retries.filter(r=>r.already_rewarded).length,0);
+    assert.equal(Number((await db.qGet('SELECT count(*) AS n FROM member_daily_quiz_answers')).n),1);
     const next = await session(await account('quizother'));
     const right = await request(next,body,route+'/answer');
     assert.equal(right.score,1);
     assert.equal(right.reward,10);
+    assert.equal(right.already,false);
+    assert.equal(right.correct_answer,'B');
+    assert.equal(right.correct_text,'B. 乙');
+    const nextState = await request(next, null, route);
+    assert.equal(nextState.answered,true);
+    assert.equal(nextState.correct,true);
+    assert.equal(nextState.correct_answer,'B');
+    assert.equal(nextState.correct_text,'B. 乙');
     assert.equal(Number((await db.qGet('SELECT count(*) AS n FROM member_daily_quiz_answers')).n),2);
   });
   const action = (token, action, extra = {}) => request(token, { memberId: a, action, ...extra });

@@ -1,4 +1,8 @@
-/* 北京时间每天换题，会员仅首次作答计分，首次答对可领 10 虎粮。 */
+/* 北京时间每天换题，会员仅首次作答计分，首次答对可领 10 虎粮。
+ * 登录会员每个北京时间自然日只能作答一次（无论对错），答后锁定并只展示正确答案，不可再次选择/提交；
+ * 刷新或重新进入时由 GET /api/member/quiz-question 返回的 answered 状态恢复锁定。
+ * 游客只返回对错、不下发标准答案；答对锁定，答错可重答。
+ * 登录 / 退出 / 切换账号时监听 nn-member-change：清空当前日期缓存并重新加载，避免上一账号的锁定态与标准答案残留。 */
 (() => {
   'use strict';
 
@@ -10,6 +14,7 @@
   const TYPE_LABEL = { single: '单选题', multiple: '多选题', number: '数字题', word: '问字题', english: '英文题' };
   let currentDay = '';
   let loading = null;
+  let loadSeq = 0; // 加载序号：账号切换后丢弃旧身份仍在途的响应
   const esc = (s) =>
     String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -114,6 +119,26 @@
     bindQuiz(board, data);
   }
 
+  // 文本答案归一化（下拉框回填正确答案时使用）
+  const norm = (s) => String(s ?? '').toLowerCase().replace(/[\s.,，。、\/\\\-年月份日]/g, '');
+
+  // 把正确答案整理成可展示的形式：选择题给出字母数组与「A. 选项」文本，其余题型给出答案文本
+  function choiceAnswerView(q, src) {
+    const s = src || {};
+    const type = q.type || 'single';
+    const opts = q.options || {};
+    const keys = ['A', 'B', 'C', 'D'].filter((k) => opts[k]);
+    const rawA = s.correct_answer != null ? s.correct_answer : '';
+    const rawT = s.correct_text != null ? s.correct_text : '';
+    if (type === 'single' || type === 'multiple') {
+      const letters = [...new Set([...String(rawA || '').toUpperCase()].filter((c) => opts[c] || keys.includes(c)))];
+      const display = String(rawT || '').trim()
+        || (letters.length ? letters.map((k) => `${k}. ${opts[k] || ''}`).join(' / ') : String(rawA || ''));
+      return { letters, display };
+    }
+    return { letters: [], display: String(rawT || rawA || '') };
+  }
+
   function bindQuiz(board, data) {
     const q = data.question;
     const type = q.type || 'single';
@@ -121,8 +146,40 @@
     const submit = board.querySelector('.dq-submit');
     const optBtns = [...board.querySelectorAll('.dq-opt')];
     const input = board.querySelector('.dq-input, .dq-select');
+    const actions = board.querySelector('.dq-actions');
     let selected = type === 'multiple' ? new Set() : '';
     let done = false;
+
+    // 锁定本题：禁用选项/输入框/提交按钮，界面上只展示正确答案（不保留用户的选择状态）
+    function lock(view, prefix) {
+      done = true;
+      selected = type === 'multiple' ? new Set() : '';
+      const tip = board.querySelector('.dq-opt-tip');
+      if (tip) tip.hidden = true;
+      optBtns.forEach((b) => {
+        b.classList.remove('dq-sel');
+        b.disabled = true;
+        if (view.letters.includes(b.dataset.opt)) b.classList.add('dq-answer');
+        else b.classList.add('dq-muted');
+      });
+      if (input) {
+        input.disabled = true;
+        if (input.tagName === 'SELECT') {
+          const hit = [...input.options].find((op) => op.value && norm(op.value) === norm(view.display));
+          if (hit) input.value = hit.value;
+        } else {
+          input.value = view.display;
+        }
+      }
+      submit.disabled = true;
+      if (actions) actions.hidden = true;
+      feedback.hidden = false;
+      feedback.className = 'dq-feedback ' + ((prefix && prefix.cls) || 'dq-right');
+      feedback.innerHTML = '';
+      const line = document.createElement('div');
+      line.textContent = (prefix && prefix.text ? prefix.text + ' ' : '') + '正确答案：' + view.display;
+      feedback.appendChild(line);
+    }
 
     optBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -137,6 +194,14 @@
         }
       });
     });
+
+    // 首次进入：登录会员今天已作答 → 直接锁定，只展示正确答案，不可再次选择/提交
+    if (data.logged_in === true && data.answered === true) {
+      lock(choiceAnswerView(q, data), {
+        cls: data.correct === false ? 'dq-wrong' : 'dq-right',
+        text: '今日已作答，不能再次答题。',
+      });
+    }
 
     submit.addEventListener('click', async () => {
       if (done) return;
@@ -186,12 +251,36 @@
         }
         const result = await res.json();
         if (!result.ok || typeof result.correct !== 'boolean') throw Error();
-        done = result.correct;
-        feedback.className = 'dq-feedback ' + (done ? 'dq-right' : 'dq-wrong');
-        const points = !result.logged_in ? '游客自测，不计分' :
-          (result.already_scored ? '今日已计分' : result.delta > 0 ? '+1 分' : '-1 分') +
-          '，当前 ' + result.score + ' 分';
-        feedback.textContent = (done ? '答对了！' : '答错了，') + points + (done ? '，明天再来～' : '，再试一次～');
+        if (result.logged_in === true && result.already === undefined) {
+          // 兼容旧后端（尚未部署锁定版本）：没有 already 字段和正确答案，只按对错提示
+          done = result.correct;
+          feedback.className = 'dq-feedback ' + (done ? 'dq-right' : 'dq-wrong');
+          const points = (result.already_scored ? '今日已计分' : result.delta > 0 ? '+1 分' : '-1 分') +
+            '，当前 ' + result.score + ' 分';
+          feedback.textContent = (done ? '答对了！' : '答错了，') + points + (done ? '，明天再来～' : '，再试一次～');
+        } else if (result.logged_in === true) {
+          // 登录会员：无论对错，提交即锁定，只展示正确答案，不可再次选择/提交
+          const view = choiceAnswerView(q, result);
+          const points = (result.already ? '今日已计分' : result.delta > 0 ? '+1 分' : '-1 分') +
+            '，当前 ' + result.score + ' 分';
+          lock(view, {
+            cls: result.correct ? 'dq-right' : 'dq-wrong',
+            text: (result.correct ? '答对了！' : '答错了，') + points + '。今日已作答，不能再次答题。',
+          });
+        } else {
+          // 游客自测：响应不含标准答案，页面也不展示答案；答对锁定，答错可重答
+          done = result.correct;
+          if (done) {
+            optBtns.forEach((b) => { b.disabled = true; b.classList.remove('dq-sel'); });
+            if (input) input.disabled = true;
+            submit.disabled = true;
+            if (actions) actions.hidden = true;
+            const tip = board.querySelector('.dq-opt-tip');
+            if (tip) tip.hidden = true;
+          }
+          feedback.className = 'dq-feedback ' + (done ? 'dq-right' : 'dq-wrong');
+          feedback.textContent = (done ? '答对了！' : '答错了，') + '游客自测，不计分' + (done ? '，明天再来～' : '，再试一次～');
+        }
         if (result.reward > 0 || result.already_rewarded) {
           const tip = document.createElement('div');
           tip.className = 'dq-reward';
@@ -249,23 +338,24 @@
     const board = document.getElementById('dailyQuizBoard');
     if (!board || loading === board) return;
     if (currentDay === beijingDayKey() && board.querySelector('.dq-quiz')) return;
+    const seq = ++loadSeq;
     loading = board;
     board.textContent = '今日题目加载中…';
     try {
-      const res = await fetch(API_QUESTION, { cache: 'no-store', signal: AbortSignal.timeout(6500) });
+      const res = await fetch(API_QUESTION, { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(6500) });
       if (!res.ok) throw Error();
       const data = await res.json();
       if (!data.day_key || !data.question?.id) throw Error();
-      if (!board.isConnected) return;
+      if (!board.isConnected || seq !== loadSeq) return;
       currentDay = data.day_key;
       render(data);
       loadBoard(board);
     } catch {
-      if (!board.isConnected) return;
+      if (!board.isConnected || seq !== loadSeq) return;
       currentDay = '';
       retry(board, '今日题目暂不可用，请稍后重试。');
     } finally {
-      if (loading === board) loading = null;
+      if (loading === board && seq === loadSeq) loading = null;
     }
   }
 
@@ -278,6 +368,15 @@
   setInterval(refresh, LB_REFRESH_MS);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && currentDay && currentDay !== beijingDayKey()) load();
+  });
+
+  // 账号切换 / 退出登录 / 游客登录后：清空当天缓存与在途加载，立即刷新题目、锁定态与榜单的「我」
+  window.addEventListener('nn-member-change', () => {
+    const board = document.getElementById('dailyQuizBoard');
+    if (!board) return;
+    currentDay = '';
+    loading = null;
+    load();
   });
 
   function mount() {
