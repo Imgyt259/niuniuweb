@@ -9,7 +9,7 @@
 ├── src/                 # 代码（仓库根目录全部内容，含 stars/、public/、deploy/）
 ├── releases/            # 从目标镜像提取的只读前端快照，保留在 src 之外
 ├── pgdata/              # PostgreSQL 16 持久化数据目录
-├── data/                # 上传文件（uploads/，含 bili_cache/、previews/、thumbs/）、私有题库（exam-private/）及历史归档
+├── data/                # 上传文件（uploads/，含 bili_cache/、previews/、thumbs/）、持久化配置（config.json）、私有题库（exam-private/）及历史归档
 ├── backups/             # PostgreSQL 逻辑热备（niuniu-*.sql.gz，默认保留 7 天）
 └── caddy/
     ├── data/            # Caddy 证书与状态
@@ -17,6 +17,12 @@
 ```
 
 `deploy/.env` 保存 `DOMAIN=your-domain.example`、`PG_PASSWORD=...`、`NNCM_EXAM_BETA_PASSWORD=...`（居民）、`NNCM_GRAD_EXAM_BETA_PASSWORD=...`（研究生）、可选只读 `NNCM_BILI_COOKIE=...`、`TAG=latest`、`KEEP_CHAT_DAYS=30`、目录路径与分析并发参数等配置，不入库。
+
+### 生产直播间配置持久化（`config-loader.mjs`）
+
+- `api` 与 `collector` 启动时统一按 `NNCM_CONFIG_PATH` → `${DATA_DIR}/config.json`（容器内 `/data/config.json`）→ 应用目录 `config.json` 顺序读取直播间列表。
+- **生产持久化路径**：将真实 `config.json` 长期保存于 `/opt/niuniu/data/config.json`（权限 `644`，容器内 `node` 用户可读），这样同步 `/opt/niuniu/src` 时即使未保留源目录 `config.json` 也不会丢配置。
+- **生产强制防呆**：在 `NODE_ENV=production` 下，禁止静默回退到 `config.example.json` 或加载示例占位房间（`100001`/`100002`/`示例主播*`）；缺少有效配置时，`deploy/deploy.sh` 在构建前即拒绝发布，应用启动与 `deploy/check-release.mjs` 也会直接失败。
 
 ### 私有题库文件（不入库、不进 `public/` 或 `uploads/`）
 

@@ -9,6 +9,7 @@ import { Taf } from 'huya-danma-listener/lib.js';
 import toArrayBuffer from 'to-arraybuffer';
 import WebSocket from 'ws';
 import { createDbPool, initPgSchema } from './db.mjs';
+import { loadRoomsConfig } from './config-loader.mjs';
 import { R } from './jce.mjs';
 import { formatYmd, isVerificationChat, rollupDay } from './rollup.mjs';
 
@@ -50,19 +51,13 @@ function parseArgs(argv) {
 const args = parseArgs(process.argv.slice(2));
 const DB_PATH = args.db ? path.resolve(args.db) : path.join(DATA_DIR, 'niuniu.db');
 
-// ---------- 配置（优先读取 config.json，未配置时回退 config.example.json） ----------
-let configRooms = [];
-const CONFIG_FILE = fs.existsSync(path.join(__dirname, 'config.json'))
-  ? path.join(__dirname, 'config.json')
-  : path.join(__dirname, 'config.example.json');
-try {
-  const cfg = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
-  configRooms = Array.isArray(cfg.rooms) ? cfg.rooms : [];
-  if (CONFIG_FILE.endsWith('config.example.json')) {
-    log('[main] notice: config.json not found, loaded config.example.json (copy config.example.json -> config.json for production)');
-  }
-} catch (e) {
-  log(`[main] load ${path.basename(CONFIG_FILE)} error: ${errorCode(e)}`);
+// ---------- 配置（优先 NNCM_CONFIG_PATH -> DATA_DIR/config.json -> 应用目录 config.json；生产模式禁止回退示例配置） ----------
+const configLoaded = loadRoomsConfig({ appDir: __dirname, dataDir: DATA_DIR });
+const configRooms = configLoaded.rooms;
+if (configLoaded.isExample) {
+  log('[main] notice: config.json not found, loaded config.example.json (copy config.example.json -> config.json for production)');
+} else {
+  log(`[main] loaded config source=${configLoaded.source} rooms=${configRooms.length}`);
 }
 const configByRoom = new Map(configRooms.map((r) => [String(r.room), r]));
 let roomIds = args.rooms

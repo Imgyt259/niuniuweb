@@ -9,6 +9,21 @@ if [[ ${1:-} == --rollback ]]; then mode=rollback; shift; fi
 [[ $# == 1 && $1 =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]] ||
   fail 'usage: bash deploy.sh [--rollback] TAG'
 [[ -f .env ]] || fail 'missing deploy/.env'
+if [[ $mode == release ]]; then
+  data_dir=$(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?DATA_DIR[[:space:]]*=[[:space:]]*//p' .env | tail -n 1 | tr -d '\r')
+  data_dir=${data_dir#\"}; data_dir=${data_dir%\"}
+  data_dir=${data_dir#\'}; data_dir=${data_dir%\'}
+  cfg_file=''
+  if [[ -n $data_dir && -f "$data_dir/config.json" ]]; then
+    cfg_file="$data_dir/config.json"
+  elif [[ -f ../config.json ]]; then
+    cfg_file='../config.json'
+  fi
+  [[ -n $cfg_file && -s $cfg_file ]] || fail 'missing production config.json (expected ${DATA_DIR}/config.json or ../config.json)'
+  if ! grep -q '"rooms"' "$cfg_file" || ! grep -q '"room"' "$cfg_file" || grep -q '示例主播' "$cfg_file"; then
+    fail "invalid or example production config: $cfg_file"
+  fi
+fi
 export TAG="$1"
 image="niuniu-data-board:$TAG"
 compose() { docker compose "$@"; }

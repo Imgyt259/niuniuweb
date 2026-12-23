@@ -1,7 +1,7 @@
 // Run explicitly on a host with Bash. No daemon, network, or live .env required.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -34,29 +34,41 @@ docker(){
 }
 source ./deploy.sh "$@"
 `;
-for (const scenario of ['new','rollback','missing','collision','restart','timeout','mismatch','api-timeout']) {
+for (const scenario of ['new','data-dir-config','rollback','missing','collision','missing-config','example-config','restart','timeout','mismatch','api-timeout']) {
   test('deployment script: '+scenario,t=>{
     const root=mkdtempSync(join(tmpdir(),'nncm-release-'));
     t.after(()=>rmSync(root,{recursive:true,force:true}));
     const cwd=join(root,'src','deploy');
     mkdirSync(cwd,{recursive:true});
     for(const f of ['deploy.sh','check-release.mjs']) copyFileSync(join('deploy',f),join(cwd,f));
-    const original='KEY=preserve\nTAG=before\n';
+    const validCfg=JSON.stringify({rooms:[{room:'10188',nick:'DANK1NG'}]});
+    const exampleCfg=JSON.stringify({rooms:[{room:'100001',nick:'示例主播A'}]});
+    let original='KEY=preserve\nTAG=before\n';
+    if(scenario==='data-dir-config'){
+      const dataDir=join(root,'data');
+      mkdirSync(dataDir,{recursive:true});
+      writeFileSync(join(dataDir,'config.json'),validCfg);
+      original=`KEY=preserve\nDATA_DIR=${dataDir.replace(/\\/g,'/')}\nTAG=before\n`;
+    }else if(scenario==='example-config'){
+      writeFileSync(join(root,'src','config.json'),exampleCfg);
+    }else if(scenario!=='missing-config'){
+      writeFileSync(join(root,'src','config.json'),validCfg);
+    }
     writeFileSync(join(cwd,'.env'),original);
-    const release=scenario==='new'||scenario==='collision';
+    const release=['new','data-dir-config','collision','missing-config','example-config'].includes(scenario);
     const args=release?['test']:['--rollback','test'];
     const res=spawnSync(bash,['-c',fixture,'./deploy.sh',...args],{
-      cwd,encoding:'utf8',timeout:10000,env:{...process.env,SCENARIO:scenario}
+      cwd,encoding:'utf8',timeout:10000,env:{...process.env,SCENARIO:scenario==='data-dir-config'?'new':scenario}
     });
     assert.ifError(res.error);
-    const success=scenario==='new'||scenario==='rollback';
+    const success=['new','data-dir-config','rollback'].includes(scenario);
     assert.equal(res.status===0,success,res.stderr+res.stdout);
-    const calls=readFileSync(join(cwd,'calls'),'utf8');
+    const calls=existsSync(join(cwd,'calls'))?readFileSync(join(cwd,'calls'),'utf8'):'';
     const settings=readFileSync(join(cwd,'.env'),'utf8');
-    if(scenario==='new') assert.match(calls,/compose build --pull api/);
+    if(['new','data-dir-config'].includes(scenario)) assert.match(calls,/compose build --pull api/);
     else assert.doesNotMatch(calls,/compose (build|pull)|image (tag|pull)/);
     if(!success) assert.equal(settings,original);
-    if(['collision','missing'].includes(scenario)) assert.doesNotMatch(calls,/compose up/);
+    if(['collision','missing','missing-config','example-config'].includes(scenario)) assert.doesNotMatch(calls,/compose up/);
     if(['mismatch','api-timeout'].includes(scenario)) assert.doesNotMatch(calls,/--force-recreate collector/);
     if(success){
       assert.match(settings,/KEY=preserve/);

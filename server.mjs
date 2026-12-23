@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDbPool, initPgSchema } from './db.mjs';
+import { loadRoomsConfig } from './config-loader.mjs';
 import { roomAudience, highlightSamples, computeExpRevenueMap, extractTopKeywords, getExpFullStartMs, VERIFICATION_CHAT_SQL_REGEX, isVerificationChat } from './rollup.mjs';
 import { createCosmosService } from './cosmos.mjs';
 import {
@@ -29,9 +30,8 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA_DIR = process.env.DATA_DIR || '/opt/niuniu-dev/data';
 const INDEX_HTML = path.join(__dirname, 'public', 'index.html');
 const ASSETS_DIR = path.join(__dirname, 'public', 'assets');
-const CONFIG_PATH = fs.existsSync(path.join(__dirname, 'config.json'))
-  ? path.join(__dirname, 'config.json')
-  : path.join(__dirname, 'config.example.json');
+const CONFIG_INFO = loadRoomsConfig({ appDir: __dirname, dataDir: DATA_DIR });
+const CONFIG_PATH = CONFIG_INFO.path;
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
@@ -328,27 +328,36 @@ function liveSecondsSql(roomFilter) {
           GROUP BY room_id`;
 }
 
-// ---------- config.json 阵营元数据热读取 ----------
-let cachedRosterMeta = { mtimeMs: 0, map: new Map() };
+// ---------- config.json 阵营元数据热读取（5s 节流 stat，避免热路径频繁同步读盘） ----------
+function buildRosterMetaMap(list) {
+  const map = new Map();
+  for (const item of Array.isArray(list) ? list : []) {
+    const rid = String(item && item.room || '').trim();
+    if (!rid) continue;
+    map.set(rid, {
+      group: String(item.group || 'niuniu'),
+      group_label: String(item.group_label || '牛牛传媒'),
+      role: String(item.role || '主播'),
+      tier: String(item.tier || '核心'),
+      tagline: String(item.tagline || ''),
+    });
+  }
+  return map;
+}
+let cachedRosterMeta = { mtimeMs: 0, checkedAt: 0, map: buildRosterMetaMap(CONFIG_INFO.rooms) };
 function getRosterMetaMap() {
+  const now = Date.now();
+  if (now - cachedRosterMeta.checkedAt < 5000) return cachedRosterMeta.map;
+  cachedRosterMeta.checkedAt = now;
   try {
     const st = fs.statSync(CONFIG_PATH);
     if (st.mtimeMs !== cachedRosterMeta.mtimeMs) {
       const raw = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
-      const map = new Map();
-      const list = Array.isArray(raw && raw.rooms) ? raw.rooms : [];
-      for (const item of list) {
-        const rid = String(item && item.room || '').trim();
-        if (!rid) continue;
-        map.set(rid, {
-          group: String(item.group || 'niuniu'),
-          group_label: String(item.group_label || '牛牛传媒'),
-          role: String(item.role || '主播'),
-          tier: String(item.tier || '核心'),
-          tagline: String(item.tagline || ''),
-        });
-      }
-      cachedRosterMeta = { mtimeMs: st.mtimeMs, map };
+      cachedRosterMeta = {
+        mtimeMs: st.mtimeMs,
+        checkedAt: now,
+        map: buildRosterMetaMap(raw && raw.rooms),
+      };
     }
   } catch {}
   return cachedRosterMeta.map;
