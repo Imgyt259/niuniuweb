@@ -24,54 +24,138 @@
 })();
 </script>
 <link rel="stylesheet" href="/assets/cosmos.css?v=__V_COSMOS_CSS__">
+<link rel="stylesheet" href="/assets/home-pro.css?v=__V_HOME_PRO_CSS__">
 </head>
 <body>
 
-<!-- ==================== 主站导航 ==================== -->
-<header class="topbar" id="topBar">
+<!-- ==================== 主站导航（宇宙中心 + 个人中心） ==================== -->
+<header class="topbar hp-topbar" id="topBar">
   <div class="tb-left">
     <a class="tb-brand" href="/" aria-label="牛牛宇宙首页">
       <img class="tb-logo" src="/assets/logo.png?v=__V_LOGO__" alt="牛牛宇宙" width="30" height="30">
       <span>牛牛宇宙</span>
     </a>
-    <span class="badge badge-ok" id="tbLiveBadge"><span class="dot"></span><span id="tbLiveBadgeTxt">实时同步中</span></span>
-    <nav class="tb-nav" aria-label="主导航">
-      <a class="tb-link is-on" href="/">首页</a>
-      <a class="tb-link" href="#hub">战报总览</a>
-      <a class="tb-link" href="#worlds">主播专区</a>
-      <a class="tb-link" href="#cinema">B站切片</a>
-      <a class="tb-link" href="/data">数据中心</a>
-      <a class="tb-link" href="/wallet">牛币中心</a>
-      <a class="tb-link" href="/exam">居民认证考试</a>
-      <a class="tb-link" href="/data#/gifters">欧非榜</a>
-      <a class="tb-link" href="/admin">协作后台</a>
+    <span class="badge badge-ok hp-live-badge" id="tbLiveBadge"><span class="dot"></span><span id="tbLiveBadgeTxt">实时同步中</span></span>
+    <nav class="hp-nav" id="hpNav" aria-label="页面导览">
+      <span class="hp-nav-pill" id="hpNavPill" aria-hidden="true"></span>
+      <a class="hp-link is-on" href="#cosmosStage" data-hp="star">星图</a>
+      <a class="hp-link" href="#worlds" data-hp="worlds">主播专区</a>
+      <a class="hp-link" href="#cinema" data-hp="cinema">应援墙</a>
+      <a class="hp-link" href="#builders" data-hp="builders">建造者</a>
     </nav>
   </div>
   <div class="tb-right">
-    <button type="button" class="cmd-trigger" id="cmdOpenBtn" aria-label="打开快捷搜索面板">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-      <span>搜主播 / 页面…</span>
+    <button type="button" class="cmd-trigger hp-cmd" id="cmdOpenBtn" aria-label="打开快捷搜索面板">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <span class="hp-cmd-txt">搜索</span>
       <span class="kbd">⌘K</span>
     </button>
     <button type="button" class="mob-search-btn" id="mobCmdBtn" aria-label="快捷搜索主播或页面">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
     </button>
-    <div id="memberNavSlot" class="tb-member-slot"></div>
-    <a class="btn btn-cta" href="/data">数据大盘<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a>
+
+    <div class="hp-menu-wrap" id="uniCenterWrap">
+      <button type="button" class="hp-center-btn" id="uniCenterBtn" aria-expanded="false" aria-controls="uniCenterPanel">
+        <svg class="hp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.7L18.6 9l-4.7 1.9L12 15.6l-1.9-4.7L5.4 9l4.7-1.3L12 3z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z"/><path d="M5.2 15.8l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4z"/></svg>
+        <span>宇宙中心</span>
+        <svg class="hp-caret" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+      </button>
+      <div class="hp-panel" id="uniCenterPanel" hidden>
+        <div class="hp-panel-grid">
+          <div class="hp-panel-col">
+            <div class="hp-panel-k">数据与战报</div>
+            <a class="hp-panel-item is-feature" href="/data">
+              <svg class="hp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+              <span><b>实时数据中心</b><em>实时总览 · 筛选 · 主播榜</em></span>
+            </a>
+            <a class="hp-panel-item" href="#hub">
+              <svg class="hp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15l3.2-4 3 2.6L19 8"/></svg>
+              <span><b>今日脉搏</b><em>首页战报速览</em></span>
+            </a>
+            <a class="hp-panel-item" href="/data#/highlights">
+              <svg class="hp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
+              <span><b>高光雷达</b><em>名场面与高光时刻</em></span>
+            </a>
+            <a class="hp-panel-item" href="/data#/digest">
+              <svg class="hp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h7M9 14h7M9 18h4"/></svg>
+              <span><b>每日晚报</b><em>一天的数据小结</em></span>
+            </a>
+            <a class="hp-panel-item" href="/data#/gifters">
+              <svg class="hp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.4L20 9.2l-4 4 .9 5.6L12 16.1 7.1 18.8 8 13.2l-4-4 5.4-.8L12 3z"/></svg>
+              <span><b>欧非榜</b><em>欧皇与非洲人的礼物榜</em></span>
+            </a>
+          </div>
+          <div class="hp-panel-col">
+            <div class="hp-panel-k">玩法与共建</div>
+            <a class="hp-panel-item" href="/wallet">
+              <svg class="hp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9 9.5l3 3 3-3M12 12.5V17M9.5 14h5"/></svg>
+              <span><b>牛币中心</b><em>签到 · 账本 · 虚拟商城</em></span>
+            </a>
+            <a class="hp-panel-item" href="/exam">
+              <svg class="hp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>
+              <span><b>居民认证考试</b><em>蛋牛联考 · 五级认证</em></span>
+            </a>
+            <a class="hp-panel-item" href="#cinema">
+              <svg class="hp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.2l5 2.8-5 2.8z"/></svg>
+              <span><b>B 站切片</b><em>热门切片 · 应援墙</em></span>
+            </a>
+            <a class="hp-panel-item" href="/admin">
+              <svg class="hp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+              <span><b>水友协作后台</b><em>投稿与内容审核</em></span>
+            </a>
+            <a class="hp-panel-item" href="https://github.com/Soonkeira/niuniuweb" target="_blank" rel="noopener noreferrer">
+              <svg class="hp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 9L5 12.5 8.5 16M15.5 9L19 12.5 15.5 16M13.5 6l-3 13"/></svg>
+              <span><b>开源仓库</b><em>GitHub · 欢迎 Fork 共建</em></span>
+            </a>
+          </div>
+        </div>
+        <div class="hp-panel-foot">
+          <span class="hp-panel-note">10 间直播间实时采集 · 详细战报在数据中心</span>
+          <a class="hp-panel-cta" href="/data">进入数据大盘
+            <svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="hp-pc" id="hpPc">
+      <svg class="hp-ico hp-pc-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.4 7-5.4s6.2 1.8 7 5.4"/></svg>
+      <span class="hp-pc-label">个人中心</span>
+      <div id="memberNavSlot" class="tb-member-slot"></div>
+    </div>
+
+    <button type="button" class="hp-burger" id="hpBurger" aria-label="打开菜单" aria-expanded="false" aria-controls="hpDrawer">
+      <span></span><span></span><span></span>
+    </button>
   </div>
+  <span class="hp-progress" id="hpProgress" aria-hidden="true"></span>
 </header>
 
-<!-- 移动端紧凑快捷导航条（窄屏横向滚动） -->
-<nav class="mob-subnav" aria-label="移动端快捷导航">
-  <a class="ms-link is-on" href="/">星图首页</a>
-  <a class="ms-link" href="#hub">战报总览</a>
-  <a class="ms-link" href="#worlds">主播专区</a>
-  <a class="ms-link" href="#cinema">B站切片</a>
-  <a class="ms-link" href="/wallet">牛币中心</a>
-  <a class="ms-link" href="/exam">居民认证考试</a>
-  <a class="ms-link" href="/data#/gifters">欧非榜</a>
-  <a class="ms-link" href="/admin">协作后台</a>
-</nav>
+<!-- 移动端抽屉菜单 -->
+<div class="hp-veil" id="hpVeil" hidden></div>
+<aside class="hp-drawer" id="hpDrawer" aria-label="移动端菜单" hidden>
+  <div class="hp-drawer-head">
+    <div class="hp-drawer-brand"><img src="/assets/logo.png?v=__V_LOGO__" alt="" width="30" height="30"><span>牛牛宇宙 · 菜单</span></div>
+    <button type="button" class="hp-drawer-close" id="hpDrawerClose" aria-label="关闭菜单">✕</button>
+  </div>
+  <nav class="hp-drawer-nav" aria-label="页面导览">
+    <a href="#cosmosStage" data-drawer-close><i>01</i><span>星图首页</span><em>回到宇宙星图</em></a>
+    <a href="#worlds" data-drawer-close><i>02</i><span>主播专区</span><em>八座星球海报</em></a>
+    <a href="#family" data-drawer-close><i>03</i><span>全家福</span><em>全员纪念画卷</em></a>
+    <a href="#cinema" data-drawer-close><i>04</i><span>切片与应援墙</span><em>B 站切片 · 星光便签</em></a>
+    <a href="#builders" data-drawer-close><i>05</i><span>宇宙建造者</span><em>共建者与星球</em></a>
+  </nav>
+  <div class="hp-drawer-group">
+    <div class="hp-panel-k">数据与战报</div>
+    <div class="hp-drawer-grid">
+      <a href="/data">实时数据中心</a><a href="#hub" data-drawer-close>今日脉搏</a>
+      <a href="/data#/highlights">高光雷达</a><a href="/data#/digest">每日晚报</a>
+      <a href="/data#/gifters">欧非榜</a><a href="/wallet">牛币中心</a>
+      <a href="/exam">居民认证考试</a><a href="/admin">协作后台</a>
+    </div>
+  </div>
+  <div class="hp-drawer-foot"><a class="btn btn-cta" href="/data">进入数据大盘<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a></div>
+</aside>
 
 <!-- ==================== 60fps 全屏动态星环主舞台（实时弹幕气泡 + 底部高能快讯轨） ==================== -->
 <section class="cosmos-stage" id="cosmosStage" aria-label="牛牛宇宙动态交互星图">
@@ -150,97 +234,34 @@
 <main class="main-canvas" id="mainStart">
   <div class="wrap">
 
-    <!-- [01] 牛牛传媒实时战报与全家福策展 -->
+    <!-- [01] 今日脉搏 · 精简战报条 -->
     <section class="sec" id="hub">
-      <div class="head-row">
-        <div>
-          <h2 class="h1">牛牛传媒总览与老板直通车</h2>
-          <div class="eyebrow">01 · 公会战报与全员合影</div>
-        </div>
-        <div class="head-acts">
-          <a class="btn btn-outline" href="/data#/highlights">高光雷达</a>
-          <a class="btn btn-outline" href="/data#/digest">每日晚报</a>
-          <a class="btn btn-cta" href="/admin">水友协作后台<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a>
-        </div>
-      </div>
-
-      <!-- 6 格今日公会实时脉搏条（含全站累计访客数） -->
-      <section class="swiss-strip" aria-label="今日实时数据摘要">
-        <div class="swiss-cell">
-          <div class="swiss-k">今日累计直播时长</div>
-          <div class="swiss-v is-accent" id="tbRevenue">--</div>
-        </div>
-        <div class="swiss-cell">
-          <div class="swiss-k">正在营业直播间</div>
-          <div class="swiss-v" id="tbLive">-- / 10</div>
-        </div>
-        <div class="swiss-cell">
-          <div class="swiss-k">今日实时弹幕</div>
-          <div class="swiss-v" id="tbChats">--</div>
-        </div>
-        <div class="swiss-cell">
-          <div class="swiss-k">全站累计访客</div>
-          <div class="swiss-v" id="tbVisitors">--</div>
-          <div class="swiss-sub" id="tbVisitorsSub">今日来访统计中…</div>
-        </div>
-        <div class="swiss-cell">
-          <div class="swiss-k">今日人气榜首</div>
-          <div class="swiss-v" id="tbChamp">--</div>
-        </div>
-        <div class="swiss-cell swiss-cell-act">
-          <a class="btn btn-cta" style="width:100%" href="/data">进入实时数据中心<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a>
-          <a class="btn btn-outline" style="width:100%" href="/data#/gifters">欧非消费榜</a>
-        </div>
-      </section>
-
-      <div class="bento-grid">
-        <!-- 左 4 列通高：牛牛传媒全家福 -->
-        <div class="bento span-4 row-span-2 family-bento" id="family">
-          <div class="bento-kicker">
-            <span>牛牛传媒 · 全员全家福</span>
-            <span class="badge badge-accent">团魂纪念</span>
-          </div>
-          <button type="button" class="family-frame" id="familyPosterBtn" aria-label="点击全屏查看牛牛传媒全家福">
-            <img src="/assets/niuniu-family.jpg" alt="牛牛传媒全员全家福海报" loading="lazy" decoding="async" width="1080" height="1920">
-            <span class="family-zoom">点击放大预览</span>
-          </button>
-          <div class="family-foot">
-            <a class="btn btn-cta" style="flex:1" href="/assets/niuniu-family.jpg" download="牛牛传媒全家福.jpg">保存壁纸<svg class="ni-ico ni-ico-d" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.2v6.6"/><path d="M5 7.2l3 3 3-3"/><path d="M3.2 12.6h9.6"/></svg></a>
-            <button type="button" class="btn btn-outline" id="familyOpenLightbox">全屏<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></button>
-          </div>
-        </div>
-
-        <!-- 右上 8 列：老板 vs 牛牛员工 今日热度占比战报 + 全员直达 -->
-        <div class="bento span-8 dot-bg telemetry-bento">
-          <div class="bento-kicker">
-            <span>老板 vs 全员 · 今日热度占比战报</span>
+      <div class="pulse-band" data-rv>
+        <div class="pb-head">
+          <div class="pb-eyebrow"><span class="pb-eyebrow-line"></span>01 · 今日脉搏<span class="pb-eyebrow-en mono">LIVE PULSE</span><span class="hp-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+          <div class="pb-big-row">
+            <div class="pb-big mono" id="bentoTotalRev">-- 条弹幕</div>
             <span class="duel-quote-pill" id="duelHeadline">正在统计今日实时战况…</span>
           </div>
-          <div class="tel-top">
-            <div>
-              <div class="big-num" id="bentoTotalRev">-- 条弹幕</div>
-              <div class="tel-sub" id="bentoSubText">正在同步 10 间虎牙直播间今日弹幕与直播时长…</div>
-            </div>
-            <div class="tel-mini-kpis">
-              <div><div class="swiss-k">今日活跃水友</div><div class="mono tel-mini-v" id="bentoActiveUsers">--</div></div>
-              <div><div class="swiss-k">员工今日领跑</div><div class="tel-mini-v" id="bentoTopStaff">--</div></div>
-            </div>
-          </div>
-
-          <!-- 三方今日热度占比进度条（黑心大老板 vs 牛牛老板 vs 牛牛员工，仅展示百分比） -->
-          <div class="duel-box" id="bossDuelBox"></div>
-
-          <!-- 全员热度占比 + 头像直达 -->
-          <div class="seg-head">
-            <span>全员今日热度占比</span>
-            <span class="mono" id="segHoverHint">悬停色块查看每位主播占比，点击直达</span>
-          </div>
-          <div class="seg-bar" id="revSegBar" aria-label="各主播热度占比"></div>
-          <div class="family-roster" id="familyRoster"></div>
+          <div class="pb-sub" id="bentoSubText">正在同步 10 间虎牙直播间今日弹幕与直播时长…</div>
         </div>
 
-        <!-- 右下 8 列（4 + 4）：双老板直通虎牙 -->
-        <div class="span-8 boss-bento-pair" id="bossSplit"></div>
+        <div class="pb-cells">
+          <div class="pb-cell"><span class="pb-k">今日直播时长</span><b class="pb-v mono" id="tbRevenue">--</b></div>
+          <div class="pb-cell"><span class="pb-k">正在营业 / 直播间</span><b class="pb-v mono" id="tbLive">-- / 10</b></div>
+          <div class="pb-cell"><span class="pb-k">今日活跃水友</span><b class="pb-v mono" id="bentoActiveUsers">--</b></div>
+          <div class="pb-cell"><span class="pb-k">今日人气榜首</span><b class="pb-v pb-v-sm" id="tbChamp">--</b></div>
+          <div class="pb-cell"><span class="pb-k">全站累计访客</span><b class="pb-v mono" id="tbVisitors">--</b><span class="pb-vsub" id="tbVisitorsSub">今日来访统计中…</span></div>
+          <span class="pb-hidden" hidden><b id="tbChats">--</b><b id="bentoTopStaff">--</b></span>
+        </div>
+
+        <div class="pb-side">
+          <div class="pb-duel" id="bossDuelBox"></div>
+          <div class="pb-links">
+            <a class="btn btn-cta" href="/data">进入数据中心<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a>
+            <div class="pb-mini-links"><a href="/data#/highlights">高光雷达</a><a href="/data#/digest">每日晚报</a><a href="/data#/gifters">欧非榜</a></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -249,7 +270,7 @@
       <div class="head-row">
         <div>
           <h2 class="h1">主播专区</h2>
-          <div class="eyebrow">02 · 8 座独立多页主播主页</div>
+          <div class="eyebrow">02 · 八座独立星球 · 一人一张主题人物海报</div>
         </div>
         <div class="filter-bar">
           <div class="seg-tabs" id="worldFilterTabs" role="group" aria-label="主播筛选">
@@ -264,12 +285,55 @@
       <div class="worlds-showcase" id="worldsShowcase"></div>
     </section>
 
-    <!-- [03] B站热门切片分享卡 × 全站水友实时应援墙 -->
+    <!-- [03] 全家福 · 横向展开的全员纪念画卷 -->
+    <section class="sec" id="family">
+      <div class="head-row">
+        <div>
+          <h2 class="h1">全家福 · 全员纪念画卷</h2>
+          <div class="eyebrow">03 · 十位主播 · 十颗星 · 一卷同行</div>
+        </div>
+        <div class="head-acts">
+          <button type="button" class="btn btn-outline" id="familyPosterBtn">展开原版合影</button>
+          <button type="button" class="btn btn-outline" id="familyOpenLightbox">全屏查看</button>
+          <a class="btn btn-cta" href="/assets/niuniu-family.jpg" download="牛牛传媒全家福.jpg">保存壁纸</a>
+        </div>
+      </div>
+      <div class="scroll-stage" id="scrollStage" data-rv>
+        <div class="scroll-roller scroll-roller-l" aria-hidden="true"><i></i><i></i></div>
+        <div class="scroll-viewport" id="scrollViewport">
+          <div class="scroll-paper">
+            <div class="scroll-head">
+              <span class="scroll-seal">牛牛传媒</span>
+              <div class="scroll-title">全员纪念画卷</div>
+              <div class="scroll-sub">十颗星 · 不分先后 · 各自发光 · 二〇二六</div>
+            </div>
+            <div class="scroll-body">
+              <div class="scroll-orbit o1" aria-hidden="true"></div>
+              <div class="scroll-orbit o2" aria-hidden="true"></div>
+              <button type="button" class="scroll-photo" id="scrollPhotoBtn" aria-label="点击查看原版全家福大图">
+                <span class="sp-tape" aria-hidden="true"></span>
+                <img src="/assets/niuniu-family.jpg" alt="牛牛传媒全员全家福" loading="lazy" decoding="async" width="1080" height="1920">
+                <span class="sp-cap">原版合影 · 点击放大</span>
+              </button>
+              <div class="scroll-members" id="scrollMembers" aria-live="polite"></div>
+            </div>
+            <div class="scroll-foot">
+              <span class="scroll-endnote">愿每一颗星，都在自己的轨道上发光。</span>
+              <span class="scroll-stamp" aria-hidden="true">团魂<br>2026</span>
+            </div>
+          </div>
+        </div>
+        <div class="scroll-roller scroll-roller-r" aria-hidden="true"><i></i><i></i></div>
+      </div>
+      <div class="scroll-hint"><span class="mono">←</span> 拖动 / 横向滚动 展开画卷 <span class="mono">→</span></div>
+    </section>
+
+    <!-- [04] B站热门切片分享卡 × 星光应援墙 -->
     <section class="sec" id="cinema">
       <div class="head-row">
         <div>
-          <h2 class="h1">B站切片精选与水友应援墙</h2>
-          <div class="eyebrow">03 · B站自动同步切片 × 水友互动应援</div>
+          <h2 class="h1">B站切片精选与星光应援墙</h2>
+          <div class="eyebrow">04 · 热门切片 × 各主播主题色星光便签</div>
         </div>
         <div class="head-acts">
           <button type="button" class="btn btn-outline" id="openAllClipsBtn">逛全部切片</button>
@@ -294,11 +358,12 @@
         </div>
 
         <!-- 右 5 列：实时水友应援墙 + 首页快捷留言表单 -->
-        <div class="bento span-5 wall-bento">
+        <div class="bento span-5 wall-bento hp-wall-board">
           <div class="bento-kicker">
-            <span>全站水友应援墙</span>
+            <span>星光应援墙</span>
             <span class="mono" id="wallCountHint" style="color:var(--ink-2)">实时收录</span>
           </div>
+          <div class="wall-constellation" id="wallConstellation" role="group" aria-label="按主播筛选星光便签"></div>
           <div class="wall-feed" id="wallFeed"></div>
           <form class="wall-quick-form" id="quickWallForm">
             <div class="wqf-title">顺手留下一句应援，一起点亮牛牛宇宙</div>
@@ -316,12 +381,12 @@
       </div>
     </section>
 
-    <!-- [04] 开源社区共建荣誉榜与主播站认领进度 -->
+    <!-- [05] 宇宙建造者与星系建造进度 -->
     <section class="sec" id="builders">
       <div class="head-row">
         <div>
-          <h2 class="h1">牛牛宇宙贡献榜</h2>
-          <div class="eyebrow">04 · 开源社区共建荣誉榜</div>
+          <h2 class="h1">宇宙建造者</h2>
+          <div class="eyebrow">05 · 把星球一颗颗造出来的人</div>
         </div>
         <div class="head-acts">
           <a class="btn btn-outline" href="https://github.com/Soonkeira/niuniuweb/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">共建指南</a>
@@ -332,7 +397,7 @@
       <div class="bento-grid builders-grid">
         <div class="bento span-8 builders-bento">
           <div class="bento-kicker">
-            <span>核心共建者荣誉墙</span>
+            <span>建造者名册</span>
             <span class="mono" id="buildersCountHint" style="color:var(--ink-2)">同步 GitHub 贡献记录中…</span>
           </div>
           <div class="builders-list" id="buildersList"></div>
@@ -340,7 +405,7 @@
 
         <div class="bento span-4 claim-bento">
           <div class="bento-kicker">
-            <span>8 座主播站共建进度 · 欢迎持续接力</span>
+            <span>星系建造进度 · 欢迎持续接力</span>
             <span class="badge badge-accent" id="claimProgressBadge">-- / 8</span>
           </div>
           <div class="claim-bar-wrap" aria-hidden="true"><div class="claim-bar-fill" id="claimBarFill" style="width:12.5%"></div></div>
@@ -430,5 +495,6 @@
 
 <script defer src="/assets/member-ui.js?v=__V_MEMBER_UI_JS__"></script>
 <script defer src="/assets/cosmos.js?v=__V_COSMOS_JS__"></script>
+<script defer src="/assets/home-pro.js?v=__V_HOME_PRO_JS__"></script>
 </body>
 </html>
