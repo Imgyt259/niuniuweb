@@ -333,7 +333,12 @@
       }).join('') + '</div>';
   }
 
-  /* ---------- 主播专区：小红书错落双列 + 实时筛选 ---------- */
+  /* ---------- 主播专区：固定展示顺序 + 实时筛选 ---------- */
+  var WORLD_ORDER = [
+    'kevin', 'liyuxuan', 'qiaoqiao', 'liaoliao',
+    'xiaowei', 'bangbang', 'huashengmi', 'xiaoshuang',
+  ];
+
   var MASONRY_SIZE = {
     liyuxuan: 'is-tall',
     liaoliao: 'is-med',
@@ -403,7 +408,13 @@
   function renderWorlds() {
     var box = document.getElementById('worldsShowcase');
     if (!box) return;
-    var planets = starsData.filter(function (s) { return !s.is_core; });
+    var planets = starsData.filter(function (s) { return !s.is_core; }).sort(function (a, b) {
+      var ia = WORLD_ORDER.indexOf(a.slug);
+      var ib = WORLD_ORDER.indexOf(b.slug);
+      if (ia < 0) ia = 999;
+      if (ib < 0) ib = 999;
+      return ia - ib;
+    });
     var q = worldQuery.trim().toLowerCase();
     var filtered = planets.filter(function (s) {
       if (worldFilter === 'live' && !(s.live && s.live.live_status === 'ON')) return false;
