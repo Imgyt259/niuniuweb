@@ -3,6 +3,16 @@
 export const SAVE_STORAGE_KEY = 'dewdrop_yard_save_v1';
 export const SAVE_VERSION = 1;
 
+export function getScopedSaveKey() {
+  try {
+    const st = window.HuashengmiProfile?.getState?.();
+    if (st?.loggedIn && st.scope && st.scope !== 'guest') {
+      return `${SAVE_STORAGE_KEY}:${st.scope}`;
+    }
+  } catch {}
+  return SAVE_STORAGE_KEY;
+}
+
 export function createDefaultSave(prefersReducedMotion = false) {
   return {
     version: SAVE_VERSION,
@@ -66,7 +76,7 @@ export function normalizeSave(raw, prefersReducedMotion = false) {
 
 export function loadSave(prefersReducedMotion = false) {
   try {
-    const text = window.localStorage.getItem(SAVE_STORAGE_KEY);
+    const text = window.localStorage.getItem(getScopedSaveKey());
     if (!text) return createDefaultSave(prefersReducedMotion);
     const parsed = JSON.parse(text);
     return normalizeSave(parsed, prefersReducedMotion);
@@ -78,7 +88,7 @@ export function loadSave(prefersReducedMotion = false) {
 export function persistSave(saveData) {
   try {
     const clean = normalizeSave(saveData);
-    window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(clean));
+    window.localStorage.setItem(getScopedSaveKey(), JSON.stringify(clean));
     return true;
   } catch {
     return false;
@@ -96,6 +106,7 @@ export function recordLevelVictory(saveData, { levelIndex, levelId, mowersRemain
       next.bestMowersByLevel[levelId] = Math.max(0, Math.floor(mowersRemaining));
     }
   }
-  persistSave(next);
+  const saved = persistSave(next);
+  Object.defineProperty(next, '_saveFailed', { value: !saved, enumerable: false, configurable: true });
   return next;
 }

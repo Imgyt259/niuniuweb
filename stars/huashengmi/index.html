@@ -144,7 +144,7 @@
       </div>
     </div>
 
-    <button type="button" class="hm-cover-jump" id="hmCoverJump" aria-label="点击或下滑进入练舞室" title="点击或下滑进入练舞室">
+    <button type="button" class="hm-cover-jump" id="hmCoverJump" aria-label="点击、滚轮或上滑进入练舞室" title="点击、滚轮或上滑进入练舞室">
       <svg viewBox="0 0 24 24" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.6" fill="none" aria-hidden="true"><path d="m5 9 7 6 7-6"/></svg>
     </button>
     <button type="button" class="hm-cover-motion" id="hmCoverMotionToggle" aria-pressed="false" aria-label="暂停封面装饰动效" title="暂停封面装饰动效">
@@ -336,19 +336,19 @@
         </div>
       </div>
 
-      <!-- 频道 1：花生米亲唱 B 站直达歌单（新标签打开，当前页不跳转 + 支持水友投稿管理员审核） -->
+      <!-- 频道 1：花生米亲唱 B 站直达歌单（新标签打开，当前页不跳转 + 支持水友公开投稿、管理员精选收录） -->
       <div id="bgmPaneBili">
-        <div class="bgm-kpop-tip">🎤 点击曲目会在新标签页打开 B 站播放，当前练舞室页面不会跳转离开；也欢迎水友补充花生米亲唱 B 站链接（管理员审核通过后展示）。</div>
+        <div class="bgm-kpop-tip">🎤 点击曲目会在新标签页打开 B 站播放，当前练舞室页面不会跳转离开；欢迎水友补充花生米亲唱 B 站链接（提交即公开为切片，管理员精选后收入本歌单）。</div>
         <div class="bgm-track-list" id="bgmBiliList"></div>
         <div class="bgm-submit-wrap">
-          <button type="button" class="bgm-submit-toggle" id="bgmBiliSubmitToggle">➕ 补充花生米亲唱（B站链接 · 需管理员审核）</button>
+          <button type="button" class="bgm-submit-toggle" id="bgmBiliSubmitToggle">➕ 补充花生米亲唱（B站链接 · 提交公开 / 精选收录）</button>
           <form class="bgm-submit-form" id="bgmBiliSubmitForm" hidden>
             <input type="text" name="title" aria-label="亲唱歌名" required maxlength="40" placeholder="歌名（例如：小幸运 - 花生米亲唱）">
             <input type="url" name="url" aria-label="B站视频链接" required placeholder="B站视频链接（https://www.bilibili.com/video/BV...）">
-            <input type="text" name="author_nick" aria-label="你的署名（选填）" maxlength="24" placeholder="你的署名（选填）">
+            <input type="text" name="author_nick" aria-label="你的署名（选填，已登录账号将自动使用认证署名）" maxlength="24" placeholder="你的署名（选填，登录账号将使用认证署名）">
             <div class="bgm-submit-foot">
-              <span>提交后经管理员审核通过，即刻加入亲唱直达歌单。</span>
-              <button type="submit" id="bgmBiliSubmitBtn">📨 提交审核</button>
+              <span>提交即公开为切片，管理员精选后才收入本歌单；已登录账号署名由服务端认证替换。</span>
+              <button type="submit" id="bgmBiliSubmitBtn">📨 公开提交</button>
             </div>
           </form>
         </div>
@@ -660,15 +660,15 @@
             <span>我的小卡集卡册（已收集 <strong id="holoProgress">0 / 14</strong> · 点卡片赏析或兑换）</span>
             <span class="holo-sync-badge" id="holoSyncBadge">📸 已同步拍立得墙 0 张</span>
           </div>
-          <div class="holo-filter-bar" id="holoFilterBar" role="tablist" aria-label="按稀有度筛选小卡">
-            <button type="button" class="is-on" data-card-filter="ALL">全部</button>
-            <button type="button" data-card-filter="UR">🌟 UR</button>
-            <button type="button" data-card-filter="SSR">💜 SSR</button>
-            <button type="button" data-card-filter="SR">💙 SR</button>
-            <button type="button" data-card-filter="R">🤍 R</button>
-            <button type="button" data-card-filter="PHOTO">📸 拍立得墙</button>
-            <button type="button" data-card-filter="ALT">⚗️ 异画闪卡</button>
-            <button type="button" data-card-filter="LOCKED">🔒 未解锁</button>
+          <div class="holo-filter-bar" id="holoFilterBar" role="group" aria-label="按稀有度筛选小卡">
+            <button type="button" class="is-on" aria-pressed="true" data-card-filter="ALL">全部</button>
+            <button type="button" aria-pressed="false" data-card-filter="UR">🌟 UR</button>
+            <button type="button" aria-pressed="false" data-card-filter="SSR">💜 SSR</button>
+            <button type="button" aria-pressed="false" data-card-filter="SR">💙 SR</button>
+            <button type="button" aria-pressed="false" data-card-filter="R">🤍 R</button>
+            <button type="button" aria-pressed="false" data-card-filter="PHOTO">📸 拍立得墙</button>
+            <button type="button" aria-pressed="false" data-card-filter="ALT">⚗️ 异画闪卡</button>
+            <button type="button" aria-pressed="false" data-card-filter="LOCKED">🔒 未解锁</button>
           </div>
           <div class="holo-binder-grid" id="holoBinderGrid"></div>
         </div>
@@ -782,7 +782,7 @@
           <textarea id="giftInCode" class="gift-code-area" rows="2" placeholder="粘贴 PEANUT-GIFT-... 口令到这里"></textarea>
           <div class="gift-btn-row">
             <button type="button" class="st-btn-wish10" id="giftLoadBtn">📦 取出快递袋</button>
-            <button type="button" class="st-btn-soft" id="giftDemoBtn">🎲 试拆官方惊喜测试盲盒</button>
+            <button type="button" class="st-btn-soft" id="giftDemoBtn">🧪 试拆演示盲盒（不计入库存）</button>
           </div>
 
           <!-- 实体快递袋撕拉拆盒互动区 -->
@@ -1002,12 +1002,12 @@
 
     <form class="vc-submit-form" id="vcBiliSubmitForm" hidden>
       <div class="vc-sub-head">
-        <strong>📺 投稿 B 站语音切片（管理员审核精选后展示）</strong>
+        <strong>📺 投稿 B 站语音切片（提交即公开，管理员精选后收入本页）</strong>
         <button type="button" id="vcBiliSubmitCancel">收起</button>
       </div>
       <div class="vc-sub-grid">
         <input type="text" name="label" aria-label="语音标题" required maxlength="40" placeholder="语音标题（必填，如：\花生米/ 直播名场面）">
-        <input type="text" name="nick" aria-label="署名（选填）" maxlength="24" placeholder="署名（选填）">
+        <input type="text" name="nick" aria-label="署名（选填，已登录账号将自动使用认证署名）" maxlength="24" placeholder="署名（选填，登录账号将使用认证署名）">
         <select name="cat" aria-label="语音分类">
           <option value="原声应援">原声应援</option>
           <option value="日常甜言">日常甜言</option>
@@ -1019,8 +1019,8 @@
         <input type="url" name="url" aria-label="B站视频链接" required placeholder="B站视频链接（https://www.bilibili.com/video/BV...）">
       </div>
       <div class="vc-sub-foot">
-        <span>依托 B 站审核、零音频托管；经管理员审核通过后自动收录到语音盒。</span>
-        <button type="submit" class="st-btn-primary" id="vcBiliSubmitBtn">提交审核</button>
+        <span>提交即公开为切片，管理员精选后才收入本页语音盒；已登录账号署名由服务端认证替换。</span>
+        <button type="submit" class="st-btn-primary" id="vcBiliSubmitBtn">公开提交</button>
       </div>
     </form>
 
