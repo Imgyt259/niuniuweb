@@ -1,6 +1,6 @@
 # 鲤鱼炫鱼塘天气授权
 
-由 Imgyt259 提出，拟议中，等待主仓库维护者评审。仅供[鱼塘天气授权接口](../API.md#鲤鱼炫鱼塘天气授权)使用。API 和采集器启动都调用 [initPgSchema](../../db.mjs)，业务读写仅在 [cosmos.mjs](../../cosmos.mjs) 的专属路径执行。
+由 Imgyt259 在 [PR #91](https://github.com/Soonkeira/niuniuweb/pull/91) 提出，等待主仓库维护者评审。仅供[鱼塘天气授权接口](../API.md#鲤鱼炫鱼塘天气授权)使用。API 和采集器启动都调用 [initPgSchema](../../db.mjs)，业务读写仅在 [cosmos.mjs](../../cosmos.mjs) 的专属路径执行。
 
 ## 逐项差异
 

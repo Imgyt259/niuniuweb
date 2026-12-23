@@ -39,4 +39,4 @@
 | [2026-12-22 第二波热路径索引](changes/2026-12-22-wave2-hot-indexes.md) | `member_wallets`、`member_wallet_transactions`、`wall_notes`、`clips`、`gallery_items`、`memes` 新增 6 个轻量索引 | 拟议（`fix/reaudit-wave2-p1-hardening`） |
 | [2026-12-22 定点 UP 主采集与后台 V2](changes/2026-12-22-bili-watch-ups-and-admin-v2.md) | 新增 `bili_watch_ups` 表、`clips.up_mid` 列与 3 个轻量索引；已执行幂等回填 `backfill-clip-bvid.mjs` | 已执行（`main` `55fad22` / 镜像 `v20261222-admin-bili-55fad22`） |
 | [2026-12-22 乔乔 ihu考试轮次表](changes/2026-12-22-qiaoqiao-ihu-exam.md) | 新增 `member_quiz_test_rounds` 表与 3 个索引 | 拟议（`fix/qiaoqiao-ihu-exam`） |
-| [2026-12-23 鲤鱼炫鱼塘天气授权](changes/2026-12-23-liyuxuan-weather.md) | 新增 `liyuxuan_weather_consents` 表，按会员编号保存开关 | 拟议（`codex/liyuxuan-weather-consent`） |
+| [2026-12-23 鲤鱼炫鱼塘天气授权](changes/2026-12-23-liyuxuan-weather.md) | 新增 `liyuxuan_weather_consents` 表，按会员编号保存开关 | 拟议（[PR #91](https://github.com/Soonkeira/niuniuweb/pull/91)） |
