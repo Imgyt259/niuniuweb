@@ -26,7 +26,7 @@ function fixture(storage=new Map(),active=false,failSubmit=false,gradePassed=tru
   apiCalls.push({url,opts});
   let d={};
   if(url.endsWith('/wallet'))d={wallet:{balance:0}};
-  if(url.endsWith('/history'))d={history:[],passed_levels:customAttempt.level==='graduate'?['calf','satellite','planet','star']:[],graduate_available:true};
+  if(url.endsWith('/history'))d={history:[],passed_levels:[],graduate_available:true};
   if(url.endsWith('/current'))d={attempt:active?{id:customAttempt.id,level:customAttempt.level}:null};
   if(url.endsWith('/start')){if(JSON.parse(opts.body).password!=='fixture-password')return {ok:false,status:403,json:async()=>({error:'内测密码不正确'})};d={attempt:customAttempt}}
   if(url.endsWith('/submit')&&failSubmit)return {ok:false,status:503,json:async()=>({error:'判卷暂不可用'})};

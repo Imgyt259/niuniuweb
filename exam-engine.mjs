@@ -9,7 +9,7 @@ export const LEVELS = Object.freeze({
 export const LEVEL_ORDER=Object.keys(LEVELS);
 export const PEOPLE=['DANK1NG','Karsamzing苏弟'];
 export const KEYS=['A','B','C','D'];
-export function prerequisites(level,passed){let index=LEVEL_ORDER.indexOf(level);return index>=0 && LEVEL_ORDER.slice(0,index).every(x=>passed.includes(x));}
+export function prerequisites(level,passed){if(level==='graduate')return true;let index=LEVEL_ORDER.indexOf(level);return index>=0 && LEVEL_ORDER.slice(0,index).every(x=>passed.includes(x));}
 export function shuffle(input){const a=[...input];for(let i=a.length-1;i>0;i--){const j=randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a;}
 export const questionType=q=>q.type||'single';
 export const normalizeFill=s=>String(s??'').normalize('NFKC').trim().toLowerCase().replace(/[\s\p{P}]/gu,'');

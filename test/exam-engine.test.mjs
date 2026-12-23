@@ -27,9 +27,10 @@ test('原创装扮只采用明确游戏线索，不读取干扰选项',()=>{
  assert.equal(chooseOutfit([{topic:'无畏契约',is_correct:false},{topic:'CS2',is_correct:true}]).id,'cs');
 });
 
-test('研究生最后一级，28题；兼容旧60题的历史试卷计分',()=>{
+test('研究生最后一级，28题，无需通过前四级即可直接报考；兼容旧60题的历史试卷计分',()=>{
  assert.equal(LEVEL_ORDER.at(-1),'graduate');assert.equal(LEVELS.graduate.count,28);
- assert.equal(prerequisites('graduate',['calf','satellite','planet']),false);
+ assert.equal(prerequisites('graduate',[]),true);
+ assert.equal(prerequisites('graduate',['calf']),true);
  assert.equal(prerequisites('graduate',['calf','satellite','planet','star']),true);
  for(const n of [47,48,60]){const r=grade(Array.from({length:60},(_,i)=>({person:PEOPLE[i%2],is_correct:i<n})));assert.equal(r.passed,n>=48);assert.equal(r.score,Math.round(n/60*100));}
 });
