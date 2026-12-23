@@ -1550,7 +1550,11 @@
       passport();
     };
     clock();
-    setInterval(clock, 1000);
+    const clockMode = new URLSearchParams(location.search).get('mode');
+    if (!clockMode || ['cards', 'club'].includes(clockMode)) {
+      setInterval(() => { if (!document.hidden) clock(); }, 1000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) clock(); });
+    }
     $('#wish').onclick = () => {
       openBook(
         'Dear Xiaowei',
@@ -2276,9 +2280,12 @@
       $('#editions').append(b);
     });
     setScene(lock ?? autoScene());
-    setInterval(() => {
+    const syncScene = () => {
+      if (document.hidden) return;
       if (lock === null && autoScene() !== scene) setScene(autoScene());
-    }, 30000);
+    };
+    setInterval(syncScene, 30000);
+    document.addEventListener('visibilitychange', syncScene);
     let taps = 0,
       code = '';
     $('header .logo').onclick = (e) => {

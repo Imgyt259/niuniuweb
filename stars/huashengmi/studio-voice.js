@@ -23,12 +23,27 @@ window.HuashengmiStudio?._register('voice', ctx => {
     let pendingLocalFile = null;
 
     function safeBiliUrl(raw) {
+      const text = String(raw || '').trim();
+      if (!text || /[\\\u0000-\u001f]/.test(text)) return '';
       try {
-        const u = new URL(String(raw || '').trim());
+        const u = new URL(text);
         if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+        if (u.username || u.password) return '';
         const host = u.hostname.toLowerCase();
         if (host === 'b23.tv' || host === 'bilibili.com' || host.endsWith('.bilibili.com')) return u.href;
         return '';
+      } catch { return ''; }
+    }
+
+    function safeSameOriginAudioUrl(raw) {
+      const text = String(raw || '').trim();
+      if (!text || /[\\\u0000-\u001f]/.test(text)) return '';
+      try {
+        const u = new URL(text, location.href);
+        if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+        if (u.username || u.password) return '';
+        if (u.origin !== location.origin) return '';
+        return text;
       } catch { return ''; }
     }
 
@@ -219,8 +234,10 @@ window.HuashengmiStudio?._register('voice', ctx => {
       if (!Array.isArray(list)) return;
       approvedVoiceClips = [];
       approvedVoiceBili = [];
+      const seenBili = new Set();
+      const seenAudio = new Set();
       list
-        .filter(c => c && c.url)
+        .filter(c => c && c.url && (c.featured == null || Number(c.featured) === 1))
         .forEach(c => {
           const rawTags = String(c.tags || '');
           const tagParts = rawTags.split('|').map(s => s.trim()).filter(Boolean);
@@ -231,7 +248,8 @@ window.HuashengmiStudio?._register('voice', ctx => {
             .trim();
           const biliHref = safeBiliUrl(c.url);
           if (biliHref || /\bbili\b|voice-link/i.test(rawTags)) {
-            if (!biliHref) return;
+            if (!biliHref || seenBili.has(biliHref)) return;
+            seenBili.add(biliHref);
             approvedVoiceBili.push({
               id: 'vb-ap-' + c.id,
               cat,
@@ -241,12 +259,15 @@ window.HuashengmiStudio?._register('voice', ctx => {
               author: c.author_nick || ''
             });
           } else {
+            const audioUrl = safeSameOriginAudioUrl(c.url);
+            if (!audioUrl || seenAudio.has(audioUrl)) return;
+            seenAudio.add(audioUrl);
             approvedVoiceClips.push({
               id: 'v-ap-' + c.id,
               cat,
               label,
               emoji: '🎙️',
-              audio: c.url,
+              audio: audioUrl,
               author: c.author_nick || ''
             });
           }
@@ -299,6 +320,7 @@ window.HuashengmiStudio?._register('voice', ctx => {
     });
     biliSubmitForm?.addEventListener('submit', async e => {
       e.preventDefault();
+      if (biliSubmitBtn?.disabled) return;
       const fd = new FormData(biliSubmitForm);
       const label = String(fd.get('label') || '').trim();
       const nick = String(fd.get('nick') || '').trim();
@@ -324,11 +346,11 @@ window.HuashengmiStudio?._register('voice', ctx => {
         if (!res.ok) throw new Error(j.error || '提交失败，请稍后重试');
         biliSubmitForm.reset();
         biliSubmitForm.hidden = true;
-        notifyToast('📺 已提交！经管理员审核通过后即可加入语音盒～');
+        notifyToast('📺 已公开提交为切片！管理员精选后即可收入本页语音盒～');
       } catch (err) {
         notifyToast(err.message || '提交失败，请稍后重试');
       } finally {
-        if (biliSubmitBtn) { biliSubmitBtn.disabled = false; biliSubmitBtn.textContent = '提交审核'; }
+        if (biliSubmitBtn) { biliSubmitBtn.disabled = false; biliSubmitBtn.textContent = '公开提交'; }
       }
     });
     localFileInp?.addEventListener('change', e => {

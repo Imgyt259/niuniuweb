@@ -1051,3 +1051,14 @@ a:hover > .ni-ico-d, button:hover > .ni-ico-d, a:hover .ni-ico-d { transform: tr
 .nnc-nick-dual,.nnc-nick-aurora,.nnc-nick-gold{background-size:230% 100%;animation:nnc-ink-shimmer 5s ease-in-out infinite}
 @keyframes nnc-ink-shimmer{0%,100%{background-position:0 50%}50%{background-position:100% 50%}}
 @media(prefers-reduced-motion:reduce){.nnc-nick-dual,.nnc-nick-aurora,.nnc-nick-gold{animation:none}}
+
+/* Dynamic equipped decorations. A short entrance shimmer on lists; sustained on hover/profile. */
+[class*="nnc-frame-"]{position:relative;isolation:isolate}
+[class*="nnc-frame-"]::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;box-shadow:inset 0 0 0 2px var(--nnc-glow),inset 0 0 5px var(--nnc-ring);opacity:.45;animation:nnc-jewel-pulse 3.4s ease-in-out 2}
+[class*="nnc-frame-"]:hover::after,.av-64[class*="nnc-frame-"]::after{animation:nnc-jewel-pulse 3.4s ease-in-out infinite}
+[class*="nnc-nick-"]{background-size:230% 100%;animation:nnc-ink-shimmer 5s ease-in-out 2}
+[class*="nnc-nick-"]:hover,.cd-nick[class*="nnc-nick-"],.me-hero-name[class*="nnc-nick-"]{animation:nnc-ink-shimmer 5s ease-in-out infinite}
+@keyframes nnc-jewel-pulse{0%,100%{opacity:.35}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){[class*="nnc-frame-"]::after,[class*="nnc-frame-"]:hover::after,[class*="nnc-nick-"],[class*="nnc-nick-"]:hover,.av-64[class*="nnc-frame-"]::after,.cd-nick[class*="nnc-nick-"],.me-hero-name[class*="nnc-nick-"]{animation:none!important}}
+
+.pulse-author{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;min-width:0;max-width:100%}.pulse-author .nnc-wall-avatar{flex:none;margin:0 3px;overflow:hidden;width:19px;height:19px}.pulse-author .nnc-wall-avatar img{position:absolute;inset:0;object-fit:cover;width:100%;height:100%;border-radius:inherit}.pulse-author b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pulse-dock-item .nnc-nick-egg,.pulse-dock-item .nnc-nick-rose{--nnc-nick:linear-gradient(100deg,#f6d3ff,#ffd89b,#eeceff)}.pulse-dock-item .nnc-nick-bull{--nnc-nick:linear-gradient(100deg,#afffe1,#d7f5bb)}.pulse-dock-item .nnc-nick-dual,.pulse-dock-item .nnc-nick-aurora{--nnc-nick:linear-gradient(100deg,#ffe2a5,#e4b8ff,#8ff7cd,#ffe2a5)}.pulse-dock-item .nnc-nick-gold{--nnc-nick:linear-gradient(100deg,#ffe9a7,#fff4db,#ffc774)}

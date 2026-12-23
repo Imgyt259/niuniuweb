@@ -290,3 +290,13 @@ body.route-loading::after{content:"";position:fixed;z-index:8;top:0;left:0;heigh
 
 ::view-transition{pointer-events:none}
 #viewer img{width:81vw;height:82dvh;object-fit:contain}
+
+/* First screen is already in the HTML, with the responsive portrait decoded asynchronously. */
+#photos .boot-frame{animation:none!important}
+.frame>.boot-second{flex:1;min-width:0;height:100%;display:block}
+.frame>.boot-second img{width:100%;height:100%;object-fit:cover;object-position:50% 50%}
+@media(max-aspect-ratio: 6/5){.frame>.boot-second{display:none}.frame>img:first-child{width:100%}}
+#photos .frame>img:first-child{flex:1.08}
+
+/* Prevent transient animation or wide dance labels from widening mobile viewport. */
+@media(max-width:800px){html,body{max-width:100%;overflow-x:clip}header{width:100%;max-width:100%}#page,section.dance,.tracklist{min-width:0;max-width:100%}.tracklist button{max-width:100%;white-space:normal;overflow-wrap:anywhere}}

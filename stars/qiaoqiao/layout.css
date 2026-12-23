@@ -51,6 +51,14 @@ header .nav {
   background: var(--milk);
   box-shadow: 0 14px 40px #050b2333;
 }
+.nav-col {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+.nav-col:empty {
+  display: none;
+}
 header .nav .nav-panel :is(a, button) {
   width: 100%;
   font-size: 14px;
@@ -112,8 +120,18 @@ header .nav-panel a[aria-current] {
     min-height: 40px;
     height: 40px;
   }
-  .nav-panel a[href='/'] {
-    border-top: 1px solid var(--line);
+  .nav-panel {
+    width: min(268px, calc(100vw - 24px));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2px;
+  }
+  .nav-col.site-col:not(:empty) {
+    border-left: 1px solid var(--line);
+    padding-left: 3px;
+  }
+  .bulletin summary {
+    min-height: 34px;
+    padding-block: 5px;
   }
 }
 @media (max-width: 359px) {
@@ -893,6 +911,10 @@ header .nav-panel a[aria-current] {
     margin: 16px auto 7px;
     height: clamp(192px, 52vw, 270px);
   }
+  /* 猫咖：auto 外边距会取消 flex 拉伸，主图子项又全是绝对定位，.print 会收缩成竖条；改用比例外边距撑开 */
+  :root[data-scene='cafe'] #view .hero .print {
+    margin-inline: 8%;
+  }
   #view .hero .meta {
     margin-top: 9px;
   }
@@ -1029,5 +1051,26 @@ body:has(#view) #buddy.reading:not(:hover, :focus-visible, :active) {
 @media (prefers-reduced-motion: reduce) {
   #stage .prints button:hover img {
     transform: none;
+  }
+}
+
+/* 首页主视觉行动按钮：切片与相册并排，虎牙直播间单独排在下一行。 */
+#actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+  width: 100%;
+  max-width: 430px;
+}
+#actions > .btn {
+  min-width: 0;
+}
+#actions > .btn:nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 730px) {
+  #actions {
+    max-width: none;
+    gap: 8px;
   }
 }

@@ -51,7 +51,8 @@ test('题库只保留双人内容且规范化题干无重复', () => {
       .replace(/[\s，。！？、；：,.!?;:（）()【】\[\]“”"'‘’《》]/g, '');
     assert.ok(!stems.has(stem), '重复题干: ' + q.id);
     stems.add(stem);
-    assert.doesNotMatch(JSON.stringify(q), /鲤鱼炫/);
+    // Source titles retain documentary evidence; only candidate-visible content may not examine other streamers.
+    assert.doesNotMatch(JSON.stringify({question:q.question,options:q.options,answer_text:q.answer_text,topic:q.topic}), /鲤鱼炫/);
   }
 });
 

@@ -26,11 +26,15 @@ function fixture(storage=new Map(),active=false,failSubmit=false,gradePassed=tru
   apiCalls.push({url,opts});
   let d={};
   if(url.endsWith('/wallet'))d={wallet:{balance:0}};
-  if(url.endsWith('/history'))d={history:[],passed_levels:customAttempt.level==='graduate'?['calf','satellite','planet','star']:[],graduate_available:true};
+  if(url.endsWith('/history'))d={history:[],passed_levels:[],graduate_available:true};
   if(url.endsWith('/current'))d={attempt:active?{id:customAttempt.id,level:customAttempt.level}:null};
   if(url.endsWith('/start')){if(JSON.parse(opts.body).password!=='fixture-password')return {ok:false,status:403,json:async()=>({error:'内测密码不正确'})};d={attempt:customAttempt}}
   if(url.endsWith('/submit')&&failSubmit)return {ok:false,status:503,json:async()=>({error:'判卷暂不可用'})};
-  if(url.endsWith('/submit'))d={already_completed:alreadyCompleted,result:{level:'calf',score:gradePassed?80:60,feedback:gradePassed?'你真会啊':'鼓励鼓励…',passed:gradePassed,personality:'双核考子',personality_copy:'仅测试',fan_profile:{code:'PMHS',title:'铁蛋·名场面典藏家',side:'egg',motif:'紫色舞步',collection:'居民图鉴',outfit:{id:'cs',name:'深蓝解说服'},axes:[]},correct_count:8,wrong_count:2,reward:10,person_stats:[{person:'DANK1NG',accuracy:100,total:5,correct:5},{person:'Karsamzing苏弟',accuracy:60,total:5,correct:3}],topic_stats:[{topic:'兄弟联动',accuracy:50,total:4,correct:2}],review:[{person:'Karsamzing苏弟',question:'测试问题',topic:'兄弟联动',options:{A:'测试'},user_answer:'A',correct_text:'测试',is_correct:false,source_url:'https://www.bilibili.com/video/BV1DN4y1D7WN/'}]}};
+  if(url.endsWith('/submit')&&customAttempt.level==='graduate'&&customAttempt.questions.length===28){
+   const body=JSON.parse(opts.body), review=customAttempt.questions.map(q=>({...q,user_answer:body.answers[q.id],correct_answer:q.type==='multi'?['A','C']:'A',correct_text:'参考示例',is_correct:true,earned_points:q.points,...(q.type==='fill'?{blank_marks:Array.from({length:q.blank_count},()=>({answer:'测试',correct:true}))}:{})}));
+   d={result:{level:'graduate',paper:'B',candidate:body.candidate,score:100,perfect:true,feedback:'满分',passed:true,personality:'蛋牛满分考子',personality_copy:'测试评语',correct_count:28,wrong_count:0,reward:90,review}};
+  }
+  else if(url.endsWith('/submit'))d={already_completed:alreadyCompleted,result:{level:'calf',score:gradePassed?80:60,feedback:gradePassed?'你真会啊':'鼓励鼓励…',passed:gradePassed,personality:'双核考子',personality_copy:'仅测试',fan_profile:{code:'PMHS',title:'铁蛋·名场面典藏家',side:'egg',motif:'紫色舞步',collection:'居民图鉴',outfit:{id:'cs',name:'深蓝解说服'},axes:[]},correct_count:8,wrong_count:2,reward:10,person_stats:[{person:'DANK1NG',accuracy:100,total:5,correct:5},{person:'Karsamzing苏弟',accuracy:60,total:5,correct:3}],topic_stats:[{topic:'兄弟联动',accuracy:50,total:4,correct:2}],review:[{person:'Karsamzing苏弟',question:'测试问题',topic:'兄弟联动',options:{A:'测试'},user_answer:'A',correct_text:'测试',is_correct:false,source_url:'https://www.bilibili.com/video/BV1DN4y1D7WN/'}]}};
   return {ok:true,json:async()=>d};
  };
  const window={scrollTo(){},matchMedia:()=>({matches:reduced}),NNMemberUI:{init:async()=>member}};
@@ -126,4 +130,35 @@ test('通关亲亲支持减少动态效果、跳过；已完成成绩不重复�
   if(!repeat){assert.equal(f.get('kissDialog').dataset.reduced,'true');assert.equal(f.get('kissDialog').open,true);f.get('kissSkip').onclick()}else assert.equal(f.get('kissDialog').open,false);
   await pending;assert.equal(f.get('examResult').hidden,false);assert.equal(f.get('betelDialog').open,false);
  }
+});
+
+test('研究生多空输入支持部分作答并正确提交数组',async()=>{
+ const q=[{...questions[0],type:'fill',blank_count:2,points:4,options:undefined}];
+ const f=fixture(new Map(),false,false,true,true,false,{id:'graduate-v2-fixture',level:'graduate',questions:q});await flush();f.level.onclick();await f.verify();
+ f.get('fillAnswer0').value='甲';f.get('fillAnswer0').oninput();assert.equal(f.get('ringCount').textContent,'1 / 1');
+ await f.get('submitExam').onclick();const pending=f.get('confirmSubmit').onclick();await flush();f.runTimers(900);await pending;
+ const payload=JSON.parse(f.apiCalls.find(c=>c.url.endsWith('/submit')).opts.body);assert.deepEqual(payload.answers[q[0].id],['甲','']);
+});
+
+test('研究生整卷先填身份、连续作答，提交后完整红笔批改并保留身份与总分',async()=>{
+ const qs=Array.from({length:28},(_,i)=>({id:'formal-'+i,person:i%2?'DANK1NG':'Karsamzing苏弟',question:'模拟题 '+(i+1),type:i<12?'single':i<18?'multi':'fill',points:i<12?3:i<18?5:i<25?4:2,blank_count:i<18?undefined:i<25?2:1,options:{A:'甲',B:'乙',C:'丙',D:'丁'}}));
+ const f=fixture(new Map(),false,false,true,true,false,{id:'formal-fixture',level:'graduate',paper:'B',questions:qs});await flush();f.level.onclick();await f.verify();
+ assert.match(f.get('gradPaperLive').innerHTML,/牛牛传媒研究生准入考试/);
+ assert.match(f.get('gradPaperLive').innerHTML,/模拟题 28/);
+ assert.match(f.get('gradPaperLive').innerHTML,/paperCandidateRoom/);
+ await f.get('paperSubmit').onclick();assert.equal(f.get('reviewSubmitDialog').open,false);
+ f.get('paperCandidateName').oninput({target:{value:'预览串子'}});f.get('paperCandidateRoom').oninput({target:{value:'123456'}});
+ for(let i=0;i<18;i++){
+  for(const k of i<12?['A']:['A','C'])f.get('gradPaperLive').onclick({target:{closest(sel){return sel==='[data-paper-i]'?{dataset:{paperI:String(i),paperK:k}}:{querySelectorAll:()=>[]}}}});
+ }
+ for(let i=18;i<28;i++)for(let j=0;j<qs[i].blank_count;j++)f.get('gradPaperLive').oninput({target:{matches:()=>true,dataset:{paperFill:String(i),blank:String(j)},value:'测试'}});
+ assert.equal(f.get('paperAnswered').textContent,'已答 28 / 28 题');
+ await f.get('paperSubmit').onclick();assert.equal(f.get('reviewSubmitDialog').open,true);
+ const pending=f.get('confirmSubmit').onclick();await flush();f.runTimers(900);await pending;
+ const body=JSON.parse(f.apiCalls.find(c=>c.url.endsWith('/submit')).opts.body);
+ assert.deepEqual(body.candidate,{name:'预览串子',room:'123456'});
+ assert.match(f.get('gradPaperMarked').innerHTML,/预览串子/);assert.match(f.get('gradPaperMarked').innerHTML,/123456/);
+ assert.match(f.get('gradPaperMarked').innerHTML,/paper-score-number">100/);
+ assert.match(f.get('gradPaperMarked').innerHTML,/paper-question-mark/);assert.match(f.get('gradPaperMarked').innerHTML,/本场娱乐人格分析/);
+ assert.equal(f.get('classicReviewPanel').hidden,true);
 });

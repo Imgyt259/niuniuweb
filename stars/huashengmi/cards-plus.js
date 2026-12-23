@@ -84,11 +84,11 @@ window.HuashengmiCardsPlus = (() => {
   ];
 
   function getTodayKey() {
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
+    if (window.HuashengmiProfile?.getTodayKey) {
+      return window.HuashengmiProfile.getTodayKey();
+    }
+    const utc8 = new Date(Date.now() + 8 * 3600 * 1000);
+    return utc8.toISOString().slice(0, 10);
   }
 
   function buildDailyFortune(card) {

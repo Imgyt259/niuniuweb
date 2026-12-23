@@ -76,7 +76,7 @@ test('Wave2-liaoliao: reviewer retains visibility and delete rights after withdr
   assert.equal((await call('editor', null, 200)).articles.length, 0);
 });
 
-test('Wave2-cosmos: /api/admin/pending uses GROUP BY counts, leaderboards hide hidden_uids & actor_key, exam/submit uses allowBetaPassword', () => {
+test('Wave2-cosmos: /api/admin/pending uses GROUP BY counts, leaderboards hide hidden_uids & actor_key, exam/submit uses level-specific throttled password verification', () => {
   const pendIdx = cosmosSrc.indexOf("pathname === '/api/admin/pending'");
   const pendBlock = cosmosSrc.slice(pendIdx, pendIdx + 2400);
   assert.match(pendBlock, /SELECT star_slug, COUNT\(\*\)::int AS c FROM wall_notes WHERE status = 'approved' GROUP BY star_slug/);
@@ -97,8 +97,12 @@ test('Wave2-cosmos: /api/admin/pending uses GROUP BY counts, leaderboards hide h
   assert.match(adjBlock, /if \(!result\.duplicate\) coinLbCache\.clear\(\)/);
 
   const exSubIdx = cosmosSrc.indexOf("pathname === '/api/member/exam/submit'");
-  const exSubBlock = cosmosSrc.slice(exSubIdx, exSubIdx + 700);
-  assert.match(exSubBlock, /if \(!allowBetaPassword\(member, body\)\) return true;/);
+  const exSubBlock = cosmosSrc.slice(exSubIdx, exSubIdx + 2200);
+  assert.match(exSubBlock, /WHERE id = \? AND member_id = \? FOR UPDATE/);
+  assert.match(exSubBlock, /const passwordFailure=betaPasswordError\(member,body,attempt.level\);/);
+  assert.ok(exSubBlock.indexOf('if(passwordFailure)return passwordFailure;') < exSubBlock.indexOf("attempt.status === 'completed'"));
+  assert.match(cosmosSrc, /checkRateLimit\(.*'exam_beta_verify'/);
+  assert.match(cosmosSrc, /checkRateLimit\(.*'exam_beta_failed'/);
 
   assert.match(cosmosSrc, /if \(pathname\.startsWith\('\/api\/member\/daily-quiz\/'\)\)/);
   assert.doesNotMatch(cosmosSrc, /readFileSync\(path\.join\(__cosmosDir, 'exam-bank\.json'\)/);

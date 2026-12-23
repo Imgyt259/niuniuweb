@@ -5,6 +5,57 @@
   const MAX_SPARKS = 16;
   let active = 0;
 
+  // 点击音效：点击屏幕触发特效时同步播放；播放中再次点击不打断、不重播，等整段播完才会再次触发
+  const CLICK_SOUND_SRC = '/stars/qiaoqiao/assets/audio/click-spark.mp3';
+  let clickAudio = null;
+  let soundWatched = false;
+  function stopClickSound() {
+    if (!clickAudio) return;
+    try {
+      clickAudio.pause();
+      clickAudio.currentTime = 0;
+    } catch (e) {}
+  }
+  function watchSound() {
+    if (soundWatched) return;
+    const sound = window.QiaoSound;
+    if (!sound) return;
+    soundWatched = true;
+    if (typeof sound.onChange === 'function') sound.onChange((on) => { if (!on) stopClickSound(); });
+    if (typeof sound.onClickSoundChange === 'function') sound.onClickSoundChange((on) => { if (!on) stopClickSound(); });
+  }
+  function playClickSound() {
+    watchSound();
+    const sound = window.QiaoSound;
+    const enabled = sound && typeof sound.isOn === 'function' && sound.isOn()
+      && !(typeof sound.isClickSoundOn === 'function' && !sound.isClickSoundOn());
+    if (!enabled) {
+      stopClickSound();
+      return;
+    }
+    if (clickAudio && !clickAudio.ended && !clickAudio.paused) return;
+    if (clickAudio) {
+      try {
+        clickAudio.pause();
+        clickAudio.currentTime = 0;
+      } catch (e) {}
+    }
+    const audio = typeof sound.play === 'function' ? sound.play(CLICK_SOUND_SRC, { volume: 0.85 }) : null;
+    if (audio) clickAudio = audio;
+  }
+
+  // 应援墙「下一封」与两个人物按钮：它们已有自己的随机应援语音，不再叠加点击音效
+  const SKIP_CLICK_SOUND = '[data-sky-step="1"]';
+  function shouldSkipClickSound(e) {
+    // 点击后来信内容可能立即重绘，composedPath 保留了事件派发时的原始路径
+    const path = typeof e.composedPath === 'function' ? e.composedPath() : [e.target];
+    for (let i = 0; i < path.length; i++) {
+      const node = path[i];
+      if (node && node.nodeType === 1 && typeof node.matches === 'function' && node.matches(SKIP_CLICK_SOUND)) return true;
+    }
+    return false;
+  }
+
   // 页面空闲后再静默预载 9KB 透明 WebP，避免抢占首屏 LCP 带宽
   function warm() {
     const img = new Image();
@@ -32,6 +83,7 @@
 
   document.addEventListener('click', function (e) {
     if (active >= MAX_SPARKS) return;
+    if (!shouldSkipClickSound(e)) playClickSound();
     const count = Math.min(2, MAX_SPARKS - active);
     for (let i = 0; i < count; i++) {
       active++;

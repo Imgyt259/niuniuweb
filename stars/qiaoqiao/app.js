@@ -24,7 +24,7 @@
     //qwer增添
     ['源千代', '蓝色星原', '7720922372857170673', '钢板成精了？'],
     ['嘟嘟嘟', '舞王僵尸', '7716908566770445029', '这你嘟我'],
-    ['麦晓雯', '三角洲', '7713903606488013497', '曼波'],
+    ['女医', '三角洲', '7713903606488013497', '曼波'],
     ['格温', 'lol', '7708188239055999717', '就在将将'],
     ['上官婉儿', '王者荣耀', '7700209900370262693', '后面的留下'],
     ['捷风', '无畏契约', '7697262316651587749', '手瓦神话暴力炸'],
@@ -243,12 +243,14 @@
     const off = live?.live_status === 'OFF';
     const name = on ? '直播中' : off ? '打盹中' : '状态待确认';
     const roomBtn = `<a class="btn ${on ? 'primary' : ''}" href="${room}" ${external}>${on ? '进虎牙直播间' : '虎牙直播间'} ↗</a>`;
-    const cosBtn = `<a class="btn ${on ? '' : 'primary'}" href="#/works">看 Cos 作品 <span>→</span></a>`;
+    const contentClass = on ? '' : 'primary';
+    const clipBtn = `<a class="btn ${contentClass}" href="#/clips">看切片 <span>→</span></a>`;
+    const galleryBtn = `<a class="btn ${contentClass}" href="#/gallery">看相册 <span>→</span></a>`;
     if ($('status')) {
       $('status').closest('.hero').classList.toggle('is-live', on);
       $('status').classList.toggle('on', on);
       $('status').textContent = name;
-      $('actions').innerHTML = on ? roomBtn + cosBtn : cosBtn + roomBtn;
+      $('actions').innerHTML = clipBtn + galleryBtn + roomBtn;
       $('roomInfo').textContent = on ? '已播 ' + duration(live.live_seconds) : '虎牙 31442620';
     }
     if ($('numbers'))
@@ -810,26 +812,35 @@
   enableReveals();
   // 复用原导航节点，保留各模块的事件监听和无脚本时的入口。
   const nav = document.querySelector('header .nav');
+  const navItems = [...nav.children];
   const more = document.createElement('details');
   more.className = 'nav-more';
-  more.innerHTML = '<summary>更多</summary><div class="nav-panel"></div>';
+  more.innerHTML =
+    '<summary>更多</summary><div class="nav-panel"><div class="nav-col page-col"></div><div class="nav-col site-col"></div></div>';
   const panel = more.lastElementChild;
-  const primary = ['home', 'quizbank', 'works', 'clips', 'gallery', 'wall'];
-  for (const item of [...nav.children]) {
-    if (!primary.includes(item.hash?.slice(2))) panel.append(item);
-  }
+  const [pageCol, siteCol] = panel.children;
+  const thanksItem = navItems.find((el) => el.classList.contains('thanks-trigger'));
+  const navByHash = new Map(navItems.filter((el) => el.hash).map((el) => [el.hash.slice(2), el]));
+  // 桌面与手机一级导航保持一致：只留首页、ihu 考试、Cos 作品、应援墙，切片和相册收进「更多」。
+  const primaryKeys = ['home', 'quizbank', 'works', 'wall'];
+  const panelOrder = ['clips', 'gallery', 'daily', 'rider', 'archive'];
+  // 页面顺序固定按导航顺序，避免换页方向随宽度或收起状态变化。
+  const pagesInOrder = ['home', 'quizbank', 'works', 'clips', 'gallery', 'wall', 'daily', 'rider', 'archive'];
   nav.append(more);
-  const pagesInOrder = Array.from(nav.querySelectorAll('a'), (a) => a.hash.slice(2));
   const outer = document.querySelector('header .outer');
   const siteLinks = [...outer.querySelectorAll('a:not(.write)')];
   const narrowBar = matchMedia('(max-width: 730px)');
-  function arrangeLinks() {
+  function arrangeNav() {
     more.open = false;
-    if (narrowBar.matches) panel.append(...siteLinks);
+    for (const key of primaryKeys) nav.insertBefore(navByHash.get(key), more);
+    for (const key of panelOrder) pageCol.append(navByHash.get(key));
+    if (thanksItem) pageCol.append(thanksItem);
+    if (narrowBar.matches) siteCol.append(...siteLinks);
     else outer.prepend(...siteLinks);
+    more.classList.toggle('current', !!panel.querySelector('[aria-current]'));
   }
-  narrowBar.addEventListener('change', arrangeLinks);
-  arrangeLinks();
+  narrowBar.addEventListener('change', arrangeNav);
+  arrangeNav();
   nav.addEventListener('focusout', (e) => {
     if (e.relatedTarget && !nav.contains(e.relatedTarget)) more.open = false;
   });

@@ -6,9 +6,9 @@
 
 - `index.html`、`style.css`、`app.js` 负责新版融合写真首页、兔形玻璃菜单、实时直播状态、精选切片/留言及内嵌页切换。
 - `photo-manifest.js`、`photo-quality.js` 负责小唯写真与图库的分级响应式缩略图、取消陈旧滑动加载及按需解码（不再首屏全量预载全部大图）。
-- `legacy/`（`app.js`、`style.css`、`session.js`、`universe.js`、`universe.css`、`source-content.js`）配合服务端受控模板 `public/xiaowei-frame.html` 提供双面舞台、软软桌宠、签到护照、69 款小卡、人生四格与 609 应援现场（通过 `/stars/xiaowei/legacy/index.html?mode=<cards|cheer|club|wall>&v=20261221-xw5` 白名单路由承载）。
-  > 维护注意：`stars/xiaowei/app.js`、`public/xiaowei-frame.html` 与 `server.mjs` 的 `xwFrames` 当前共享固定版本参数 `20261221-xw5`，且 `getStarDirHash` 仅扫描分站顶层目录；修改 `legacy/` 或上述文件时须同步核对版本参数，以免触发 404 或 1 年 immutable 强缓存锁死。
-- `assets/` 存放小唯写真（含分级 WebP 缩略图）、软软形象、软软原声短片（H.264）与界面子集字体（许可见 `assets/OFL-*.txt`）。站内切片使用原视频封面和外链。
+- `legacy/`（`app.js`、`style.css`、`session.js`、`universe.js`、`universe.css`）配合服务端受控模板 `public/xiaowei-frame.html` 提供双面舞台、软软桌宠、签到护照、69 款小卡、人生四格与 609 应援现场（通过 `/stars/xiaowei/legacy/index.html?mode=<cards|cheer|club|wall>&v=20261221-xw5` 白名单路由承载）。
+  > 维护注意：`stars/xiaowei/app.js`、`public/xiaowei-frame.html` 与 `server.mjs` 的 `xwFrames` 当前共享固定版本参数 `20261221-xw5`；主站已递归扫描分站文件，但内嵌模板仍采用固定白名单。不要改白名单 URL。修改内嵌资源时只更新受控模板的对应资源内容摘要版本，保持旧框架 URL 兼容。
+- `assets/` 存放小唯写真（含分级 WebP 缩略图）、软软形象、软软原声短片（H.264）与界面子集字体（许可见 `assets/OFL-*.txt`）。站内切片通过同源 `/api/bili-cover` 缓存代理获取原视频封面，失败展示标题占位，不直连外部图床。切片视频继续使用外链。
 
 ## 在线与本机记录
 
@@ -35,3 +35,17 @@
 沿用 Gaoyi2 的四幅轮播、三支舞蹈和高赞留言，保留原站共建署名。按播放量或最近发布切换首页切片，按最近或高赞切换首页来信。卡册支持翻页、整理、锁定、重复卡合成、星图与图片导出。应援现场支持长按连击、触摸手势、可选摇一摇和 609 大秀。
 
 更换舞台时会保存选择，也可切回按设备时间自动切换。页尾可关闭页面动效，应援现场有单独的暂停按钮。
+
+## 内嵌页兼容性
+
+四个功能保留原白名单及本机存档。仅点击实际功能时加载 iframe；不再打开菜单就批量预取旧脚本。首页与内嵌模板共用顶层 `source-content.js`，原 `legacy/source-content.js` 暂保留供已缓存的旧模板兼容，后续确认无旧模板流量再删除。移除三个未被引用的顶层旧脚本/样式；生日倒计时仅在包含该组件的模式启动，倒计时和场景轮询均在后台跳过并于恢复前台时刷新。没有新增接口、权限或数据库。豆奶小屋及声音工坊新增 6 张 WebP 与 15 段 WAV；音频许可见 voice/bark-credits.txt，原声来自共建素材。
+
+应援墙使用现有公开接口的 `cosmetics` 字段；只渲染已认证留言且服务端返回的白名单装扮 ID，未认证留言保持普通样式。动效有限循环并支持系统减少动态效果。
+
+## 豆奶小屋与声音工坊
+
+- 豆奶小屋继续使用受控 club frame，新增本机陪伴、小鱼干、房间装饰；不连接牛币账本。
+- #/voice 是主视图按需加载的同源 JS 模块，不存在独立 HTML / 第三方 iframe。原视频仅外链；离开页面、后台标签页与 pagehide 均停止声音和节拍。CSS/JS 引用使用站点内容哈希，音频使用固定内容版本 `?v=3018bb728d7b`（音频更新时同步更换），导入剪辑只在本机内存。
+- 保留原声按键、混音、变声、真实犬吠鼓机、匿名听力挑战与消消乐。
+
+首页首张写真由 HTML 响应式预载；投稿与内容脚本按需加载，前台空闲时预热内容，路由切换仅淡入当前视图，边缘渐变画布降采样，避免整页截图转场卡顿。

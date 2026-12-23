@@ -2,7 +2,20 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const page = $('#page'), menu = $('#menu'), toggle = $('#toggle'), viewer = $('#viewer');
-  const library = window.XiaoweiContent, modules = window.NiuniuStarModules;
+  const version = new URL(document.currentScript.src).searchParams.get('v') || 'dev';
+  const cssVersion=new URL(document.querySelector('link[href*="/stars/xiaowei/style.css"]').href).searchParams.get('v')||'dev';
+  let voiceHost, voiceController, voiceLoading;
+  function mountVoiceView(){
+    const target=page.querySelector('[data-voice-host]');
+    if(!target)return;
+    if(!voiceHost)voiceHost=document.createElement('div');
+    target.append(voiceHost);
+    if(!voiceLoading && !voiceController){
+      const label=document.createElement('p');label.textContent='声音工坊加载中…';target.prepend(label);
+      voiceLoading=import('/stars/xiaowei/voice/module.js?v='+encodeURIComponent(version)).then(m=>{voiceController=m.mountVoice(voiceHost,cssVersion);label.remove();}).catch(()=>{label.textContent='声音工坊加载失败，请重新打开。';voiceHost=null;}).finally(()=>{voiceLoading=null;});
+    }
+  }
+  let library = window.XiaoweiContent||{original_notes:[],original_clips:[],photos:[],dances:[]}, modules = window.NiuniuStarModules;
   const asset = name => '/stars/xiaowei/assets/' + name;
   const pad = n => String(n).padStart(2,'0');
   const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -10,12 +23,40 @@
   const ext = 'target="_blank" rel="noopener noreferrer"';
   const pages = {
     home:['首页','Home',home], archive:['简介','Profile',profile], clips:['切片','Video',video],
-    gallery:['图集','Gallery',gallery], dance:['舞蹈','Dance',dance], cards:['抽小卡','Photo Cards',cards],
+    gallery:['图集','Gallery',gallery], dance:['舞蹈','Dance',dance], cards:['抽小卡','Photo Cards',()=>'' ],
     cheer:['应援现场','Cheer',()=>'' ], club:['豆奶小屋','Club',()=>'' ],
-    wall:['应援墙','Fan Letters',wall], submit:['投稿','Submit',submit]
+    wall:['应援墙','Fan Letters',()=>'' ], voice:['声音工坊','Voice Workshop',()=>'<div data-voice-host></div>'], submit:['投稿','Submit',submit]
   };
   const data = {star:{name:'小唯'},notes:library.original_notes,clips:library.original_clips};
   const ui = {submitKind:'clip'};
+  let contentJob, moduleJob, moduleBound=false;
+  function lazyScript(meta){
+    return new Promise((resolve,reject)=>{
+      const url=document.querySelector('meta[name="'+meta+'"]')?.content;
+      if(!url){reject(Error('缺少功能资源'));return}
+      const script=document.createElement('script');script.src=url;script.async=true;
+      let timeout=setTimeout(()=>{script.remove();reject(Error('功能资源加载超时'))},10000);
+      script.onload=()=>{clearTimeout(timeout);resolve()};script.onerror=()=>{clearTimeout(timeout);script.remove();reject(Error('功能资源无法加载'))};document.head.append(script);
+    });
+  }
+  function ensureContent(){
+    if(window.XiaoweiContent){library=window.XiaoweiContent;return Promise.resolve()}
+    if(!contentJob)contentJob=lazyScript('xw-content-src').then(()=>{
+      library=window.XiaoweiContent;
+      if(!library)throw Error('本地内容加载失败');
+      if(!data.clips?.length)data.clips=library.original_clips||[];
+      if(!data.notes?.length)data.notes=library.original_notes||[];
+    }).catch(e=>{contentJob=null;throw e});
+    return contentJob;
+  }
+  function ensureModules(){
+    if(moduleBound)return Promise.resolve();
+    if(!moduleJob)moduleJob=(window.NiuniuStarModules?Promise.resolve():lazyScript('xw-module-src')).then(()=>{
+      modules=window.NiuniuStarModules;if(!modules)throw Error('投稿模块加载失败');
+      modules.bindInteractions({root:page,slug:'xiaowei',getData:()=>data,ui,rerender:render,toast,openLightbox:()=>{}});moduleBound=true;
+    }).catch(e=>{moduleJob=null;throw e});
+    return moduleJob;
+  }
   // First image is the portrait crop. Extra panels load only on landscape screens.
   const spreads = [
     ['frame-5.webp','frame-1.webp'],
@@ -37,7 +78,7 @@
     const key=Math.round(box.width)+'x'+Math.round(box.height);
     if(layer===lastTailLayer&&lastTailSize===key)return;
     lastTailLayer=layer;lastTailSize=key;
-    const width=Math.max(1,Math.round(Math.min(800,box.width)));
+    const width=Math.max(1,Math.round(Math.min(400,box.width)));
     const strip=document.createElement('canvas');
     strip.width=width;strip.height=1;
     const sample=strip.getContext('2d',{willReadFrequently:true});
@@ -87,7 +128,7 @@
       const factor=Math.min(1,112/Math.max(1,luminance));
       const color=mean.map(v=>Math.round(v*factor));
       const canvas=document.createElement('canvas');
-      canvas.className='credit-tail';canvas.width=width;canvas.height=96;
+      canvas.className='credit-tail';canvas.width=width;canvas.height=48;
       canvas.setAttribute('aria-hidden','true');canvas.dataset.palette=color.join(',');
       const ctx=canvas.getContext('2d');
       // Progressively defocus horizontally as the sampled colors descend.
@@ -119,13 +160,18 @@
   let tailResize;
   window.addEventListener('resize',()=>{
     cancelAnimationFrame(tailResize);
-    tailResize=requestAnimationFrame(()=>paintCreditTail($('#photos .frame:last-child')));
+    tailResize=requestAnimationFrame(()=>{if(route==='home'){const run=()=>paintCreditTail($('#photos .frame:last-child'));if(window.requestIdleCallback)requestIdleCallback(run,{timeout:1600});else setTimeout(run,100)}});
   },{passive:true});
   let painting=false;
   function paintSpread(){
     const desktop=landscape.matches;
     const holder=$('#photos');
     if(!holder)return;
+    const boot=holder.querySelector('.boot-frame');
+    if(boot&&slide===0){boot.classList.remove('boot-frame');painting=false;
+      const ready=()=>{if(!boot.isConnected)return;schedule();const task=()=>paintCreditTail(boot);if(window.requestIdleCallback)requestIdleCallback(task,{timeout:1800});else setTimeout(task,350)};
+      const visible=[...boot.querySelectorAll('img')].filter(img=>img.getBoundingClientRect().width>0);
+      Promise.allSettled(visible.map(img=>img.decode())).then(ready);return}
     painting=true;clearTimeout(timer);
     const id=++revision;
     const layer=document.createElement('div');
@@ -156,16 +202,15 @@
       const old=layer.previousElementSibling;
       if(old)setTimeout(()=>{if(layer.isConnected)old.remove()},850);
       const paint=()=>{if(id===revision&&layer.isConnected)paintCreditTail(layer)};
-      if(window.requestIdleCallback)requestIdleCallback(paint,{timeout:250});else requestAnimationFrame(paint);
+      if(window.requestIdleCallback)requestIdleCallback(paint,{timeout:1800});else requestAnimationFrame(paint);
     });
   }
   landscape.addEventListener('change',paintSpread);
   const series = (key,n) => Array.from({length:n},(_,i)=>asset(key+'-'+pad(i+1)+'.webp'));
   const looks = series('look',49), cats = series('cat',10);
   const classic = [8,2,1,3,5,9,13,10,4,6].map(id=>asset('wei-'+pad(id)+'.webp'));
-  const deck = [...classic,...looks,...cats];
   let liveConnection='pending';
-  let route, timer, toastTimer, slide=0, paused=false, album=0, sheet=0, track=0, featured=0, order='newest';
+  let route, timer, toastTimer, slide=0, paused=false, album=0, sheet=0, track=0, featured=0;
   let pictures=[], photo=0, loaded=false, readingCredit=false;
   function toast(text){
     const out=$('output');
@@ -185,6 +230,7 @@
     cheer:'M12 3 14 8 20 9 16 13 17 19 12 16 7 19 8 13 4 9 10 8Z M12 16V22',
     club:'M3 11 12 3l9 8v10H3Z M9 21v-7h6v7',
     wall:'M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z',
+    voice:'M9 18V5l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M20 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
     submit:'M2 10 22 2l-8 20-3-9ZM11 13 22 2'
   };
   const icon=path=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -322,7 +368,6 @@
     document.body.classList.toggle('opened',on);
     page.inert=on||page.hasAttribute('aria-busy');
     if(activeFrame)activeFrame.inert=page.inert;
-    if(on)warmFeatures();
     $('.site-credit').inert=on;
     $('aside').inert=on;
     toggle.setAttribute('aria-expanded',on);
@@ -362,7 +407,7 @@
   function schedule(){
     clearTimeout(timer);
     if(route==='home' && !painting && !pendingFrame && menu.hidden && !paused && !readingCredit && !document.hidden)
-      timer=setTimeout(()=>change(1),3000);
+      timer=setTimeout(()=>change(1),5500);
   }
   document.addEventListener('visibilitychange',schedule);
   function home(){
@@ -441,29 +486,31 @@
   $('.next').onclick=()=>lightbox(photo+1);
   viewer.onclick=e=>{if(e.target===viewer)viewer.close()};
   // Keep live clip retrieval untouched. Resolve only the cover belonging to each video.
-  const previewHost=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+  const coverHosts=new Set(['i0.hdslb.com','i1.hdslb.com','i2.hdslb.com','archive.biliimg.com','s1.hdslb.com','s2.hdslb.com']);
   const videoKey=v=>String(v?.bvid||v?.url||v?.normal_bvid||v?.normal_url||'').match(/BV[0-9a-zA-Z]{10}/)?.[0]||'';
+  // All cover requests use the same-origin cache, including local preview.
+  function coverPath(raw){
+    if(typeof raw!=='string'||!raw.trim())return '';
+    try{
+      const original=new URL(raw,location.origin);
+      if(original.origin===location.origin&&original.pathname==='/api/bili-cover'){
+        const remote=new URL(original.searchParams.get('url')||'');
+        if(!['http:','https:'].includes(remote.protocol)||!coverHosts.has(remote.hostname)||remote.username||remote.password||remote.port)return '';
+        remote.protocol='https:';
+        return '/api/bili-cover?url='+encodeURIComponent(remote.href);
+      }
+      if(original.origin===location.origin&&/^\/(uploads|stars\/xiaowei\/assets)\//.test(original.pathname))return original.pathname+original.search;
+      if(['http:','https:'].includes(original.protocol)&&coverHosts.has(original.hostname)&&!original.username&&!original.password&&!original.port){
+        original.protocol='https:';
+        return '/api/bili-cover?url='+encodeURIComponent(original.href);
+      }
+    }catch{}
+    return '';
+  }
   function coverPaths(v){
     const id=videoKey(v);
     const original=id?[...(library.original_clips||[]),...(library.clips||[]),...(library.dances||[]),...(library.spotlights||[]),...(library.replays||[])].find(c=>videoKey(c)===id&&c.cover_url):null;
-    const raw=[v.cover_url,library.bili_covers?.[id],original?.cover_url].filter(Boolean);
-    const options=[];
-    for(let path of raw){
-      if(path.startsWith('http://'))path='https://'+path.slice(7);
-      if(path.startsWith('/api/bili-cover?')){
-        const source=new URL(path,location.origin).searchParams.get('url')?.replace(/^http:/,'https:');
-        if(previewHost){
-          if(source&&safe(source))options.push(source);
-          options.push('https://nncm.top'+path,path);
-        }else{
-          options.push(path);
-          if(source&&safe(source))options.push(source);
-        }
-      }else if(previewHost&&path.startsWith('/uploads/')){
-        options.push('https://nncm.top'+path,path);
-      }else if(safe(path))options.push(path);
-    }
-    return [...new Set(options)];
+    return [...new Set([v.cover_url,library.bili_covers?.[id],original?.cover_url].map(coverPath).filter(Boolean))];
   }
   function cover(v){
     const options=coverPaths(v),first=options.shift();
@@ -507,87 +554,9 @@
     $('#record').innerHTML=`<a class="media" href="${safe(v.url)}" ${ext}>${cover(match?.cover_url ? match : v)}</a><h2>${esc(v.title)}</h2><small>${pad(track+1)}　/　${pad(library.dances.length)}　　 ${esc(v.duration)}　·　 BILIBILI ↗</small>`;
     $('.tracklist').innerHTML=library.dances.map((item,i)=>`<button data-track="${i}" aria-pressed="${track===i}">${esc(item.title)}</button>`).join('');
   }
-  const tiers = [
-    ['SP', 1, [1, 30, 53, 12, 11, 60], '#962454'],
-    ['UR', 4, [9, 8, 29, 27, 33, 45, 39, 50, 67], '#89500c'],
-    ['SSR', 15, [2, 5, 13, 15, 21, 26, 36, 44, 46, 51, 59, 62, 63, 69], '#58399a'],
-    [
-      'SR',
-      30,
-      [3, 4, 7, 10, 14, 17, 18, 19, 23, 24, 28, 32, 34, 35, 40, 42, 47, 52, 54, 61, 68],
-      '#126576',
-    ],
-    ['R', 50, [], '#525568'],
-  ];
-  deck.forEach((_,i)=>{
-    if(!tiers.some(t=>t[2].includes(i+1)))tiers[4][2].push(i+1);
-  });
-  function read(key,fallback){
-    try{return JSON.parse(localStorage.getItem('gemini.'+key))??fallback}catch{return fallback}
-  }
-  function cardState(){
-    const now=new Date(), today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000;
-    const dates=new Set(read('dates',[]));
-    const collection=read('secret13',read('collection69',{}));
-    collection.counts=deck.map((_,i)=>Number(collection.counts?.[i])||0);
-    collection.used??={};
-    const left=dates.has(today)?Math.max(0,dates.size*7-(collection.used[today]||0)):0;
-    return {today,dates,collection,left};
-  }
-  let result;
-  function cards(){
-    const {today,dates,collection,left}=cardState();
-    const signed=dates.has(today);
-    pictures=deck.filter((_,i)=>collection.counts[i]>0);
-    return `<div class="pack"><div class="cardface">${result?'<img alt="抽到的小卡" src="'+result.src+'">':'<img alt="小卡背面" src="'+asset('signature.png')+'">'}</div>
-      <article><small>${result?result.rank+'　/　NO. '+pad(result.id):'XIAO WEI　 /　 06.09'}</small>
-      <h2>已收藏 ${pictures.length} / 69</h2>
-      <p>累计签到 ${dates.size} 天 · ${signed?'今日剩余 '+left+' 抽':'今日未签到'}</p>
-      <button class="solid" id="draw" ${signed&&!left?'disabled':''}>${!signed?'签到解锁抽卡':left?'抽一张':'今日已抽完'}</button>
-      <p>每天可抽累计签到天数 × 7 次，收藏保存在本机。</p>
-      <small>${tiers.map(t=>t[0]+' '+t[1]+'%').join('　')}</small></article></div>
-      <div class="gallery">${pictures.map((src,i)=>`<button data-photo="${i}"><img loading="lazy" src="${src}" alt="收藏 ${i+1}"></button>`).join('')}</div>`;
-  }
-  function draw(){
-    const {today,dates,collection,left}=cardState();
-    try{
-      if(!dates.has(today)){
-        dates.add(today);
-        localStorage.setItem('gemini.dates',JSON.stringify([...dates]));
-      } else if(left){
-        let r=Math.random()*100;
-        const [rank,,ids]=tiers.find(t=>(r-=t[1])<0);
-        const id=ids[Math.floor(Math.random()*ids.length)];
-        collection.counts[id-1]++;
-        collection.used[today]=(collection.used[today]||0)+1;
-        localStorage.setItem('gemini.secret13',JSON.stringify(collection));
-        result={rank,id,src:deck[id-1]};
-      }
-      render();
-    }catch{toast('请允许浏览器本地存储以保存小卡')}
-  }
-  function wall(){
-    const notes=[...data.notes].sort((a,b)=>order==='popular'?b.likes-a.likes:b.created_at-a.created_at);
-    return `<form id="smWallForm"><input required name="nick" maxlength="24" placeholder="昵称" aria-label="昵称">
-      <textarea required name="content" maxlength="240" placeholder="写给小唯的话…" aria-label="留言"></textarea>
-      <button class="solid">发布留言</button></form>
-      <div class="tabs"><button data-order="newest" aria-pressed="${order==='newest'}">最新</button><button data-order="popular" aria-pressed="${order==='popular'}">高赞</button></div>
-      <div id="letters">${notes.map(n=>`<article><b>${esc(n.nick)}</b><button data-sm-like="${esc(n.id)}">♥ ${Number(n.likes)||0}</button><p>${esc(n.content)}</p></article>`).join('')}</div>`;
-  }
   function submit(){return modules.renderSubmitPage(data,ui)}
   const legacyRoutes=new Set(['cards','cheer','club','wall']);
   let navigationId=0, activeFrame=null, pendingFrame=null, transition=null;
-  let warmed=false;
-  function warmFeatures(){
-    if(warmed||navigator.connection?.saveData)return;
-    warmed=true;
-    for(const file of ['style.css','universe.css','embed.css','session.js','app.js','universe.js','embed.js','source-content.js']){
-      const link=document.createElement('link');
-      link.rel='prefetch';link.as=file.endsWith('.js')?'script':'style';
-      link.href='/stars/xiaowei/legacy/'+file+'?v=20261221-xw5';
-      document.head.append(link);
-    }
-  }
   // Stage in the final DOM position. Reparenting an iframe would reload it.
   function stageFeature(mode){
     const frame=document.createElement('iframe');
@@ -618,7 +587,7 @@
     if(legacy){page.replaceChildren();return}
     const repaging=route==='gallery'&&page.querySelector('section.gallery');
     const index=Object.keys(pages).indexOf(route);
-    page.innerHTML=route==='home'?home():`
+    if(!(route==='home'&&page.querySelector('.boot-frame')))page.innerHTML=route==='home'?home():`
       <div class="rail">${pad(index)}<i></i>${title.toUpperCase()}</div>
       <section class="${route}">${route==='archive'?'':`<h1>${title.toUpperCase()}</h1>`}${build()}</section>`;
     if(route==='home'){
@@ -635,7 +604,7 @@
       window.XiaoweiPhotoQuality.warmTiles(pictures.slice((sheet+1)*12,(sheet+1)*12+4).filter(src=>window.XiaoweiPhotoQuality.thumb(src)!==src));
     }else window.XiaoweiPhotoQuality.warmTiles([]);
     if(route==='dance')paintDance();
-    if(route==='wall'&&$('#smWallForm'))$('#smWallForm').oninput=()=>{page.dataset.dirty='1'};
+    if(route==='voice')mountVoiceView();
   }
   async function navigate(){
     const hash=location.hash.replace(/^#\/?/,'').split('?')[0];
@@ -656,6 +625,14 @@
     if(next===route){busy(false);schedule();return}
     clearTimeout(timer);
     busy(true);
+    try{
+      if(['clips','gallery','dance'].includes(next))await ensureContent();
+      if(next==='submit')await ensureModules();
+    }catch{
+      if(id===navigationId){busy(false);history.replaceState(null,'','#/'+(route||'home'));if(!route)navigate();else schedule();toast('功能加载失败，请重新打开');}
+      return;
+    }
+    if(id!==navigationId)return;
     const incoming=legacyRoutes.has(next)?await stageFeature(next):null;
     if(id!==navigationId){incoming?.remove();return}
     if(legacyRoutes.has(next)&&!incoming){
@@ -672,6 +649,7 @@
         if(last)returnPhoto=last;
         ++revision;
       }
+      if(route==='voice')voiceController?.pause();
       activeFrame?.remove();activeFrame=incoming;
       route=next;sheet=featured=album=track=0;
       delete page.dataset.dirty;
@@ -685,14 +663,8 @@
       }
       busy(false);
     };
-    if(!first&&!reduce.matches&&document.startViewTransition){
-      const current=document.startViewTransition(commit);
-      transition=current;
-      current.finished.finally(()=>{if(transition===current)transition=null}).catch(()=>{});
-    }else{
-      commit();
-      if(!first&&!reduce.matches)(incoming||page).animate([{opacity:.65},{opacity:1}],{duration:180,easing:'ease-out'});
-    }
+    commit();
+    if(!first&&!reduce.matches)(incoming||page).animate([{opacity:.78},{opacity:1}],{duration:150,easing:'ease-out'});
   }
   page.addEventListener('click',e=>{
     const btn=e.target.closest('button');
@@ -704,8 +676,6 @@
     if('album' in d){album=+d.album;sheet=0;render()}
     if('clip' in d){featured=+d.clip;render();window.scrollTo(0,0)}
     if('sheet' in d){sheet=+d.sheet;featured=sheet*4;render();window.scrollTo(0,0)}
-    if('order' in d){order=d.order;const form=$('#smWallForm');render();$('#smWallForm').replaceWith(form)}
-    if(btn.id==='draw')draw();
   });
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&!menu.hidden)openMenu(false);
@@ -726,11 +696,10 @@
     }
     touch=null;
   });
-  modules.bindInteractions({root:page,slug:'xiaowei',getData:()=>data,ui,rerender:render,toast,openLightbox:()=>{}});
   async function refresh(){
     if(document.hidden)return;
     try{
-      const r=await fetch('/api/cosmos/star/xiaowei',{cache:'no-store'});
+      const r=await fetch('/api/cosmos/star/xiaowei',{cache:'no-store',signal:AbortSignal.timeout(8000)});
       if(!r.ok)throw Error();
       const fresh=await r.json();
       if(!fresh.star)throw Error();
@@ -754,7 +723,9 @@
   });
   window.addEventListener('hashchange',navigate);
   navigate();
-  refresh();
+  requestAnimationFrame(()=>setTimeout(refresh,500));
+  // Warm only small content after the visible home screen settles; no submission bundle on first entry.
+  setTimeout(()=>{if(route==='home'&&!navigator.connection?.saveData&&!/2g/.test(navigator.connection?.effectiveType||'')){const warm=()=>{if(route==='home'&&!document.hidden)ensureContent().catch(()=>{})};if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:2000});else warm()}},3500);
   setInterval(refresh,60000);
 })();
 

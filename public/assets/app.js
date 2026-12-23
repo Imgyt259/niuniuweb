@@ -216,6 +216,7 @@
   }
   function userCellHTML(uid, nick, avatar, roomScope, clickable, verified, isAnon, cosmetics) {
     var label = nick || '神秘水友';
+    if(isAnon)cosmetics=[];
     var canClick = Boolean(uid) && clickable !== false;
     var inner = avatarHTML(avatar, label, 'av-28', !!isAnon, cosmetics) + '<span class="u-nick'+cosmeticClass(cosmetics,'nickname')+'" title="' + esc(label) + '">' + esc(label) + verifiedDotHTML(verified) + '</span>';
     if (!canClick) return '<div class="u-cell">' + inner + '</div>';
@@ -4338,9 +4339,10 @@
       var list = '<ul class="um-list">' + C.items.map(function (c) {
         var rTag = c.room_nick ? '<span class="um-room">' + esc(c.room_nick) + '</span>' : '';
         var canClick = Boolean(c.uid) && c.clickable !== false;
+        var cosmetics=c.anonymous?[]:c.cosmetics,decorated=avatarHTML(c.avatar,c.nick,'av-20',!!c.anonymous,cosmetics)+'<span class="cm-author-name'+cosmeticClass(cosmetics,'nickname')+'">'+esc(c.nick||'神秘水友')+verifiedDotHTML(c.verified)+'</span>';
         var uBtn = canClick
-          ? '<button type="button" class="link-btn" style="font-size:12px;margin-right:6px" data-action="view-user" data-uid="' + esc(c.uid) + '" data-nick="' + esc(c.nick) + '" data-avatar="' + esc(safeAvatar(c.avatar)) + '" data-room="" data-range="' + esc(C.range) + '">' + esc(c.nick || '神秘水友') + verifiedDotHTML(c.verified) + '</button>'
-          : '<span style="color:var(--muted);margin-right:6px">' + esc(c.nick || '神秘水友') + verifiedDotHTML(c.verified) + '</span>';
+          ? '<button type="button" class="link-btn cm-author" data-action="view-user" data-uid="'+esc(c.uid)+'" data-nick="'+esc(c.nick)+'" data-avatar="'+esc(safeAvatar(c.avatar))+'" data-room="" data-range="'+esc(C.range)+'">'+decorated+'</button>'
+          : '<span class="cm-author">'+decorated+'</span>';
         return '<li><span class="um-time">' + esc(fmtMDHM(c.ts)) + '</span><span class="um-detail">' + uBtn + highlightHTML(c.content || '', C.q.trim()) + rTag + '</span></li>';
       }).join('') + '</ul>';
       body = '<div class="um-body">' +

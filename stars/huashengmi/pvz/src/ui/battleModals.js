@@ -231,6 +231,7 @@ export function createBattleModals(mount) {
   function openResult({
     win,
     preview = false,
+    saveFailed = false,
     hasNextLevel = false,
     nextLevelCode = null,
     lostLane = null,
@@ -249,6 +250,9 @@ export function createBattleModals(mount) {
 
     const previewTag = preview
       ? `<div class="result-preview-tag" data-preview-badge="true">界面演示 · 非真实战果</div>`
+      : '';
+    const saveWarnTag = saveFailed
+      ? `<div class="result-preview-tag" role="alert" style="background:#5a1f1f;color:#ffe6e6">⚠️ 浏览器存储写入失败，本次进度未保存</div>`
       : '';
 
     if (win) {
@@ -279,6 +283,7 @@ export function createBattleModals(mount) {
         'win',
         `
           ${previewTag}
+          ${saveWarnTag}
           <h2 class="modal-title result-win-title">练舞院守住了！</h2>
           <div class="result-stats-row">
             <div class="result-stat">

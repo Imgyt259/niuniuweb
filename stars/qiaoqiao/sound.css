@@ -1,0 +1,227 @@
+/* 乔乔页面 · 声音菜单与音频设置弹窗
+ * 菜单跟随主题（猫咖暖色 / 放映室深色）；设置弹窗固定浅色纸张卡片，两主题一致。
+ */
+.sound-menu {
+  position: fixed;
+  z-index: 60;
+  width: min(216px, calc(100vw - 16px));
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--milk);
+  color: var(--ink);
+  box-shadow: 0 16px 44px rgba(24, 12, 30, .24);
+  font-size: 14px;
+}
+.sound-menu[hidden] { display: none; }
+
+.sound-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  overflow: visible;
+  -webkit-tap-highlight-color: transparent;
+}
+.sound-menu-item:hover,
+.sound-menu-item:focus-visible {
+  background: var(--line);
+}
+.sound-menu-item:focus-visible {
+  outline: 2px solid var(--punch);
+  outline-offset: -2px;
+}
+.sound-menu-arrow {
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 500;
+  opacity: .65;
+  transform: translateY(-1px);
+}
+
+/* 统一开关轨道（菜单总开关、弹窗点击音效开关） */
+.sound-switch-track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(112, 90, 98, .32);
+  transition: background .18s ease;
+}
+.sound-switch-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .28);
+  transition: transform .18s ease;
+}
+button[role='switch'][aria-checked='true'] .sound-switch-track {
+  background: #ff6f9f;
+}
+button[role='switch'][aria-checked='true'] .sound-switch-track::after {
+  transform: translateX(18px);
+}
+html[data-scene='cinema'] .sound-switch-track {
+  background: rgba(215, 224, 246, .3);
+}
+html[data-scene='cinema'] button[role='switch'][aria-checked='true'] .sound-switch-track {
+  background: #f6b98f;
+}
+
+/* 音频设置弹窗 */
+dialog#soundSettingsDialog.sound-dialog {
+  width: min(360px, calc(100vw - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #ffcedf;
+  border-radius: 22px;
+  background: #fffaf5;
+  color: #32252b;
+  box-shadow: 0 24px 70px rgba(56, 20, 38, .36);
+  text-align: left;
+}
+dialog#soundSettingsDialog.sound-dialog::backdrop {
+  background: rgba(30, 12, 22, .52);
+  backdrop-filter: blur(4px);
+}
+.sound-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 12px 20px;
+  border-bottom: 1px dashed #f0cfda;
+}
+.sound-dialog-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #3a2330;
+}
+.sound-dialog-x {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #ffe6ee;
+  color: #a84164;
+  font-family: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+.sound-dialog-x:hover { background: #ffd6e4; }
+.sound-dialog-x:focus-visible {
+  outline: 2px solid #b3456c;
+  outline-offset: 2px;
+}
+.sound-dialog-body { padding: 6px 0 2px; }
+.sound-setting-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 8px 20px;
+}
+.sound-setting-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.sound-setting-copy b {
+  font-size: 15px;
+  font-weight: 700;
+  color: #32252b;
+}
+.sound-setting-copy small {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #8a6b78;
+}
+.sound-setting-value {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: #b3456c;
+}
+.sound-setting-toggle {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  overflow: visible;
+  -webkit-tap-highlight-color: transparent;
+}
+.sound-setting-toggle:focus-visible {
+  outline: 2px solid #b3456c;
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+dialog#soundSettingsDialog .sound-switch-track {
+  background: rgba(112, 90, 98, .32);
+}
+dialog#soundSettingsDialog button[role='switch'][aria-checked='true'] .sound-switch-track {
+  background: #ff6f9f;
+}
+.sound-dialog-note {
+  margin: 0;
+  padding: 0 20px 14px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #8a6b78;
+}
+.sound-dialog-foot { padding: 0 20px 18px; }
+.sound-dialog-done {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid #ffc3d8;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ffc6da, #ffe3ed);
+  color: #4a2435;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  overflow: visible;
+  -webkit-tap-highlight-color: transparent;
+}
+.sound-dialog-done:hover { filter: brightness(.98); }
+.sound-dialog-done:focus-visible {
+  outline: 2px solid #b3456c;
+  outline-offset: 2px;
+}

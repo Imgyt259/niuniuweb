@@ -403,8 +403,9 @@ async function init() {
   members(d,accountChanged)
   sync()
   setInterval(() => {
+    if (document.hidden) return
     refreshDay(d)
-    if (!document.hidden && (showsCheckinOrRank() || (route === 'community' && ['wall','wishes'].includes(tab)))) sync()
+    if (showsCheckinOrRank() || (route === 'community' && ['wall','wishes'].includes(tab))) sync()
   }, 60000)
 }
 init().catch(err => {
