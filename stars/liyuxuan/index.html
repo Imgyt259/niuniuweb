@@ -121,6 +121,42 @@
   </div>
 </dialog>
 
+<dialog class="ly-weather" id="lyWeather" aria-labelledby="lyWeatherTitle" closedby="any">
+  <form method="dialog">
+    <button class="ly-sky-close" aria-label="关闭鱼塘天气" autofocus>×</button>
+    <h2 id="lyWeatherTitle">鱼塘天气</h2>
+    <div class="ly-sky-readout">
+      <strong id="lySkyNow"></strong>
+      <span id="lySkyTime"></span>
+    </div>
+    <p id="lySkyStatus" role="status"></p>
+    <div class="ly-sky-consent-row">
+      <label class="ly-sky-switch">
+        <input id="lySkyConsent" type="checkbox" role="switch" aria-describedby="lySkyConsentText lySkyPrivacy" autocomplete="off" disabled>
+        <span class="ly-sky-switch-ui" aria-hidden="true"><span></span></span>
+        <b>持续同步天气</b>
+        <span class="ly-sky-switch-state" id="lySkyConsentState" aria-hidden="true">未开启</span>
+      </label>
+      <button type="button" class="ly-btn ly-btn-ghost" id="lySkySync" disabled>立即同步</button>
+    </div>
+    <p id="lySkyConsentText" role="status">正在确认账户…</p>
+    <p id="lySkyPrivacy">每 15 分钟由 GeoJS 按公网 IP 估算城市，向 Open-Meteo 发送保留一位小数的经纬度。两家服务都能看到你的 IP，代理可能影响定位。鱼塘只记住开关。</p>
+    <fieldset>
+      <legend>预览池面</legend>
+      <div class="ly-sky-options">
+        <label>时间<select id="lySkyPeriod"><option value="day">白天</option><option value="night">夜晚</option></select></label>
+        <label>季节<select id="lySkySeason"><option value="spring">春</option><option value="summer">夏</option><option value="autumn">秋</option><option value="winter">冬</option></select></label>
+        <label>天气<select id="lySkyWeather"><option value="sun">晴天</option><option value="cloud">多云</option><option value="rain">雨天</option><option value="snow">雪天</option></select></label>
+      </div>
+      <div class="ly-sky-actions">
+        <button type="button" class="ly-btn ly-btn-ghost" id="lySkyPreview">查看预览</button>
+        <button type="button" class="ly-btn ly-btn-ghost" id="lySkyAuto">恢复自动</button>
+      </div>
+    </fieldset>
+    <small>属地由 GeoJS 提供 · 天气来自 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></small>
+  </form>
+</dialog>
+
 <dialog class="ly-rotation-dialog" id="lyRotationDialog" aria-labelledby="lyRotationTitle" closedby="any">
   <div class="ly-rotation-content">
     <button class="ly-rotation-close" id="lyRotationClose" type="button" aria-label="关闭轮换维护">×</button>
@@ -167,6 +203,8 @@
 <div class="k-toast" id="kzToast" role="status" aria-live="polite" hidden></div>
 
 <script defer src="/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
+<script defer src="/stars/liyuxuan/weather.js?v=__V_JS__"></script>
+<script defer src="/stars/liyuxuan/habitat.js?v=__V_JS__"></script>
 <script defer src="/stars/liyuxuan/pond.js?v=__V_JS__"></script>
 <script defer src="/stars/liyuxuan/app.js?v=__V_JS__"></script>
 </body>

@@ -38,11 +38,11 @@ a { color: inherit; }
 
 .ly-shell { position: relative; min-height: 100vh; overflow-x: clip; isolation: isolate; }
 .ly-pond-scene { position: fixed; inset: 0; z-index: -2; overflow: hidden; background: #0b334b url('/stars/liyuxuan/assets/ink-pond.webp') center / cover no-repeat; }
-.ly-pond-scene::before { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(4, 28, 49, .68), rgba(10, 100, 124, .22) 48%, rgba(2, 18, 35, .78)); }
+.ly-pond-scene::before { content: ''; position: absolute; inset: 0; }
 .ly-pond-scene::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(circle at 18% 26%, rgba(132, 232, 255, .1) 0 1px, transparent 2px), radial-gradient(circle at 73% 54%, rgba(246, 212, 139, .1) 0 1px, transparent 2px); background-size: 125px 125px, 180px 180px; opacity: .7; animation: lyDrift 28s linear infinite; }
 #lyPondCanvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
 .ly-pond-sheen { position: absolute; inset: -10%; pointer-events: none; background: repeating-radial-gradient(ellipse at 38% 40%, transparent 0 42px, rgba(169, 239, 247, .065) 43px 45px, transparent 46px 92px); opacity: .45; mix-blend-mode: screen; animation: lyWater 18s ease-in-out infinite alternate; }
-.ly-pond-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 45%, transparent 35%, rgba(1, 14, 28, .55) 100%); }
+.ly-pond-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 40%, transparent 48%, #0013264a); }
 
 .ly-topbar { position: sticky; top: 0; z-index: 10; padding: 17px clamp(16px, 3vw, 48px); background: linear-gradient(rgba(3, 22, 37, .78), rgba(3, 22, 37, .45) 78%, transparent); transition: background .25s ease, box-shadow .25s ease; }
 .ly-topbar.is-scrolled { background: rgba(3, 19, 34, .75); box-shadow: 0 12px 28px rgba(0, 0, 0, .16); backdrop-filter: blur(20px); }
@@ -55,15 +55,15 @@ a { color: inherit; }
 .ly-brand-copy small { color: var(--pond-muted); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .05em; }
 .ly-return-link { color: rgba(231, 246, 255, .72); font-size: 12px; text-decoration: none; white-space: nowrap; }
 .ly-return-link:hover { color: #fff7dc; }
-.ly-nav { display: flex; align-items: center; justify-content: center; gap: 4px; }
-.ly-nav-link { position: relative; padding: 10px 12px; color: rgba(231, 246, 255, .7); text-decoration: none; font-size: 13px; white-space: nowrap; transition: color .2s ease, background .2s ease; }
+.ly-nav { display: flex; align-items: center; justify-content: safe center; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+.ly-nav-link { position: relative; padding: 10px 10px; color: rgba(231, 246, 255, .7); text-decoration: none; font-size: 13px; white-space: nowrap; transition: color .2s ease, background .2s ease; }
 .ly-nav-link::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 1px; background: var(--pond-gold); transform: scaleX(0); transition: transform .2s ease; }
 .ly-nav-link:hover, .ly-nav-link.is-on { color: #fff; background: rgba(132, 232, 255, .08); border-radius: 999px; }
 .ly-nav-link.is-on::after { transform: scaleX(1); }
 .ly-thanks-trigger { display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; color: #ffebbc; cursor: pointer; }
 .ly-thanks-trigger svg { color: var(--pond-gold); }
 @media (min-width: 861px) and (max-width: 1300px) {
-  .ly-nav-link { padding-inline: 8px; }
+  .ly-nav-link { padding-inline: 4px; }
 }
 .ly-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: max-content; }
 .ly-actions a { text-decoration: none; }
@@ -517,9 +517,9 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
 @keyframes lyPulse { 0%, 100% { transform: scale(1); opacity: .72; } 50% { transform: scale(1.08); opacity: 1; } }
 
 @media (max-width: 1180px) {
-  .ly-topbar-inner { grid-template-columns: auto auto 1fr; }
+  .ly-topbar-inner { grid-template-columns: auto auto minmax(0, 1fr); }
   .ly-actions { grid-column: 1 / -1; justify-content: flex-start; }
-  .ly-nav { justify-content: flex-end; }
+  .ly-nav { justify-content: safe flex-end; }
 }
 @media (max-width: 860px) {
   .ly-topbar { padding: 12px 14px; }
@@ -819,10 +819,10 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
   .ly-pager-info { font-size: 11px; }
 }
 
-/* 池面两岸等宽。中心区只给木板定位，鱼群占用木板右侧的留白。 */
+/* 池面两岸等宽，木板居中，四周留出鱼群环游的水面。 */
 .ly-main:has(.ly-home-page) {
   --bank: clamp(218px, 17.6vw, 286px);
-  --school: clamp(84px, 7.8vw, 148px);
+  --school: clamp(38px, min(6.4vw, 9svh), 104px);
   --rim: clamp(20px, 1.7vw, 28px);
   width: min(1560px, 100% - 2 * clamp(16px, 3vw, 48px));
   padding: 0 0 24px;
@@ -880,7 +880,7 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
   justify-self: center;
   width: calc(100% - 2 * var(--school));
   height: clamp(240px, 57svh, 720px);
-  margin-top: max(16px, 15svh - 55px, 46svh - 443px);
+  margin-top: max(var(--school), 15svh - 55px, 46svh - 443px);
   pointer-events: none;
 }
 .ly-tow-track {
@@ -889,6 +889,7 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
   will-change: transform;
 }
 .ly-tow-board {
+  position: relative;
   display: flex;
   align-items: center;
   gap: calc(var(--rim) * .8);
@@ -922,10 +923,9 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
 .ly-tow-photo img { display: block; object-fit: contain; user-select: none; }
 .ly-tow-koi {
   position: absolute;
-  left: 100%;
-  top: 0;
-  width: var(--school);
-  height: 100%;
+  inset: calc(-1 * var(--school));
+  width: calc(100% + 2 * var(--school));
+  height: calc(100% + 2 * var(--school));
   pointer-events: none;
 }
 .ly-home-page :is(button, a):focus-visible {
@@ -1096,7 +1096,7 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
   .ly-home-heading { column-gap: 6px; }
   .ly-home-heading h2 { font-size: 15px; }
   .ly-home-heading small { letter-spacing: 0; }
-  .ly-photo-tow { margin-top: max(12px, 12svh - 66px); }
+  .ly-photo-tow { margin-top: max(var(--school), 12svh - 66px); }
 }
 @media (min-width: 1041px) and (max-height: 800px) {
   .ly-home-page .ly-pool-card { padding-block: 12px; }
@@ -1128,7 +1128,7 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
 
 @media (max-width: 1040px) {
   .ly-main:has(.ly-home-page) {
-    --school: clamp(42px, 12vw, 105px);
+    --school: clamp(34px, min(10vw, 9svh), 80px);
     --rim: clamp(11px, 2.8vw, 22px);
   }
   .ly-home-page {
@@ -1141,7 +1141,7 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
   .ly-photo-tow {
     width: min(calc(100% - 2 * var(--school)), 690px);
     height: clamp(190px, min(45svh, 74vw), 480px);
-    margin: 0;
+    margin: max(var(--school) * .55, var(--school) - 12px) 0;
   }
   .ly-tow-board { background-size: auto, 370px auto; }
   .ly-main:has(.ly-home-page) + #lyGlobalPlayer { width: min(350px, 100% - 28px); }
@@ -1162,7 +1162,7 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
   .ly-tow-board { background-size: auto, 300px auto; }
 }
 @media (max-height: 540px) {
-  .ly-photo-tow { height: clamp(104px, 100svh - 202px, 270px); margin-top: 0; }
+  .ly-photo-tow { height: clamp(104px, 100svh - 226px, 270px); margin-block: 22px; }
   .ly-home-page { row-gap: 14px; }
   .ly-main:has(.ly-home-page) { --rim: 11px; }
 }
@@ -1172,12 +1172,116 @@ html:has(.ly-thanks[open]), html:has(.ly-rotation-dialog[open]) { overflow: hidd
   .ly-photo-tow {
     grid-column: 1 / -1;
     grid-row: 1;
-    margin-top: 14px;
+    margin-block: calc(var(--school) - 5px) calc(var(--school) - 10px);
     width: min(100% - 410px, 100% - 2 * var(--school));
-    height: max(106px, min(52svh, 100svh - 175px));
+    height: max(106px, min(52svh, 100svh - 194px));
   }
   .ly-home-page { grid-template-areas: "photos photos" "left right"; grid-template-rows: auto auto; }
 }
 @media (min-width: 540px) and (max-width: 640px) and (max-height: 540px) {
   .ly-home-page { grid-template-areas: "photos" "right" "left"; }
 }
+
+/* Water colour sits below the fish, controls and uncropped photographs. */
+.ly-pond-scene { --tint: #13689466; --light: #a4f6eb47; }
+.ly-pond-scene[data-season="spring"] { --tint: #17777977; --light: #fff4ba57; }
+.ly-pond-scene[data-season="summer"] { --tint: #006d8a88; --light: #76ffe365; }
+.ly-pond-scene[data-season="autumn"] { --tint: #3c576f73; --light: #ffb7566e; }
+.ly-pond-scene[data-season="winter"] { --tint: #38628978; --light: #cef2ff70; }
+.ly-pond-scene::before {
+  background:
+    linear-gradient(var(--sky, transparent), var(--sky, transparent)),
+    radial-gradient(ellipse at 65% 17%, var(--light), transparent 55%),
+    linear-gradient(140deg, #03243cbf, var(--tint) 55%, #02172cc7);
+}
+.ly-pond-scene[data-weather="cloud"] { --sky: #344c6d55; }
+.ly-pond-scene[data-weather="rain"] { --sky: #0c345a80; }
+.ly-pond-scene[data-weather="snow"] { --sky: #cadeef50; }
+.ly-pond-scene[data-period="night"] { --light: #83d5ff4a; background-color: #0a294c; }
+.ly-pond-scene[data-period="night"]::before {
+  background:
+    radial-gradient(ellipse at 65% 20%, var(--light), transparent 40%),
+    linear-gradient(#051132e8, #002648ce 57%, #02152aee),
+    linear-gradient(var(--sky, transparent), var(--tint));
+}
+.ly-pond-scene[data-period="night"] .ly-pond-sheen { opacity: .22; }
+.ly-footer { color: #d4eaf3; text-shadow: 0 1px 3px #021926, 0 0 6px #001c2b; }
+.ly-home-page .ly-sky-trigger {
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 0;
+  margin-top: 4px;
+  min-height: 44px;
+  background: none;
+  border-top: 1px solid var(--pond-line);
+  color: #c2fbff;
+  cursor: pointer;
+}
+.ly-sky-trigger b { margin-left: auto; font: inherit; font-size: 12px; }
+.ly-sky-trigger svg { width: 14px; }
+.ly-sky-trigger:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.ly-sky-consent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 12px; border-top: 1px solid var(--pond-line); padding-top: 8px; }
+.ly-sky-switch { position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; white-space: nowrap; flex: auto; cursor: pointer; user-select: none; }
+.ly-sky-switch input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ly-sky-switch-ui { position: relative; flex: none; width: 48px; height: 28px; padding: 3px; border: 1px solid #98dce973; border-radius: 999px; background: #062236; transition: background .2s, border-color .2s; }
+.ly-sky-switch-ui > span { display: block; width: 20px; height: 20px; border-radius: 50%; background: #c6e3e8; box-shadow: 0 2px 7px #00152288; transition: transform .2s, background .2s; }
+.ly-sky-switch input:checked + .ly-sky-switch-ui { border-color: var(--pond-gold); background: #b9852f; }
+.ly-sky-switch input:checked + .ly-sky-switch-ui > span { transform: translateX(20px); background: #fff5c9; }
+.ly-sky-switch input:focus-visible + .ly-sky-switch-ui { outline: 2px solid var(--pond-gold); outline-offset: 3px; }
+.ly-sky-switch b { color: #fff5d6; font-size: 13px; }
+.ly-sky-switch-state { color: var(--pond-muted); font-size: 12px; }
+.ly-sky-switch input:checked ~ .ly-sky-switch-state { color: var(--pond-gold); }
+.ly-sky-switch input:disabled { cursor: wait; }
+.ly-sky-switch input:disabled + .ly-sky-switch-ui { opacity: .55; }
+.ly-sky-consent-row > .ly-btn { margin-left: auto; min-height: 44px; font-size: 12px; padding-inline: 9px; }
+.ly-weather #lySkyConsentText { color: #fff0c4; margin-top: 3px; }
+html:has(.ly-weather[open]) { overflow: hidden; }
+.ly-weather {
+  max-width: none;
+  width: min(448px, 100% - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: clamp(16px, 4vw, 26px);
+  background: radial-gradient(ellipse at 86% 0%, #185970 0%, transparent 52%), #08293d;
+  color: var(--pond-text);
+  border: 1px solid #89d8e080;
+  border-radius: 22px;
+  box-shadow: 0 20px 50px #04162466;
+  overscroll-behavior: contain;
+  font-size: 14px;
+  scrollbar-width: thin;
+}
+.ly-weather::backdrop { background: #00132691; backdrop-filter: blur(4px); }
+.ly-weather h2 { margin: 0 46px 16px 0; font: bold 23px/1.45 'STKaiti', 'KaiTi', serif; color: #fff5d6; }
+.ly-sky-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 44px;
+  height: 44px;
+  color: #f5faff;
+  font-size: 24px;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.ly-sky-close:hover { background-color: #ffffff22; }
+.ly-sky-readout { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--pond-glow); overflow-wrap: anywhere; }
+.ly-sky-readout strong { font-size: 17px; }
+.ly-sky-readout span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ly-weather p { margin: 10px 0; font-size: 13px; line-height: 1.65; color: #cde8f0; }
+.ly-weather fieldset { border: 0; margin: 18px 0 12px; padding: 12px 0 0; min-width: 0; border-top: 1px solid var(--pond-line); }
+.ly-weather legend { padding: 0 10px 0 0; color: #fff5d6; }
+.ly-sky-options { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+.ly-sky-options label { color: var(--pond-muted); font-size: 13px; }
+.ly-weather select {
+  width: 100%; min-height: 44px; margin-top: 5px; padding: 0 6px;
+  border: 1px solid #98dce973; color: #ebfeff; background: #062236; border-radius: 9px;
+}
+.ly-sky-actions { display: flex; gap: 10px; margin-top: 14px; }
+.ly-sky-actions .ly-btn { padding-inline: 6px; min-height: 44px; flex: auto; }
+.ly-weather button:disabled { opacity: .56; cursor: default; transform: none; }
+.ly-weather :focus-visible { outline: 2px solid var(--pond-gold); outline-offset: 2px; }
+.ly-weather small { line-height: 1.6; color: #badbe6; }
+.ly-weather small a { white-space: nowrap; }

@@ -302,7 +302,7 @@
     var board = document.createElement('div');
     board.className = 'ly-tow-board';
     board.setAttribute('role', 'group');
-    board.setAttribute('aria-label', scene.orientation === 'landscape' ? '锦鲤牵引的横屏壁纸' : '锦鲤牵引的两张竖屏写真');
+    board.setAttribute('aria-label', scene.orientation === 'landscape' ? '锦鲤环游的横屏壁纸' : '锦鲤环游的两张竖屏写真');
     scene.photos.forEach(function (photo, index) {
       var button = document.createElement('button');
       button.type = 'button';
@@ -317,18 +317,21 @@
     var school = document.createElement('canvas');
     school.className = 'ly-tow-koi';
     school.setAttribute('aria-hidden', 'true');
-    track.append(board, school);
+    track.append(school, board);
     host.replaceChildren(track);
 
-    // The lane is symmetric. Only the board is centered, with space for fish on its right.
+    // Keep the board centered. The school's canvas extends beyond all four edges.
     var ratios = images.map(function (img) { return img.naturalWidth / img.naturalHeight; });
     var combinedRatio = ratios.reduce(function (sum, ratio) { return sum + ratio; }, 0);
     var motion = {
       paused: photoTowPaused,
-      get speed() {
+      get velocity() {
         if (!photoTowAnimation) return 0;
-        var t = photoTowAnimation.currentTime / photoTowAnimation.effect.getTiming().duration;
-        return Math.min(1, (track.dataset.phase === 'enter' ? 1 - t : t) * 3);
+        var duration = photoTowAnimation.effect.getTiming().duration;
+        var t = Math.min(1, photoTowAnimation.currentTime / duration);
+        // Both easing curves have x control points close to 1/3 and 2/3.
+        if (track.dataset.phase === 'exit') t = 1 - t;
+        return motion.distance * 1000 / duration * (1 - t) * (1.2 + 2.4 * t);
       }
     };
     towMotion = motion;
@@ -343,6 +346,7 @@
         img.style.width = (imageHeight * ratios[index]) + 'px';
         img.style.height = imageHeight + 'px';
       });
+      motion.distance = (window.innerWidth + school.getBoundingClientRect().width) / 2 + 24;
       if (window.LyPondScene && window.LyPondScene.setTow) window.LyPondScene.setTow(school, motion);
     }
     layout();
@@ -356,7 +360,7 @@
     var entering = phase === 'enter';
     track.dataset.phase = phase;
     // Relative distances follow the viewport and board even during a rotation.
-    var offscreen = entering ? 'translateX(calc(-50vw - 50% - var(--school) - 24px))' : 'translateX(calc(50vw + 50% + 24px))';
+    var offscreen = entering ? 'translateX(calc(-50vw - 50% - var(--school) - 24px))' : 'translateX(calc(50vw + 50% + var(--school) + 24px))';
     var frames = [{ transform: offscreen }, { transform: 'translateX(0)' }];
     var pace = Math.max(.74, Math.min(1.6, Math.sqrt(window.innerWidth / 1440)));
     var animation = track.animate(entering ? frames : frames.reverse(), {
@@ -659,7 +663,7 @@
       '<div class="ly-home-right"><aside class="ly-live-card ly-pool-card">' +
         homeHeading('live', '直播现场', '<span class="ly-live-state"></span>') +
         liveRow('直播时长', 'duration') + liveRow('今日弹幕', 'chats') + liveRow('已收录内容', 'items') +
-        liveRow('房间号', 'room') + liveRow('粉丝牌', 'badge') + '<div class="ly-live-row"><span>当前水温</span><b>晴日 · 蓝</b></div>' +
+        liveRow('房间号', 'room') + liveRow('粉丝牌', 'badge') + '<button type="button" class="ly-live-row ly-sky-trigger" aria-haspopup="dialog" aria-controls="lyWeather"><span>鱼塘天气</span><b></b>' + homeIcon('arrow') + '</button>' +
       '</aside>' + renderHomeNotices(s) + '</div></section>';
   }
 
@@ -1084,6 +1088,7 @@
     if (state.route === 'wall') bindWallBottles();
     if (state.route === 'home') {
       syncHomeLiveCard(d);
+      window.LyWeather.bind(view.querySelector('.ly-sky-trigger'));
       startReflectionCarousel(state.data);
     }
     if (state.route === 'home' && window.LyPondScene) window.LyPondScene.setMode('home');
