@@ -11,7 +11,7 @@
     stars: [],
     navOpen: false,
     tab: 'overview', // 'overview' | 'content' | 'bili' | 'stars' | 'modules' | 'system'
-    systemSub: 'contributors', // 'contributors' | 'privacy' | 'users' | 'logs'
+    systemSub: 'notice', // 'notice' | 'contributors' | 'privacy' | 'users' | 'logs'
     moduleSub: 'guides', // 'guides' | 'songs'
 
     // 总览数据
@@ -60,6 +60,7 @@
     songs: { list: [], loading: false },
 
     // 系统与社区（仅总站长）
+    siteNotice: { enabled: false, tone: 'warn', tag: '维护说明', text: '', link: '', link_text: '', dismissible: true, updated_at: 0, updated_by: '' },
     contributors: [],
     liveContributors: [],
     editingContributor: null,
@@ -356,7 +357,10 @@
   async function loadSystemTab() {
     if (!isSuperAdmin()) return;
     try {
-      if (state.systemSub === 'contributors') {
+      if (state.systemSub === 'notice') {
+        var nRes = await api('/api/admin/site-notice');
+        if (nRes && nRes.notice) state.siteNotice = nRes.notice;
+      } else if (state.systemSub === 'contributors') {
         var pair = await Promise.all([api('/api/admin/contributors'), api('/api/cosmos/home')]);
         state.contributors = (pair[0] && pair[0].items) || [];
         state.liveContributors = (pair[1] && pair[1].contributors) || [];
@@ -1053,6 +1057,7 @@
   function renderSystemTab() {
     var subNav = '<div class="a-subtabs">' +
       [
+        ['notice', '全站公告'],
         ['contributors', '贡献榜管理'],
         ['privacy', '隐私与水友账号'],
         ['users', '管理员账号'],
@@ -1061,6 +1066,55 @@
         return '<button type="button" class="a-subtab' + (state.systemSub === x[0] ? ' is-on' : '') + '" data-ssub="' + x[0] + '">' + x[1] + '</button>';
       }).join('') +
     '</div>';
+
+    if (state.systemSub === 'notice') {
+      var sn = state.siteNotice || {};
+      var snTone = (sn.tone === 'warn' || sn.tone === 'alert') ? sn.tone : 'info';
+      var snTag = sn.tag || '全站公告';
+      var snText = sn.text || '';
+      var snLink = safeUrl(sn.link || '');
+      var snLinkText = sn.link_text || '';
+      return subNav +
+        '<form class="a-card" id="siteNoticeForm">' +
+          '<h2>全站顶部通栏公告 <span>首页 / 与数据中心 /data 顶部同步展示 · 保存后立即生效</span></h2>' +
+          '<div class="a-field">' +
+            '<label>实时效果预览</label>' +
+            '<div id="siteNoticePreview" class="a-site-notice-preview is-' + esc(snTone) + '">' +
+              '<span class="a-sn-tag" id="snPrevTag">' + esc(snTag) + '</span>' +
+              '<span class="a-sn-text" id="snPrevText">' + esc(snText || '（填写公告正文后此处将实时预览顶部横幅效果）') + '</span>' +
+              '<span class="a-sn-link" id="snPrevLink"' + (snLink ? '' : ' hidden') + '>' + esc(snLinkText || '查看详情') + ' →</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="a-grid-2">' +
+            '<div class="a-field"><label class="a-chk"><input type="checkbox" name="enabled"' + (sn.enabled ? ' checked' : '') + '><span>开启全站顶部公告</span></label></div>' +
+            '<div class="a-field"><label class="a-chk"><input type="checkbox" name="dismissible"' + (sn.dismissible !== false ? ' checked' : '') + '><span>允许访客点 × 关闭（公告更新后自动重新显示）</span></label></div>' +
+          '</div>' +
+          '<div class="a-grid-2">' +
+            '<div class="a-field"><label>公告级别样式</label>' +
+              '<select class="a-sel" name="tone">' +
+                '<option value="info"' + (snTone === 'info' ? ' selected' : '') + '>普通通知（浅蓝）</option>' +
+                '<option value="warn"' + (snTone === 'warn' ? ' selected' : '') + '>维护 / 数据说明（暖琥珀）</option>' +
+                '<option value="alert"' + (snTone === 'alert' ? ' selected' : '') + '>重要告警（浅红）</option>' +
+              '</select>' +
+            '</div>' +
+            '<div class="a-field"><label>左侧标签（最多 20 字）</label><input class="a-inp" name="tag" maxlength="20" value="' + esc(snTag) + '" placeholder="维护说明 / 系统公告"></div>' +
+          '</div>' +
+          '<div class="a-field"><label>公告正文（最多 240 字，开启时必填）</label>' +
+            '<textarea class="a-inp" name="text" rows="3" maxlength="240" placeholder="例如：12月23日 19:42 至 12月24日 06:00 因服务器配置同步异常，该时段虎牙实时弹幕与礼物数据未能采集，现已恢复正常。">' + esc(snText) + '</textarea>' +
+          '</div>' +
+          '<div class="a-grid-2">' +
+            '<div class="a-field"><label>跳转链接（选填，仅支持 /、# 或 http(s)://）</label><input class="a-inp" name="link" maxlength="120" value="' + esc(sn.link || '') + '" placeholder="例如：/data 或 https://..."></div>' +
+            '<div class="a-field"><label>链接按钮文案（选填，最多 24 字）</label><input class="a-inp" name="link_text" maxlength="24" value="' + esc(snLinkText) + '" placeholder="查看详情"></div>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:6px">' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+              '<button type="submit" class="a-btn a-btn-primary">保存并立即生效</button>' +
+              (sn.enabled ? '<button type="button" class="a-btn a-btn-soft" id="btnDisableSiteNotice">一键关闭公告</button>' : '') +
+            '</div>' +
+            (sn.updated_at ? ('<span style="font-size:12px;color:var(--muted)">最近更新：' + esc(fmtTime(sn.updated_at)) + (sn.updated_by ? (' · ' + esc(sn.updated_by)) : '') + '</span>') : '') +
+          '</div>' +
+        '</form>';
+    }
 
     if (state.systemSub === 'contributors') {
       var ed = state.editingContributor;
@@ -1732,6 +1786,76 @@
           await loadSystemTab();
         } catch (err) { toast(err.message); }
       };
+    }
+
+    var snf = document.getElementById('siteNoticeForm');
+    if (snf && isSuperAdmin()) {
+      var syncNoticePreview = function () {
+        var prev = document.getElementById('siteNoticePreview');
+        var pTag = document.getElementById('snPrevTag');
+        var pText = document.getElementById('snPrevText');
+        var pLink = document.getElementById('snPrevLink');
+        if (!prev || !pTag || !pText || !pLink) return;
+        var fd = new FormData(snf);
+        var tone = String(fd.get('tone') || 'info');
+        if (tone !== 'warn' && tone !== 'alert') tone = 'info';
+        prev.className = 'a-site-notice-preview is-' + tone;
+        pTag.textContent = String(fd.get('tag') || '').trim() || '全站公告';
+        pText.textContent = String(fd.get('text') || '').trim() || '（填写公告正文后此处将实时预览顶部横幅效果）';
+        var linkVal = String(fd.get('link') || '').trim();
+        if (linkVal) {
+          pLink.hidden = false;
+          pLink.textContent = (String(fd.get('link_text') || '').trim() || '查看详情') + ' →';
+        } else {
+          pLink.hidden = true;
+        }
+      };
+      snf.addEventListener('input', syncNoticePreview);
+      snf.addEventListener('change', syncNoticePreview);
+      snf.onsubmit = async function (e) {
+        e.preventDefault();
+        var fd = new FormData(snf);
+        try {
+          var r = await api('/api/admin/site-notice', {
+            method: 'POST',
+            body: JSON.stringify({
+              enabled: fd.get('enabled') === 'on',
+              dismissible: fd.get('dismissible') === 'on',
+              tone: fd.get('tone'),
+              tag: fd.get('tag'),
+              text: fd.get('text'),
+              link: fd.get('link'),
+              link_text: fd.get('link_text'),
+            }),
+          });
+          if (r && r.notice) state.siteNotice = r.notice;
+          toast(state.siteNotice.enabled ? '全站顶部公告已发布' : '全站顶部公告已关闭');
+          renderApp();
+        } catch (err) { toast(err.message); }
+      };
+      var btnDis = document.getElementById('btnDisableSiteNotice');
+      if (btnDis) {
+        btnDis.onclick = async function () {
+          try {
+            var cur = state.siteNotice || {};
+            var r = await api('/api/admin/site-notice', {
+              method: 'POST',
+              body: JSON.stringify({
+                enabled: false,
+                dismissible: cur.dismissible !== false,
+                tone: cur.tone || 'info',
+                tag: cur.tag || '全站公告',
+                text: cur.text || '',
+                link: cur.link || '',
+                link_text: cur.link_text || '',
+              }),
+            });
+            if (r && r.notice) state.siteNotice = r.notice;
+            toast('全站顶部公告已关闭');
+            renderApp();
+          } catch (err) { toast(err.message); }
+        };
+      }
     }
 
     var ppf = document.getElementById('privacyPolicyForm');
