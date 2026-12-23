@@ -3819,6 +3819,8 @@ const server = http.createServer(async (req, res) => {
       sendHtmlPage(req, res, 'cosmos.html', {
         __V_COSMOS_CSS__: 'cosmos.css',
         __V_COSMOS_JS__: 'cosmos.js',
+        __V_HOME_PRO_CSS__: 'home-pro.css',
+        __V_HOME_PRO_JS__: 'home-pro.js',
         __V_MEMBER_UI_JS__: 'member-ui.js',
         __V_COSMOS_BG__: 'cosmos-bg.jpg',
         __V_LOGO__: 'logo.png',
