@@ -600,20 +600,23 @@ function verifySameOriginPost(req, res, sendJson, opts = null) {
   return true;
 }
 
-function readJsonBody(req, maxBytes = MAX_JSON_BODY) {
+function readJsonBody(req, maxBytes = MAX_JSON_BODY, { destroyOnLimit = true } = {}) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
     req.on('data', (chunk) => {
+      if (total > maxBytes) return;
       total += chunk.length;
       if (total > maxBytes) {
         reject(new Error('PAYLOAD_TOO_LARGE'));
-        req.destroy();
+        // Opt-in callers drain the remaining bytes so the client can receive 413.
+        if (destroyOnLimit) req.destroy();
         return;
       }
       chunks.push(chunk);
     });
     req.on('end', () => {
+      if (total > maxBytes) return;
       if (!chunks.length) { resolve({}); return; }
       try {
         resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
@@ -4138,6 +4141,12 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 405, { error: 'method not allowed' });
         return true;
       }
+      // Do not let background preference reads consume the opt-out budget.
+      const ipBucket = req.method === 'GET' ? 'liyuxuan_weather_read_ip' : 'liyuxuan_weather_write_ip';
+      if (!checkRateLimit(ip, ipBucket, 60, 60000)) {
+        sendJson(res, 429, { error: '请稍后再操作' });
+        return true;
+      }
       const member = await getMemberFromReq(req);
       if (!member) {
         if (req.method === 'GET') sendJson(res, 200, { memberId: null, enabled: false });
@@ -4153,7 +4162,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 429, { error: '请稍后再操作' });
         return true;
       }
-      const body = await readJsonBody(req, 1024).catch(() => null);
+      const body = await readJsonBody(req, 1024, { destroyOnLimit: false });
       if (typeof body?.enabled !== 'boolean' || !Number.isSafeInteger(body.memberId) ||
           Object.keys(body).length !== 2) {
         sendJson(res, 400, { error: '天气授权参数无效' });

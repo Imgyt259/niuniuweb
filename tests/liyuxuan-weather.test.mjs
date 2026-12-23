@@ -19,7 +19,8 @@ test('鲤鱼炫鱼塘天气授权按水友账户跨设备保存', { skip: !conne
   url.searchParams.set('options', '-c search_path=' + schema + ',public');
   const db = createDbPool({ connectionString: url.href });
   const dataDir = await mkdtemp(join(tmpdir(), 'liyuxuan-'));
-  let service, server, limitWrites = false;
+  let service, server, blockedBucket;
+  const checks = [];
   t.after(async () => {
     if (server?.listening) await new Promise(resolve => server.close(resolve));
     service?.close();
@@ -31,7 +32,10 @@ test('鲤鱼炫鱼塘天气授权按水友账户跨设备保存', { skip: !conne
   await initPgSchema(db);
   service = await createCosmosService({
     db, dataDir, log() {},
-    checkRateLimit: (_, action) => !(limitWrites && action === 'liyuxuan_weather_consent'),
+    checkRateLimit: (key, bucket, max, windowMs) => {
+      checks.push([key, bucket, max, windowMs]);
+      return bucket !== blockedBucket;
+    },
     getClientIp: () => '127.0.0.1', getLiveOverviewToday: () => [],
   });
   const account = async name => (await db.qGet(
@@ -61,7 +65,7 @@ test('鲤鱼炫鱼塘天气授权按水友账户跨设备保存', { skip: !conne
     const response = await fetch(origin + path, {
       method: body ? 'POST' : 'GET',
       headers: { origin: source, cookie: 'nn_member_sid=' + token, 'content-type': 'application/json' },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(5000),
+      body: typeof body === 'string' ? body : JSON.stringify(body), signal: AbortSignal.timeout(5000),
     });
     if (response.ok && path === endpoint) assert.match(response.headers.get('cache-control'), /no-store/);
     return { status: response.status, ...await response.json() };
@@ -76,10 +80,31 @@ test('鲤鱼炫鱼塘天气授权按水友账户跨设备保存', { skip: !conne
   assert.equal((await preference(desktop, { ...grant, enabled: 'false' })).status, 400);
   assert.equal((await preference(desktop, { ...grant, latitude: 1 })).status, 400);
   assert.equal((await preference(desktop, grant, 'https://other.example')).status, 403);
-  limitWrites = true;
-  assert.equal((await preference(desktop, grant)).status, 429);
-  assert.deepEqual(await preference(phone), { status: 200, ...revoke });
-  limitWrites = false;
+  await t.test('按 IP 分开限制读写，在查会话前拒绝，另保留会员写限额', async t => {
+    const query = t.mock.method(db, 'qGet');
+    const read = ['127.0.0.1', 'liyuxuan_weather_read_ip', 60, 60000];
+    const write = ['127.0.0.1', 'liyuxuan_weather_write_ip', 60, 60000];
+    for (const [rule, body] of [[read, undefined], [write, grant]]) {
+      checks.length = 0;
+      blockedBucket = rule[1];
+      assert.equal((await preference(desktop, body)).status, 429);
+      assert.deepEqual(checks, [rule]);
+      assert.equal(query.mock.callCount(), 0);
+    }
+    checks.length = 0;
+    blockedBucket = 'liyuxuan_weather_consent';
+    assert.equal((await preference(desktop, grant)).status, 429);
+    assert.deepEqual(checks, [write, ['m:' + a, blockedBucket, 60, 60000]]);
+    assert.deepEqual(await preference(phone), { status: 200, ...revoke });
+    blockedBucket = undefined;
+  });
+  await t.test('客户端收到无效 JSON 的 400、超限的 413，恰好 1024 字节仍可写入', async () => {
+    const body = JSON.stringify(revoke).padEnd(1024);
+    assert.equal((await preference(desktop, '{')).status, 400);
+    assert.equal((await preference(desktop, body)).status, 200);
+    assert.equal((await preference(desktop, JSON.stringify(grant).padEnd(1025))).status, 413);
+    assert.deepEqual(await preference(phone), { status: 200, ...revoke });
+  });
   const both = await Promise.all([preference(desktop, grant), preference(phone, grant)]);
   for (const response of both) assert.deepEqual(response, { status: 200, ...grant });
   assert.deepEqual(await preference(desktop, undefined, origin, '/api/member/me'), memberInfo);
