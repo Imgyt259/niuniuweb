@@ -216,3 +216,18 @@
 .shop-try{display:block;margin-top:10px;border:1px solid #c5bca3;border-radius:8px;background:#faf7ee;color:#645337;padding:7px 12px;cursor:pointer;width:100%;font:inherit;font-size:12px}.shop-preview{background:linear-gradient(120deg,#f3e7cc,#eee4fb,#e3f0e6);border-color:#cbbf9e}.shop-preview #shopReset{margin-left:auto;white-space:nowrap}.shop-dialog{max-width:min(420px,calc(100% - 32px));border:1px solid #d5c19a;border-radius:18px;padding:25px;background:#fffaf0;color:#292d2b;box-shadow:0 18px 80px #0004}.shop-dialog::backdrop{background:#151c22a6}.shop-dialog>div{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}.shop-dialog p{line-height:1.6}
 @media(max-width:550px){.shop-preview{flex-wrap:wrap}.shop-preview #shopReset{margin-left:0}.shop-item-art small{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.cos-nick-dual,.cos-nick-gold,.cos-nick-aurora{animation:none}}
+
+/* Dynamic cabinet: gold light sweeps the ring, while the avatar stays fixed. */
+.shop-avatar>img{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);border-radius:50%;object-fit:cover;z-index:0}
+.shop-avatar[class*="cos-frame-"]{animation:shop-jewel-glow 3.6s ease-in-out 2}
+.shop-preview .shop-avatar[class*="cos-frame-"],.shop-item:hover .shop-avatar[class*="cos-frame-"]{animation:shop-jewel-glow 3.6s ease-in-out infinite}
+.shop-avatar[class*="cos-frame-"]::after{animation:shop-jewel-light 3.6s ease-in-out 2}
+.shop-preview .shop-avatar[class*="cos-frame-"]::after{animation:shop-jewel-light 3.6s ease-in-out infinite}
+[class*="cos-nick-"]{background-size:230% 100%;animation:wallet-ink 5s ease-in-out 2}
+.shop-preview [class*="cos-nick-"],.shop-item:hover [class*="cos-nick-"]{animation:wallet-ink 5s ease-in-out infinite}
+@keyframes shop-jewel-glow{0%,100%{box-shadow:0 0 0 1px #bfa373,0 0 0 4px #f7e8c5,0 0 0 5px #b5a176,0 8px 19px #302c4845}50%{box-shadow:0 0 0 1px #e0b95d,0 0 0 4px #fff3be,0 0 0 5px #b5a176,0 0 24px #e7b65d88}}
+@keyframes shop-jewel-light{0%,100%{opacity:.65}50%{opacity:1;text-shadow:0 0 9px #ffdf84}}
+#shopVisibility{max-width:38ch;line-height:1.4}#shopVisibility[data-public="true"]{color:#176849;font-weight:650}.shop-visibility-link{font-size:12px;color:#635082;text-decoration:underline;text-underline-offset:3px}
+@media(prefers-reduced-motion:reduce){.shop-avatar[class*="cos-frame-"],.shop-avatar[class*="cos-frame-"]::after,[class*="cos-nick-"]{animation:none!important}}
+
+.coin-rank-author{display:flex;gap:9px;align-items:center;min-width:0}.coin-rank-author b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.coin-rank-author .shop-avatar{width:25px;height:25px;font-size:11px;box-shadow:0 0 0 1px #bfa373,0 0 0 3px #f7e8c5;animation:none}.coin-rank-author .shop-avatar::before{inset:3px}.coin-rank-author .shop-avatar[class*="cos-frame-"]::after{font-size:10px!important;top:auto!important;bottom:-4px!important;animation:shop-jewel-light 3.6s ease-in-out 2}

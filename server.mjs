@@ -3113,6 +3113,14 @@ const cosmos = await createCosmosService({
           if (pref.leaderboard_visibility === 'masked') return maskConsumerNick(String(nick || fallback));
           return '神秘水友';
         };
+        // Reuse the bounded privacy snapshot: no per-message query, no public UID.
+        const pulseDecoration = uid => {
+          const u=String(uid ?? '');
+          const cosmetics=visibleCosmetics(u,{memberPrivacyMap:privacyMap,hiddenUids});
+          if(!cosmetics.length)return {};
+          const source=validateAvatarUrl(privacyMap?.get(u)?.huya_avatar);
+          return {cosmetics, ...(source?{avatar:'/api/avatar?u='+encodeURIComponent(source)}:{})};
+        };
         const seenChat = new Set();
         const byRoom = new Map();
         for (const r of chatRows) {
@@ -3131,6 +3139,7 @@ const cosmos = await createCosmosService({
               room_id: rid,
               ts: num(r.ts),
               nick: resolvePulseNick(uid, r.nick, '水友'),
+              ...pulseDecoration(uid),
               content: txt,
             });
           }
@@ -3157,6 +3166,7 @@ const cosmos = await createCosmosService({
           room_id: String(r.room_id),
           ts: num(r.ts),
           nick: resolvePulseNick(r.uid, r.nick, '神秘水友'),
+          ...pulseDecoration(r.uid),
           item_name: String(r.item_name || '礼物'),
           count: num(r.count) || 1,
         }));
