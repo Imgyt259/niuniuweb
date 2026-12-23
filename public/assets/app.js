@@ -233,6 +233,57 @@
     dataCache = Object.create(null);
     dataCacheOrder = [];
   }
+  var SITE_NOTICE_DISMISS_KEY = 'nncm_site_notice_dismissed_v1';
+  function safeSiteNoticeUrl(raw) {
+    var s = String(raw || '').trim();
+    return /^(#|\/(?!\/)|https?:\/\/)/i.test(s) ? s : '';
+  }
+  function renderSiteNotice(notice) {
+    var el = document.getElementById('siteNoticeBar');
+    if (!el) return;
+    if (!notice || !notice.enabled || !notice.text) {
+      el.hidden = true;
+      el.innerHTML = '';
+      return;
+    }
+    var ver = String(notice.updated_at || notice.text);
+    if (notice.dismissible !== false) {
+      try {
+        if (localStorage.getItem(SITE_NOTICE_DISMISS_KEY) === ver) {
+          el.hidden = true;
+          el.innerHTML = '';
+          return;
+        }
+      } catch (e) {}
+    }
+    var tone = notice.tone === 'warn' || notice.tone === 'alert' ? notice.tone : 'info';
+    var href = safeSiteNoticeUrl(notice.link);
+    var isExt = /^https?:\/\//i.test(href);
+    el.className = 'site-notice-bar is-' + tone;
+    el.innerHTML =
+      '<div class="wrap site-notice-in">' +
+        '<div class="site-notice-body">' +
+          '<span class="site-notice-tag">' + esc(notice.tag || '全站公告') + '</span>' +
+          '<span class="site-notice-text">' + esc(notice.text) + '</span>' +
+          (href ? ('<a class="site-notice-link" href="' + esc(href) + '"' + (isExt ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + esc(notice.link_text || '查看详情') + ' →</a>') : '') +
+        '</div>' +
+        (notice.dismissible !== false ? '<button type="button" class="site-notice-close" id="siteNoticeCloseBtn" aria-label="关闭公告" title="关闭公告">✕</button>' : '') +
+      '</div>';
+    el.hidden = false;
+    var btn = document.getElementById('siteNoticeCloseBtn');
+    if (btn) {
+      btn.onclick = function () {
+        el.hidden = true;
+        try { localStorage.setItem(SITE_NOTICE_DISMISS_KEY, ver); } catch (e) {}
+      };
+    }
+  }
+  function loadSiteNotice() {
+    fetch('api/cosmos/site-notice', { cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && 'notice' in d) renderSiteNotice(d.notice); })
+      .catch(function () {});
+  }
   function syncAdminViewBanner() {
     var el = document.getElementById('adminViewBanner');
     if (!el) return;
@@ -5609,6 +5660,7 @@
 
     state.route = { name: '__init__' };
     onRouteChange();
+    loadSiteNotice();
 
     if (window.NNMemberUI && typeof window.NNMemberUI.init === 'function') {
       window.NNMemberUI.init({

@@ -420,6 +420,38 @@ export function sanitizeNoticeLink(raw) {
   return '';
 }
 
+const SITE_NOTICE_TONES = new Set(['info', 'warn', 'alert']);
+export function normalizeSiteNotice(raw) {
+  const obj = raw && typeof raw === 'object' ? raw : {};
+  const toneRaw = String(obj.tone || '').trim();
+  const tone = SITE_NOTICE_TONES.has(toneRaw) ? toneRaw : 'info';
+  const tag = safeStr(obj.tag, 20) || '全站公告';
+  const text = safeStr(obj.text, 240);
+  const link = sanitizeNoticeLink(obj.link);
+  const link_text = link ? (safeStr(obj.link_text, 24) || '查看详情') : '';
+  const enabled = Boolean(obj.enabled) && Boolean(text);
+  const dismissible = obj.dismissible !== false;
+  const updatedNum = Number(obj.updated_at);
+  const updated_at = Number.isFinite(updatedNum) && updatedNum > 0 ? Math.trunc(updatedNum) : 0;
+  const updated_by = safeStr(obj.updated_by, 32);
+  return { enabled, tone, tag, text, link, link_text, dismissible, updated_at, updated_by };
+}
+
+export function publicSiteNotice(notice) {
+  const n = normalizeSiteNotice(notice);
+  if (!n.enabled || !n.text) return null;
+  return {
+    enabled: true,
+    tone: n.tone,
+    tag: n.tag,
+    text: n.text,
+    link: n.link,
+    link_text: n.link_text,
+    dismissible: n.dismissible,
+    updated_at: n.updated_at,
+  };
+}
+
 async function readResponseBufferBounded(upstream, maxBytes) {
   const declared = Number(upstream.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > maxBytes) {
@@ -1711,14 +1743,16 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       };
     };
 
-    const [contributors, siteStats] = await Promise.all([
+    const [contributors, siteStats, siteNotice] = await Promise.all([
       buildContributorsList(stars),
       getSiteVisitStats(),
+      getSiteNotice(),
     ]);
 
     const home = {
       generated_at: overview?.generated_at ?? Date.now(),
       site_stats: siteStats,
+      site_notice: publicSiteNotice(siteNotice),
       telemetry: {
         live_seconds: Number(T.live_seconds) || 0,
         chats: Number(T.chats) || 0,
@@ -2642,9 +2676,22 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
 
   const homeCache = new SnapshotCache('home',1,3000);
   const starCache = new SnapshotCache('star',16,3000);
+  const siteNoticeCache = new SnapshotCache('site_notice',1,3000);
+  async function getSiteNotice() {
+    try {
+      return await siteNoticeCache.get('current', 15000, async () => {
+        const row = await db.qGet("SELECT value FROM meta WHERE key = 'site_notice'");
+        const parsed = row && row.value ? safeJsonParse(row.value, null) : null;
+        return normalizeSiteNotice(parsed);
+      });
+    } catch {
+      return normalizeSiteNotice(null);
+    }
+  }
   function invalidateHomeCache() {
     homeCache.clear();
     starCache.clear(); // sibling navigation also uses the roster
+    siteNoticeCache.clear();
   }
 
   // 小课堂首次访问时建表并种子初始化。并发请求共享同一次初始化，失败后可重试。
@@ -4580,6 +4627,12 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     // ===== 公开接口 =====
+    if (pathname === '/api/cosmos/site-notice' && req.method === 'GET') {
+      const notice = publicSiteNotice(await getSiteNotice());
+      sendJson(res, 200, { notice }, { 'Cache-Control': 'public, max-age=15' });
+      return true;
+    }
+
     if (pathname === '/api/cosmos/home' && req.method === 'GET') {
       const visit = recordSiteVisit(req, ip).catch(() => {});
       const day = beijingDayStr(Date.now());
@@ -5322,6 +5375,61 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       invalidatePrivacyState({ clearHome: true, bumpEpoch: true });
       await addAudit(admin, 'unhide_uid', 'privacy', uid, '取消隐私隐藏');
       sendJson(res, 200, { ok: true });
+      return true;
+    }
+
+    // 总站长专属：全站顶部公告栏（首页 / 与数据中心 /data 同步展示）
+    if (pathname === '/api/admin/site-notice' && req.method === 'GET') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可查看全站公告设置' }); return true; }
+      const notice = await getSiteNotice();
+      sendJson(res, 200, { notice });
+      return true;
+    }
+
+    if (pathname === '/api/admin/site-notice' && req.method === 'POST') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可修改全站公告' }); return true; }
+      const body = await readJsonBody(req, 16 * 1024);
+      const rawTone = String(body.tone || 'info').trim();
+      if (!SITE_NOTICE_TONES.has(rawTone)) {
+        sendJson(res, 400, { error: '无效的公告样式，仅支持 info、warn 或 alert' });
+        return true;
+      }
+      const rawLink = String(body.link ?? '').trim();
+      const cleanLink = sanitizeNoticeLink(rawLink);
+      if (rawLink && !cleanLink) {
+        sendJson(res, 400, { error: '跳转链接仅支持站内路径（/ 或 #）或 http(s):// 链接' });
+        return true;
+      }
+      const text = safeStr(body.text, 240);
+      const enabled = Boolean(body.enabled);
+      if (enabled && !text) {
+        sendJson(res, 400, { error: '开启公告时请填写公告正文' });
+        return true;
+      }
+      const next = normalizeSiteNotice({
+        enabled,
+        tone: rawTone,
+        tag: safeStr(body.tag, 20) || '全站公告',
+        text,
+        link: cleanLink,
+        link_text: safeStr(body.link_text, 24),
+        dismissible: body.dismissible !== false,
+        updated_at: Date.now(),
+        updated_by: admin.display_name || admin.username || 'admin',
+      });
+      await db.qRun(
+        "INSERT INTO meta (key, value) VALUES ('site_notice', ?) ON CONFLICT(key) DO UPDATE SET value = EXCLUDED.value",
+        JSON.stringify(next)
+      );
+      await addAudit(
+        admin,
+        'update_site_notice',
+        'site',
+        'site_notice',
+        `${next.enabled ? 'on' : 'off'}|${next.tone}|${next.tag}:${next.text.slice(0, 80)}`
+      );
+      invalidateHomeCache();
+      sendJson(res, 200, { ok: true, notice: next });
       return true;
     }
 

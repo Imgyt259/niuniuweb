@@ -108,6 +108,56 @@ button { cursor: pointer; }
 .topbar .nnm-trigger { font-size: 13px; background: var(--accent-soft); color: var(--accent); border: 0; height: 36px; border-radius: 10px; }
 .topbar .nnm-name { max-width: 72px; }
 .topbar .nnm-menu { max-width: min(310px, 73vw); max-height: 74vh; overflow-y: auto; }
+
+/* 全站顶部通栏公告条（首页 / 与数据中心 /data 保持一致语义色） */
+.site-notice-bar[hidden] { display: none; }
+.site-notice-bar {
+  position: relative; z-index: 70;
+  width: 100%;
+  padding: 8px max(24px, calc((100vw - 1320px) / 2));
+  border-bottom: 1px solid #BFDBFE;
+  background: #EFF6FF;
+  color: #1E3A8A;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.site-notice-bar.is-warn { background: #FFFBEB; border-bottom-color: #FDE68A; color: #92400E; }
+.site-notice-bar.is-alert { background: #FEF2F2; border-bottom-color: #FECACA; color: #991B1B; }
+.site-notice-in {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-width: 0;
+}
+.site-notice-body {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
+  min-width: 0; flex: 1 1 auto;
+}
+.site-notice-tag {
+  display: inline-flex; align-items: center; flex: none;
+  padding: 1px 8px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; letter-spacing: .02em;
+  background: #DBEAFE; color: #1D4ED8;
+}
+.site-notice-bar.is-warn .site-notice-tag { background: #FEF3C7; color: #B45309; }
+.site-notice-bar.is-alert .site-notice-tag { background: #FEE2E2; color: #B91C1C; }
+.site-notice-text { min-width: 0; word-break: break-word; }
+.site-notice-link {
+  display: inline-flex; align-items: center; gap: 3px; flex: none;
+  font-weight: 700; text-decoration: underline; text-underline-offset: 2px;
+}
+.site-notice-close {
+  flex: none; width: 26px; height: 26px; border: 0; border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; color: currentColor; opacity: .72; font-size: 15px; line-height: 1;
+  transition: opacity .15s, background-color .15s;
+}
+.site-notice-close:hover { opacity: 1; background: rgba(0, 0, 0, .06); }
+@media (max-width: 1439px) {
+  .site-notice-bar { padding-inline: 16px; }
+}
+@media (max-width: 860px) {
+  .site-notice-bar { padding: 8px 12px; font-size: 12.5px; }
+  .site-notice-in { align-items: flex-start; gap: 8px; }
+}
 .kbd { margin-left: auto; padding: 2px 5px; border-radius: 5px; font-size: 11px; color: var(--ink-2); background: white; border: 1px solid var(--line); }
 :focus-visible { outline: 2px solid #d8570c; outline-offset: 3px; }
 @media (max-width: 1439px) {

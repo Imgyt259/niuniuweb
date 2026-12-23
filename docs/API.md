@@ -29,7 +29,8 @@ window.addEventListener('nn-member-change', event => {
 
 | 方法与路径 | 用途和主要字段 |
 | --- | --- |
-| `GET /api/cosmos/home` | 主站首页聚合，分站不应为一个数值反复拉取全量首页 |
+| `GET /api/cosmos/home` | 主站首页聚合（含 `site_notice` 全站顶部公告字段），分站不应为一个数值反复拉取全量首页 |
+| `GET /api/cosmos/site-notice` | 全站顶部公告栏公开读取（`{ notice }`，关闭或正文为空时返回 `null`；不含 `updated_by` 等后台字段，缓存 15s；供 `/data` 等页面与首页同步展示） |
 | `GET /api/cosmos/star/<slug>` | 目标站档案与内容，如 `star`、`notes`、`clips` 和 `memes`。按返回的可用字段渲染 |
 | `POST /api/cosmos/submit/wall` | `star_slug`、`nick`、`content`。绑定账号昵称由服务端决定，留言长度 2–240 字符 |
 | `POST /api/cosmos/submit/meme` | `star_slug`、`term`、`meaning`，可附 `category`、`example`、`author_nick` |
@@ -68,6 +69,7 @@ window.addEventListener('nn-member-change', event => {
 | 凯文互动 | `POST /api/cosmos/star/kevin/checkin`、`POST /api/cosmos/star/kevin/clip-like`、`POST /api/cosmos/star/kevin/vote`。按详情中的 `interactions` 和可写标识启用（注：后端当前尚未实现 `contributors` 账号级汇总字段） |
 | 鲤鱼炫每日一曲 | `GET /api/cosmos/star/liyuxuan/songs` 与管理员接口 `/api/admin/star/liyuxuan/songs` |
 | 数据中心 | `GET /api/health`、`GET /api/overview`、`GET /api/room/<id>`。遵守现有时间范围、查询预算、匿名和屏蔽规则，见 [server.mjs](../server.mjs) |
+| 全站顶部公告（管理） | `GET/POST /api/admin/site-notice`（仅 `super_admin` 总站长，同源校验 + `private, no-store` + 写 `audit_logs`），存储复用 `meta` 表 `site_notice` 键，保存后立即清理首页与公告缓存；链接经 `sanitizeNoticeLink` 白名单校验，样式枚举 `info`/`warn`/`alert` |
 
 ### 现有契约示例 · 乔乔每日一考
 
