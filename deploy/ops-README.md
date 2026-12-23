@@ -47,6 +47,7 @@
 
 ### Caddy 静态直出与特例路由（`deploy/Caddyfile`）
 
+- 鲤鱼炫天气同步仅在 `/star/liyuxuan` 和 `/star/liyuxuan/` 的 CSP `connect-src` 增加 `https://get.geojs.io` 和 `https://api.open-meteo.com`。其他页面保留 `'self'`。先核对服务配额和使用条款，按[授权表变更记录](../docs/changes/2026-12-23-liyuxuan-weather.md)确认 API 和表已就绪，再加载配置并检查目标页与其他页的响应头，最后发布站内页面。回退时先撤回页面，单独恢复旧 Caddyfile 并重新加载，保留专表。
 - `/assets/*`、`/stars/*`：带 `?v=*` 返回 `public, max-age=31536000, immutable`；未带版本参数的 `/stars/*/assets/*` 返回 `max-age=86400`，其余返回 `max-age=300, must-revalidate`。
 - `/stars/qiaoqiao/quiz-bank.json`：Caddy 层直接返回 `404`。
 - `/stars/xiaowei/legacy/index.html`：特例反代至 `api:3210`，由 `server.mjs` 按固定白名单参数渲染 `public/xiaowei-frame.html`。

@@ -4102,6 +4102,48 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
+    if (pathname === '/api/member/liyuxuan-weather-consent') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      if (req.method !== 'GET' && req.method !== 'POST') {
+        sendJson(res, 405, { error: 'method not allowed' });
+        return true;
+      }
+      const member = await getMemberFromReq(req);
+      if (!member) {
+        if (req.method === 'GET') sendJson(res, 200, { memberId: null, enabled: false });
+        else sendJson(res, 401, { error: '请先登录水友账号' });
+        return true;
+      }
+      if (req.method === 'GET') {
+        const row = await db.qGet('SELECT 1 FROM liyuxuan_weather_consents WHERE member_id = ?', member.id);
+        sendJson(res, 200, { memberId: member.id, enabled: Boolean(row) });
+        return true;
+      }
+      if (!checkRateLimit('m:' + member.id, 'liyuxuan_weather_consent', 60, 60000)) {
+        sendJson(res, 429, { error: '请稍后再操作' });
+        return true;
+      }
+      const body = await readJsonBody(req, 1024).catch(() => null);
+      if (typeof body?.enabled !== 'boolean' || !Number.isSafeInteger(body.memberId) ||
+          Object.keys(body).length !== 2) {
+        sendJson(res, 400, { error: '天气授权参数无效' });
+        return true;
+      }
+      // The ID guards against switching accounts in another tab. Only the
+      // authenticated session can select the row to read or write.
+      if (body.memberId !== member.id) {
+        sendJson(res, 409, { error: '水友账户已切换，请重新确认' });
+        return true;
+      }
+      if (body.enabled) {
+        await db.qRun('INSERT INTO liyuxuan_weather_consents (member_id) VALUES (?) ON CONFLICT DO NOTHING', member.id);
+      } else {
+        await db.qRun('DELETE FROM liyuxuan_weather_consents WHERE member_id = ?', member.id);
+      }
+      sendJson(res, 200, { memberId: member.id, enabled: body.enabled });
+      return true;
+    }
+
     if (pathname === '/api/member/qiaoqiao-week') {
       res.setHeader('Cache-Control', 'private, no-store');
       const write = req.method === 'POST';
