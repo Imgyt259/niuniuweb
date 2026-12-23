@@ -4,7 +4,7 @@ import { base, compact, displayAsset, download, toast } from './ui.js'
 // Names describe the images for screen readers only. The desk shows the images themselves.
 const sheets = [
   { file:'victory.png', width:532, height:445, alt:'凯文对着镜头比耶', kind:'photo' },
-  { file:'moves.png', width:246, height:300, alt:'凯文跳舞的动图', kind:'photo', gif:'moves.gif', preview:'moves.webp' },
+  { file:'moves.png', width:246, height:300, alt:'凯文跳舞的动图', kind:'photo', gif:'moves.gif', preview:'moves-preview.webp' },
   portraits[4],
   { ...portraits[1], kind:'photo' },
   portraits[3], portraits[2], portraits[0]

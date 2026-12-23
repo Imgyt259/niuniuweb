@@ -518,6 +518,34 @@
     })();
   }
 
+  // 点击排行榜昵称弹出完整名字（窄屏榜单里长昵称会被省略号截断）
+  function openNameDialog(rawName) {
+    const name = String(rawName || '').trim() || '匿名水友';
+    document.querySelectorAll('dialog#qtNameDialog').forEach((el) => el.remove());
+    const dialog = document.createElement('dialog');
+    dialog.id = 'qtNameDialog';
+    dialog.className = 'qt-name-dialog';
+    dialog.setAttribute('aria-label', '完整昵称');
+    const title = document.createElement('p');
+    title.className = 'qt-name-dialog-title';
+    title.textContent = '完整昵称';
+    const value = document.createElement('p');
+    value.className = 'qt-name-dialog-name';
+    value.textContent = name;
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'qt-name-dialog-close';
+    close.textContent = '关闭';
+    const dismiss = () => { if (dialog.open) dialog.close(); else dialog.remove(); };
+    close.addEventListener('click', dismiss);
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dismiss(); });
+    dialog.addEventListener('close', () => dialog.remove());
+    dialog.append(title, value, close);
+    document.body.appendChild(dialog);
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  }
+
   // ===== 排行榜（答题框下方）：按个人最佳答对题数降序、用时升序 =====
   function lbRowsHtml(data) {
     const items = Array.isArray(data.items) ? data.items : [];
@@ -535,7 +563,7 @@
       const name = it.is_me ? '我（' + baseName + '）' : baseName;
       return `<li class="dq-row${rank <= 3 ? ' dq-top' : ''}${meClass}">
         <span class="dq-rank">${medal || rank}</span>
-        <span class="dq-name">${esc(name)}</span>
+        <span class="dq-name qt-lb-name" role="button" tabindex="0" title="点击查看完整昵称">${esc(name)}</span>
         <span class="qt-lb-ans">答对 <b>${Number(it.correct) || 0}</b> 题</span>
         <span class="qt-lb-time">用时 <b>${esc(fmtTime(it.duration_ms))}</b></span>
       </li>`;
@@ -588,6 +616,24 @@
     if (!board) return;
     boardRef = board;
     resetRound();
+    // 排行榜昵称点击/键盘回车弹出完整名字（榜单容器不在 board 内，单独委托）
+    const lbBoard = document.getElementById('quizTestLbBoard');
+    if (lbBoard && lbBoard.dataset.qtNameBound !== '1') {
+      lbBoard.dataset.qtNameBound = '1';
+      const openFrom = (target) => {
+        const el = target && target.closest ? target.closest('.qt-lb-name') : null;
+        if (!el || !lbBoard.contains(el)) return false;
+        openNameDialog(el.textContent || '');
+        return true;
+      };
+      lbBoard.addEventListener('click', (e) => {
+        if (openFrom(e.target)) e.preventDefault();
+      });
+      lbBoard.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (openFrom(e.target)) e.preventDefault();
+      });
+    }
     board.addEventListener('click', (e) => {
       if (boardRef !== board) return;
       if (e.target.closest('[data-qt-login]')) {

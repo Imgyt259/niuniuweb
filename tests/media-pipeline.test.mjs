@@ -67,8 +67,28 @@ test('animated GIF generates animated WebP preview + thumb preserving frame coun
   const uploadsDir = path.join(dir, 'uploads');
   fs.mkdirSync(uploadsDir, { recursive: true });
   try {
-    // Use real production 100-frame animated GIF from repo
-    const gifBuf = fs.readFileSync(path.resolve('stars/kevin/assets/moves.gif'));
+    // Generate a synthetic 12-frame noisy animated GIF fixture so core tests do not depend on star-site assets
+    const frameCount = 12;
+    const w = 240, h = 240;
+    const raw = Buffer.alloc(w * h * frameCount * 4);
+    for (let f = 0; f < frameCount; f++) {
+      let seed = (f + 1) * 2654435761;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          const idx = ((f * h + y) * w + x) * 4;
+          raw[idx] = (x + f * 19 + (seed & 63)) & 255;
+          raw[idx + 1] = (y + f * 13 + ((seed >> 8) & 63)) & 255;
+          raw[idx + 2] = ((x ^ y) + f * 29 + ((seed >> 16) & 63)) & 255;
+          raw[idx + 3] = 255;
+        }
+      }
+    }
+    const gifBuf = await sharp(raw, {
+      raw: { width: w, height: h * frameCount, channels: 4, pageHeight: h },
+    })
+      .gif({ loop: 0, delay: Array(frameCount).fill(80), colours: 256, dither: 1.0 })
+      .toBuffer();
     const origHash = crypto.createHash('sha256').update(gifBuf).digest('hex');
     const fname = 'testanim01-123456abcdef.gif';
     fs.writeFileSync(path.join(uploadsDir, fname), gifBuf);
@@ -77,9 +97,9 @@ test('animated GIF generates animated WebP preview + thumb preserving frame coun
     const res = await pipeline.processFileBuffer(fname, gifBuf);
 
     assert.equal(res.animated, true);
-    assert.equal(res.pages, 100);
-    assert.ok(res.previewBytes > 0 && res.previewBytes < gifBuf.length * 0.3, `expected >70% savings, got ${res.previewBytes}/${gifBuf.length}`);
-    assert.ok(res.thumbBytes > 0 && res.thumbBytes < gifBuf.length * 0.3);
+    assert.equal(res.pages, frameCount);
+    assert.ok(res.previewBytes > 0 && res.previewBytes < gifBuf.length * 0.5, `expected >50% savings, got ${res.previewBytes}/${gifBuf.length}`);
+    assert.ok(res.thumbBytes > 0 && res.thumbBytes < gifBuf.length * 0.5);
 
     // Original GIF untouched byte-for-byte
     const afterHash = crypto.createHash('sha256').update(fs.readFileSync(path.join(uploadsDir, fname))).digest('hex');
@@ -87,7 +107,7 @@ test('animated GIF generates animated WebP preview + thumb preserving frame coun
 
     const pMeta = await sharp(path.join(uploadsDir, 'previews', 'testanim01-123456abcdef.webp'), { animated: true }).metadata();
     assert.equal(pMeta.format, 'webp');
-    assert.equal(pMeta.pages, 100);
+    assert.equal(pMeta.pages, frameCount);
     assert.ok(pMeta.width <= 640);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

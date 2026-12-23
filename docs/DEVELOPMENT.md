@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 单站主题、布局和设备内特效 | `stars/<slug>/index.html`、站内脚本、样式、`card.json` | 单站目录内处理，维护站点 README |
 | 多站复用组件 | `public/assets/star-modules.js`、`star-modules.css`、`member-ui.js` | 先验证已有用法，公共组件改动要回归其他使用站点 |
-| 主站首页与分站入口 | `public/cosmos.html`、`public/assets/cosmos.js`、`cosmos.mjs` | 查主页数据组装、跳转、封面来源和缓存失效 |
+| 主站首页与分站入口 | `public/cosmos.html`、`public/assets/cosmos.js`、`public/assets/home-pro.css`、`public/assets/home-pro.js`、`cosmos.mjs`、`server.mjs` 首页路由的 `__V_*__` 资源版本注入 | 查主页数据组装、跳转、封面来源和缓存失效 |
 | 数据中心 | `public/index.html`、`public/assets/app.js`、`server.mjs`、`analysis-control.mjs`、`spending.mjs` | 确认已有聚合、日期范围、隐私过滤和查询预算 |
 | 会员、社区、钱包、考试 | `cosmos.mjs`、`public/assets/member-ui.js`、`wallet.js`、`exam.js`、`exam-engine.mjs` | 共享会话、服务端业务规则和账本，按领域抽离纯逻辑 |
 | 后台管理 | `public/admin.html`、`public/assets/admin.js`、`cosmos.mjs` | 管理员会话、站点范围、审计与前后端权限一致 |

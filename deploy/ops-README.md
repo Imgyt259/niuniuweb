@@ -16,7 +16,7 @@
     └── config/          # Caddy 配置缓存
 ```
 
-`deploy/.env` 保存 `DOMAIN=your-domain.example`、`PG_PASSWORD=...`、`NNCM_EXAM_BETA_PASSWORD=...`、可选只读 `NNCM_BILI_COOKIE=...`、`TAG=latest`、`KEEP_CHAT_DAYS=30`、目录路径与分析并发参数等配置，不入库。
+`deploy/.env` 保存 `DOMAIN=your-domain.example`、`PG_PASSWORD=...`、`NNCM_EXAM_BETA_PASSWORD=...`（居民）、`NNCM_GRAD_EXAM_BETA_PASSWORD=...`（研究生）、可选只读 `NNCM_BILI_COOKIE=...`、`TAG=latest`、`KEEP_CHAT_DAYS=30`、目录路径与分析并发参数等配置，不入库。
 
 ### 私有题库文件（不入库、不进 `public/` 或 `uploads/`）
 
@@ -25,8 +25,10 @@
 | 文件路径（宿主机） | 容器内路径 / 环境变量 | 用途 |
 | :--- | :--- | :--- |
 | `${DATA_DIR}/exam-private/exam-bank.json` | `NNCM_EXAM_BANK_PATH=/data/exam-private/exam-bank.json` | 居民认证考试 4.3+ 双核主干题库 |
-| `${DATA_DIR}/exam-private/graduate-bank.json` | `NNCM_GRAD_EXAM_BANK_PATH=/data/exam-private/graduate-bank.json` | 第五阶研究生准入考试独立题库（未放文件时自动隐藏/拒绝开考） |
+| `${DATA_DIR}/exam-private/graduate-bank.json` | `NNCM_GRAD_EXAM_BANK_PATH=/data/exam-private/graduate-bank.json` | 第五阶研究生准入考试独立 4.5 版题库（A/B/C 共 84 题；缺少有效题库或专用密码时不开放） |
 | `${DATA_DIR}/exam-private/qiaoqiao-quiz-bank.json` | `/data/exam-private/qiaoqiao-quiz-bank.json`（按 `DATA_DIR` 解析） | 乔乔站每日一考服务端私有题库（旧公开路径 `/stars/qiaoqiao/quiz-bank.json` 由 Caddy 与 API 双重返回 404） |
+
+两个密码分别在私密 `deploy/.env` 配置，不得提交实际值。更新环境配置后，以现有镜像重新创建 API 容器使环境生效（`docker compose up -d --no-build --pull never --force-recreate api`），再验证考试入口和历史复盘。
 
 ### 媒体缩略图派生与回填（`media-pipeline.mjs` / `media-backfill.mjs`）
 

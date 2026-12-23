@@ -1103,11 +1103,16 @@ window.HuashengmiPlay = (() => {
     return base.concat(approvedExtraTracks, localUploadedTracks);
   }
 
-  function safeExternalUrl(raw) {
+  function safeBiliUrl(raw) {
+    const text = String(raw || '').trim();
+    if (!text || /[\\\u0000-\u001f]/.test(text)) return '';
     try {
-      const u = new URL(String(raw || '').trim());
+      const u = new URL(text);
       if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
-      return u.href;
+      if (u.username || u.password) return '';
+      const host = u.hostname.toLowerCase();
+      if (host === 'b23.tv' || host === 'bilibili.com' || host.endsWith('.bilibili.com')) return u.href;
+      return '';
     } catch { return ''; }
   }
 
@@ -1116,7 +1121,7 @@ window.HuashengmiPlay = (() => {
     const seen = new Set();
     const out = [];
     base.concat(approvedBiliTracks).forEach(item => {
-      const url = safeExternalUrl(item?.url);
+      const url = safeBiliUrl(item?.url);
       if (!url || seen.has(url)) return;
       seen.add(url);
       out.push(Object.assign({}, item, { url }));
@@ -1293,6 +1298,10 @@ window.HuashengmiPlay = (() => {
         const np = NOISE_PRESETS.find(x => x.id === activeNoiseId);
         txt.textContent = np ? `${np.icon} ${np.name}` : '治愈白噪音';
       } else txt.textContent = '星光留声机';
+      if (pill) {
+        const label = txt.textContent.trim();
+        pill.setAttribute('aria-label', label === '星光留声机' ? '打开星光留声机' : `${label}，打开星光留声机`);
+      }
     }
     if (title) title.textContent = activeCur.title;
     if (sub) {
@@ -1490,19 +1499,26 @@ window.HuashengmiPlay = (() => {
     welcomeGestureArmed = true;
     const onFirstGesture = (e) => {
       if (e?.target?.closest?.('#bgmWelcomeBtn')) return;
+      if (coverQuiet || document.body.classList.contains('is-inner')) return;
       welcomeGestureArmed = false;
       ['click', 'keydown', 'touchend'].forEach(ev => window.removeEventListener(ev, onFirstGesture, true));
-      if (!welcomePlayedOnce && !bgmPlaying && !activeNoiseId) {
+      if (!welcomePlayedOnce && !bgmPlaying && !activeNoiseId && !welcomeAudio) {
         playWelcomeVoice(true, getWelcomeRepeat());
       }
     };
     ['click', 'keydown', 'touchend'].forEach(ev => window.addEventListener(ev, onFirstGesture, { capture: true, passive: true }));
   }
 
+  function tryAutoWelcome() {
+    if (coverQuiet || welcomePlayedOnce || bgmPlaying || activeNoiseId || welcomeAudio) return;
+    if (siteConfig.bgm?.welcomeAutoPlay === false) return;
+    playWelcomeVoice(true, getWelcomeRepeat());
+  }
+
   async function playWelcomeVoice(isAutoAttempt = false, repeatTimes = 1) {
     const src = siteConfig.bgm?.welcomeAudio || '/stars/huashengmi/assets/voice/huashengmi-call.mp3';
     if (!src) return;
-    if (isAutoAttempt && (welcomePlayedOnce || bgmPlaying || activeNoiseId)) return;
+    if (isAutoAttempt && (coverQuiet || welcomePlayedOnce || bgmPlaying || activeNoiseId || welcomeAudio)) return;
     stopWelcomeVoice();
     const seq = ++welcomePlaySeq;
     let remaining = Math.max(1, Math.floor(Number(repeatTimes) || 1));
@@ -1695,7 +1711,7 @@ window.HuashengmiPlay = (() => {
       }
     });
 
-    // B站亲唱链接投稿（方式B：提交至 /api/cosmos/submit/clip，管理员在 /admin 点「设精选」审核通过后展示）
+    // B站亲唱链接投稿（提交即公开为切片，管理员在 /admin 点「设精选」后收入亲唱直达歌单）
     document.getElementById('bgmBiliSubmitToggle')?.addEventListener('click', () => {
       const form = document.getElementById('bgmBiliSubmitForm');
       if (form) form.hidden = !form.hidden;
@@ -1703,23 +1719,19 @@ window.HuashengmiPlay = (() => {
     document.getElementById('bgmBiliSubmitForm')?.addEventListener('submit', async e => {
       e.preventDefault();
       const form = e.currentTarget;
+      const btn = document.getElementById('bgmBiliSubmitBtn');
+      if (btn?.disabled) return;
       const fd = new FormData(form);
       const songTitle = String(fd.get('title') || '').trim();
       const rawUrl = String(fd.get('url') || '').trim();
       const nick = String(fd.get('author_nick') || '').trim();
-      const cleanUrl = safeExternalUrl(rawUrl);
+      const cleanUrl = safeBiliUrl(rawUrl);
       if (!songTitle) { notifyToast('请填写亲唱歌名～'); return; }
-      let isBili = false;
-      try {
-        const host = new URL(cleanUrl).hostname.toLowerCase();
-        isBili = host === 'b23.tv' || host === 'bilibili.com' || host.endsWith('.bilibili.com');
-      } catch {}
-      if (!cleanUrl || !isBili) {
+      if (!cleanUrl) {
         notifyToast('请填写有效的 B 站视频链接（bilibili.com 或 b23.tv）');
         return;
       }
-      const btn = document.getElementById('bgmBiliSubmitBtn');
-      if (btn) btn.disabled = true;
+      if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
       try {
         const res = await fetch('/api/cosmos/submit/clip', {
           method: 'POST',
@@ -1736,17 +1748,17 @@ window.HuashengmiPlay = (() => {
         if (!res.ok) throw new Error(j.error || '提交失败，请稍后重试');
         form.reset();
         form.hidden = true;
-        notifyToast('🎤 已提交！经管理员审核通过后即可加入亲唱直达歌单～');
+        notifyToast('🎤 已公开提交为切片！管理员精选后即可收入亲唱直达歌单～');
       } catch (err) {
         notifyToast(err.message || '提交失败，请稍后重试');
       } finally {
-        if (btn) btn.disabled = false;
+        if (btn) { btn.disabled = false; btn.textContent = '📨 公开提交'; }
       }
     });
 
     syncBgmUI();
-    if (siteConfig.bgm?.welcomeAutoPlay !== false) {
-      playWelcomeVoice(true, getWelcomeRepeat());
+    if (!coverQuiet && !document.body.classList.contains('is-inner')) {
+      tryAutoWelcome();
     }
     if (siteConfig.bgm?.autoPlay && !store.bgmMutedByUser && getVocalTracks().length) {
       playBgmTrack(0, true);
@@ -1977,6 +1989,8 @@ window.HuashengmiPlay = (() => {
     earnBadge,
     unlock3500,
     say,
+    updateDexBar,
+    getLevel: () => currentLevel().cur.lv,
     syncApprovedTracks(list) {
       if (!Array.isArray(list)) return;
       const currentId = getVocalTracks()[bgmTrackIdx]?.id;
@@ -1994,19 +2008,25 @@ window.HuashengmiPlay = (() => {
     },
     syncApprovedBiliTracks(list) {
       if (!Array.isArray(list)) return;
-      approvedBiliTracks = list
-        .filter(c => c && safeExternalUrl(c.url))
-        .map(c => ({
+      const seen = new Set();
+      approvedBiliTracks = [];
+      list.forEach(c => {
+        if (!c || (c.featured != null && Number(c.featured) !== 1)) return;
+        const url = safeBiliUrl(c.url);
+        if (!url || seen.has(url)) return;
+        seen.add(url);
+        approvedBiliTracks.push({
           id: 'bili-ap-' + c.id,
           title: String(c.title || '水友补充亲唱').replace(/^\[亲唱(?:投稿)?\]\s*/, '').trim(),
           artist: `✓ 管理员精选 · @${c.author_nick || '水友分享'}${Number(c.member_verified) === 1 ? ' ✓ 认证' : ''}`,
-          url: safeExternalUrl(c.url)
-        }));
+          url
+        });
+      });
       syncBgmUI();
     },
-    setCoverQuiet(flag) {
+    setCoverQuiet(flag, isHome = !document.body.classList.contains('is-inner')) {
       const next = Boolean(flag);
-      if (coverQuiet === next) return;
+      const wasQuiet = coverQuiet;
       coverQuiet = next;
       if (petEl) petEl.classList.toggle('is-cover-hidden', coverQuiet);
       if (coverQuiet) {
@@ -2014,9 +2034,12 @@ window.HuashengmiPlay = (() => {
         if (petCrave) petCrave.hidden = true;
         if (petSnackTray) petSnackTray.hidden = true;
         setDockOpen(false);
-      } else if (!store.mini) {
-        applyPetPos(petX, petY);
-        ensurePetLoop();
+      } else {
+        if (wasQuiet && !store.mini) {
+          applyPetPos(petX, petY);
+          ensurePetLoop();
+        }
+        if (isHome) tryAutoWelcome();
       }
     },
     onSceneChange(hasDisco) {
@@ -2024,6 +2047,9 @@ window.HuashengmiPlay = (() => {
       if (hotspot) hotspot.hidden = !hasDisco;
     },
     onRouteChange(routeName) {
+      if (routeName === 'home' && !coverQuiet) {
+        tryAutoWelcome();
+      }
       if (store.mini || coverQuiet || !PAGE_LINES[routeName]) return;
       const now = Date.now();
       if (now - (store.saidPages[routeName] || 0) < 120000) return;

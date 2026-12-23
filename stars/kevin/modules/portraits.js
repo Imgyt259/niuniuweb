@@ -27,7 +27,7 @@ export const portraits = [
 
 export const albumPhotos = [...portraits]
 // This portrait is already transparent. Keep the meme desk's uncut version separate.
-albumPhotos[1] = {file:'blue-shirt.png', alt:'穿灰色卫衣的蓝发凯文', width:718, height:724}
+albumPhotos[1] = {file:'blue-shirt.webp', alt:'穿灰色卫衣的蓝发凯文', width:718, height:724}
 // Only the layer below the neck needs the version with the overprinted title removed.
 albumPhotos[2] = {
   file:'arms.jpg', alt:'蓝绿发凯文眯着眼摊手', width:2880, height:2160,

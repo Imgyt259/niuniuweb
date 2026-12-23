@@ -2853,3 +2853,11 @@ body[data-scene='1'] .hero :is(#cheer, .draw) {
   }
 }
 
+
+/* Only verified/public notes receive server-projected decorative classes. */
+.xw-note-avatar{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;margin-inline:5px;background:#fff8ee;font-weight:800;color:#493451;box-shadow:0 0 0 2px var(--xw-ring,#a68b61),0 0 0 3px var(--xw-glow,#f5db9b);animation:xw-note-glow 3.4s ease-in-out 2}
+.xw-frame-golden-orbit,.xw-frame-egg{--xw-ring:#a87833;--xw-glow:#ffe4a3}.xw-frame-nebula,.xw-frame-egg-crown{--xw-ring:#8752b4;--xw-glow:#f9d67c}.xw-frame-supernova{--xw-ring:#cf6e9f;--xw-glow:#ffd18b}.xw-frame-bull,.xw-frame-bull-crown{--xw-ring:#28966a;--xw-glow:#ead193}.xw-frame-dual{--xw-ring:#8c5cb4;--xw-glow:#4cc49a}
+.xw-nick-egg{--xw-ink:linear-gradient(95deg,#6741a0,#9e7838)}.xw-nick-bull{--xw-ink:linear-gradient(95deg,#126347,#328672)}.xw-nick-rose{--xw-ink:linear-gradient(95deg,#a43176,#5365c1)}.xw-nick-dual,.xw-nick-aurora{--xw-ink:linear-gradient(95deg,#8c6428,#7349af,#167c63,#8c6428)}.xw-nick-gold{--xw-ink:linear-gradient(95deg,#795017,#a57925,#6d5019)}
+.xw-note-name[class*="xw-nick-"]{background:var(--xw-ink);background-size:230% 100%;background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:800;animation:xw-note-ink 5s ease-in-out 2}
+@keyframes xw-note-glow{50%{box-shadow:0 0 0 2px var(--xw-ring),0 0 0 3px var(--xw-glow),0 0 8px var(--xw-glow)}}@keyframes xw-note-ink{50%{background-position:100% 50%}}
+@media(prefers-reduced-motion:reduce){.xw-note-avatar,.xw-note-name[class*="xw-nick-"]{animation:none}}

@@ -506,8 +506,16 @@
           : noContent('小唯写真集'))
     );
   }
+  // Only use public cosmetic IDs projected by the existing wall API.
+  function noteAuthor(n) {
+    const items = Number(n.member_verified) === 1 && Array.isArray(n.cosmetics) ? n.cosmetics : [];
+    const frame = items.find(x => x?.category === 'frame' && /^frame-(golden-orbit|nebula|supernova|egg|bull|dual|egg-crown|bull-crown)$/.test(x.item_id));
+    const nick = items.find(x => x?.category === 'nickname' && /^nick-(egg|bull|rose|dual|gold|aurora)$/.test(x.item_id));
+    const name = n.nick || '一位水友';
+    return (frame ? '<span class="xw-note-avatar xw-'+frame.item_id+'">'+esc(Array.from(name)[0]||'牛')+'</span>' : '') + '<span class="xw-note-name'+(nick?' xw-'+nick.item_id:'')+'">'+esc(name)+'</span>';
+  }
   function notes(items) {
-    return `<div class="notes-grid">${items.map((n) => `<article class="note" data-note-id="${esc(n.id)}">${n.pinned ? '<small>馆藏置顶</small>' : ''}${n.origin === 'niuniu' ? '<small class="note-source">原站留言</small>' : ''}<p>${esc(n.content)}</p><div class="note-footer"><span>来自 ${esc(n.nick || '一位水友')}</span>${n.origin === 'niuniu' ? `<a class="original-likes" href="https://nncm.top/star/xiaowei#/wall" target="_blank" rel="noopener noreferrer" title="去牛牛宇宙点赞" aria-label="原站 ${number(n.likes ?? 0)} 个赞，去牛牛宇宙点赞">♡ ${number(n.likes ?? 0)}</a>` : `<button data-like="${esc(n.id)}" aria-pressed="${!!n.liked}" aria-label="${nativeWall && n.liked ? '取消点赞' : '为这封来信点赞'}">${n.liked ? '♥' : '♡'} ${number(n.likes ?? 0)}</button>`}</div>${Number.isFinite(new Date(n.created_at).getTime()) && n.created_at ? `<time class="note-time" datetime="${new Date(n.created_at).toISOString()}">${new Date(n.created_at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}${n.updated_at > n.created_at ? ' · 已编辑' : ''}</time>` : ''}${nativeWall && n.mine ? `<div class="note-tools"><span>我的来信</span><button data-edit-note="${esc(n.id)}">修改</button><button data-delete-note="${esc(n.id)}">删除</button></div>` : ''}</article>`).join('')}</div>`;
+    return `<div class="notes-grid">${items.map((n) => `<article class="note" data-note-id="${esc(n.id)}">${n.pinned ? '<small>馆藏置顶</small>' : ''}${n.origin === 'niuniu' ? '<small class="note-source">原站留言</small>' : ''}<p>${esc(n.content)}</p><div class="note-footer"><span>来自 ${noteAuthor(n)}</span>${n.origin === 'niuniu' ? `<a class="original-likes" href="https://nncm.top/star/xiaowei#/wall" target="_blank" rel="noopener noreferrer" title="去牛牛宇宙点赞" aria-label="原站 ${number(n.likes ?? 0)} 个赞，去牛牛宇宙点赞">♡ ${number(n.likes ?? 0)}</a>` : `<button data-like="${esc(n.id)}" aria-pressed="${!!n.liked}" aria-label="${nativeWall && n.liked ? '取消点赞' : '为这封来信点赞'}">${n.liked ? '♥' : '♡'} ${number(n.likes ?? 0)}</button>`}</div>${Number.isFinite(new Date(n.created_at).getTime()) && n.created_at ? `<time class="note-time" datetime="${new Date(n.created_at).toISOString()}">${new Date(n.created_at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}${n.updated_at > n.created_at ? ' · 已编辑' : ''}</time>` : ''}${nativeWall && n.mine ? `<div class="note-tools"><span>我的来信</span><button data-edit-note="${esc(n.id)}">修改</button><button data-delete-note="${esc(n.id)}">删除</button></div>` : ''}</article>`).join('')}</div>`;
   }
   function wallResults() {
     const items = [...wallNotes()].sort(

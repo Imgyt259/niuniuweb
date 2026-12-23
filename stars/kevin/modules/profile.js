@@ -20,7 +20,7 @@ export function openPortrait(index) {
     <button aria-label="下一张" data-next>›</button>
     </div><div class="row photo-actions"><small>${index+1} / ${portraits.length}</small>
       ${p.outline ? '<button data-version aria-pressed="false">看抠图</button>' : ''}
-      <a class="btn" href="${base+p.file}" download="${p.outline ? '' : '凯文-'+(index+1)+'.png'}">${p.outline ? '下载原照' : '下载透明图'} ↓</a>
+      <a class="btn" href="${base+p.file}" download="${p.outline ? '' : '凯文-'+(index+1)+p.file.slice(p.file.lastIndexOf('.'))}">${p.outline ? '下载原照' : '下载透明图'} ↓</a>
     </div>`)
   const box = document.querySelector('.portrait-view')
   const swap = document.querySelector('[data-version]')
