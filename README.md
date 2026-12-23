@@ -147,6 +147,7 @@
 ├── analysis-control.mjs       # 分析查询并发、排队与单句超时保护
 ├── runtime.mjs                # 运行时健康检查、指标采样与优雅退出辅助
 ├── jce.mjs / rollup.mjs / spending.mjs / migrate-pg.mjs
+├── config-loader.mjs          # 直播间配置解析器（优先 DATA_DIR/config.json，生产模式禁止回退示例房）
 ├── config.example.json        # 直播间配置示例（复制为 config.json 使用，不提交真实列表）
 ├── lottery_catalog.json
 ├── AGENTS.md                  # ★ 仓库通用协作规则（人和 Agent 共同遵守）
@@ -192,6 +193,7 @@ node server.mjs
 
 ```bash
 test -e config.json || cp config.example.json config.json
+# 生产环境请填写真实直播间列表，并同步放到 ${DATA_DIR}/config.json（避免同步代码时误删；NODE_ENV=production 禁止示例房启动）
 cd deploy
 test -e .env || cp .env.example .env
 # 编辑 .env 设置 DOMAIN、PG_PASSWORD、NNCM_EXAM_BETA_PASSWORD 等私有配置

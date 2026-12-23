@@ -15,6 +15,7 @@ test('release requires two recent beats of this collector followed by write evid
   input.first=now-1000;
   assert.equal(await checkRelease(input),'heartbeat-not-advancing');
   input.first=now-21000;
+  assert.equal(await checkRelease({...input,config:{ok:false,reason:'missing-config',rooms:[]}}),'missing-config');
   assert.equal(await checkRelease({...input,writes:async()=>false}),'no-new-writes');
   assert.equal(await checkRelease({...input,writes:async start=>start===input.started}),'ready');
 });
