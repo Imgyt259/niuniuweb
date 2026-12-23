@@ -12,6 +12,8 @@
     winter: ['#24475a', '#75a0a0', '#eaffff']
   };
 
+  const seasonColours = season => Object.hasOwn(colours, season) ? colours[season] : colours.summer;
+
   function oval(g, x, y, a, b, fill, angle = 0) {
     g.beginPath();
     g.ellipse(x, y, a, b, angle, 0, tau);
@@ -136,7 +138,7 @@
     const g = tile.getContext('2d');
     g.translate(0, 218 * resolution);
     g.scale(resolution, resolution);
-    const palette = colours[season];
+    const palette = seasonColours(season);
     reeds(g, 61, -17, 164, palette);
     reeds(g, 119, 0, 88, palette);
     reeds(g, 8, -72, 135, palette);
@@ -358,7 +360,7 @@
         } else if (sky.season === 'spring' || sky.season === 'autumn') {
           const size = sky.season === 'spring' ? 4 : 7;
           g.globalAlpha = .76;
-          oval(g, x, y, size, size * .44, colours[sky.season][2], angle * .35);
+          oval(g, x, y, size, size * .44, seasonColours(sky.season)[2], angle * .35);
           oval(g, x, y, size * .72, .55, '#fff8d9', angle * .35);
         } else {
           g.globalAlpha = .3 + .25 * Math.sin(angle);

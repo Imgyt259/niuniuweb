@@ -52,7 +52,7 @@
       const me = await fetch('/api/member/me', options);
       if (me.ok && (await me.json()).logged_in === false) return { memberId: 'guest', enabled: guestConsent() };
     }
-    if (!response.ok) throw Error('Preference unavailable');
+    if (!response.ok) throw Object.assign(Error('Preference unavailable'), { status: response.status });
     const state = await response.json();
     if (change === undefined && state.memberId === null && state.enabled === false) {
       return { memberId: 'guest', enabled: guestConsent() };
@@ -77,6 +77,8 @@
 
   async function confirmConsent(manual = false, change) {
     if (saving !== null || (document.hidden && change === undefined)) return;
+    const previousAccount = account;
+    let recheck = false;
     checking?.abort();
     const controller = new AbortController();
     checking = controller;
@@ -98,9 +100,15 @@
       if (!state.enabled && needsRevocation(owner)) markRevocation(owner, false);
       applyConsent(owner, state.enabled && !needsRevocation(owner));
       if (change !== undefined) channel?.postMessage('refresh');
-    } catch (_) {
+    } catch (error) {
       if (checking !== controller) return;
-      if (change === false) {
+      if (change !== undefined && error.status === 409) {
+        // The write was rejected. Never retry it on the new account.
+        if (!change) markRevocation(previousAccount, false);
+        applyConsent(null, false);
+        consentError = '';
+        recheck = true;
+      } else if (change === false) {
         applyConsent(account, false);
       } else {
         applyConsent(null, false);
@@ -112,8 +120,11 @@
         checking = null;
         saving = null;
         render(!dialog.open || manual);
-        if (allowed && !preview && Date.now() >= due) sync(manual);
-        scheduleRefresh();
+        if (recheck) confirmConsent();
+        else {
+          if (allowed && !preview && Date.now() >= due) sync(manual);
+          scheduleRefresh();
+        }
       }
     }
   }
@@ -340,5 +351,7 @@
       render(false);
     }
   };
+  // pond.js reads the scene synchronously, even in a background tab.
+  render(false);
   resume();
 })();

@@ -5,7 +5,8 @@
   var ctx = canvas.getContext('2d', { alpha: true });
   if (!ctx) return;
   var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  var W = 0, H = 0, dpr = 1, raf = 0, mode = 'home', last = 0;
+  var W = 0, H = 0, dpr = 1, raf = null, mode = 'home', last = 0;
+  var hiddenAt = null, pausedTime = 0;
   var pointer = { x: -9999, y: -9999, active: false };
   var fish = [], food = [], waves = [], ducks = [], dragonflies = [];
   var tow = null, stillFeedbackTimer = 0;
@@ -412,7 +413,6 @@
   function startOpening() {
     if (reduced || !/^(?:#\/?(?:home)?(?:\?.*)?)?$/i.test(location.hash)) return finishOpening();
     opening = { shoal: makeShoal(), sheet: makeSheet(), start: performance.now() };
-    opening.timeout = setTimeout(finishOpening, openingDuration + 1000);
     document.addEventListener('keydown', skipKey);
     window.addEventListener('wheel', finishOpening, { passive: true });
     window.addEventListener('hashchange', finishOpening);
@@ -465,8 +465,31 @@
     ctx.restore();
   }
 
-  function tick(now) {
-    var dt = Math.min(.035, (now - (last || now)) / 1000 || .016);
+  function syncVisibility() {
+    var time = performance.now();
+    if (document.hidden) {
+      if (hiddenAt === null) hiddenAt = time;
+      if (raf !== null) cancelAnimationFrame(raf);
+      raf = null;
+      if (opening) clearTimeout(opening.timeout);
+      return;
+    }
+    if (raf !== null) return;
+    // Freeze the opening and all time-based swimming phases while hidden.
+    if (hiddenAt !== null) pausedTime += time - hiddenAt;
+    hiddenAt = null;
+    last = 0;
+    if (opening) {
+      var elapsed = time - pausedTime - opening.start;
+      opening.timeout = setTimeout(finishOpening, openingDuration + 1000 - elapsed);
+    }
+    tick(time);
+  }
+  function tick(time) {
+    raf = null;
+    if (document.hidden) return;
+    var now = time - pausedTime;
+    var dt = last && now > last ? Math.min(.035, (now - last) / 1000) : .016;
     last = now;
     drawWater(ctx, now);
     habitat.underwater(ctx, reduced ? 0 : dt, pointer);
@@ -513,16 +536,18 @@
     if (reduced) tick(performance.now());
   }
   scene.addEventListener('ly-sky-change', updateSky);
+  document.addEventListener('visibilitychange', syncVisibility);
   window.addEventListener('resize', onResize); document.addEventListener('pointermove', onMove, { passive: true }); document.addEventListener('pointerleave', onLeave, { passive: true }); document.addEventListener('pointerdown', onDown, { passive: true });
   resize();
   startOpening();
-  tick(performance.now());
+  syncVisibility();
   window.LyPondScene = {
     setMode: setMode,
     setTow: setTow,
     destroy: function () {
       finishOpening();
-      cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', syncVisibility);
+      if (raf !== null) cancelAnimationFrame(raf);
       clearTimeout(stillFeedbackTimer);
       setTow(null);
       scene.removeEventListener('ly-sky-change', updateSky);

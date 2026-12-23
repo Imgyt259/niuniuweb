@@ -102,26 +102,25 @@
     }).join('');
   }
 
-  function syncPlayer(forceSource) {
+  function syncPlayer(playNow) {
     if (!playerEl) return;
     playerEl.hidden = false;
     var song = activeSong();
     if (!song) {
       playerTitle.textContent = songState.error ? '歌曲库暂时不可用' : '鱼塘还没有放歌';
       playerArtist.textContent = songState.error || '前往每日一曲管理上传 MP3';
-      if (audioEl && audioEl.getAttribute('src')) { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); }
+      if (audioEl && audioEl.hasAttribute('src')) { audioEl.pause(); audioEl.removeAttribute('src'); }
       renderSongQueue();
       return;
     }
     playerTitle.textContent = song.title || '未命名歌曲';
     playerArtist.textContent = song.artist || '鲤鱼炫鱼塘曲单';
     var src = songSrc(song);
-    if (audioEl && src && (forceSource || audioEl.dataset.songId !== String(song.id))) {
-      var wasPlaying = !audioEl.paused;
-      audioEl.dataset.songId = String(song.id);
-      audioEl.src = src;
-      audioEl.load();
-      if (wasPlaying) audioEl.play().catch(function () {});
+    // Render the queue without attaching media until playback is requested.
+    if (audioEl && src && (playNow || !audioEl.paused)) {
+      var changed = audioEl.getAttribute('src') !== src;
+      if (changed) audioEl.src = src;
+      if (playNow || changed) audioEl.play().catch(function () {});
     }
     renderSongQueue();
   }
@@ -561,7 +560,7 @@
       songState.activeId = songState.serverActiveId;
       songState.ready = true;
       songState.error = '';
-      syncPlayer(true);
+      syncPlayer(false);
       return songState.songs;
     }).catch(function (err) {
       songState.ready = true;
@@ -575,8 +574,7 @@
     var song = songState.songs.find(function (s) { return String(s.id) === String(id); });
     if (!song) return;
     songState.activeId = song.id;
-    syncPlayer(true);
-    if (autoplay && audioEl) audioEl.play().catch(function () {});
+    syncPlayer(autoplay);
   }
 
   function stepPlayer(delta) {
@@ -1088,7 +1086,9 @@
     if (state.route === 'wall') bindWallBottles();
     if (state.route === 'home') {
       syncHomeLiveCard(d);
-      window.LyWeather.bind(view.querySelector('.ly-sky-trigger'));
+      var weatherButton = view.querySelector('.ly-sky-trigger');
+      if (weatherButton && window.LyWeather) window.LyWeather.bind(weatherButton);
+      else if (weatherButton) weatherButton.hidden = true;
       startReflectionCarousel(state.data);
     }
     if (state.route === 'home' && window.LyPondScene) window.LyPondScene.setMode('home');
@@ -1187,7 +1187,7 @@
     });
     document.addEventListener('click', function (e) {
       var toggle = e.target.closest('[data-song-toggle]');
-      if (toggle && audioEl) { if (audioEl.paused) audioEl.play().catch(function () {}); else audioEl.pause(); return; }
+      if (toggle && audioEl) { if (audioEl.paused) syncPlayer(true); else audioEl.pause(); return; }
       var prev = e.target.closest('[data-song-prev]'); if (prev) { stepPlayer(-1); return; }
       var next = e.target.closest('[data-song-next]'); if (next) { stepPlayer(1); return; }
       var queue = e.target.closest('[data-song-queue]'); if (queue && playerQueue) { playerQueue.hidden = !playerQueue.hidden; return; }
