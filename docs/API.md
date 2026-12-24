@@ -62,6 +62,7 @@ window.addEventListener('nn-member-change', event => {
 | 模块 | 接口和约束 |
 | --- | --- |
 | 钱包、商城、认证考试 | `GET /api/member/wallet`、`GET /api/member/shop`、`POST /api/member/exam/start`、`POST /api/member/exam/submit` 等见[牛币与考试](COIN-OPERATIONS.md)。奖励、余额、流水在服务端核验 |
+| 鲤鱼炫鱼塘天气 | `GET/POST /api/member/liyuxuan-weather-consent`，见[鱼塘天气授权](#鲤鱼炫鱼塘天气授权) |
 | 乔乔宠物与投票 | `GET/POST /api/member/qiaoqiao-pet`、`GET/POST /api/member/qiaoqiao-week`，见[宠物说明](../stars/qiaoqiao/README.md)和[周选](qiaoqiao-week.md) |
 | 乔乔每日一考 | `GET /api/member/quiz-question`、`POST /api/member/quiz-question/answer`、`GET /api/member/quiz-leaderboard`，详见下节。不要混用已废弃的 `/api/member/daily-quiz/*` |
 | 乔乔 ihu考试 | `POST /api/member/quiz-test/start`、`POST /api/member/quiz-test/answer`、`POST /api/member/quiz-test/end`、`GET /api/member/quiz-test/leaderboard`，仅登录会员可答、服务端私有题库出题与判题，详见下节 |
@@ -70,6 +71,16 @@ window.addEventListener('nn-member-change', event => {
 | 鲤鱼炫每日一曲 | `GET /api/cosmos/star/liyuxuan/songs` 与管理员接口 `/api/admin/star/liyuxuan/songs` |
 | 数据中心 | `GET /api/health`、`GET /api/overview`、`GET /api/room/<id>`。遵守现有时间范围、查询预算、匿名和屏蔽规则，见 [server.mjs](../server.mjs) |
 | 全站顶部公告（管理） | `GET/POST /api/admin/site-notice`（仅 `super_admin` 总站长，同源校验 + `private, no-store` + 写 `audit_logs`），存储复用 `meta` 表 `site_notice` 键，保存后立即清理首页与公告缓存；链接经 `sanitizeNoticeLink` 白名单校验，样式枚举 `info`/`warn`/`alert` |
+
+### 鲤鱼炫鱼塘天气授权
+
+仅供 `/star/liyuxuan` 的持续同步开关使用。[服务端](../cosmos.mjs)复用会员会话，成功响应为 `private, no-store`。其他页面和会员资料接口无需读取这个设置。
+
+- `GET /api/member/liyuxuan-weather-consent` 无参数。游客返回 `{"memberId":null,"enabled":false}`。会员返回自己的数字编号和布尔开关，首次默认关闭。游客的本机开关由浏览器管理。
+- `POST /api/member/liyuxuan-weather-consent` 要求同源登录，JSON 只含当前 `memberId` 和布尔值 `enabled`，上限 1024 字节。传入编号用于检查是否换号，实际读写对象始终取自会话。成功返回当前编号和所设的值。重复开启或关闭均幂等。每名会员每分钟最多写 60 次。
+- 读取会话前按 IP 限流，GET 和 POST 分别为每分钟 60 次。登录会员的写入还受上述会员限额约束，任一限额触发都返回 429。
+- JSON 或参数格式错误返回 400，未登录写入 401，跨站写入 403，方法不支持 405，编号与会话不符 409，写入请求体超过 1024 字节返回 413。读取失败时客户端应暂停同步。账户切换后重新查询，不能沿用旧账户授权。
+- [授权表](changes/2026-12-23-liyuxuan-weather.md)只保存开启授权的会员编号。浏览器自行查询属地和天气，接口不接收或下发位置、IP 或天气数据。
 
 ### 现有契约示例 · 乔乔每日一考
 

@@ -574,6 +574,11 @@ export async function initPgSchema(db, opts = {}) {
       updated_at BIGINT NOT NULL DEFAULT 0
     );
 
+    -- Only the Liyuxuan pond uses this opt-in. Absence of a row means off.
+    CREATE TABLE IF NOT EXISTS liyuxuan_weather_consents (
+      member_id BIGINT PRIMARY KEY REFERENCES member_users(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS qiaoqiao_pets (
       member_id BIGINT PRIMARY KEY REFERENCES member_users(id) ON DELETE CASCADE,
       state JSONB,
