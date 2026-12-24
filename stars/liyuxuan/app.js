@@ -15,7 +15,6 @@
   var playerArtist = document.getElementById('lyPlayerArtist');
   var playerQueue = document.getElementById('lySongQueue');
   var toastTimer = null;
-  var refreshTimer = null;
   var reflectionTimer = null;
   var reflectionIndex = 0;
   var photoTowAnimation = null;
@@ -61,7 +60,193 @@
     try { localStorage.setItem(PHOTO_TOW_CONFIG_KEY, JSON.stringify(photoTowConfig)); } catch (_) { /* Private browsing may disable local storage. */ }
   }
   function photoTowDuration(key) { return Math.max(200, Number(photoTowConfig[key]) * 1000 / photoTowConfig.speed); }
-  function fallbackData() { return { star: { slug: SLUG, name: '鲤鱼炫', role: '牛牛传媒主播', badge_name: '电饭煲', room_id: '25294100', huya_url: 'https://www.huya.com/25294100', cover_url: '/niuniuweb/stars/liyuxuan/cover.jpg', avatar_proxy: '/niuniuweb/stars/liyuxuan/assets/liyuxuan-mascot.png', bio: '把直播间的高光、鱼塘里的水纹和水友写下的信，放进一座会呼吸的蓝色鱼塘。', live: { live_status: 'OFF', live_seconds: 0, chats: 0 } }, wallpapers: [{"id":"local-photo-01","title":"鱼塘写真 · 横屏封面","image_url":"/niuniuweb/stars/liyuxuan/assets/local-gallery/photo-01.jpg","kind":"wallpaper","aspect":"desktop","tags":"横屏壁纸","author_nick":"鲤鱼炫鱼塘","member_verified":false},{"id":"local-photo-02","title":"鱼塘写真 · 清透日常 01","image_url":"/niuniuweb/stars/liyuxuan/assets/local-gallery/photo-02.jpg","kind":"wallpaper","aspect":"mobile","tags":"竖屏写真","author_nick":"鲤鱼炫鱼塘","member_verified":false},{"id":"local-photo-03","title":"鱼塘写真 · 清透日常 02","image_url":"/niuniuweb/stars/liyuxuan/assets/local-gallery/photo-03.jpg","kind":"wallpaper","aspect":"mobile","tags":"竖屏写真","author_nick":"鲤鱼炫鱼塘","member_verified":false},{"id":"local-photo-04","title":"鱼塘写真 · 红裙映水","image_url":"/niuniuweb/stars/liyuxuan/assets/local-gallery/photo-04.jpg","kind":"wallpaper","aspect":"mobile","tags":"竖屏写真","author_nick":"鲤鱼炫鱼塘","member_verified":false},{"id":"local-photo-05","title":"鱼塘写真 · 近景光影","image_url":"/niuniuweb/stars/liyuxuan/assets/local-gallery/photo-05.jpg","kind":"wallpaper","aspect":"mobile","tags":"竖屏写真","author_nick":"鲤鱼炫鱼塘","member_verified":false},{"id":"local-photo-06","title":"鱼塘写真 · 蓝色时刻","image_url":"/niuniuweb/stars/liyuxuan/assets/local-gallery/photo-06.jpg","kind":"wallpaper","aspect":"mobile","tags":"竖屏写真","author_nick":"鲤鱼炫鱼塘","member_verified":false},{"id":"local-photo-07","title":"鱼塘写真 · 侧脸剪影","image_url":"/niuniuweb/stars/liyuxuan/assets/local-gallery/photo-07.jpg","kind":"wallpaper","aspect":"mobile","tags":"竖屏写真","author_nick":"鲤鱼炫鱼塘","member_verified":false},{"id":"local-photo-08","title":"鱼塘写真 · 鱼塘来信","image_url":"/niuniuweb/stars/liyuxuan/assets/local-gallery/photo-08.jpg","kind":"wallpaper","aspect":"mobile","tags":"竖屏写真","author_nick":"鲤鱼炫鱼塘","member_verified":false}], fanart: [], clips: [], stickers: [], memes: [], notes: [], notices: [], milestones: [], persona: [] }; }
+  // Public profile and selected links. No accounts or visitor submissions.
+  function fallbackData() {
+    return {
+      "star": {
+        "name": "鲤鱼炫【牛牛】",
+        "badge_name": "电饭煲",
+        "role": "CS2 主播",
+        "tagline": "暖调日杂烟火星 · 温柔治愈的电饭煲生活志",
+        "bio": "牛牛传媒户外主播，温柔又有烟火气的日常聊天直播。欢迎各位电饭煲常来逛逛切片、表情包和留言墙。",
+        "tags": [
+          "暖调日杂生活志",
+          "电饭煲",
+          "CS2"
+        ],
+        "slug": "liyuxuan",
+        "room_id": "25294100",
+        "huya_url": "https://www.huya.com/25294100",
+        "cover_url": "/niuniuweb/stars/liyuxuan/cover.jpg",
+        "avatar_proxy": "/niuniuweb/stars/liyuxuan/assets/liyuxuan-avatar.jpg",
+        "live": {},
+        "notices": []
+      },
+      "wallpapers": [
+        {
+          "id": 1,
+          "title": "鱼塘写真 · 横屏封面",
+          "image_url": "/niuniuweb/stars/liyuxuan/assets/local-gallery/photo-01.jpg",
+          "kind": "wallpaper",
+          "aspect": "desktop",
+          "tags": "横屏壁纸",
+          "author_nick": "鲤鱼炫鱼塘",
+          "member_verified": false
+        },
+        {
+          "id": 2,
+          "title": "鱼塘写真 · 清透日常 01",
+          "image_url": "/niuniuweb/stars/liyuxuan/assets/local-gallery/photo-02.jpg",
+          "kind": "wallpaper",
+          "aspect": "mobile",
+          "tags": "竖屏写真",
+          "author_nick": "鲤鱼炫鱼塘",
+          "member_verified": false
+        },
+        {
+          "id": 3,
+          "title": "鱼塘写真 · 清透日常 02",
+          "image_url": "/niuniuweb/stars/liyuxuan/assets/local-gallery/photo-03.jpg",
+          "kind": "wallpaper",
+          "aspect": "mobile",
+          "tags": "竖屏写真",
+          "author_nick": "鲤鱼炫鱼塘",
+          "member_verified": false
+        },
+        {
+          "id": 4,
+          "title": "鱼塘写真 · 红裙映水",
+          "image_url": "/niuniuweb/stars/liyuxuan/assets/local-gallery/photo-04.jpg",
+          "kind": "wallpaper",
+          "aspect": "mobile",
+          "tags": "竖屏写真",
+          "author_nick": "鲤鱼炫鱼塘",
+          "member_verified": false
+        },
+        {
+          "id": 5,
+          "title": "鱼塘写真 · 近景光影",
+          "image_url": "/niuniuweb/stars/liyuxuan/assets/local-gallery/photo-05.jpg",
+          "kind": "wallpaper",
+          "aspect": "mobile",
+          "tags": "竖屏写真",
+          "author_nick": "鲤鱼炫鱼塘",
+          "member_verified": false
+        },
+        {
+          "id": 6,
+          "title": "鱼塘写真 · 蓝色时刻",
+          "image_url": "/niuniuweb/stars/liyuxuan/assets/local-gallery/photo-06.jpg",
+          "kind": "wallpaper",
+          "aspect": "mobile",
+          "tags": "竖屏写真",
+          "author_nick": "鲤鱼炫鱼塘",
+          "member_verified": false
+        },
+        {
+          "id": 7,
+          "title": "鱼塘写真 · 侧脸剪影",
+          "image_url": "/niuniuweb/stars/liyuxuan/assets/local-gallery/photo-07.jpg",
+          "kind": "wallpaper",
+          "aspect": "mobile",
+          "tags": "竖屏写真",
+          "author_nick": "鲤鱼炫鱼塘",
+          "member_verified": false
+        },
+        {
+          "id": 8,
+          "title": "鱼塘写真 · 鱼塘来信",
+          "image_url": "/niuniuweb/stars/liyuxuan/assets/local-gallery/photo-08.jpg",
+          "kind": "wallpaper",
+          "aspect": "mobile",
+          "tags": "竖屏写真",
+          "author_nick": "鲤鱼炫鱼塘",
+          "member_verified": false
+        }
+      ],
+      "clips": [
+        {
+          "title": "直播间“开战”怎么后面有两只大鹅",
+          "platform": "douyin",
+          "url": "https://www.douyin.com/video/7722215503623720202",
+          "description": "在抖音打开原片 ↗"
+        },
+        {
+          "title": "一个小时饺子馅也没买光试吃了谁绷得住",
+          "platform": "douyin",
+          "url": "https://www.douyin.com/video/7722096795479723274",
+          "description": "在抖音打开原片 ↗"
+        },
+        {
+          "title": "鲤鱼炫满月直播写给粉丝们的信",
+          "platform": "douyin",
+          "url": "https://www.douyin.com/video/7721824411397164339",
+          "description": "在抖音打开原片 ↗"
+        },
+        {
+          "title": "好精致的满月蛋糕！",
+          "platform": "douyin",
+          "url": "https://www.douyin.com/video/7721815971593211136",
+          "description": "在抖音打开原片 ↗"
+        },
+        {
+          "title": "小学生式讲解员",
+          "platform": "douyin",
+          "url": "https://www.douyin.com/video/7721663460370631986",
+          "description": "在抖音打开原片 ↗"
+        },
+        {
+          "title": "鲤鱼炫直播看水友们做的网站（超精简版）",
+          "platform": "douyin",
+          "url": "https://www.douyin.com/video/7721393679318945043",
+          "description": "在抖音打开原片 ↗"
+        },
+        {
+          "title": "鲤鱼炫直播看水友们做的网站（完整版）",
+          "platform": "douyin",
+          "url": "https://www.douyin.com/video/7721376534002519296",
+          "description": "在抖音打开原片 ↗"
+        },
+        {
+          "title": "下雪天....",
+          "platform": "douyin",
+          "url": "https://www.douyin.com/video/7721005606986878243",
+          "description": "在抖音打开原片 ↗"
+        },
+        {
+          "title": "雪花闪光（晚上记得开灯看）",
+          "platform": "douyin",
+          "url": "https://www.douyin.com/video/7720992415397530890",
+          "description": "在抖音打开原片 ↗"
+        },
+        {
+          "title": "直播和豆包聊美了【豆包传媒来了】",
+          "platform": "douyin",
+          "url": "https://www.douyin.com/video/7720339810405141787",
+          "description": "在抖音打开原片 ↗"
+        },
+        {
+          "title": "读粉丝的大作文，直接开始二段嗦",
+          "platform": "douyin",
+          "url": "https://www.douyin.com/video/7720215690308799753",
+          "description": "在抖音打开原片 ↗"
+        },
+        {
+          "title": "用无限缩放回忆这段时间......",
+          "platform": "douyin",
+          "url": "https://www.douyin.com/video/7718161261493538098",
+          "description": "在抖音打开原片 ↗"
+        }
+      ],
+      "notes": [],
+      "stickers": [],
+      "fanart": [],
+      "memes": [],
+      "notices": [],
+      "milestones": [],
+      "persona": []
+    };
+  }
   function normalizeData(d) { var base = fallbackData(); d = d && typeof d === 'object' ? d : {}; d.star = Object.assign(base.star, d.star || {}); d.star.avatar_proxy = avatarUrl; ['wallpapers', 'fanart', 'clips', 'stickers', 'memes', 'notes', 'notices', 'milestones', 'persona'].forEach(function (key) { d[key] = Array.isArray(d[key]) ? d[key] : []; }); return d; }
   function parseRoute() {
     var parts = location.hash.replace(/^#\/?/, '').split('?');
@@ -83,14 +268,11 @@
   }
   function syncNav() { document.querySelectorAll('[data-route]').forEach(function (a) { a.classList.toggle('is-on', a.getAttribute('data-route') === state.route); }); }
   function syncTopbar() { var topbar = document.getElementById('lyTopbar'); if (topbar) topbar.classList.toggle('is-scrolled', window.scrollY > 22); }
-  function updateLive(d) { if (!liveEl) return; var live = d.star && d.star.live ? d.star.live : {}; var on = live.live_status === 'ON'; liveEl.classList.toggle('is-on', on); liveEl.innerHTML = '<i></i><span>' + (on ? ('LIVE · ' + fmtDur(live.live_seconds)) : ('OFF AIR · 今日弹幕 ' + fmtInt(live.chats))) + '</span>'; }
+  function updateLive() { if (liveEl) liveEl.textContent = '只读预览'; }
   function itemCount(d) { return (d.clips || []).length + (d.wallpapers || []).length + (d.fanart || []).length + (d.stickers || []).length + (d.memes || []).length; }
 
   function activeSong() { return songState.songs.find(function (s) { return String(s.id) === String(songState.activeId); }) || songState.songs[0] || null; }
   function songSrc(song) { return song && (song.audio_url || song.url) ? (song.audio_url || song.url) : ''; }
-  function songApi() { return '/api/cosmos/star/' + encodeURIComponent(SLUG) + '/songs'; }
-  function adminSongApi(id, action) { return '/api/admin/star/' + encodeURIComponent(SLUG) + '/songs' + (id ? '/' + encodeURIComponent(id) : '') + (action ? '/' + action : ''); }
-
   function renderSongQueue() {
     if (!playerQueue) return;
     if (!songState.songs.length) {
@@ -102,26 +284,25 @@
     }).join('');
   }
 
-  function syncPlayer(forceSource) {
+  function syncPlayer(playNow) {
     if (!playerEl) return;
     playerEl.hidden = false;
     var song = activeSong();
     if (!song) {
       playerTitle.textContent = songState.error ? '歌曲库暂时不可用' : '鱼塘还没有放歌';
-      playerArtist.textContent = songState.error || '前往每日一曲管理上传 MP3';
-      if (audioEl && audioEl.getAttribute('src')) { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); }
+      playerArtist.textContent = songState.error || '预览不载入音频';
+      if (audioEl && audioEl.hasAttribute('src')) { audioEl.pause(); audioEl.removeAttribute('src'); }
       renderSongQueue();
       return;
     }
     playerTitle.textContent = song.title || '未命名歌曲';
     playerArtist.textContent = song.artist || '鲤鱼炫鱼塘曲单';
     var src = songSrc(song);
-    if (audioEl && src && (forceSource || audioEl.dataset.songId !== String(song.id))) {
-      var wasPlaying = !audioEl.paused;
-      audioEl.dataset.songId = String(song.id);
-      audioEl.src = src;
-      audioEl.load();
-      if (wasPlaying) audioEl.play().catch(function () {});
+    // Render the queue without attaching media until playback is requested.
+    if (audioEl && src && (playNow || !audioEl.paused)) {
+      var changed = audioEl.getAttribute('src') !== src;
+      if (changed) audioEl.src = src;
+      if (playNow || changed) audioEl.play().catch(function () {});
     }
     renderSongQueue();
   }
@@ -129,10 +310,8 @@
   function syncHomeLiveCard(d) {
     var card = document.querySelector('.ly-live-card');
     if (!card || !d || !d.star) return;
-    var live = d.star.live || {}, on = live.live_status === 'ON';
-    var stateEl = card.querySelector('.ly-live-state');
-    if (stateEl) { stateEl.classList.toggle('is-on', on); stateEl.innerHTML = '<i></i>' + (on ? '开播中' : '休息中'); }
-    var values = { duration: on ? fmtDur(live.live_seconds) : '未开播', chats: fmtInt(live.chats), items: itemCount(d) + ' 项', room: d.star.room_id || '25294100', badge: d.star.badge_name || '电饭煲' };
+    card.querySelector('.ly-live-state').textContent = '未接入直播';
+    var values = { duration: '—', chats: '—', items: itemCount(d) + ' 项', room: d.star.room_id, badge: d.star.badge_name };
     card.querySelectorAll('[data-live-value]').forEach(function (el) { var key = el.getAttribute('data-live-value'); if (values[key] != null) el.textContent = values[key]; });
   }
 
@@ -275,8 +454,17 @@
         if (image.decode) await image.decode().catch(function () {});
         resolve(image.naturalHeight ? image : null);
       };
-      image.onerror = function () { resolve(null); };
-      image.src = photo.image_url;
+      var primary = photo.preview_url || photo.thumb_url || photo.image_url;
+      var triedFallback = false;
+      image.onerror = function () {
+        if (!triedFallback && primary !== photo.image_url && photo.image_url) {
+          triedFallback = true;
+          image.src = photo.image_url;
+          return;
+        }
+        resolve(null);
+      };
+      image.src = primary;
     });
   }
 
@@ -293,7 +481,7 @@
     var board = document.createElement('div');
     board.className = 'ly-tow-board';
     board.setAttribute('role', 'group');
-    board.setAttribute('aria-label', scene.orientation === 'landscape' ? '锦鲤牵引的横屏壁纸' : '锦鲤牵引的两张竖屏写真');
+    board.setAttribute('aria-label', scene.orientation === 'landscape' ? '锦鲤环游的横屏壁纸' : '锦鲤环游的两张竖屏写真');
     scene.photos.forEach(function (photo, index) {
       var button = document.createElement('button');
       button.type = 'button';
@@ -308,18 +496,21 @@
     var school = document.createElement('canvas');
     school.className = 'ly-tow-koi';
     school.setAttribute('aria-hidden', 'true');
-    track.append(board, school);
+    track.append(school, board);
     host.replaceChildren(track);
 
-    // The lane is symmetric. Only the board is centered, with space for fish on its right.
+    // Keep the board centered. The school's canvas extends beyond all four edges.
     var ratios = images.map(function (img) { return img.naturalWidth / img.naturalHeight; });
     var combinedRatio = ratios.reduce(function (sum, ratio) { return sum + ratio; }, 0);
     var motion = {
       paused: photoTowPaused,
-      get speed() {
+      get velocity() {
         if (!photoTowAnimation) return 0;
-        var t = photoTowAnimation.currentTime / photoTowAnimation.effect.getTiming().duration;
-        return Math.min(1, (track.dataset.phase === 'enter' ? 1 - t : t) * 3);
+        var duration = photoTowAnimation.effect.getTiming().duration;
+        var t = Math.min(1, photoTowAnimation.currentTime / duration);
+        // Both easing curves have x control points close to 1/3 and 2/3.
+        if (track.dataset.phase === 'exit') t = 1 - t;
+        return motion.distance * 1000 / duration * (1 - t) * (1.2 + 2.4 * t);
       }
     };
     towMotion = motion;
@@ -334,6 +525,7 @@
         img.style.width = (imageHeight * ratios[index]) + 'px';
         img.style.height = imageHeight + 'px';
       });
+      motion.distance = (window.innerWidth + school.getBoundingClientRect().width) / 2 + 24;
       if (window.LyPondScene && window.LyPondScene.setTow) window.LyPondScene.setTow(school, motion);
     }
     layout();
@@ -347,7 +539,7 @@
     var entering = phase === 'enter';
     track.dataset.phase = phase;
     // Relative distances follow the viewport and board even during a rotation.
-    var offscreen = entering ? 'translateX(calc(-50vw - 50% - var(--school) - 24px))' : 'translateX(calc(50vw + 50% + 24px))';
+    var offscreen = entering ? 'translateX(calc(-50vw - 50% - var(--school) - 24px))' : 'translateX(calc(50vw + 50% + var(--school) + 24px))';
     var frames = [{ transform: offscreen }, { transform: 'translateX(0)' }];
     var pace = Math.max(.74, Math.min(1.6, Math.sqrt(window.innerWidth / 1440)));
     var animation = track.animate(entering ? frames : frames.reverse(), {
@@ -539,31 +731,11 @@
     controls.dialog.addEventListener('click', function (event) { if (event.target === controls.dialog) controls.dialog.close(); });
   }
 
-  function loadSongs() {
-    return fetch(songApi(), { cache: 'no-store' }).then(function (r) {
-      return r.json().then(function (body) { if (!r.ok) throw new Error(body.error || '歌曲库读取失败'); return body; });
-    }).then(function (body) {
-      songState.songs = Array.isArray(body.songs) ? body.songs : [];
-      songState.serverActiveId = body.active_id || (songState.songs[0] && songState.songs[0].id) || '';
-      songState.activeId = songState.serverActiveId;
-      songState.ready = true;
-      songState.error = '';
-      syncPlayer(true);
-      return songState.songs;
-    }).catch(function (err) {
-      songState.ready = true;
-      songState.error = err.message || '歌曲库不可用';
-      syncPlayer(false);
-      return [];
-    });
-  }
-
   function setPlayerSong(id, autoplay) {
     var song = songState.songs.find(function (s) { return String(s.id) === String(id); });
     if (!song) return;
     songState.activeId = song.id;
-    syncPlayer(true);
-    if (autoplay && audioEl) audioEl.play().catch(function () {});
+    syncPlayer(autoplay);
   }
 
   function stepPlayer(delta) {
@@ -607,14 +779,14 @@
   function renderHomeNotices(star) {
     var notices = Array.isArray(star.notices) ? star.notices : [];
     return '<section class="ly-pool-card ly-notice-card">' +
-      homeHeading('notice', '公告 &amp; 请假记录', '<small>' + notices.length + ' 条记录</small>') +
+      homeHeading('notice', '公告 &amp; 请假记录', '') +
       '<div class="sm-notice-list">' + (notices.map(function (n) {
         var kind = n.kind === '请假' ? ' is-leave' : (n.kind === '活动' ? ' is-act' : '');
         var link = /^(?:https?:\/\/|#|\/(?!\/))/i.test(n.link || '') ?
           '<a class="sm-n-link" href="' + esc(n.link) + '">' + esc(n.link_text || '去看看') + homeIcon('arrow') + '</a>' : '';
         return '<div class="sm-notice-row"><span class="sm-n-kind' + kind + '">' + esc(n.kind || '公告') + '</span>' +
           '<span class="sm-n-date">' + esc(n.date || '最新') + '</span><div class="sm-n-txt">' + esc(n.text) + '</div>' + link + '</div>';
-      }).join('') || '<p>暂无最新公告，欢迎随时逛逛切片、画廊与留言墙。</p>') + '</div></section>';
+      }).join('') || '<p>预览仅展示部分内容。<a class="sm-n-link" href="https://nncm.top/star/liyuxuan">去正式站看最新公告 ↗</a></p>') + '</div></section>';
   }
 
   function renderHomePortals(d) {
@@ -625,10 +797,10 @@
         homeIcon('arrow') + '</a>';
     }
     return '<section class="ly-pool-card sm-home-portal-wrap">' + homeHeading('waves', '快捷传送门', '<small>04 ROUTES</small>') +
-      portal('clips', 'clip', '热门切片', d.clips.length, d.clips[0] ? d.clips[0].title : '等待水友投稿首条切片') +
+      portal('clips', 'clip', '热门切片', d.clips.length, d.clips[0] ? d.clips[0].title : '在正式站查看切片') +
       portal('gallery', 'photo', '写真与二创', d.wallpapers.length + d.fanart.length, photo ? photo.title : '高清美图画廊') +
       portal('gallery?tab=stickers', 'smile', '表情包仓库', d.stickers.length, d.stickers[0] ? d.stickers[0].title : '水友斗图表情包') +
-      portal('wall', 'letter', '应援留言墙', d.notes.length, note ? '@' + note.nick + '：' + note.content : '留下第一张便签') +
+      portal('wall', 'letter', '应援留言墙', d.notes.length, note ? '@' + note.nick + '：' + note.content : '预览不展示水友留言') +
       '</section>';
   }
 
@@ -650,7 +822,7 @@
       '<div class="ly-home-right"><aside class="ly-live-card ly-pool-card">' +
         homeHeading('live', '直播现场', '<span class="ly-live-state"></span>') +
         liveRow('直播时长', 'duration') + liveRow('今日弹幕', 'chats') + liveRow('已收录内容', 'items') +
-        liveRow('房间号', 'room') + liveRow('粉丝牌', 'badge') + '<div class="ly-live-row"><span>当前水温</span><b>晴日 · 蓝</b></div>' +
+        liveRow('房间号', 'room') + liveRow('粉丝牌', 'badge') + '<button type="button" class="ly-live-row ly-sky-trigger" aria-haspopup="dialog" aria-controls="lyWeather"><span>鱼塘天气</span><b></b>' + homeIcon('arrow') + '</button>' +
       '</aside>' + renderHomeNotices(s) + '</div></section>';
   }
 
@@ -691,89 +863,8 @@
 
   function renderSongAdmin() {
     var list = songState.songs.map(function (s) { return '<article class="ly-song-admin-item"><div><b>' + esc(s.title) + '</b><span>' + esc(s.artist || '鲤鱼炫鱼塘曲单') + ' · ' + esc(s.date || '未标日期') + '</span></div><div class="ly-song-admin-actions"><button type="button" class="ly-mini-btn" data-song-set="' + esc(s.id) + '">' + (String(songState.serverActiveId) === String(s.id) ? '今日播放中' : '设为今日') + '</button><button type="button" class="ly-mini-btn is-danger" data-song-delete="' + esc(s.id) + '">删除</button></div></article>'; }).join('');
-    var authHint = songState.error && /401|登录|管理员/.test(songState.error) ? '<p class="ly-error">请先登录 <a href="/admin">后台管理员账号</a>，再上传或管理歌曲。</p>' : '';
-    return '<section class="ly-page ly-song-admin-page" data-route-page="song-admin"><div class="ly-page-head"><div><div class="ly-kicker">SONG ROOM · 每日一曲</div><h1>管理鱼塘里的歌</h1><p>上传 MP3（≤ 8MB）到服务器，选择今天播放的声音。</p></div><a class="ly-btn ly-btn-ghost" href="#/home">返回池面 <span>→</span></a></div><div class="ly-song-admin-grid"><form class="ly-song-form" id="lySongForm"><div class="ly-card-kicker">UPLOAD A TRACK</div><label>歌曲标题<input class="ly-input" name="title" required maxlength="80" placeholder="例如：晴天的鱼鳞"></label><label>演唱者 / 来源<input class="ly-input" name="artist" maxlength="60" placeholder="可填写歌手或曲目来源"></label><label>展示日期<input class="ly-input" name="date" type="date"></label><label>MP3 音源（≤ 8MB）<input class="ly-file" name="file" type="file" accept="audio/mpeg,.mp3" required></label><button type="submit" class="ly-btn ly-btn-primary">上传到服务器 <span>↗</span></button><p class="ly-form-note">仅总站长可上传 MP3（二进制流直写磁盘，上限 8MB）。为保护音乐版权，请仅上传原创、无版权或已获授权音频，勿上传翻唱或商用歌曲。上传前请先登录 <a href="/admin">后台管理员</a>。</p>' + authHint + '</form><div class="ly-song-list"><div class="ly-card-kicker">SERVER PLAYLIST · 服务器曲库</div>' + (songState.error && !authHint ? '<p class="ly-error">' + esc(songState.error) + '</p>' : '') + (list || '<p class="ly-muted">还没有歌曲，先上传一首 MP3。</p>') + '</div></div></section>';
-  }
-
-  var canManageMemes = false;
-  var permissionCheck = 0;
-  var deletingMemes = new Set();
-
-  // 只在档案页查看当前管理员可管理的主播。实际删除仍由服务端按词条归属鉴权。
-  async function checkMemeAccess() {
-    var check = ++permissionCheck;
-    canManageMemes = false;
-    if (state.route !== 'archive') return;
-    syncMemeActions();
-    try {
-      var response = await fetch('/api/admin/me', { cache: 'no-store' });
-      if (!response.ok) return;
-      var me = await response.json();
-      if (check !== permissionCheck || state.route !== 'archive') return;
-      canManageMemes = Array.isArray(me.manageable_stars) &&
-        me.manageable_stars.some(function (star) { return star.slug === SLUG; });
-      syncMemeActions();
-    } catch { /* 无法确认权限时保持只读。 */ }
-  }
-
-  function syncMemeActions() {
-    view.querySelectorAll('.ly-meme-actions').forEach(function (row) { row.remove(); });
-    if (!canManageMemes || state.route !== 'archive') return;
-    view.querySelectorAll('[data-sm-acc]').forEach(function (entry) {
-      var id = Number(entry.dataset.smAcc);
-      var body = entry.querySelector('.sm-acc-body');
-      if (!body || !Number.isSafeInteger(id) || id <= 0) return;
-      var row = document.createElement('div');
-      row.className = 'ly-meme-actions';
-      row.textContent = '词条 #' + id;
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'ly-mini-btn is-danger';
-      button.disabled = deletingMemes.has(id);
-      button.textContent = button.disabled ? '删除中…' : '删除词条';
-      button.addEventListener('click', function () { deleteMeme(id); });
-      row.append(button);
-      body.append(row);
-    });
-  }
-
-  async function deleteMeme(id) {
-    if (!canManageMemes || state.route !== 'archive' || deletingMemes.has(id)) return;
-    var meme = state.data.memes.find(function (item) { return Number(item.id) === id; });
-    if (!meme) { render(); toast('词条列表已更新，请重新查看。'); return; }
-    var message = '永久删除词条 #' + id + '「' + meme.term + '」？\n' +
-      '整理人：@' + (meme.author_nick || '水友分享') + '\n' + meme.meaning +
-      '\n\n仅删除这一条，操作无法撤销。';
-    if (!window.confirm(message)) return;
-    deletingMemes.add(id);
-    syncMemeActions();
-    try {
-      var response = await fetch('/api/admin/moderate', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'meme', id: id, action: 'delete' })
-      });
-      if (response.status === 401 || response.status === 403) {
-        permissionCheck++;
-        canManageMemes = false;
-        toast(response.status === 401 ? '管理员登录已过期，请重新登录。' : '没有管理该词条的权限。');
-        return;
-      }
-      var result = await response.json();
-      if (!response.ok || !result.ok) {
-        toast(result.error || '删除失败，请稍后重试。');
-        return;
-      }
-      state.data.memes = state.data.memes.filter(function (item) { return Number(item.id) !== id; });
-      if (Number(ui.openMemeId) === id) ui.openMemeId = 0;
-      if (!state.data.memes.some(function (item) { return item.category === ui.memeCat; })) ui.memeCat = 'all';
-      if (state.route === 'archive') render();
-      toast('已删除词条 #' + id + '「' + meme.term + '」');
-    } catch {
-      toast('未能确认删除结果，请刷新后核对。');
-    } finally {
-      deletingMemes.delete(id);
-      syncMemeActions();
-    }
+    var authHint = '';
+    return '<section class="ly-page ly-song-admin-page" data-route-page="song-admin"><div class="ly-page-head"><div><div class="ly-kicker">SONG ROOM · 每日一曲</div><h1>管理鱼塘里的歌</h1><p>只读预览未连接曲库，不能上传或管理歌曲。</p></div><a class="ly-btn ly-btn-ghost" href="#/home">返回池面 <span>→</span></a></div><div class="ly-song-admin-grid"><form class="ly-song-form" id="lySongForm"><div class="ly-card-kicker">UPLOAD A TRACK</div><label>歌曲标题<input class="ly-input" name="title" required maxlength="80" placeholder="例如：晴天的鱼鳞"></label><label>演唱者 / 来源<input class="ly-input" name="artist" maxlength="60" placeholder="可填写歌手或曲目来源"></label><label>展示日期<input class="ly-input" name="date" type="date"></label><label>MP3 音源（≤ 8MB）<input class="ly-file" name="file" type="file" accept="audio/mpeg,.mp3" required></label><button type="submit" class="ly-btn ly-btn-primary">上传到服务器 <span>↗</span></button><p class="ly-form-note">仅总站长可上传 MP3（二进制流直写磁盘，上限 8MB）。为保护音乐版权，请仅上传原创、无版权或已获授权音频，勿上传翻唱或商用歌曲。上传前请先登录 <a href="/admin">后台管理员</a>。</p>' + authHint + '</form><div class="ly-song-list"><div class="ly-card-kicker">SERVER PLAYLIST · 服务器曲库</div>' + (songState.error && !authHint ? '<p class="ly-error">' + esc(songState.error) + '</p>' : '') + (list || '<p class="ly-muted">还没有歌曲，先上传一首 MP3。</p>') + '</div></div></section>';
   }
 
   function renderArchive(d, modules) {
@@ -840,7 +931,7 @@
       }
       img.onload = function () { finish(img.naturalHeight > img.naturalWidth ? 'mobile' : 'desktop'); };
       img.onerror = function () { finish(photo.aspect === 'mobile' ? 'mobile' : 'desktop'); };
-      img.src = url;
+      img.src = photo.thumb_url || photo.preview_url || url;
     });
   }
 
@@ -1071,10 +1162,20 @@
     else if (state.route === 'submit') html = renderInner('submit', M.renderSubmitPage(d, ui));
     view.innerHTML = html;
     if (state.route === 'submit') bindSubmission(d);
-    if (state.route === 'archive') syncMemeActions();
+
     if (state.route === 'wall') bindWallBottles();
+    view.querySelectorAll('form').forEach(function (form) {
+      form.addEventListener('submit', function (event) { event.preventDefault(); });
+      form.querySelectorAll('input[type="file"],button[type="submit"],button:not([type])').forEach(function (button) {
+        button.disabled = true;
+        if (button.type === 'submit') button.textContent = '只读预览，无法提交';
+      });
+    });
     if (state.route === 'home') {
       syncHomeLiveCard(d);
+      var weatherButton = view.querySelector('.ly-sky-trigger');
+      if (weatherButton && window.LyWeather) window.LyWeather.bind(weatherButton);
+      else if (weatherButton) weatherButton.hidden = true;
       startReflectionCarousel(state.data);
     }
     if (state.route === 'home' && window.LyPondScene) window.LyPondScene.setMode('home');
@@ -1123,25 +1224,6 @@
       render();
     });
   }
-  function refreshStarData() {
-    return fetch('/api/cosmos/star/' + encodeURIComponent(SLUG), { cache: 'no-store' })
-      .then(function (r) { return r.json(); })
-      .then(function (fresh) {
-        if (fresh && fresh.star) {
-          var firstLoad = !state.realLoaded;
-          state.realLoaded = true;
-          state.data = normalizeData(fresh);
-          updateLive(state.data);
-          syncHomeLiveCard(state.data);
-          // 接口返回时只补齐分类，保留用户已填写的内容和已选择的文件。
-          if (state.route === 'submit') {
-            if (firstLoad && ui.submitKind === 'meme') populateMemeCategories(view.querySelector('#smSubmitForm'), state.data.memes);
-          } else if (firstLoad) render();
-          else if (state.route === 'home' && !photoTowHost && !photoTowReadyHandler) startReflectionCarousel(state.data);
-        }
-        return state.data;
-      }).catch(function () { return state.data; });
-  }
   function openLightbox(item) {
     if (!lightboxDialog || !item) return;
     setPhotoTowPause('dialog', true);
@@ -1153,42 +1235,15 @@
   function bindSongEvents() {
     if (document._lySongBound) return;
     document._lySongBound = true;
-    document.addEventListener('submit', function (e) {
-      if (!e.target || e.target.id !== 'lySongForm') return;
-      e.preventDefault();
-      var form = e.target, fd = new FormData(form), file = fd.get('file');
-      if (!file || !file.name || !/\.mp3$/i.test(file.name)) { toast('请选择 MP3 文件'); return; }
-      if (file.size > 8 * 1024 * 1024) { toast('MP3 文件不能超过 8MB'); return; }
-      var qs = new URLSearchParams({
-        title: String(fd.get('title') || '').trim(),
-        artist: String(fd.get('artist') || '').trim(),
-        date: String(fd.get('date') || '').trim(),
-      });
-      toast('正在流式上传 MP3 到服务器…');
-      fetch(adminSongApi() + '?' + qs.toString(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'audio/mpeg' },
-        body: file,
-      }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || '歌曲上传失败'); return j; }); }).then(function () { form.reset(); toast('歌曲已上传'); return loadSongs(); }).then(render).catch(function (err) { toast(err.message || '歌曲上传失败'); });
-    });
     document.addEventListener('click', function (e) {
       var toggle = e.target.closest('[data-song-toggle]');
-      if (toggle && audioEl) { if (audioEl.paused) audioEl.play().catch(function () {}); else audioEl.pause(); return; }
+      if (toggle && audioEl) { if (audioEl.paused) syncPlayer(true); else audioEl.pause(); return; }
       var prev = e.target.closest('[data-song-prev]'); if (prev) { stepPlayer(-1); return; }
       var next = e.target.closest('[data-song-next]'); if (next) { stepPlayer(1); return; }
       var queue = e.target.closest('[data-song-queue]'); if (queue && playerQueue) { playerQueue.hidden = !playerQueue.hidden; return; }
       var collapse = e.target.closest('[data-player-collapse]'); if (collapse && playerEl) { playerEl.classList.toggle('is-collapsed'); syncPlayerCollapse(); return; }
       var expand = e.target.closest('[data-player-expand]'); if (expand && playerEl) { playerEl.classList.remove('is-collapsed'); syncPlayerCollapse(); return; }
       var select = e.target.closest('[data-song-select]'); if (select) { setPlayerSong(select.getAttribute('data-song-select'), true); if (playerQueue) playerQueue.hidden = true; return; }
-      var set = e.target.closest('[data-song-set]');
-      if (set) {
-        fetch(adminSongApi(set.getAttribute('data-song-set'), 'active'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || '切换失败'); return j; }); }).then(function () { toast('已切换今日歌曲'); return loadSongs(); }).then(render).catch(function (err) { toast(err.message || '切换失败'); });
-        return;
-      }
-      var del = e.target.closest('[data-song-delete]');
-      if (del) {
-        fetch(adminSongApi(del.getAttribute('data-song-delete')), { method: 'DELETE' }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || '删除失败'); return j; }); }).then(function () { toast('歌曲已删除'); return loadSongs(); }).then(render).catch(function (err) { toast(err.message || '删除失败'); });
-      }
     });
     if (audioEl) {
       audioEl.addEventListener('play', function () { document.body.classList.add('ly-song-playing'); });
@@ -1229,15 +1284,11 @@
     }
   });
   window.NiuniuStarModules.bindInteractions({ root: view, slug: SLUG, getData: function () { return state.data; }, ui: ui, rerender: render, toast: toast, openLightbox: openLightbox });
+  playerEl.querySelectorAll('.ly-player-main button').forEach(function (btn) { btn.disabled = true; });
   bindSongEvents();
-  window.addEventListener('hashchange', function () { state.route = parseRoute(); checkMemeAccess(); render(); window.scrollTo({ top: 0, behavior: 'instant' }); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkMemeAccess(); });
+  window.addEventListener('hashchange', function () { state.route = parseRoute(); render(); window.scrollTo({ top: 0, behavior: 'instant' }); });
   window.addEventListener('scroll', syncTopbar, { passive: true });
   state.route = parseRoute(); state.data = normalizeData(fallbackData()); render();
-  checkMemeAccess();
-  loadSongs().then(function () { if (state.route === 'song-admin') render(); else syncPlayer(false); });
-  refreshStarData();
-  refreshTimer = setInterval(function () { if (!document.hidden) refreshStarData(); }, 60000);
   document.fonts && document.fonts.ready ? document.fonts.ready.then(function () { document.body.classList.remove('ly-font-pending'); document.body.classList.add('ly-font-ready'); }) : document.body.classList.add('ly-font-ready');
-  window.addEventListener('beforeunload', function () { clearInterval(refreshTimer); stopReflectionCarousel(); });
+  window.addEventListener('beforeunload', function () { stopReflectionCarousel(); });
 })();

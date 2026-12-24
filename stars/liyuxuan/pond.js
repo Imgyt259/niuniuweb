@@ -5,11 +5,14 @@
   var ctx = canvas.getContext('2d', { alpha: true });
   if (!ctx) return;
   var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  var W = 0, H = 0, dpr = 1, raf = 0, mode = 'home', last = 0;
+  var W = 0, H = 0, dpr = 1, raf = null, mode = 'home', last = 0;
+  var hiddenAt = null, pausedTime = 0;
   var pointer = { x: -9999, y: -9999, active: false };
   var fish = [], food = [], waves = [], ducks = [], dragonflies = [];
   var tow = null, stillFeedbackTimer = 0;
   var TAU = Math.PI * 2;
+  var scene = canvas.parentElement;
+  var habitat = window.LyHabitat.create(scene);
   var KOI_SPINE_U = [0, 1 / 6, 1 / 3, .48, .60, .70, .78, .845, .90, .94, .973, 1];
   var KOI_WIDTH_PROFILE = [.48, .78, .94, .82, .58, .28, .10];
   var KOI_SPINE_FOLLOW = KOI_SPINE_U.map(function (u, i) { return i ? 1 - Math.pow(1 - (.34 - u * 6 * .018), 1 / ((u - KOI_SPINE_U[i - 1]) * 6)) : 0; });
@@ -60,7 +63,7 @@
   }
   function Koi(index) {
     this.index = index; this.style = styles[index % styles.length]; this.marks = makeMarks(this.style);
-    this.size = rand(12, 26) * (W * H > 1000000 ? 1.05 : .86); this.depth = rand(.48, 1.04); this.school = index % 5;
+    this.size = rand(12, 26) * clamp(Math.min(W, H) / 860, .58, 1.05); this.depth = rand(.48, 1.04); this.school = index % 5;
     this.x = rand(-40, W + 40); this.y = rand(50, H - 20); this.vx = rand(-.52, .52); this.vy = rand(-.32, .32);
     this.heading = Math.atan2(this.vy, this.vx); this.phase = rand(0, TAU); this.visualSpeed = .4; this.bodyWidth = rand(.82, 1.08); this.tailLength = rand(.84, 1.2); this.finSize = rand(.86, 1.15); this.spineAngles = Array(KOI_SPINE_U.length).fill(this.heading); this.foodCooldown = 0;
   }
@@ -78,13 +81,13 @@
     for (var i = this.spineAngles.length - 1; i >= 1; i--) { var delta = Math.atan2(Math.sin(this.spineAngles[i - 1] - this.spineAngles[i]), Math.cos(this.spineAngles[i - 1] - this.spineAngles[i])); this.spineAngles[i] += delta * KOI_SPINE_FOLLOW[i] * .16; var parent = this.spineAngles[i - 1], bend = Math.atan2(Math.sin(this.spineAngles[i] - parent), Math.cos(this.spineAngles[i] - parent)); this.spineAngles[i] = parent + clamp(bend, -1.4 * (KOI_SPINE_U[i] - KOI_SPINE_U[i - 1]), 1.4 * (KOI_SPINE_U[i] - KOI_SPINE_U[i - 1])); }
     this.x += this.vx * (dt * 60); this.y += this.vy * (dt * 60); var pad = 60; if (this.x < -pad) this.x = W + pad; if (this.x > W + pad) this.x = -pad; if (this.y < -pad) this.y = H + pad; if (this.y > H + pad) this.y = -pad;
   };
-  Koi.prototype.draw = function (g, now, line) {
+  Koi.prototype.draw = function (g, now, escort) {
     var s = this.size * this.depth, l = s * 1.7, w = s * .6 * this.bodyWidth;
     var swim, amplitude, tailBeat = 1;
-    if (line) {
+    if (escort) {
       swim = this.phase;
-      amplitude = .11 + line.speed * .26;
-      tailBeat = .46 + line.speed * .72;
+      amplitude = .18 + escort.speed * .19;
+      tailBeat = .72 + escort.speed * .46;
     } else {
       this.visualSpeed += (Math.hypot(this.vx, this.vy) - this.visualSpeed) * .08;
       swim = (now * .0023 + this.phase) % TAU;
@@ -94,13 +97,13 @@
     for (var i = 1; i < KOI_SPINE_U.length; i++) {
       var u = KOI_SPINE_U[i], segment = l * 1.82 * (u - KOI_SPINE_U[i - 1]);
       var bend = Math.atan2(Math.sin(this.spineAngles[i] - this.heading), Math.cos(this.spineAngles[i] - this.heading));
-      var sway = Math.sin(swim - u * 4.32) * u * (line ? .5 + .5 * u : u) * amplitude;
+      var sway = Math.sin(swim - u * 4.32) * u * (escort ? .5 + .5 * u : u) * amplitude;
       var angle = clamp(bend + sway, -1.75 * u, 1.75 * u), prev = spine[i - 1];
       spine.push({ x: prev.x - Math.cos(angle) * segment, y: prev.y - Math.sin(angle) * segment, angle: angle, width: w * KOI_SPINE_WIDTHS[i], u: u });
     }
     var tailJoint = spine[spine.length - 1];
-    if (line) drawTowLine(g, this, tailJoint, line.speed);
-    var bodyPath = new Path2D(); koiBodyPath(spine, bodyPath); g.save(); g.translate(this.x, this.y); g.rotate(this.heading); g.globalAlpha = clamp(.48 + this.depth * .45, .4, .96); g.save(); g.translate(line ? s * .13 : 2.5, line ? s * .27 : 5 + this.depth * 2); g.fillStyle = 'rgba(0, 14, 23, .24)'; g.fill(bodyPath); g.restore();
+    if (escort) drawWake(g, this, escort.speed);
+    var bodyPath = new Path2D(); koiBodyPath(spine, bodyPath); g.save(); g.translate(this.x, this.y); g.rotate(this.heading); g.globalAlpha = clamp(.48 + this.depth * .45, .4, .96); g.save(); g.translate(escort ? s * .13 : 2.5, escort ? s * .27 : 5 + this.depth * 2); g.fillStyle = 'rgba(0, 14, 23, .24)'; g.fill(bodyPath); g.restore();
     var tail = l * (.22 + .32 * this.tailLength), beat = Math.sin(swim - 4.9) * tailBeat, lag = Math.sin(swim - 5.45) * w * .16 * tailBeat; g.save(); g.translate(tailJoint.x, tailJoint.y); g.rotate(tailJoint.angle + beat * .2); g.fillStyle = this.style.base; g.globalAlpha *= .58;
     function caudal(spread, tip) { g.beginPath(); g.moveTo(0, -w * .1); g.bezierCurveTo(-tail * .26, -w * .12, -tail * .6, -spread, -tail * .99, -tip + lag * .5); g.quadraticCurveTo(-tail * .72, lag * .5, -tail * .99, tip + lag * .5); g.bezierCurveTo(-tail * .6, spread, -tail * .26, w * .12, 0, w * .1); g.closePath(); g.fill(); }
     caudal(w * .42, w * .36); g.globalAlpha *= .6; caudal(w * .25, w * .21); g.restore();
@@ -110,31 +113,39 @@
     g.strokeStyle = 'rgba(255,255,245,.3)'; g.lineWidth = Math.max(.55, s * .035); g.beginPath(); var back = sampleSpine(spine, .82); g.moveTo(back.x, back.y); for (var k = spine.length - 1; k >= 1; k--) if (spine[k].u < .82) g.lineTo(spine[k].x, spine[k].y); g.stroke();
     var eye = sampleSpine(spine, .19), ex = -Math.sin(eye.angle), ey = Math.cos(eye.angle), er = Math.max(.8, s * .065); [-1, 1].forEach(function (side) { var x = eye.x + ex * side * eye.width * .86, y = eye.y + ey * side * eye.width * .86; g.fillStyle = 'rgba(19,23,24,.95)'; g.beginPath(); g.arc(x, y, er, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,250,.9)'; g.beginPath(); g.arc(x + Math.cos(eye.angle) * er * .24, y + Math.sin(eye.angle) * er * .24, er * .3, 0, TAU); g.fill(); }); g.restore();
   };
-  function resize() { var oldW = W, oldH = H; W = canvas.clientWidth || window.innerWidth; H = canvas.clientHeight || window.innerHeight; dpr = Math.min(window.devicePixelRatio || 1, 1.6); canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); if (!fish.length) makeFish(); if (!ducks.length) makeAnimals(); else if (oldW && oldH) { var sx = W / oldW, sy = H / oldH, oldScale = clamp(Math.min(oldW, oldH) / 760, .58, 1.05), scale = clamp(Math.min(W, H) / 760, .58, 1.05); ducks.forEach(function (duck) { duck.x *= sx; duck.y *= sy; if (typeof duck.targetX === 'number') duck.targetX *= sx; if (typeof duck.targetY === 'number') duck.targetY *= sy; duck.scale = scale; }); dragonflies.forEach(function (d) { d.x *= sx; d.y *= sy; d.targetX *= sx; d.targetY *= sy; d.size *= scale / oldScale; }); } }
-  // The board moves with the photo track. Its right edge is x = 0 in this canvas.
-  function drawTowLine(g, koi, joint, speed) {
-    var c = Math.cos(koi.heading), sn = Math.sin(koi.heading);
-    var x = koi.x + c * joint.x - sn * joint.y;
-    var y = koi.y + sn * joint.x + c * joint.y;
+  function resize() {
+    var oldW = W, oldH = H;
+    W = canvas.clientWidth || window.innerWidth;
+    H = canvas.clientHeight || window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 1.6);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    habitat.resize(W, H);
+    if (!fish.length) makeFish();
+    if (!ducks.length) makeAnimals();
+    else if (oldW && oldH) {
+      var sx = W / oldW, sy = H / oldH;
+      var oldScale = clamp(Math.min(oldW, oldH) / 760, .58, 1.05), scale = clamp(Math.min(W, H) / 760, .58, 1.05);
+      ducks.forEach(function (duck) {
+        duck.x *= sx; duck.y *= sy;
+        if (typeof duck.targetX === 'number') duck.targetX *= sx;
+        if (typeof duck.targetY === 'number') duck.targetY *= sy;
+        duck.scale = scale;
+      });
+      dragonflies.forEach(function (d) {
+        d.x *= sx; d.y *= sy; d.targetX *= sx; d.targetY *= sy;
+        d.size *= scale / oldScale;
+      });
+      var ratio = clamp(Math.min(W, H) / 860, .58, 1.05) / clamp(Math.min(oldW, oldH) / 860, .58, 1.05);
+      fish.forEach(function (f) { f.x *= sx; f.y *= sy; f.size *= ratio; });
+    }
+  }
+
+  function drawWake(g, koi, speed) {
     var s = koi.size, weight = clamp(s * .056, .8, 1.3);
-    var slack = s * (.46 - speed * .39);
     g.save();
     g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(0, koi.anchor);
-    g.quadraticCurveTo(x * .48, (koi.anchor + y) * .5 + slack, x, y);
-    g.strokeStyle = 'rgba(37, 29, 17, .55)';
-    g.lineWidth = weight + 1;
-    g.stroke();
-    g.strokeStyle = 'rgba(248, 224, 173, .95)';
-    g.lineWidth = weight;
-    g.stroke();
-    g.fillStyle = '#ebc689';
-    g.beginPath();
-    g.arc(weight, koi.anchor, weight * 1.48, 0, TAU);
-    g.fill();
-
-    // Short glints fan out from the shoulders while the school is pulling.
     if (speed > .04) {
       g.translate(koi.x, koi.y);
       g.rotate(koi.heading);
@@ -151,21 +162,68 @@
     g.restore();
   }
 
+  // Arc length along the straight edges and quarter-circles keeps cornering smooth.
+  function orbitPoint(travel, radius) {
+    var a = tow.straightX, b = tow.straightY, arc = radius * Math.PI / 2;
+    var d = (travel - Math.floor(travel)) * (2 * (a + b) + 4 * arc);
+    var sign = 1;
+    var cx = tow.width / 2, cy = tow.height / 2;
+    if (d >= a + b + 2 * arc) {
+      d -= a + b + 2 * arc;
+      sign = -1;
+    }
+    var x, y, turn;
+    if (d < a) {
+      x = d - a / 2; y = -b / 2 - radius;
+    } else if (d < a + arc) {
+      turn = (d - a) / radius;
+      x = a / 2 + Math.sin(turn) * radius; y = -b / 2 - Math.cos(turn) * radius;
+    } else if (d < a + arc + b) {
+      x = a / 2 + radius; y = d - a - arc - b / 2;
+    } else {
+      turn = (d - a - arc - b) / radius;
+      x = a / 2 + Math.cos(turn) * radius; y = b / 2 + Math.sin(turn) * radius;
+    }
+    return { x: cx + x * sign, y: cy + y * sign };
+  }
+
   function drawTow(dt) {
-    var g = tow.context, step = tow.height / tow.count;
-    var speed = reduced ? 0 : clamp(tow.motion.speed || 0, 0, 1);
-    tow.speed += (speed - tow.speed) * (1 - Math.exp(-dt * 6));
+    var g = tow.context, pad = tow.pad;
+    var velocity = reduced ? 0 : tow.motion.velocity;
+    tow.speed = clamp(velocity / (pad * 3.2), 0, 1);
+    tow.time += dt;
+    var period = (2 * (tow.straightX + tow.straightY) + TAU * (tow.corner + pad * .5)) / pad;
     g.clearRect(0, 0, tow.width, tow.height);
     for (var i = 0; i < tow.count; i++) {
-      var koi = tow.school[i];
-      // Advance phase continuously so that easing into the seven-second rest never snaps the tail.
-      koi.phase = (koi.phase + dt * koi.pace * (1.65 + tow.speed * 2.65)) % TAU;
-      koi.size = Math.min(tow.width * .152, step * .34) * koi.lengthFactor;
-      koi.anchor = (i + .5) * step;
-      koi.x = tow.width * (.649 + koi.offset + tow.speed * .021 + Math.cos(koi.phase) * .009);
-      koi.y = koi.anchor + Math.sin(koi.phase) * koi.size * (.08 + tow.speed * .08);
-      koi.heading = Math.sin(koi.phase + .6) * (.024 + tow.speed * .043);
-      koi.spineAngles.fill(koi.heading);
+      var koi = tow.school[i], outer = i >= tow.inner;
+      var count = outer ? tow.count - tow.inner : tow.inner;
+      var slot = outer ? i - tow.inner : i;
+      var sway = tow.time * koi.pace + koi.offset;
+      var radius = tow.corner + pad * ((outer ? .68 : .32) + .085 * Math.sin(sway));
+      // Two loose shoals pass one another. Individual surges never accumulate into a pile-up.
+      var rate = (outer ? -.63 : .53) / period;
+      var progress = (slot + .38 + .19 * Math.sin(sway * .58)) / count + tow.time * rate;
+      var p = orbitPoint(progress, radius);
+      var ahead = orbitPoint(progress + rate * .12, radius + pad * .01 * Math.cos(sway));
+      var desired = Math.atan2(ahead.y - p.y, ahead.x - p.x + velocity * .12);
+      koi.size = pad * koi.lengthFactor * (outer ? .17 : .21);
+      koi.x = p.x; koi.y = p.y;
+      koi.phase = (koi.phase + dt * koi.pace * (3.3 + tow.speed * 3.5)) % TAU;
+      desired += Math.sin(koi.phase) * .052;
+      if (!dt) {
+        koi.heading = desired;
+        koi.spineAngles.fill(desired);
+      } else {
+        koi.heading += clamp(angleDelta(desired, koi.heading), -dt * 4.8, dt * 4.8);
+        koi.spineAngles[0] = koi.heading;
+        // Follow the head with a delay proportional to the length of each segment.
+        for (var j = 1; j < KOI_SPINE_U.length; j++) {
+          var du = KOI_SPINE_U[j] - KOI_SPINE_U[j - 1];
+          var parent = koi.spineAngles[j - 1];
+          var lag = angleDelta(koi.spineAngles[j], parent) / (1 + dt * (2.6 + 3 * tow.speed) / du);
+          koi.spineAngles[j] = parent + clamp(lag, -1.65 * du, 1.65 * du);
+        }
+      }
       koi.draw(g, 0, tow);
     }
   }
@@ -179,7 +237,7 @@
     if (!tow) {
       var context = layer.getContext('2d');
       if (!context) return;
-      tow = { canvas: layer, context: context, school: [], speed: 0 };
+      tow = { canvas: layer, context: context, school: [], speed: 0, time: 0 };
     }
     var rect = layer.getBoundingClientRect();
     var scale = Math.min(window.devicePixelRatio || 1, 2);
@@ -189,15 +247,21 @@
     layer.width = Math.round(tow.width * scale);
     layer.height = Math.round(tow.height * scale);
     tow.context.setTransform(layer.width / tow.width, 0, 0, layer.height / tow.height, 0, 0);
-    tow.count = clamp(Math.round(tow.height / (tow.width * .47)), 2, 13);
+    tow.pad = Math.max(1, (tow.width - layer.parentElement.getBoundingClientRect().width) / 2);
+    tow.corner = Math.min(tow.pad * .36, (tow.height - 2 * tow.pad) / 3);
+    tow.straightX = Math.max(1, tow.width - 2 * (tow.pad + tow.corner));
+    tow.straightY = Math.max(1, tow.height - 2 * (tow.pad + tow.corner));
+    var perimeter = 2 * (tow.straightX + tow.straightY) + TAU * (tow.corner + tow.pad * .32);
+    tow.inner = clamp(Math.round(perimeter / (tow.pad * 1.8)), 6, 19);
+    tow.count = tow.inner + Math.ceil(tow.inner * .42);
     // Keep the same markings, proportions and phases across resizes.
     var patterns = [0, 3, 1, 5, 7, 4, 2, 6];
     while (tow.school.length < tow.count) {
       var koi = new Koi(patterns[tow.school.length % patterns.length]);
       koi.depth = 1;
-      koi.lengthFactor = rand(.91, 1.025);
+      koi.lengthFactor = rand(.82, 1.1);
       koi.pace = rand(.9, 1.1);
-      koi.offset = rand(-.027, .027);
+      koi.offset = rand(0, TAU);
       tow.school.push(koi);
     }
     drawTow(0);
@@ -349,7 +413,6 @@
   function startOpening() {
     if (reduced || !/^(?:#\/?(?:home)?(?:\?.*)?)?$/i.test(location.hash)) return finishOpening();
     opening = { shoal: makeShoal(), sheet: makeSheet(), start: performance.now() };
-    opening.timeout = setTimeout(finishOpening, openingDuration + 1000);
     document.addEventListener('keydown', skipKey);
     window.addEventListener('wheel', finishOpening, { passive: true });
     window.addEventListener('hashchange', finishOpening);
@@ -402,12 +465,37 @@
     ctx.restore();
   }
 
-  function tick(now) {
-    var dt = Math.min(.035, (now - (last || now)) / 1000 || .016);
+  function syncVisibility() {
+    var time = performance.now();
+    if (document.hidden) {
+      if (hiddenAt === null) hiddenAt = time;
+      if (raf !== null) cancelAnimationFrame(raf);
+      raf = null;
+      if (opening) clearTimeout(opening.timeout);
+      return;
+    }
+    if (raf !== null) return;
+    // Freeze the opening and all time-based swimming phases while hidden.
+    if (hiddenAt !== null) pausedTime += time - hiddenAt;
+    hiddenAt = null;
+    last = 0;
+    if (opening) {
+      var elapsed = time - pausedTime - opening.start;
+      opening.timeout = setTimeout(finishOpening, openingDuration + 1000 - elapsed);
+    }
+    tick(time);
+  }
+  function tick(time) {
+    raf = null;
+    if (document.hidden) return;
+    var now = time - pausedTime;
+    var dt = last && now > last ? Math.min(.035, (now - last) / 1000) : .016;
     last = now;
     drawWater(ctx, now);
+    habitat.underwater(ctx, reduced ? 0 : dt, pointer);
     if (!reduced) fish.forEach(function (f) { f.update(dt, now); });
     fish.slice().sort(function (a, b) { return a.depth - b.depth; }).forEach(function (f) { f.draw(ctx, now); });
+    habitat.surface(ctx, reduced ? 0 : dt);
     drawAnimals(ctx, now, dt);
     drawFood(ctx, dt);
     drawWaves(ctx, dt);
@@ -443,18 +531,26 @@
     if (reduced) clearStillFeedback();
   }
   function setMode(next) { mode = next || 'home'; }
+  function updateSky() {
+    habitat.resize(W, H);
+    if (reduced) tick(performance.now());
+  }
+  scene.addEventListener('ly-sky-change', updateSky);
+  document.addEventListener('visibilitychange', syncVisibility);
   window.addEventListener('resize', onResize); document.addEventListener('pointermove', onMove, { passive: true }); document.addEventListener('pointerleave', onLeave, { passive: true }); document.addEventListener('pointerdown', onDown, { passive: true });
   resize();
   startOpening();
-  tick(performance.now());
+  syncVisibility();
   window.LyPondScene = {
     setMode: setMode,
     setTow: setTow,
     destroy: function () {
       finishOpening();
-      cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', syncVisibility);
+      if (raf !== null) cancelAnimationFrame(raf);
       clearTimeout(stillFeedbackTimer);
       setTow(null);
+      scene.removeEventListener('ly-sky-change', updateSky);
       window.removeEventListener('resize', onResize);
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerleave', onLeave);
