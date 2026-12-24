@@ -54,3 +54,12 @@
 
 - 全站 11 个视图（主壳 6 页、声音工坊 Shadow DOM、4 个受控内嵌页）共用 `theme.css` 的 `--xwt-*` 语义色板、同心圆角阶梯（`8 / 12 / 16 / 24 / 999px`）与克制毛玻璃材质（仅用于顶栏、菜单、分段胶囊、弹窗与音频控件），并通过 `--sm-*` 映射自动适配 `#/submit` 公共投稿组件，不改动公共 `star-modules.css`。
 - `theme.js` 在 `<head>` 同步初始化，依据 `localStorage['xw.theme']` 与 `prefers-color-scheme` 在首帧前设置 `data-theme` 与 `theme-color`，避免深色模式白屏闪烁；兔耳菜单底栏提供「自动 / 浅色 / 深色」三态切换，并通过同源 `postMessage` 与 `storage` 事件实时同步至内嵌 iframe 与声音工坊。`#/cheer` 保持沉浸式暗底舞台氛围，`#/home` 首屏保留全幅暗色摄影并在浅色模式页脚平滑过渡至浅玫瑰雾底色；全站非首页统一顶栏高度（桌面 `64px` / 移动端 `56px`）、移动端 `14px` 统一边距与 `16px` 卡片圆角，主菜单支持全 11 项直显与背景滚动锁定，提示胶囊与桌宠避让所有核心控件。
+
+## 失败与空状态及本地验收
+
+- **失败与空状态**：`GET /api/cosmos/star/xiaowei` 超时或异常时保留本地 `source-content.js` 切片与来信数据，直播徽标显示「直播状态暂未同步」；同源 `/api/bili-cover` 失败时显示 `.original-cover-missing` 标题占位，不降级直连 `*.hdslb.com`；图集某分类为空时展示「暂无图片」提示；内嵌帧加载超时或失败时回退原路由并弹出提示。
+- **自动化验证**：在仓库根目录运行：
+  - `node --check stars/xiaowei/app.js stars/xiaowei/photo-quality.js stars/xiaowei/theme.js stars/xiaowei/legacy/app.js stars/xiaowei/legacy/universe.js stars/xiaowei/legacy/embed.js stars/xiaowei/legacy/cozy-home.js stars/xiaowei/voice/module.js`
+  - `node --test tests/xiaowei-compat.test.mjs tests/xiaowei-voice-review.test.mjs`
+  - `git diff --check`
+- **桌面与手机验收**：运行 `node dev-preview.mjs` 打开 `http://127.0.0.1:3000/star/xiaowei`，分别在桌面 `1440×900`、窄桌面 `1000×900` 与移动 `390×844` 下切换浅色/深色外观，核查全部 11 个子路由直达深链（含 `#/home`、`#/archive`、`#/clips`、`#/gallery`、`#/dance`、`#/cards`、`#/cheer`、`#/club`、`#/wall`、`#/voice`、`#/submit`）、主菜单滚动锁、图集竖图与粉丝投稿灯箱、609 大秀暂停与退出、无横向溢出与控制台零报错。
