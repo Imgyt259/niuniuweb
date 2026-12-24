@@ -1777,7 +1777,7 @@ window.HuashengmiPlay = (() => {
     hero.classList.add('is-party');
     party.textContent = '';
     if (!reduced.matches) {
-      const icons = ['🎵', '🎶', '✨', '🌼', '🐾', '💛', '🩵'];
+      const icons = ['🎵', '🎶', '✨', '🌼', '🐾', '💛', '★'];
       for (let i = 0; i < 18; i++) {
         const el = document.createElement('span');
         el.className = 'disco-note';
@@ -2042,6 +2042,19 @@ window.HuashengmiPlay = (() => {
         if (isHome) tryAutoWelcome();
       }
     },
+    setReadingQuiet(flag) {
+      const quiet = Boolean(flag);
+      if (petEl) petEl.classList.toggle('is-reading-hidden', quiet);
+      if (quiet) {
+        if (petBubble) petBubble.hidden = true;
+        if (petCrave) petCrave.hidden = true;
+        if (petSnackTray) petSnackTray.hidden = true;
+        setDockOpen(false);
+      } else if (!coverQuiet && !store.mini) {
+        applyPetPos(petX, petY);
+        ensurePetLoop();
+      }
+    },
     onSceneChange(hasDisco) {
       const hotspot = document.getElementById('discoBtn');
       if (hotspot) hotspot.hidden = !hasDisco;
@@ -2050,6 +2063,7 @@ window.HuashengmiPlay = (() => {
       if (routeName === 'home' && !coverQuiet) {
         tryAutoWelcome();
       }
+      if (routeName !== 'home' && routeName !== 'arcade') return;
       if (store.mini || coverQuiet || !PAGE_LINES[routeName]) return;
       const now = Date.now();
       if (now - (store.saidPages[routeName] || 0) < 120000) return;
@@ -2057,14 +2071,9 @@ window.HuashengmiPlay = (() => {
       say(PAGE_LINES[routeName], 4200);
     },
     setLiveStatus(isOnline) {
-      if (isOnline && !liveAnnounced && !store.mini && !coverQuiet) {
+      // 直播状态已由顶栏与首屏状态条展示，不再跨页弹出遮挡内容的气泡
+      if (isOnline && !liveAnnounced) {
         liveAnnounced = true;
-        setPose('dance', 3500);
-        spawnFx(['🔴', '🐾', '✨']);
-        say('米崽们快集合！花生米正在虎牙开播啦 🐾', 8000, {
-          href: 'https://www.huya.com/31456621',
-          label: '立即去虎牙 31456621 →'
-        });
       }
     }
   };

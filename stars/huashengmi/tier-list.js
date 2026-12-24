@@ -307,26 +307,273 @@ window.HuashengmiTierList = (() => {
     }
   }
 
+  const ENCORE_STORAGE_MOD = 'encore_setlist_v1';
+  let getWorksFn = () => [];
+  let onSendToWallFn = null;
+  let activeMode = 'encore';
+  let encoreState = { openId: 'love', midId: '200-percent', encoreId: 'best-part', reason: '', nick: '' };
+
+  function loadEncoreState() {
+    try {
+      const saved = profile
+        ? profile.read(ENCORE_STORAGE_MOD, null)
+        : JSON.parse(localStorage.getItem('hm_' + ENCORE_STORAGE_MOD) || 'null');
+      if (saved && typeof saved === 'object') {
+        encoreState = {
+          openId: String(saved.openId || 'love'),
+          midId: String(saved.midId || '200-percent'),
+          encoreId: String(saved.encoreId || 'best-part'),
+          reason: String(saved.reason || '').slice(0, 120),
+          nick: String(saved.nick || '').slice(0, 20)
+        };
+      }
+    } catch {}
+  }
+
+  function saveEncoreState() {
+    try {
+      if (profile) profile.write(ENCORE_STORAGE_MOD, encoreState);
+      else localStorage.setItem('hm_' + ENCORE_STORAGE_MOD, JSON.stringify(encoreState));
+    } catch {}
+  }
+
+  function resolveEncoreWorks() {
+    const works = (typeof getWorksFn === 'function' ? getWorksFn() : []) || [];
+    if (works.length) return works;
+    return [
+      { id: 'love', title: '恋爱的条件', typeLabel: '翻跳舞台' },
+      { id: 'magnetic', title: 'Magnetic', typeLabel: '翻跳舞台' },
+      { id: 'alcohol-free', title: 'Alcohol-Free', typeLabel: '翻跳舞台' },
+      { id: 'short-hair', title: '短发', typeLabel: '翻跳舞台' },
+      { id: '200-percent', title: '200%', typeLabel: '花生米亲唱' },
+      { id: 'best-part', title: 'Best Part', typeLabel: '花生米亲唱' }
+    ];
+  }
+
+  function renderEncore() {
+    const slotsHost = document.getElementById('encoreSlotsHost');
+    const previewEl = document.getElementById('encoreTicketPreview');
+    const reasonEl = document.getElementById('encoreReason');
+    const nickEl = document.getElementById('encoreNick');
+    if (!slotsHost || !previewEl) return;
+
+    const works = resolveEncoreWorks();
+    const pick = (id, fallbackIdx) => works.find(w => w.id === id) || works[fallbackIdx % works.length] || works[0];
+    const wOpen = pick(encoreState.openId, 0);
+    const wMid = pick(encoreState.midId, Math.min(4, works.length - 1));
+    const wEncore = pick(encoreState.encoreId, works.length - 1);
+    encoreState.openId = wOpen.id;
+    encoreState.midId = wMid.id;
+    encoreState.encoreId = wEncore.id;
+
+    const slots = [
+      { key: 'openId', label: '01 · 开场曲目', val: wOpen.id },
+      { key: 'midId', label: '02 · 中场曲目', val: wMid.id },
+      { key: 'encoreId', label: '03 · 今晚的返场', val: wEncore.id }
+    ];
+
+    slotsHost.innerHTML = slots.map(sl =>
+      '<div class="encore-slot">' +
+        '<label for="encoreSel-' + sl.key + '">' + sl.label + '</label>' +
+        '<select id="encoreSel-' + sl.key + '" data-encore-slot="' + sl.key + '">' +
+          works.map(w => '<option value="' + esc(w.id) + '"' + (w.id === sl.val ? ' selected' : '') + '>《' + esc(w.title) + '》 · ' + esc(w.typeLabel || '作品') + '</option>').join('') +
+        '</select>' +
+      '</div>'
+    ).join('');
+
+    if (reasonEl && document.activeElement !== reasonEl) reasonEl.value = encoreState.reason;
+    if (nickEl && document.activeElement !== nickEl) {
+      nickEl.value = encoreState.nick || (profile?.getState?.().loggedIn ? profile.getState().shortLabel : '');
+    }
+
+    updateEncorePreview();
+  }
+
+  function updateEncorePreview() {
+    const previewEl = document.getElementById('encoreTicketPreview');
+    if (!previewEl) return;
+    const works = resolveEncoreWorks();
+    const find = id => works.find(w => w.id === id) || works[0];
+    const wOpen = find(encoreState.openId);
+    const wMid = find(encoreState.midId);
+    const wEncore = find(encoreState.encoreId);
+    const reason = String(encoreState.reason || '').trim() || '把最想留住的一支作品留到灯光暗下来的时候再听一遍。';
+    const nick = String(encoreState.nick || '').trim() || (profile?.getState?.().loggedIn ? profile.getState().shortLabel : '一位米崽');
+
+    previewEl.innerHTML =
+      '<div class="etp-top"><span>TONIGHT\'S ENCORE · 练舞室节目单</span><span>ROOM 31456621</span></div>' +
+      '<div class="etp-rows">' +
+        '<div class="etp-row"><small>01 开场</small><strong>《' + esc(wOpen.title) + '》</strong></div>' +
+        '<div class="etp-row"><small>02 中场</small><strong>《' + esc(wMid.title) + '》</strong></div>' +
+        '<div class="etp-row"><small>03 返场</small><strong>《' + esc(wEncore.title) + '》</strong></div>' +
+      '</div>' +
+      '<div class="etp-reason">“' + esc(reason) + '”</div>' +
+      '<div class="etp-foot"><span>编排人：' + esc(nick) + '</span><span>花生米的练舞室 · 纪念票根</span></div>';
+  }
+
+  function wrapCanvasLines(ctx, text, maxW, maxLines) {
+    const chars = Array.from(String(text || ''));
+    const lines = [];
+    let cur = '';
+    for (const ch of chars) {
+      if (ch === '\n') { lines.push(cur); cur = ''; if (lines.length >= maxLines) break; continue; }
+      const next = cur + ch;
+      if (ctx.measureText(next).width > maxW && cur) {
+        lines.push(cur);
+        cur = ch;
+        if (lines.length >= maxLines) break;
+      } else {
+        cur = next;
+      }
+    }
+    if (cur && lines.length < maxLines) lines.push(cur);
+    return lines;
+  }
+
+  function exportEncoreTicketPng() {
+    const works = resolveEncoreWorks();
+    const find = id => works.find(w => w.id === id) || works[0];
+    const wOpen = find(encoreState.openId);
+    const wMid = find(encoreState.midId);
+    const wEncore = find(encoreState.encoreId);
+    const reason = String(encoreState.reason || '').trim() || '把最想留住的一支作品留到灯光暗下来的时候再听一遍。';
+    const nick = String(encoreState.nick || '').trim() || (profile?.getState?.().loggedIn ? profile.getState().shortLabel : '一位米崽');
+
+    const W = 820, H = 500;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#fffdf8');
+    bg.addColorStop(1, '#f8edd7');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = 'rgba(184, 142, 84, 0.58)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(20, 20, W - 40, H - 40);
+    ctx.strokeStyle = 'rgba(184, 142, 84, 0.25)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(28, 28, W - 56, H - 56);
+
+    ctx.fillStyle = '#9b6809';
+    ctx.font = '700 13px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText("PEANUT'S DANCE CLUB · TONIGHT'S ENCORE", 54, 68);
+    ctx.textAlign = 'right';
+    ctx.fillText('HUYA 31456621', W - 54, 68);
+    ctx.textAlign = 'left';
+
+    ctx.strokeStyle = 'rgba(184, 142, 84, 0.36)';
+    ctx.beginPath();
+    ctx.moveTo(54, 84);
+    ctx.lineTo(W - 54, 84);
+    ctx.stroke();
+
+    ctx.fillStyle = '#3f210e';
+    ctx.font = '800 26px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('今晚的返场节目单', 54, 126);
+
+    const rows = [
+      ['01 开场', `《${wOpen.title}》`, wOpen.typeLabel || ''],
+      ['02 中场', `《${wMid.title}》`, wMid.typeLabel || ''],
+      ['03 返场', `《${wEncore.title}》`, wEncore.typeLabel || '']
+    ];
+    rows.forEach((r, i) => {
+      const y = 176 + i * 44;
+      ctx.fillStyle = '#9b6809';
+      ctx.font = '700 14px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(r[0], 54, y);
+      ctx.fillStyle = '#3f210e';
+      ctx.font = '800 20px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(r[1], 144, y);
+      ctx.fillStyle = '#8b6a52';
+      ctx.font = '600 13px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(r[2], W - 54, y);
+      ctx.textAlign = 'left';
+    });
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.84)';
+    ctx.fillRect(54, 304, W - 108, 108);
+    ctx.fillStyle = '#d99b26';
+    ctx.fillRect(54, 304, 4, 108);
+
+    ctx.fillStyle = '#4a2611';
+    ctx.font = '500 17px "PingFang SC", "Microsoft YaHei", serif';
+    const lines = wrapCanvasLines(ctx, '“' + reason + '”', W - 148, 3);
+    lines.forEach((ln, idx) => ctx.fillText(ln, 76, 338 + idx * 29));
+
+    ctx.strokeStyle = 'rgba(184, 142, 84, 0.4)';
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(54, H - 64);
+    ctx.lineTo(W - 54, H - 64);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#7c5e4a';
+    ctx.font = '600 13px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('编排人：' + nick, 54, H - 38);
+    ctx.textAlign = 'right';
+    ctx.fillText('花生米的练舞室 · 纪念演出票根', W - 54, H - 38);
+    ctx.textAlign = 'left';
+
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = 'peanut-encore-ticket.png';
+    a.click();
+    toastFn('已保存「今晚的返场」演出票根 PNG');
+  }
+
+  function setMode(mode) {
+    activeMode = mode === 'tier' ? 'tier' : 'encore';
+    const encoreView = document.getElementById('tlEncoreView');
+    const tierView = document.getElementById('tlTierView');
+    if (encoreView) encoreView.hidden = activeMode !== 'encore';
+    if (tierView) tierView.hidden = activeMode !== 'tier';
+    document.querySelectorAll('#tlModeSwitch [data-tl-mode]').forEach(btn => {
+      const on = btn.dataset.tlMode === activeMode;
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-selected', String(on));
+    });
+    if (activeMode === 'encore') renderEncore();
+    else render();
+  }
+
   function setDancePool(items) {
     dancePool = Array.isArray(items) ? items : [];
-    if (dialogEl?.open) render();
+    if (dialogEl?.open && activeMode === 'tier') render();
   }
 
-  function open() {
+  function open(mode = 'encore', preselectEncoreId = '') {
     if (!dialogEl) return;
+    if (preselectEncoreId) {
+      encoreState.encoreId = preselectEncoreId;
+      saveEncoreState();
+    }
     if (!dialogEl.open) dialogEl.showModal();
-    render();
+    setMode(mode);
   }
 
-  function init({ toast, profile: prof } = {}) {
+  function init({ toast, profile: prof, getWorks, onSendToWall } = {}) {
     if (typeof toast === 'function') toastFn = toast;
+    if (typeof getWorks === 'function') getWorksFn = getWorks;
+    if (typeof onSendToWall === 'function') onSendToWallFn = onSendToWall;
     profile = prof || window.HuashengmiProfile || null;
     loadState();
+    loadEncoreState();
 
     profile?.onChange?.((snap, reason) => {
       if (reason === 'identity' || reason === 'import') {
         loadState();
-        if (dialogEl?.open) render();
+        loadEncoreState();
+        if (dialogEl?.open) {
+          if (activeMode === 'encore') renderEncore();
+          else render();
+        }
       }
     });
 
@@ -335,11 +582,61 @@ window.HuashengmiTierList = (() => {
     rowsHost = document.getElementById('tlRowsHost');
     poolHost = document.getElementById('tlPoolHost');
 
-    // 点击交互（看舞蹈标记、选中、快捷排入、点击档位放入）
+    dialogEl.addEventListener('change', e => {
+      const sel = e.target.closest('[data-encore-slot]');
+      if (!sel) return;
+      const key = sel.dataset.encoreSlot;
+      if (key && Object.hasOwn(encoreState, key)) {
+        encoreState[key] = sel.value;
+        saveEncoreState();
+        updateEncorePreview();
+      }
+    });
+
+    dialogEl.addEventListener('input', e => {
+      if (e.target?.id === 'encoreReason') {
+        encoreState.reason = e.target.value.slice(0, 120);
+        saveEncoreState();
+        updateEncorePreview();
+      }
+      if (e.target?.id === 'encoreNick') {
+        encoreState.nick = e.target.value.slice(0, 20);
+        saveEncoreState();
+        updateEncorePreview();
+      }
+    });
+
+    // 点击交互（模式切换、返场导出、看舞蹈标记、选中、快捷排入、点击档位放入）
     dialogEl.addEventListener('click', e => {
       if (e.target === dialogEl) {
         const r = dialogEl.getBoundingClientRect();
         if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialogEl.close();
+        return;
+      }
+
+      const modeBtn = e.target.closest('[data-tl-mode]');
+      if (modeBtn) {
+        setMode(modeBtn.dataset.tlMode);
+        return;
+      }
+
+      if (e.target.closest('#encoreExportBtn')) {
+        exportEncoreTicketPng();
+        return;
+      }
+
+      if (e.target.closest('#encoreToLetterBtn')) {
+        const works = resolveEncoreWorks();
+        const wEncore = works.find(w => w.id === encoreState.encoreId) || works[works.length - 1];
+        const reason = String(encoreState.reason || '').trim();
+        const nick = String(encoreState.nick || '').trim();
+        const content = wEncore
+          ? (`《${wEncore.title}》` + (reason ? (' ' + reason) : ' 想把这支作品留给今晚的返场。'))
+          : reason;
+        dialogEl.close();
+        if (onSendToWallFn) {
+          onSendToWallFn({ nick, content, workId: wEncore?.id || '' });
+        }
         return;
       }
 
@@ -510,7 +807,12 @@ window.HuashengmiTierList = (() => {
     });
 
     document.addEventListener('click', e => {
-      if (e.target.closest('[data-open-tier]')) open();
+      const encBtn = e.target.closest('[data-open-encore]');
+      if (encBtn) {
+        open('encore', encBtn.dataset.openEncore || '');
+        return;
+      }
+      if (e.target.closest('[data-open-tier]')) open('tier');
     });
   }
 

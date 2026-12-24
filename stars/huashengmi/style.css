@@ -181,18 +181,64 @@ header, main, footer { position: relative; z-index: 2; }
   white-space: nowrap;
 }
 .brand img { width: clamp(104px, 10vw, 144px); height: auto; display: block; }
-nav { gap: clamp(12px, 2.1vw, 30px); margin-left: auto; margin-right: clamp(56px, 7vw, 120px); }
+nav { gap: clamp(12px, 2.1vw, 30px); margin-left: auto; margin-right: clamp(24px, 4vw, 72px); }
 nav a { position: relative; padding: 8px 0; }
 nav a[aria-current]::after {
   content: "";
   position: absolute;
   inset: auto -12% 2% -12%;
-  height: 4px;
+  height: 3.5px;
   background: var(--butter);
   border-radius: 99px;
 }
 nav a:hover, .tools a:hover { color: var(--accent); }
-.tools { gap: 12px; min-width: 0; }
+.nav-more-btn {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 4px;
+  font-size: inherit;
+  font-weight: 800;
+  color: var(--cocoa);
+}
+.nav-more-btn[aria-expanded="true"] { color: var(--accent); }
+.nav-more-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: max(3.5%, 14px);
+  min-width: 176px;
+  padding: 8px;
+  border-radius: 16px;
+  background: rgba(255, 252, 247, 0.98);
+  border: 1px solid rgba(196, 168, 134, 0.45);
+  box-shadow: 0 14px 36px rgba(45, 22, 10, 0.16);
+  backdrop-filter: blur(16px);
+  display: grid;
+  gap: 2px;
+  z-index: 40;
+}
+.nav-more-popover a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cocoa);
+}
+.nav-more-popover a:hover { background: rgba(255, 222, 121, 0.32); color: var(--accent); }
+.nav-more-sep { height: 1px; margin: 4px 6px; background: rgba(196, 168, 134, 0.35); }
+.hm-member-slot {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12.5px;
+  flex-shrink: 0;
+}
+.hm-member-slot button, .hm-member-slot a {
+  font-size: 12.5px;
+}
+.tools { gap: 10px; min-width: 0; }
 .tools a { display: inline-flex; align-items: center; min-height: 36px; }
 .room-data { color: #77401a; }
 .vinyl-pill { min-width: 0; }
@@ -498,12 +544,16 @@ dialog #toast { max-width: min(78vw, 380px); }
     gap: 4px;
     background: rgba(255, 249, 240, .93);
   }
-  .brand img { width: clamp(78px, 23vw, 105px); }
-  .tools { flex: 1; justify-content: flex-end; gap: clamp(7px, 2.1vw, 14px); font-size: clamp(12px, 3.3vw, 14px); }
-  .vinyl-pill { padding: 5px 8px; gap: 5px; max-width: 126px; font-size: 12px; }
-  .vinyl-disc { width: 21px; height: 21px; }
-  nav { width: 100%; order: 3; justify-content: space-between; gap: 0; }
-  nav a { padding: 7px 1px; font-size: clamp(11.5px, 3.48vw, 15px); }
+  .brand img { width: clamp(78px, 22vw, 102px); }
+  .tools { flex: 1; justify-content: flex-end; gap: clamp(6px, 1.8vw, 12px); font-size: clamp(12px, 3.2vw, 13.5px); }
+  .tools .room-data, .tools .back-cosmos { display: none; }
+  .vinyl-pill { padding: 5px; gap: 0; max-width: none; }
+  .vinyl-txt { display: none; }
+  .vinyl-disc { width: 22px; height: 22px; }
+  nav { width: 100%; order: 3; justify-content: space-between; gap: 2px; margin-right: 0; }
+  nav a.nav-secondary { display: none; }
+  .nav-more-btn { display: inline-flex; min-height: 36px; font-size: clamp(12.5px, 3.5vw, 14.5px); }
+  nav a { padding: 7px 2px; font-size: clamp(12.5px, 3.5vw, 14.5px); }
   nav a[aria-current]::after { inset-inline: -3px; }
   .pano-hero { min-height: 76svh; padding: 20px 4% 22px; }
   .hero-title { max-width: 240px; }
@@ -560,8 +610,7 @@ dialog #toast { max-width: min(78vw, 380px); }
   .hero-greeting { color: var(--cocoa); background: #fff1dd; padding: 0 8px; border-radius: 10px; text-shadow: none; font-size: 16px; }
   .hero-live-pill { font-size: 12px; padding: 5px 12px; background: rgba(255,252,245,.95); }
   .hero-actions { display: grid; width: 100%; gap: 8px; grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .hero-btn-primary { grid-column: 1/-1; }
-  .hero-btn-glass { font-size: clamp(12px, 3.45vw, 14px); padding-inline: 5px; }
+  .hero-btn-primary, .hero-btn-glass { font-size: clamp(12.5px, 3.5vw, 14px); padding-inline: 8px; min-height: 44px; white-space: nowrap; }
   .pano-pager { background: rgba(77, 46, 28, .85); }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -2383,7 +2383,27 @@ window.HuashengmiStudio?._register('cards', ctx => {
     document.getElementById('wishTenReport')?.addEventListener('click', exportCurrentTenReport);
     document.getElementById('wcReportBtn')?.addEventListener('click', exportCurrentTenReport);
 
-    // 5大分区 Tab 切换
+    // 5大分区 Tab 切换 + 进阶玩法折叠开关
+    const moreToggleBtn = document.getElementById('wishMoreToggle');
+    const advancedWrap = document.getElementById('wishAdvancedWrap');
+    const bannerBarEl = document.getElementById('wishBannerBar');
+    const bannerNoteEl = document.getElementById('wishBannerNote');
+    const setAdvancedOpen = open => {
+      if (advancedWrap) advancedWrap.hidden = !open;
+      if (bannerBarEl) bannerBarEl.hidden = !open;
+      if (bannerNoteEl) bannerNoteEl.hidden = !open;
+      if (moreToggleBtn) {
+        moreToggleBtn.setAttribute('aria-expanded', String(open));
+        moreToggleBtn.textContent = open ? '收起更多玩法 ▴' : '更多玩法 ▾';
+      }
+      if (!open && activeTab !== 'wish') switchWishTab('wish');
+    };
+    setAdvancedOpen(false);
+    moreToggleBtn?.addEventListener('click', () => {
+      const next = advancedWrap ? advancedWrap.hidden : true;
+      setAdvancedOpen(next);
+    });
+
     document.getElementById('wishModeTabs')?.addEventListener('click', e => {
       const btn = e.target.closest('button[data-wish-tab]');
       if (!btn) return;

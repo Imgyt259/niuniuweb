@@ -218,3 +218,143 @@ test('P1-01, P2-04, P2-08, P3-04, P3-06: HTML & module contracts match review re
   assert.doesNotMatch(tierSrc, /saved\.custom\.slice\(0,\s*20\)/);
   assert.match(tierSrc, /data-tl-del/);
 });
+
+
+test('Phase 0-4: resolveData race fix, stock CS2 persona override, work matching, burst folding, and honest copy contracts', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+  const petSrc = fs.readFileSync(path.join(__dirname, 'pet.js'), 'utf8');
+  const cfgJson = JSON.parse(fs.readFileSync(path.join(__dirname, 'site-config.json'), 'utf8'));
+
+  // 1. Native member-ui.js integration & honest copy (no fake signature, no broken emoji)
+  assert.match(html, /\/assets\/member-ui\.js\?v=__V_MEMBER_UI_JS__/);
+  assert.match(html, /id="memberNavSlot"/);
+  assert.match(html, /id="navMoreBtn"/);
+  assert.match(html, /id="wishMoreToggle"/);
+  assert.match(html, /id="entryCardDialog"/);
+  assert.doesNotMatch(html, /OFFICIAL PHOTOCARD/);
+  assert.doesNotMatch(html, /亲签认证/);
+  assert.doesNotMatch(appSrc, /🩵/);
+  assert.doesNotMatch(petSrc, /🩵/);
+
+  // 2. Config structure: unified works[] & slimmed 12 photocards & honest secretNote
+  assert.ok(Array.isArray(cfgJson.works) && cfgJson.works.length >= 6);
+  assert.ok(Array.isArray(cfgJson.photocards) && cfgJson.photocards.length === 12);
+  assert.doesNotMatch(String(cfgJson.secretNote?.sign || ''), /—— 宇宙可观测最强 3500 · 花生米/);
+
+  // 3. Re-resolution on late site-config arrival & poll isolation in app.js
+  assert.match(appSrc, /rawData = fresh;/);
+  assert.match(appSrc, /data = resolveData\(rawData, cfg\);/);
+  assert.match(appSrc, /load\(\{ isPoll: true \}\)/);
+
+  // 4. Execute pure helper logic in isolated VM to verify both race orders, matching & folding
+  const extractFn = (name) => {
+    const start = appSrc.indexOf(`function ${name}(`);
+    assert.ok(start > 0, `Missing function ${name}`);
+    let depth = 0;
+    let inBody = false;
+    for (let i = start; i < appSrc.length; i++) {
+      if (appSrc[i] === '{') { depth++; inBody = true; }
+      else if (appSrc[i] === '}') {
+        depth--;
+        if (inBody && depth === 0) return appSrc.slice(start, i + 1);
+      }
+    }
+    throw new Error(`Unclosed function ${name}`);
+  };
+
+  const sandboxSrc = `
+    const cover = '/stars/huashengmi/cover.jpg';
+    const location = { href: 'http://127.0.0.1:3000/star/huashengmi', origin: 'http://127.0.0.1:3000' };
+    let cfg = { defaultProfile: {}, defaultPersona: [], defaultMemes: [] };
+    ${extractFn('safeUrl')}
+    ${extractFn('safeImage')}
+    ${extractFn('records')}
+    ${extractFn('photoList')}
+    ${extractFn('isArchiveNote')}
+    ${extractFn('isFeedbackNote')}
+    ${extractFn('parseCommentNote')}
+    ${extractFn('isCommentNote')}
+    ${extractFn('isInternalNote')}
+    ${extractFn('groupCommentsByParent')}
+    ${extractFn('resolveData')}
+    ${extractFn('matchWorksInNote')}
+    ${extractFn('foldShortBurstNotes')}
+    globalThis.__fns = { resolveData, matchWorksInNote, foldShortBurstNotes, parseCommentNote, groupCommentsByParent };
+  `;
+  const ctx = { URL, globalThis: {} };
+  ctx.globalThis = ctx;
+  vm.runInNewContext(sandboxSrc, ctx, { filename: 'app-helpers.js' });
+  const { resolveData, matchWorksInNote, foldShortBurstNotes, parseCommentNote, groupCommentsByParent } = ctx.__fns;
+
+  // Comment parsing & grouping
+  const parsedCmt = parseCommentNote({ id: 99, content: '回复 @小栗子 (#42)：我也最喜欢这首！' });
+  assert.equal(parsedCmt?.parentId, '42');
+  assert.equal(parsedCmt?.body, '我也最喜欢这首！');
+  const grouped = groupCommentsByParent([
+    { id: 42, nick: '小栗子', content: '听完好开心' },
+    { id: 99, nick: '热心米崽', content: '回复 @小栗子 (#42)：我也最喜欢这首！', likes: 5 }
+  ]);
+  assert.equal(grouped.get('42')?.length, 1);
+  assert.equal(grouped.get('42')?.[0]?.likes, 5);
+
+  // Entry card no internal route text, custom avatar & serial number present
+  assert.match(html, /id="ecAvatarFile"/);
+  assert.match(html, /id="ecSerialPreview"/);
+  assert.doesNotMatch(appSrc, /虎牙 31456621 · \/star\/huashengmi/);
+
+  const rawDetail = {
+    star: {
+      slug: 'huashengmi',
+      role: 'CS2 主播',
+      category: 'CS2',
+      bio: '牛牛传媒 CS2 主播，性格软萌又治愈。欢迎米崽们来翻看直播名场面、挑几张表情包，顺手留下一句应援便签。',
+      persona: [
+        { title: 'CS2 实力担当', desc: 'stock' },
+        { title: '粉丝牌 · 米崽', desc: 'stock' },
+        { title: '高能节目效果', desc: 'stock' }
+      ],
+      milestones: [],
+      notices: []
+    },
+    memes: [],
+    clips: [],
+    notes: [],
+    wallpapers: [],
+    stickers: [],
+    fanart: []
+  };
+
+  // Race Order B: detail first (fallback empty cfg), then late site-config re-resolves rawDetail
+  const beforeLateCfg = resolveData(rawDetail, { defaultProfile: {}, defaultPersona: [], defaultMemes: [] });
+  assert.equal(beforeLateCfg.memes.length, 0);
+  const afterLateCfg = resolveData(rawDetail, cfgJson);
+  assert.ok(afterLateCfg.memes.some(m => m.term === '干饭雷达'));
+  assert.equal(afterLateCfg.star.persona[0].title, cfgJson.defaultPersona[0].title);
+
+  // Admin custom persona & memes must always override defaults
+  const adminCustom = structuredClone(rawDetail);
+  adminCustom.star.persona = [{ title: '管理员自定义手账', desc: '真实故事' }];
+  adminCustom.memes = [{ id: 1, term: '真实黑话', meaning: '来自后台' }];
+  const resolvedAdmin = resolveData(adminCustom, cfgJson);
+  assert.equal(resolvedAdmin.star.persona[0].title, '管理员自定义手账');
+  assert.equal(resolvedAdmin.memes[0].term, '真实黑话');
+
+  // Work matching: explicit 《曲名》 and alias match; internal notes excluded
+  const matched = matchWorksInNote({ id: 1, content: '听完《Best Part》又去看了《연애의 조건》' }, cfgJson.works);
+  assert.deepEqual([...matched].map(w => w.id), ['love', 'best-part']);
+  const internalMatched = matchWorksInNote({ id: 2, content: '[档案手账投稿] 《Best Part》｜故事' }, cfgJson.works);
+  assert.equal(internalMatched.length, 0);
+
+  // Short burst folding: 3 identical short notes fold without deleting any, long letters stay regular
+  const folded = foldShortBurstNotes([
+    { id: 1, nick: 'A', content: '米米米' },
+    { id: 2, nick: 'B', content: '米米米' },
+    { id: 3, nick: 'C', content: '米米米' },
+    { id: 4, nick: 'D', content: '独一无二' },
+    { id: 5, nick: 'E', content: '今天听完《Best Part》觉得心里暖暖的。' }
+  ]);
+  assert.equal(folded.bursts.length, 1);
+  assert.equal(folded.bursts[0].items.length, 3);
+  assert.equal(folded.regular.length, 2);
+});
