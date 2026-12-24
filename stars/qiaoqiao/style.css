@@ -359,6 +359,145 @@ dialog .row button {
   font-size: 22px;
 }
 
+/* 「新宿决战」故事弹窗 */
+.duel-story {
+  width: min(720px, 94vw);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background:
+    linear-gradient(90deg, #2f6fff14 0 50%, #d92b3a14 50% 100%), #fffbf4;
+}
+.duel-story .row {
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin: 0 0 14px;
+  border-bottom: 1px dashed var(--line);
+}
+.duel-story .row h2 {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.duel-tag {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.7;
+}
+.duel-blue {
+  background: #2f6fff;
+}
+.duel-red {
+  background: #d92b3a;
+}
+.duel-body {
+  color: #3d2f36;
+  font-size: 15px;
+  line-height: 1.95;
+}
+.duel-body p {
+  margin: 0 0 11px;
+  text-indent: 2em;
+}
+.duel-lines {
+  margin: 14px 0 4px;
+  padding: 10px 14px;
+  border-left: 4px solid #2f6fff;
+  border-radius: 0 12px 12px 0;
+  background: #ffffffb8;
+}
+.duel-lines p {
+  margin: 0;
+  text-indent: 0;
+  color: var(--punch);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.8;
+}
+.duel-body .duel-cheer {
+  margin: 12px 0 0;
+  text-indent: 0;
+  text-align: center;
+  color: #b32631;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.duel-body .duel-note {
+  margin: 14px 0 0;
+  padding: 9px 12px;
+  border-left: 3px solid #b32631;
+  border-radius: 0 10px 10px 0;
+  background: #ffffffb8;
+  color: #6b5a62;
+  font-size: 12.5px;
+  line-height: 1.8;
+  text-indent: 0;
+}
+.duel-body .duel-note.duel-disclaimer {
+  margin: 0 0 12px;
+}
+.duel-shots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 0;
+}
+.duel-shot {
+  position: relative;
+  margin: 0;
+  max-height: min(420px, 52dvh);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0b0d12;
+  cursor: zoom-in;
+}
+.duel-shot::after {
+  content: '点击展开长图';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 22px 0 7px;
+  background: linear-gradient(transparent, #0b0d12e6);
+  color: #fff;
+  font-size: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+.duel-shot.open {
+  max-height: none;
+  cursor: zoom-out;
+}
+.duel-shot.open::after {
+  content: none;
+}
+.duel-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (max-width: 560px) {
+  .duel-shots {
+    grid-template-columns: 1fr;
+  }
+  .duel-shot {
+    max-height: min(380px, 46dvh);
+  }
+}
+
 /* 导航、主视觉和乔乔猫 */
 body {
   overflow-wrap: anywhere;
