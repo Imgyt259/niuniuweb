@@ -1,0 +1,171 @@
+/* Xiaowei · Apple Liquid Rose Glass unified design tokens.
+   Uses --xwt-* prefix to avoid colliding with --xw-ink / --xw-ring / --xw-glow cosmetics. */
+:root {
+  color-scheme: light;
+  --xwt-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --xwt-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Light mode — Liquid Rose Mist */
+  --xwt-bg: #faf6f8;
+  --xwt-bg-tint: radial-gradient(ellipse 75% 45% at 18% -5%, rgba(238, 198, 217, 0.34), transparent 62%),
+    radial-gradient(ellipse 65% 42% at 88% 4%, rgba(244, 215, 229, 0.28), transparent 58%);
+  --xwt-surface: #ffffff;
+  --xwt-surface-2: #f4ecf0;
+  --xwt-surface-3: #ebe0e6;
+  --xwt-surface-elevated: #ffffff;
+
+  /* Apple translucent glass materials (navigation, controls, sheets) */
+  --xwt-glass: rgba(255, 250, 252, 0.74);
+  --xwt-glass-strong: rgba(255, 252, 254, 0.86);
+  --xwt-glass-border: rgba(255, 255, 255, 0.78);
+  --xwt-glass-highlight: rgba(255, 255, 255, 0.85);
+  --xwt-glass-blur: blur(18px) saturate(165%);
+
+  /* Semantic borders & ink */
+  --xwt-border: rgba(74, 48, 62, 0.11);
+  --xwt-border-strong: rgba(74, 48, 62, 0.18);
+  --xwt-text: #241b21;
+  --xwt-text-2: #5c4954;
+  --xwt-muted: #836e7a;
+
+  /* Brand rose accent */
+  --xwt-accent: #b84a72;
+  --xwt-accent-hover: #a33e63;
+  --xwt-accent-ink: #ffffff;
+  --xwt-accent-soft: rgba(184, 74, 114, 0.10);
+  --xwt-accent-soft-2: rgba(184, 74, 114, 0.17);
+  --xwt-focus: rgba(184, 74, 114, 0.45);
+
+  /* Semantic feedback */
+  --xwt-ok-bg: #e7f4ec;
+  --xwt-ok-text: #2a6540;
+  --xwt-ok-border: #bddcc8;
+  --xwt-err-bg: #fcebec;
+  --xwt-err-text: #a53445;
+  --xwt-err-border: #ecc1c7;
+
+  /* Depth & shadows */
+  --xwt-shadow-sm: 0 4px 14px -8px rgba(56, 26, 42, 0.12), 0 1px 2px rgba(56, 26, 42, 0.05);
+  --xwt-shadow: 0 12px 32px -18px rgba(56, 26, 42, 0.16), 0 2px 6px -2px rgba(56, 26, 42, 0.06);
+  --xwt-shadow-lg: 0 24px 56px -22px rgba(42, 18, 32, 0.24), 0 4px 14px -4px rgba(42, 18, 32, 0.08);
+  --xwt-backdrop: rgba(24, 14, 21, 0.48);
+
+  /* Concentric border-radius scale */
+  --xwt-r-xs: 8px;
+  --xwt-r-sm: 12px;
+  --xwt-r-md: 16px;
+  --xwt-r-lg: 24px;
+  --xwt-r-pill: 999px;
+
+  /* Shared star-modules.css bridge (#/submit and common widgets) */
+  --sm-accent: var(--xwt-accent);
+  --sm-accent-soft: var(--xwt-accent-soft);
+  --sm-paper: var(--xwt-surface-2);
+  --sm-card: var(--xwt-surface);
+  --sm-ink: var(--xwt-text);
+  --sm-muted: var(--xwt-muted);
+  --sm-line: var(--xwt-border);
+  --sm-radius: var(--xwt-r-md);
+  --sm-border: 1px solid var(--xwt-border);
+  --sm-shadow: var(--xwt-shadow);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --xwt-bg: #120f13;
+    --xwt-bg-tint: radial-gradient(ellipse 72% 46% at 18% -6%, rgba(186, 84, 130, 0.16), transparent 62%),
+      radial-gradient(ellipse 60% 40% at 88% 4%, rgba(138, 76, 126, 0.14), transparent 58%);
+    --xwt-surface: #1c171e;
+    --xwt-surface-2: #251f28;
+    --xwt-surface-3: #302834;
+    --xwt-surface-elevated: #28212b;
+
+    --xwt-glass: rgba(32, 25, 35, 0.74);
+    --xwt-glass-strong: rgba(42, 33, 46, 0.84);
+    --xwt-glass-border: rgba(255, 236, 245, 0.12);
+    --xwt-glass-highlight: rgba(255, 240, 248, 0.18);
+    --xwt-glass-blur: blur(18px) saturate(150%);
+
+    --xwt-border: rgba(255, 232, 243, 0.10);
+    --xwt-border-strong: rgba(255, 232, 243, 0.18);
+    --xwt-text: #f5edf1;
+    --xwt-text-2: #cab9c3;
+    --xwt-muted: #988590;
+
+    --xwt-accent: #f08ab1;
+    --xwt-accent-hover: #f6a0c1;
+    --xwt-accent-ink: #24101b;
+    --xwt-accent-soft: rgba(240, 138, 177, 0.15);
+    --xwt-accent-soft-2: rgba(240, 138, 177, 0.24);
+    --xwt-focus: rgba(240, 138, 177, 0.55);
+
+    --xwt-ok-bg: rgba(74, 178, 118, 0.16);
+    --xwt-ok-text: #9de2b8;
+    --xwt-ok-border: rgba(118, 214, 156, 0.30);
+    --xwt-err-bg: rgba(235, 96, 118, 0.16);
+    --xwt-err-text: #ffadb8;
+    --xwt-err-border: rgba(255, 134, 152, 0.30);
+
+    --xwt-shadow-sm: 0 4px 14px -6px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    --xwt-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --xwt-shadow-lg: 0 26px 64px -18px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    --xwt-backdrop: rgba(8, 5, 10, 0.72);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --xwt-bg: #120f13;
+  --xwt-bg-tint: radial-gradient(ellipse 72% 46% at 18% -6%, rgba(186, 84, 130, 0.16), transparent 62%),
+    radial-gradient(ellipse 60% 40% at 88% 4%, rgba(138, 76, 126, 0.14), transparent 58%);
+  --xwt-surface: #1c171e;
+  --xwt-surface-2: #251f28;
+  --xwt-surface-3: #302834;
+  --xwt-surface-elevated: #28212b;
+
+  --xwt-glass: rgba(32, 25, 35, 0.74);
+  --xwt-glass-strong: rgba(42, 33, 46, 0.84);
+  --xwt-glass-border: rgba(255, 236, 245, 0.12);
+  --xwt-glass-highlight: rgba(255, 240, 248, 0.18);
+  --xwt-glass-blur: blur(18px) saturate(150%);
+
+  --xwt-border: rgba(255, 232, 243, 0.10);
+  --xwt-border-strong: rgba(255, 232, 243, 0.18);
+  --xwt-text: #f5edf1;
+  --xwt-text-2: #cab9c3;
+  --xwt-muted: #988590;
+
+  --xwt-accent: #f08ab1;
+  --xwt-accent-hover: #f6a0c1;
+  --xwt-accent-ink: #24101b;
+  --xwt-accent-soft: rgba(240, 138, 177, 0.15);
+  --xwt-accent-soft-2: rgba(240, 138, 177, 0.24);
+  --xwt-focus: rgba(240, 138, 177, 0.55);
+
+  --xwt-ok-bg: rgba(74, 178, 118, 0.16);
+  --xwt-ok-text: #9de2b8;
+  --xwt-ok-border: rgba(118, 214, 156, 0.30);
+  --xwt-err-bg: rgba(235, 96, 118, 0.16);
+  --xwt-err-text: #ffadb8;
+  --xwt-err-border: rgba(255, 134, 152, 0.30);
+
+  --xwt-shadow-sm: 0 4px 14px -6px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --xwt-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --xwt-shadow-lg: 0 26px 64px -18px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --xwt-backdrop: rgba(8, 5, 10, 0.72);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:focus-visible {
+  outline: 2px solid var(--xwt-accent);
+  outline-offset: 2px;
+}

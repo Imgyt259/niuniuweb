@@ -12,7 +12,10 @@
     target.append(voiceHost);
     if(!voiceLoading && !voiceController){
       const label=document.createElement('p');label.textContent='声音工坊加载中…';target.prepend(label);
+      voiceHost.dataset.theme=window.XiaoweiTheme?.getResolved()||'light';
       voiceLoading=import('/stars/xiaowei/voice/module.js?v='+encodeURIComponent(version)).then(m=>{voiceController=m.mountVoice(voiceHost,cssVersion);label.remove();}).catch(()=>{label.textContent='声音工坊加载失败，请重新打开。';voiceHost=null;}).finally(()=>{voiceLoading=null;});
+    } else if (voiceHost) {
+      voiceHost.dataset.theme=window.XiaoweiTheme?.getResolved()||'light';
     }
   }
   let library = window.XiaoweiContent||{original_notes:[],original_clips:[],photos:[],dances:[]}, modules = window.NiuniuStarModules;
@@ -219,7 +222,7 @@
     clearTimeout(toastTimer);
     toastTimer=setTimeout(()=>out.hidden=true,3200);
   }
-  const items=$('#items'), sound=$('#sound');
+  const items=$('#items'), sound=$('#sound'), themeToggle=$('#themeToggle');
   const icons={
     home:'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
     archive:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0',
@@ -269,6 +272,36 @@
     try{localStorage.setItem('xw.menuSound',enabled?'on':'off')}catch{}
     updateSound();unlockSound();bubble();
   };
+  const themeIcons={
+    auto:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 2.5v13a6.5 6.5 0 0 1 0-13Z',
+    light:'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM12 2v2.2M12 19.8V22M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2 12h2.2M19.8 12H22M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56',
+    dark:'M20 14.5A8.2 8.2 0 1 1 9.5 4a6.6 6.6 0 0 0 10.5 10.5Z'
+  };
+  const themeShort={auto:'自动',light:'浅色',dark:'深色'};
+  function updateThemeToggle(){
+    const api=window.XiaoweiTheme;
+    const pref=api?.getPref()||'auto';
+    const resolved=api?.getResolved()||'light';
+    if(voiceHost)voiceHost.dataset.theme=resolved;
+    if(!themeToggle)return;
+    const desc=api?api.labelFor(pref,resolved):themeShort[pref];
+    themeToggle.dataset.pref=pref;
+    themeToggle.dataset.resolved=resolved;
+    themeToggle.title='外观：'+desc+'（点击切换）';
+    themeToggle.setAttribute('aria-label','切换外观，当前：'+desc);
+    themeToggle.innerHTML=`${icon(themeIcons[pref]||themeIcons.auto)}<span>${themeShort[pref]||'自动'}</span>`;
+  }
+  updateThemeToggle();
+  if(themeToggle){
+    themeToggle.onclick=()=>{
+      const api=window.XiaoweiTheme;
+      if(!api)return;
+      const state=api.cycle();
+      unlockSound();bubble();
+      toast('外观：'+api.labelFor(state.pref,state.resolved));
+    };
+  }
+  window.addEventListener('xw:themechange',updateThemeToggle);
   const liquid=menu.querySelector('.liquid-bubble');
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   let settle,lastScroll=0,lastTick=performance.now(),lastWheel=-Infinity,programmed=false;
@@ -350,7 +383,10 @@
     settle=setTimeout(()=>{programmed=false;positionBubble()},90);
   },{passive:false});
   items.addEventListener('touchstart',()=>{programmed=false},{passive:true});
-  links.forEach((link,i)=>link.addEventListener('focus',()=>{if(i!==selected)moveTo(i,'smooth')}));
+  links.forEach((link,i)=>{
+    link.addEventListener('focus',()=>{if(i!==selected)moveTo(i,'smooth')});
+    link.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&i!==selected)select(i,false)});
+  });
   function move(dir){
     const i=limit(selected+dir);
     if(i===selected)return;
@@ -584,6 +620,7 @@
     const legacy=legacyRoutes.has(route);
     document.body.classList.toggle('fusion-page',legacy);
     document.body.classList.toggle('fusion-cheer',route==='cheer');
+    window.XiaoweiTheme?.syncMeta();
     if(legacy){page.replaceChildren();return}
     const repaging=route==='gallery'&&page.querySelector('section.gallery');
     const index=Object.keys(pages).indexOf(route);
@@ -717,7 +754,7 @@
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin)return;
     if(pendingFrame&&e.source===pendingFrame.frame.contentWindow&&e.data?.type==='xiaowei:ready'){
-      pendingFrame.finish(true);return;
+      pendingFrame.finish(true);window.XiaoweiTheme?.broadcast();return;
     }
     if(activeFrame&&e.source===activeFrame.contentWindow&&e.data?.type==='xiaowei:navigate'&&Object.hasOwn(pages,e.data.route))location.hash='#/'+e.data.route;
   });

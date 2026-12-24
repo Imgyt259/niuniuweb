@@ -18,7 +18,7 @@ test('all four modes preserve the allowlisted frame URL; changed resources carry
   assert.match(app,/legacy\/index\.html\?mode='\+mode\+'&v=20261221-xw5/);
   assert.match(read('server.mjs'),/xwFramePath \+ '\?mode=' \+ mode \+ '&v=20261221-xw5'/);
   assert.match(read('dev-preview.mjs'),/mode=\(cards\|cheer\|club\|wall\)&v=20261221-xw5/);
-  for(const rel of ['stars/xiaowei/source-content.js','stars/xiaowei/legacy/app.js','stars/xiaowei/legacy/universe.js','stars/xiaowei/legacy/universe.css','stars/xiaowei/legacy/cozy-home.css','stars/xiaowei/legacy/cozy-home.js']){
+  for(const rel of ['stars/xiaowei/theme.js','stars/xiaowei/theme.css','stars/xiaowei/source-content.js','stars/xiaowei/legacy/app.js','stars/xiaowei/legacy/universe.js','stars/xiaowei/legacy/universe.css','stars/xiaowei/legacy/embed.css','stars/xiaowei/legacy/embed.js','stars/xiaowei/legacy/cozy-home.css','stars/xiaowei/legacy/cozy-home.js']){
     const hash=crypto.createHash('sha256').update(read(rel).replace(/\r\n/g, '\n')).digest('hex').slice(0,12);
     assert.ok(frame.includes('/'+rel+'?v='+hash),rel);
   }
@@ -41,4 +41,61 @@ test('note decorations escape authors and reject unverified or invalid cosmetics
  assert.match(render(n),/xw-frame-bull-crown/);assert.match(render(n),/xw-nick-aurora/);assert.doesNotMatch(render(n),/<牛>/);
  assert.doesNotMatch(render({...n,member_verified:0}),/xw-frame|xw-nick/);
  assert.doesNotMatch(render({...n,cosmetics:[{category:'frame',item_id:'evil"'}]}),/evil/);
+});
+test('unified theme supports auto/light/dark cycle, frame sync, and avoids --xw-ink collision',()=>{
+ const html=read('stars/xiaowei/index.html');
+ const css=read('stars/xiaowei/theme.css');
+ assert.match(html,/theme\.js\?v=__V_JS__/);
+ assert.match(html,/theme\.css\?v=__V_CSS__/);
+ assert.match(html,/id="themeToggle"/);
+ assert.match(css,/prefers-color-scheme:\s*dark/);
+ assert.match(css,/:root\[data-theme="dark"\]/);
+ assert.doesNotMatch(css,/--xw-ink\s*:/);
+
+ const store=new Map();
+ const listeners={};
+ const docEl={dataset:{},style:{}};
+ const meta={name:'theme-color',content:''};
+ const win={
+   location:{origin:'https://preview.example'},
+   parent:null,
+   matchMedia:()=>({matches:false,addEventListener(){}}),
+   localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)},
+   addEventListener:(t,fn)=>{(listeners[t] ||= []).push(fn)},
+   dispatchEvent:()=>{},
+   CustomEvent:class{constructor(type,init){this.type=type;this.detail=init?.detail;}},
+ };
+ win.parent=win;
+ const sandbox={
+   window:win,
+   localStorage:win.localStorage,
+   location:win.location,
+   CustomEvent:win.CustomEvent,
+   document:{documentElement:docEl,body:{classList:{contains:()=>false}},head:{append(){}},querySelector:s=>s.includes('theme-color')?meta:null,querySelectorAll:()=>[]},
+ };
+ vm.runInNewContext(read('stars/xiaowei/theme.js'),sandbox);
+ const api=win.XiaoweiTheme;
+ assert.equal(api.getPref(),'auto');
+ assert.equal(api.getResolved(),'light');
+ assert.equal(docEl.dataset.theme,'light');
+
+ // First cycle from auto (light system) switches immediately to dark, then light, then auto.
+ assert.deepEqual({...api.cycle()},{pref:'dark',resolved:'dark'});
+ assert.equal(store.get('xw.theme'),'dark');
+ assert.equal(meta.content,'#120f13');
+ assert.deepEqual({...api.cycle()},{pref:'light',resolved:'light'});
+ assert.equal(store.get('xw.theme'),'light');
+ assert.deepEqual({...api.cycle()},{pref:'auto',resolved:'light'});
+ assert.equal(store.has('xw.theme'),false);
+
+ // Reject cross-origin theme messages; accept same-origin messages.
+ for(const fn of listeners.message||[]){
+   fn({origin:'https://evil.example',data:{type:'xiaowei:theme',pref:'dark'}});
+ }
+ assert.equal(docEl.dataset.theme,'light');
+ for(const fn of listeners.message||[]){
+   fn({origin:'https://preview.example',data:{type:'xiaowei:theme',pref:'dark'}});
+ }
+ assert.equal(docEl.dataset.theme,'dark');
+ assert.equal(store.has('xw.theme'),false);
 });
