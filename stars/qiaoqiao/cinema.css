@@ -1156,9 +1156,32 @@ dialog:not(#exhibit),
   color: var(--gold);
 }
 /* 下棋战绩 · 吃鸡率统计暗色适配 */
-.rm-stats {
+.rm-stats,
+/* 骑手生涯 · 「查看史记」按钮暗色适配 */
+.rider-jump {
   border-color: #a3b3e72e;
   background: #111e39da;
+  color: var(--gold);
+}
+.rider-jump:hover {
+  background: #1a2a4a;
+  color: var(--gold);
+}
+/* 下棋战绩 · 标题吐槽标签暗色适配 */
+.rm-quip {
+  border-color: #ffdfa033;
+  background: #1a2947cc;
+  color: var(--gold);
+}
+.rm-tier {
+  border-color: #a3b3e72e;
+  background: #111e39da;
+}
+.rm-tier-label {
+  color: #c1cdef;
+}
+.rm-tier b {
+  color: var(--gold);
 }
 .rm-ring {
   background: conic-gradient(var(--gold) var(--rm-fill, 0%), #263759 0);
@@ -1177,4 +1200,29 @@ dialog:not(#exhibit),
 }
 .rm-cutoff {
   color: var(--gold);
+}
+/* 下棋战绩 · 日期标记暗色适配 */
+.rm-date {
+  border-color: #c2d3ff3b;
+  background: #152340;
+  color: #c1cdef;
+}
+/* 骑手生涯 · 史记暗色适配 */
+.rider-history li {
+  border-color: #a3b3e72e;
+  border-left-color: #ff6b9d;
+  background: #111e39da;
+}
+.rider-history time {
+  color: #c1cdef;
+}
+.rider-history p {
+  color: var(--gold);
+}
+.rider-history li.rider-story {
+  border-left-color: var(--gold);
+  background: #0e1a32e6;
+}
+.rider-story p {
+  color: #e6ebf7;
 }

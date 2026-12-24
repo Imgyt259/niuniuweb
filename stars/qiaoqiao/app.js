@@ -246,11 +246,12 @@
     const contentClass = on ? '' : 'primary';
     const clipBtn = `<a class="btn ${contentClass}" href="#/clips">看切片 <span>→</span></a>`;
     const galleryBtn = `<a class="btn ${contentClass}" href="#/gallery">看相册 <span>→</span></a>`;
+    const riderBtn = `<a class="btn" href="#/rider">看下棋记录 <span>→</span></a>`;
     if ($('status')) {
       $('status').closest('.hero').classList.toggle('is-live', on);
       $('status').classList.toggle('on', on);
       $('status').textContent = name;
-      $('actions').innerHTML = clipBtn + galleryBtn + roomBtn;
+      $('actions').innerHTML = clipBtn + galleryBtn + riderBtn + roomBtn;
       $('roomInfo').textContent = on ? '已播 ' + duration(live.live_seconds) : '虎牙 31442620';
     }
     if ($('numbers'))
@@ -1355,11 +1356,15 @@
     { game: '云顶', rank: '第一', comp: '五杀乐队' },
     { game: '云顶', rank: '第二', comp: '五杀乐队' },
     { game: '云顶', rank: '第一', comp: '低能流行' },
+    { game: '铲铲', rank: '第三', comp: '五个妮寇三不了铁男(4-1+5)', date: '2026-12-23' },
+    { game: '铲铲', rank: '第一', comp: '海之歌辛德拉', date: '2026-12-24' },
+    { game: '铲铲', rank: '第一', comp: '低能流行', date: '2026-12-24' },
+    { game: '铲铲', rank: '第二', comp: '海之歌，追三星四费失败', date: '2026-12-24' },
   ];
   // 下棋战绩 · 记录截至日期
-  // 初始 14 条战绩截至 2026-12-21；以后新增战绩（条数变多）时，刷新后自动把截至日期改成当天（北京时间）并记住。
+  // 初始 18 条战绩截至 2026-12-24；以后新增战绩（条数变多）时，刷新后自动把截至日期改成当天（北京时间）并记住。
   // 新战绩也可以写 `date: 'YYYY-MM-DD'`，跨设备访问时会以最晚的 date 为准。
-  const RIDER_BASE = { count: 14, date: '2026-12-21' };
+  const RIDER_BASE = { count: 18, date: '2026-12-24' };
   const RIDER_CUTOFF_KEY = 'qiaoqiao.riderCutoff';
   function beijingToday(ms = Date.now()) {
     return new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
@@ -1403,11 +1408,12 @@
     const ringPct = firstRate.toFixed(2);
     const cutoff = riderCutoff(totalMatches);
     const matchStats = `<div class="rm-meta">
-        <div class="rm-stats" title="记录截至 ${cutoff} · 第一次数 ${firstCount} / 总局数 ${totalMatches} · 吃鸡率 ${rateText} · 按时间从早到晚">
+        <div class="rm-tier" title="铲铲目前段位：铂金"><span class="rm-tier-game">铲铲</span><span class="rm-tier-label">目前段位</span><b>铂金</b></div>
+        <div class="rm-stats" title="记录截至 ${cutoff} · 第一次数 ${firstCount} / 总局数 ${totalMatches} · 吃鸡率 ${rateText} · 按时间从晚到早">
           <span class="rm-ring" style="--p:${ringPct}" aria-hidden="true"><i>${firstCount}/${totalMatches}</i></span>
           <span class="rm-stat-copy">
             <b>吃鸡率 ${rateText}</b>
-            <small class="rider-count"><span class="rm-cutoff">记录截至 ${cutoff}</span> · 共 ${totalMatches} 局<span class="rm-order"> · 按时间从早到晚</span></small>
+            <small class="rider-count"><span class="rm-cutoff">记录截至 ${cutoff}</span> · 共 ${totalMatches} 局<span class="rm-order"> · 按时间从晚到早</span></small>
           </span>
         </div>
       </div>`;
@@ -1420,21 +1426,34 @@
           m.mode ? `<span class="rm-tag rm-mode">${esc(m.mode)}</span>` : '',
         ].join('');
         const rankCls = m.rank === '第一' ? ' rm-gold' : m.rank === '第二' ? ' rm-silver' : '';
+        const dateTag = m.date ? `<span class="rm-date" title="${esc(m.date)}">${esc(m.date.slice(5))}</span>` : '';
         return `<li class="rm-card">
         <span class="rm-seq">${String(i + 1).padStart(2, '0')}</span>
         <div class="rm-body">
           <div class="rm-head"><b class="rm-rank${rankCls}">${esc(m.rank)}</b>${tags}</div>
           <div class="rm-comp">${esc(m.comp)}</div>
         </div>
+        ${dateTag}
       </li>`;
       })
+      // 展示顺序倒过来（最新在最上面），但序号仍按时间从早到晚编号（数字不变）
+      .reverse()
       .join('');
     return (
-      title('骑手生涯<span class="rider-sub">(老子外卖呢！)</span>', '风与路的故事，一路骑行的足迹。') +
-      heading('下棋战绩', matchStats) +
+      title(
+        '骑手生涯<span class="rider-sub">(老子外卖呢！)</span>',
+        '风与路的故事，一路骑行的足迹。',
+        '<button type="button" class="rider-jump" data-jump="rider-history">查看史记<span class="rider-jump-arrow" aria-hidden="true">↓</span></button>',
+      ) +
+      `<div class="row"><div class="rm-title"><h2>下棋战绩</h2><span class="rm-quip">哇🤣，这是谁?虎总!三星铁男都塞嘴巴里了合不出来?</span></div>${matchStats}</div>` +
       `<ol class="rider-matches">${rows}</ol>` +
-      heading('成长足迹') +
-      empty('更多骑手故事正在整理中，敬请期待～')
+      `<section id="rider-history" class="rider-history-sec">` +
+      heading('史记') +
+      `<ol class="rider-history">
+        <li><time>2026年12月23日 晚上8点29分</time><p>为什么卖那个铁男</p></li>
+        <li class="rider-story"><p>真拿你没办法，坐好喽。那是 2026 年 12 月 23 号晚上 8:27，一把足以载入乔乔乔大王史册的操作，就发生在金铲铲的棋盘上。决胜就在最后一口气上，棋盘上已经风声鹤唳。备战席上，四个铁男列阵而立，五个大妮扣握着改写命运的机会——只等一声令下，九张铁男就能在众目睽睽之下合出三星，把整局游戏按在地上摩擦。对面还在算经济、看站位，完全不知道真正的审判马上就要落下来。谁也不会想到，乔乔乔大王没有点大妮扣，也没有接着D牌，他手一滑，把一张铁男稳稳送上了出售台。鼠标轻轻一点，金币到账，备战席上突然只剩三个铁男了。五个大妮扣你看看我，我看看你：我们是来帮你凑九张的，不是来替你补窟窿的。那一刻，乔乔乔大王卖掉的哪里是一张铁男，分明是通往三星的最后一级台阶。八缺一，棋盘寂静无声，只有那张被卖掉的铁男，在另一个时间线里缓缓合成了三星。</p></li>
+        <li><time>2026年12月24日 1点41分</time><p>为什么要漏那一张狐狸</p></li>
+      </ol></section>`
     );
   }
   function notes(list) {

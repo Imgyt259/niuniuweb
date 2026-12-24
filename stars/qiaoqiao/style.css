@@ -2698,6 +2698,56 @@ html[data-sound='off'] #soundSwitch {
 .rider-count {
   white-space: nowrap;
 }
+/* 骑手生涯 · 「查看史记」跳转按钮 */
+.rider-jump {
+  flex: none;
+  gap: 6px;
+  padding: 7px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fffef9;
+  color: var(--punch);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition:
+    transform 0.15s ease,
+    background 0.15s ease;
+}
+.rider-jump:hover {
+  background: #fff3f7;
+  transform: translateY(-1px);
+}
+.rider-jump-arrow {
+  font-size: 13px;
+  line-height: 1;
+}
+.rider-history-sec {
+  scroll-margin-top: 96px;
+}
+/* 下棋战绩 · 标题旁吐槽小标签 */
+.rm-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.rm-quip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 3px 11px;
+  border: 1px solid #f6cfda;
+  border-radius: 999px;
+  background: #fff3f7;
+  color: var(--punch);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 /* 下棋战绩 · 吃鸡率统计（圆形进度条：第一次数 / 总局数 + 吃鸡率） */
 .rm-meta {
   display: flex;
@@ -2715,6 +2765,38 @@ html[data-sound='off'] #soundSwitch {
   border: 1px solid var(--line);
   border-radius: 999px;
   background: #fffef9;
+}
+.rm-tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fffef9;
+  white-space: nowrap;
+}
+.rm-tier-game {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #ff6b9d;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.rm-tier-label {
+  color: #8b6a78;
+  font-size: 11px;
+  font-weight: 700;
+}
+.rm-tier b {
+  color: var(--punch);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.2;
 }
 .rm-ring {
   --rm-fill: calc(var(--p, 0) * 1%);
@@ -2863,6 +2945,69 @@ html[data-sound='off'] #soundSwitch {
   font-weight: 800;
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+.rm-date {
+  flex: none;
+  align-self: center;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fffaf1;
+  color: #8b6a78;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* 骑手生涯 · 史记 */
+.rider-history {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.rider-history li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--pink);
+  border-radius: 14px;
+  background: #fffef9;
+}
+.rider-history time {
+  flex: none;
+  color: var(--punch);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.rider-history p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+/* 史记 · 正文故事段落 */
+.rider-history li.rider-story {
+  display: block;
+  padding: 18px 22px;
+  border-left-color: var(--butter);
+  background: #fffbf3;
+}
+.rider-story p {
+  color: #45353c;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.9;
+  text-indent: 2em;
+  letter-spacing: 0.01em;
 }
 @media (max-width: 730px) {
   .rider-matches {
