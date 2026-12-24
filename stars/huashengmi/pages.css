@@ -2323,129 +2323,6 @@
   border-color: rgba(110, 158, 72, 0.36);
 }
 
-/* 来信评论区（每封信独立展开 + 热门/最新排序） */
-.letter-foot-acts {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.letter-cmt-btn {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.88);
-  color: #6b4528;
-  border: 1px solid rgba(176, 138, 102, 0.35);
-  font-size: 12px;
-  font-weight: 750;
-  white-space: nowrap;
-}
-.letter-cmt-btn:hover,
-.letter-cmt-btn.is-open {
-  background: #fff2ca;
-  border-color: rgba(198, 134, 24, 0.45);
-  color: #46230d;
-}
-.letter-comments-box {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px dashed rgba(176, 138, 102, 0.35);
-  display: grid;
-  gap: 10px;
-}
-.lc-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.lc-head span {
-  font-size: 12px;
-  font-weight: 750;
-  color: #7c5e4a;
-}
-.lc-sort {
-  display: inline-flex;
-  gap: 4px;
-  padding: 2px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(186, 152, 114, 0.32);
-}
-.lc-sort button {
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #6e503d;
-}
-.lc-sort button.is-on {
-  background: var(--butter);
-  color: #46230d;
-  font-weight: 800;
-}
-.lc-list {
-  display: grid;
-  gap: 8px;
-}
-.lc-item {
-  padding: 9px 11px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid rgba(186, 152, 114, 0.24);
-  display: grid;
-  gap: 5px;
-}
-.lc-item-txt {
-  font-size: 13px;
-  line-height: 1.55;
-  color: #442412;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-.lc-item-foot {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  font-size: 11.5px;
-  color: #7c5e4a;
-}
-.lc-form {
-  display: grid;
-  gap: 7px;
-}
-.lc-form-row {
-  display: grid;
-  grid-template-columns: 110px minmax(0, 1fr) auto;
-  gap: 6px;
-}
-.lc-form input {
-  min-width: 0;
-  padding: 7px 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(186, 152, 114, 0.42);
-  background: #fff;
-  color: var(--cocoa);
-  font: inherit;
-  font-size: 12.5px;
-}
-.lc-form button {
-  padding: 7px 13px;
-  border-radius: 10px;
-  background: var(--butter);
-  color: #46230d;
-  font-size: 12.5px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-.lc-empty {
-  margin: 0;
-  font-size: 12.5px;
-  color: #8b6e5b;
-}
-
 /* 安静读信：单封沉浸翻阅 */
 .wall-read-stage {
   max-width: 720px;
@@ -2490,9 +2367,6 @@
 
 @media (max-width: 740px) {
   .lj-summary-row.is-two {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .lc-form-row {
     grid-template-columns: minmax(0, 1fr);
   }
 }

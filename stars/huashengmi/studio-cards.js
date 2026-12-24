@@ -5,6 +5,8 @@ window.HuashengmiStudio?._register('cards', ctx => {
   let syncGalleryCardsFn = () => {};
   let syncStickerCardsFn = () => {};
   let triggerWishFn = () => false;
+  let updateConfigFn = () => {};
+  let getBasePoolSizeFn = () => 0;
 
   function setupHoloCards() {
     const dlg = document.getElementById('cardsDialog');
@@ -22,7 +24,8 @@ window.HuashengmiStudio?._register('cards', ctx => {
     const SLEEVE_KEYS = ['none', 'clear', 'pearl', 'cyber', 'gold', 'strawberry', 'comic', 'pixel', 'catpaw', 'rainbow', 'drool', 'cloud', 'snack'];
     const LIVE_IDS = new Set(['pc-02', 'pc-04']);
 
-    const basePool = (cfg.photocards || []).map(c => Object.assign({}, c));
+    let basePool = (cfg.photocards || []).map(c => Object.assign({}, c));
+    getBasePoolSizeFn = () => basePool.length;
     let galleryCards = [];
     let stickerCards = [];
     let pool = basePool.slice();
@@ -699,6 +702,13 @@ window.HuashengmiStudio?._register('cards', ctx => {
       if (dlg.open && currentCard) showCard(currentCard);
       else renderBinder();
     }
+
+    updateConfigFn = nextCfg => {
+      if (nextCfg && typeof nextCfg === 'object') {
+        basePool = (Array.isArray(nextCfg.photocards) ? nextCfg.photocards : []).map(c => Object.assign({}, c));
+        rebuildPool();
+      }
+    };
 
     syncGalleryCardsFn = items => {
       if (!Array.isArray(items)) return;
@@ -2742,6 +2752,8 @@ window.HuashengmiStudio?._register('cards', ctx => {
   const handle = setupHoloCards() || {};
   return {
     open: handle.open || (() => {}),
+    updateConfig: nextCfg => updateConfigFn(nextCfg),
+    getBasePoolSize: () => getBasePoolSizeFn(),
     syncGalleryCards: items => syncGalleryCardsFn(items),
     syncStickerCards: items => syncStickerCardsFn(items),
     triggerWish: count => triggerWishFn(count)

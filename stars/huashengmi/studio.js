@@ -325,6 +325,13 @@ window.HuashengmiStudio = (() => {
 
   return {
     init,
+    updateConfig(nextCfg) {
+      if (nextCfg && typeof nextCfg === 'object') cfg = nextCfg;
+      instances.cards?.updateConfig?.(cfg);
+      instances.voice?.updateConfig?.(cfg);
+      instances.diy?.updateConfig?.(cfg);
+      updateInitialCardDockCount();
+    },
     syncArcadeCounters: updateInitialCardDockCount,
     _register(name, factory) {
       factories[name] = factory;

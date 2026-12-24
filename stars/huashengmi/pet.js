@@ -2075,6 +2075,12 @@ window.HuashengmiPlay = (() => {
       if (isOnline && !liveAnnounced) {
         liveAnnounced = true;
       }
+    },
+    updateConfig(nextCfg) {
+      if (nextCfg && typeof nextCfg === 'object') siteConfig = nextCfg;
+      renderSecretNote();
+      syncBgmUI();
+      applyDanceStage(false);
     }
   };
 })();

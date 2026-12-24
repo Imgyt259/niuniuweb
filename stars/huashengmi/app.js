@@ -210,13 +210,10 @@
     wallView: 'list',
     wallReadIdx: 0,
     wallHideSign: false,
-    wallComposeOpen: true,
     wallComposeWork: '',
     wallPreviewing: false,
     wallJustSentId: '',
     wallRefreshFailed: false,
-    wallOpenComments: {},
-    wallCommentSort: {},
     memeQ: '',
     memeCat: 'all',
     submitKind: 'clip',
@@ -289,6 +286,8 @@
     });
   }
 
+  let resetEntryCardForAccount = () => {};
+
   profile?.onChange?.((snap, reason) => {
     if (reason === 'identity' || reason === 'import' || reason === 'checkin') {
       loadLikesFromProfile();
@@ -296,6 +295,14 @@
       updateCheckinAndStatsUI();
       play?.updateDexBar?.();
       studio?.syncArcadeCounters?.();
+    }
+    if (reason === 'identity') {
+      resetEntryCardForAccount();
+      if (route === 'wall' && data) {
+        ui.wallPreviewing = false;
+        const ch = document.getElementById('hmWallComposeHost');
+        if (ch) ch.innerHTML = renderWallComposeHtml(data);
+      }
     }
   });
 
@@ -397,42 +404,8 @@
   function isFeedbackNote(n) {
     return Boolean(n && /^\[意见反馈\]/.test(String(n.content || '').trim()));
   }
-  function parseCommentNote(n) {
-    if (!n || !n.content) return null;
-    const raw = String(n.content).trim();
-    const m = raw.match(/^回复\s+@([^\s(（:：]{1,24})\s*[（(]#(\d+)[)）]\s*[:：]\s*([\s\S]+)$/);
-    if (!m) return null;
-    const body = m[3].trim();
-    if (!body) return null;
-    return {
-      parentId: m[2],
-      targetNick: m[1],
-      body
-    };
-  }
-  function isCommentNote(n) {
-    return Boolean(parseCommentNote(n));
-  }
   function isInternalNote(n) {
-    return isArchiveNote(n) || isFeedbackNote(n) || isCommentNote(n);
-  }
-  function groupCommentsByParent(notes) {
-    const map = new Map();
-    for (const n of (Array.isArray(notes) ? notes : [])) {
-      const parsed = parseCommentNote(n);
-      if (!parsed) continue;
-      if (!map.has(parsed.parentId)) map.set(parsed.parentId, []);
-      map.get(parsed.parentId).push({
-        id: String(n.id),
-        nick: n.nick || '米崽',
-        body: parsed.body,
-        targetNick: parsed.targetNick,
-        likes: Number(n.likes || 0),
-        member_verified: n.member_verified,
-        created_at: n.created_at
-      });
-    }
-    return map;
+    return isArchiveNote(n) || isFeedbackNote(n);
   }
   function parseFeedbackNote(n) {
     const body = String(n.content || '').trim().replace(/^\[意见反馈\]\s*/, '');
@@ -520,7 +493,7 @@
     updateCheckinAndStatsUI();
   }
 
-  let cfg = FALLBACK_CONFIG;
+  const cfg = Object.assign({}, FALLBACK_CONFIG);
   let rawData = null;
   let data;
   let route;
@@ -1069,7 +1042,7 @@
     });
   }
 
-  // ---------- 统一作品索引 works[] 与来信关联 / 短句折叠纯函数 ----------
+  // ---------- 统一作品索引 works[]（驱动首页导览、今晚返场与入坑档案卡） ----------
   function getCuratedWorks(d) {
     const base = (Array.isArray(cfg.works) && cfg.works.length ? cfg.works : FALLBACK_CONFIG.works).map(w => ({
       ...w,
@@ -1104,49 +1077,6 @@
       }))
       .filter(m => m.url);
     return base.concat(moments);
-  }
-
-  function matchWorksInNote(note, worksList) {
-    if (!note || !note.content || isInternalNote(note)) return [];
-    const text = String(note.content);
-    const quoted = [];
-    const re = /《([^《》]{1,42})》/g;
-    let m;
-    while ((m = re.exec(text)) !== null) {
-      const inner = m[1].trim().toLowerCase();
-      if (inner) quoted.push(inner);
-    }
-    if (!quoted.length) return [];
-    const matched = [];
-    for (const w of worksList) {
-      const keys = [w.title, w.originalTitle, ...(Array.isArray(w.aliases) ? w.aliases : [])]
-        .map(x => String(x || '').trim().toLowerCase())
-        .filter(Boolean);
-      if (quoted.some(q => keys.includes(q))) matched.push(w);
-    }
-    return matched;
-  }
-
-  function foldShortBurstNotes(notes) {
-    const groups = new Map();
-    const regular = [];
-    for (const n of notes) {
-      const rawText = String(n?.content || '').trim();
-      const cpLen = Array.from(rawText).length;
-      if (cpLen > 0 && cpLen < 6) {
-        const key = rawText.toLowerCase();
-        if (!groups.has(key)) groups.set(key, { text: rawText, items: [] });
-        groups.get(key).items.push(n);
-      } else {
-        regular.push(n);
-      }
-    }
-    const bursts = [];
-    for (const grp of groups.values()) {
-      if (grp.items.length >= 2) bursts.push(grp);
-      else regular.push(...grp.items);
-    }
-    return { regular, bursts };
   }
 
   function renderArrivalCard() {
@@ -1395,7 +1325,9 @@
 
   function setupPlaylistSongs() {
     document.querySelectorAll('[data-playlist]').forEach(button => {
-      button.addEventListener('click', () => playlist.showModal());
+      button.addEventListener('click', () => {
+        if (!playlist.open) playlist.showModal();
+      });
     });
   }
 
@@ -1533,8 +1465,11 @@
     }
     if (liveJournalState.status === 'error' || !liveJournalState.attendance) {
       return '<div class="live-journal-panel">' +
-        '<p class="pg-meta">直播日志数据暂时无法连接，你可以直接前往数据看板查看完整记录。</p>' +
-        '<div><a class="pg-btn is-solid" href="/data#/room/' + esc(roomId) + '">前往虎牙 ' + esc(roomId) + ' 数据看板 ↗</a></div>' +
+        '<p class="pg-meta">直播日志数据暂时无法连接，你可以点击重试，或直接前往数据看板查看完整记录。</p>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button type="button" class="pg-btn is-solid" data-live-journal-retry>重试加载</button>' +
+          '<a class="pg-btn" href="/data#/room/' + esc(roomId) + '">前往虎牙 ' + esc(roomId) + ' 数据看板 ↗</a>' +
+        '</div>' +
       '</div>';
     }
     const att = liveJournalState.attendance;
@@ -1703,17 +1638,19 @@
     } else if (part === 'story') {
       bodyHtml =
         '<div class="story-grid">' +
-          chapters.map(ch =>
-            '<article class="story-card">' +
+          chapters.map(ch => {
+            const href = safeUrl(ch.link);
+            const isExt = /^https?:\/\//i.test(href);
+            return '<article class="story-card">' +
               '<div class="story-top"><span>' + esc(ch.kicker || 'CHAPTER') + '</span><span>' + esc(ch.dateLabel || '已核实') + '</span></div>' +
               '<h3>' + esc(ch.title) + '</h3>' +
               '<p>' + esc(ch.desc) + '</p>' +
               '<div class="story-foot">' +
                 '<span>' + esc(ch.source || '站内作品与公开记录整理') + '</span>' +
-                (ch.link ? '<a href="' + esc(ch.link) + '">' + esc(ch.linkText || '去看看 →') + '</a>' : '') +
+                (href ? '<a href="' + esc(href) + '"' + (isExt ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + esc(ch.linkText || '去看看 →') + '</a>' : '') +
               '</div>' +
-            '</article>'
-          ).join('') +
+            '</article>';
+          }).join('') +
           customMilestones.map(ms =>
             '<article class="story-card">' +
               '<div class="story-top"><span>' + esc(ms.year || 'MILESTONE') + '</span><span>' + esc(ms.date || '站长记录') + '</span></div>' +
@@ -1740,97 +1677,6 @@
       tabsHtml +
       bodyHtml +
     '</div>';
-  }
-
-  function renderWorksArchiveHtml(d) {
-    const allWorks = getCuratedWorks(d);
-    const q = String(ui.workQ || '').trim().toLowerCase();
-    const filter = ui.workFilter || 'all';
-    const filtered = allWorks.filter(w => {
-      if (filter !== 'all' && w.type !== filter) return false;
-      if (!q) return true;
-      const hay = [w.title, w.originalTitle, w.mood, w.typeLabel, ...(w.aliases || [])].join(' ').toLowerCase();
-      return hay.includes(q);
-    });
-    const active = allWorks.find(w => w.id === ui.workId) || filtered[0] || allWorks[0];
-    const activeIdx = Math.max(0, allWorks.findIndex(w => w.id === active?.id));
-    const pubNotes = (Array.isArray(d.notes) ? d.notes : []).filter(n => !isInternalNote(n));
-    const relatedNotes = active ? pubNotes.filter(n => matchWorksInNote(n, [active]).length > 0).slice(0, 3) : [];
-    const danceCount = allWorks.filter(w => w.type === 'dance').length;
-    const vocalCount = allWorks.filter(w => w.type === 'vocal').length;
-    const momentCount = allWorks.filter(w => w.type === 'moment').length;
-
-    const trackListItems = filtered.length
-      ? filtered.map(w => {
-          const ord = String(allWorks.indexOf(w) + 1).padStart(2, '0');
-          const isOn = active && w.id === active.id;
-          return '<button type="button" class="work-track-item' + (isOn ? ' is-active' : '') + '" data-select-work="' + esc(w.id) + '">' +
-            '<span class="wti-num">' + ord + '</span>' +
-            '<img class="wti-ico" src="' + esc(w.icon || w.cover) + '" alt="" loading="lazy" decoding="async">' +
-            '<span class="wti-meta"><strong>' + esc(w.title) + '</strong><span>' + esc(w.originalTitle && w.originalTitle !== w.title ? (w.originalTitle + ' · ' + w.mood) : (w.typeLabel + ' · ' + w.mood)) + '</span></span>' +
-            '<span class="wti-dot">' + (isOn ? '●' : '›') + '</span>' +
-          '</button>';
-        }).join('')
-      : '<div class="plush-empty" style="padding:20px"><p>没有找到匹配的曲目或片段。</p><button type="button" class="pg-btn is-solid" data-reset-work-filter>查看全部作品</button></div>';
-
-    const unknownNotice = ui.workUnknown
-      ? '<div class="wall-notice-tip">未找到编号为「' + esc(ui.workUnknown) + '」的作品，已为你打开第一支推荐作品。</div>'
-      : '';
-
-    return unknownNotice +
-      '<div class="works-layout">' +
-        '<div class="work-detail-col">' +
-          (active
-            ? '<article class="work-detail-card">' +
-                '<div class="work-cover-box">' +
-                  '<img src="' + esc(active.cover) + '" alt="' + esc(active.title) + '" data-fallback="/stars/huashengmi/assets/dance-small.webp">' +
-                  '<span class="work-cover-badge">' + esc(active.typeLabel) + ' · ' + esc(active.mood) + '</span>' +
-                '</div>' +
-                '<div class="work-track-no">TRACK ' + String(activeIdx + 1).padStart(2, '0') + ' / ' + String(allWorks.length).padStart(2, '0') + '</div>' +
-                '<div class="work-title-row">' +
-                  '<h3>' + esc(active.title) + '</h3>' +
-                  (active.originalTitle && active.originalTitle !== active.title ? '<span class="work-orig-title">' + esc(active.originalTitle) + '</span>' : '') +
-                '</div>' +
-                '<div class="work-source-meta">' + esc(active.sourceLabel) + (active.type === 'dance' ? '（舞蹈合集 1 条 · 共收录 ' + danceCount + ' 首曲目）' : '') + '</div>' +
-                '<p class="work-curator-note">' + esc(active.curatorNote) + '</p>' +
-                '<div class="work-prompt-box"><span>写信引子</span>' + esc(active.letterPrompt) + '</div>' +
-                '<div class="work-actions">' +
-                  '<a class="pg-btn is-solid" href="' + esc(active.url) + '" target="_blank" rel="noopener noreferrer">' + esc(active.actionLabel || '去看原片') + ' ↗</a>' +
-                  '<a class="pg-btn" href="#/wall?write=' + esc(active.id) + '">' + (active.type === 'vocal' ? '写给这首歌' : (active.type === 'dance' ? '写给这支舞' : '写下你的感受')) + '</a>' +
-                  '<button type="button" class="pg-btn" data-open-encore="' + esc(active.id) + '">编进今晚的返场</button>' +
-                '</div>' +
-              '</article>' +
-              '<section class="work-letters-card">' +
-                '<div class="work-letters-head">' +
-                  '<h4>近期提到《' + esc(active.title) + '》的来信</h4>' +
-                  '<a class="dn-link" style="margin:0;font-size:13px" href="#/wall?work=' + esc(active.id) + '">去邮局读信 →</a>' +
-                '</div>' +
-                (relatedNotes.length
-                  ? '<div class="work-letters-list">' + relatedNotes.map(n =>
-                      '<div class="work-letter-snippet">' +
-                        '<div>' + esc(n.content) + '</div>' +
-                        '<footer><span>@' + esc(n.nick) + '</span><span>' + Number(n.likes || 0) + ' 赞</span></footer>' +
-                      '</div>'
-                    ).join('') + '</div>'
-                  : '<p class="pg-meta" style="margin:0">近期来信里还没有提到《' + esc(active.title) + '》，你可以成为第一个写下回忆的米崽。</p>') +
-              '</section>'
-            : '') +
-        '</div>' +
-        '<aside class="work-tracklist-card" id="worksTracklist" aria-label="作品目录">' +
-          '<div class="work-tracklist-head">' +
-            '<h4>作品目录</h4>' +
-            '<span class="work-tracklist-count">翻跳 ' + danceCount + ' · 亲唱 ' + vocalCount + (momentCount ? (' · 名场面 ' + momentCount) : '') + '</span>' +
-          '</div>' +
-          '<input class="work-search-inp" id="hmWorkSearch" type="search" value="' + esc(ui.workQ) + '" placeholder="搜曲名，如 恋爱的条件 / Best Part…" aria-label="搜索作品">' +
-          '<div class="work-filter-pills" role="group" aria-label="按类型筛选作品">' +
-            '<button type="button" class="' + (filter === 'all' ? 'is-on' : '') + '" data-work-filter="all">全部</button>' +
-            '<button type="button" class="' + (filter === 'dance' ? 'is-on' : '') + '" data-work-filter="dance">翻跳</button>' +
-            '<button type="button" class="' + (filter === 'vocal' ? 'is-on' : '') + '" data-work-filter="vocal">亲唱</button>' +
-            (momentCount ? '<button type="button" class="' + (filter === 'moment' ? 'is-on' : '') + '" data-work-filter="moment">直播名场面</button>' : '') +
-          '</div>' +
-          '<div class="work-track-items" id="hmWorkTrackItems">' + trackListItems + '</div>' +
-        '</aside>' +
-      '</div>';
   }
 
   function renderClipsPage(d) {
@@ -2148,51 +1994,8 @@
     return '更早的近期来信';
   }
 
-  function renderLetterCommentsHtml(note, commentsMap) {
-    const noteId = String(note.id);
-    const list = (commentsMap.get(noteId) || []).slice();
-    const sortMode = ui.wallCommentSort[noteId] === 'latest' ? 'latest' : 'hot';
-    if (sortMode === 'latest') {
-      list.sort((a, b) => (itemTime(b) - itemTime(a)) || (itemIdNum(b) - itemIdNum(a)));
-    } else {
-      list.sort((a, b) => ((Number(b.likes) || 0) - (Number(a.likes) || 0)) || (itemTime(b) - itemTime(a)) || (itemIdNum(b) - itemIdNum(a)));
-    }
-    const defaultNick = profile?.getState?.().loggedIn ? profile.getState().shortLabel : '';
-    return '<div class="letter-comments-box" data-cmt-box="' + esc(noteId) + '">' +
-      '<div class="lc-head">' +
-        '<span>评论（' + list.length + ' 条）</span>' +
-        '<div class="lc-sort" role="group" aria-label="评论排序">' +
-          '<button type="button" class="' + (sortMode === 'hot' ? 'is-on' : '') + '" data-cmt-sort="hot" data-cmt-parent="' + esc(noteId) + '">热门评论</button>' +
-          '<button type="button" class="' + (sortMode === 'latest' ? 'is-on' : '') + '" data-cmt-sort="latest" data-cmt-parent="' + esc(noteId) + '">最新评论</button>' +
-        '</div>' +
-      '</div>' +
-      (list.length
-        ? '<div class="lc-list">' + list.map(cm => {
-            const cmNick = ui.wallHideSign ? '一位米崽' : ('@' + String(cm.nick || '米崽'));
-            const cmDate = formatLetterDate(cm);
-            return '<div class="lc-item">' +
-              '<div class="lc-item-txt">' + esc(cm.body) + '</div>' +
-              '<div class="lc-item-foot">' +
-                '<span>' + esc(cmNick) + (ui.wallHideSign ? '' : verifiedBadge(cm.member_verified, '✓ 认证')) + (cmDate ? (' · ' + esc(cmDate)) : '') + '</span>' +
-                '<button type="button" class="paw-like" style="padding:2px 8px;font-size:11.5px" data-hm-wlike="' + esc(cm.id) + '"' + (visitLikedNotes.has(String(cm.id)) ? ' disabled' : '') + '>♥ ' + Number(cm.likes || 0).toLocaleString('zh-CN') + '</button>' +
-              '</div>' +
-            '</div>';
-          }).join('') + '</div>'
-        : '<p class="lc-empty">还没有人回复这封信，写下第一条同频评论吧。</p>') +
-      '<form class="lc-form" data-hm-comment-form="' + esc(noteId) + '" data-target-nick="' + esc(String(note.nick || '米崽').replace(/\s+/g, '').slice(0, 18)) + '">' +
-        '<div class="lc-form-row">' +
-          '<input type="text" name="nick" required maxlength="20" value="' + esc(defaultNick) + '" placeholder="你的昵称" aria-label="评论昵称">' +
-          '<input type="text" name="body" required minlength="1" maxlength="180" placeholder="回复这封信（公开展示，最多 180 字）…" aria-label="评论内容">' +
-          '<button type="submit">回复</button>' +
-        '</div>' +
-      '</form>' +
-    '</div>';
-  }
-
-  function renderLetterCard(n, idx, commentsMap, { readMode = false } = {}) {
+  function renderLetterCard(n, idx, { readMode = false } = {}) {
     const noteId = String(n.id);
-    const cmts = commentsMap.get(noteId) || [];
-    const cmtOpen = readMode ? Boolean(ui.wallOpenComments[noteId] ?? cmts.length > 0) : Boolean(ui.wallOpenComments[noteId]);
     const displayNick = ui.wallHideSign ? '一位米崽' : ('@' + String(n.nick || '米崽'));
     const dateStr = formatLetterDate(n);
     const isSent = ui.wallJustSentId && noteId === String(ui.wallJustSentId);
@@ -2204,19 +2007,14 @@
       '<div class="letter-txt">' + esc(n.content) + '</div>' +
       '<div class="letter-foot">' +
         '<span>' + esc(displayNick) + (ui.wallHideSign ? '' : verifiedBadge(n.member_verified, '✓ 虎牙认证')) + (dateStr ? (' · ' + esc(dateStr)) : '') + '</span>' +
-        '<div class="letter-foot-acts">' +
-          '<button type="button" class="letter-cmt-btn' + (cmtOpen ? ' is-open' : '') + '" data-cmt-toggle="' + esc(noteId) + '" aria-expanded="' + cmtOpen + '">评论' + (cmts.length ? (' ' + cmts.length) : '') + '</button>' +
-          '<button type="button" class="paw-like" data-hm-wlike="' + esc(noteId) + '"' + (visitLikedNotes.has(noteId) ? ' disabled' : '') + '>♥ ' + Number(n.likes || 0).toLocaleString('zh-CN') + '</button>' +
-        '</div>' +
+        '<button type="button" class="paw-like" data-hm-wlike="' + esc(noteId) + '"' + (visitLikedNotes.has(noteId) ? ' disabled' : '') + '>♥ ' + Number(n.likes || 0).toLocaleString('zh-CN') + '</button>' +
       '</div>' +
-      (cmtOpen ? renderLetterCommentsHtml(n, commentsMap) : '') +
     '</article>';
   }
 
   function renderWallLettersSection(d) {
     const wallSort = ui.wallSort === 'latest' ? 'latest' : 'hot';
     const rawNotes = Array.isArray(d.notes) ? d.notes : [];
-    const commentsMap = groupCommentsByParent(rawNotes);
     const allPub = rawNotes.filter(n => !isInternalNote(n));
 
     const refreshWarn = ui.wallRefreshFailed
@@ -2248,7 +2046,7 @@
             '<span>安静读信 · 按点赞数由高到低逐封阅读</span>' +
             '<label class="wall-hide-sign" style="color:#fff8ee"><input type="checkbox" id="hmWallHideSign"' + (ui.wallHideSign ? ' checked' : '') + '> 隐藏署名</label>' +
           '</div>' +
-          renderLetterCard(curNote, 0, commentsMap, { readMode: true }) +
+          renderLetterCard(curNote, 0, { readMode: true }) +
           '<div class="wall-read-nav">' +
             '<button type="button" class="pg-btn" data-wall-read-prev' + (curIdx <= 0 ? ' disabled' : '') + '>← 上一封</button>' +
             '<span class="wall-read-progress">第 ' + (curIdx + 1) + ' / ' + total + ' 封</span>' +
@@ -2281,7 +2079,7 @@
 
     const colCount = wallColCount();
     const cols = Array.from({ length: colCount }, () => []);
-    sorted.forEach((n, idx) => cols[idx % colCount].push(renderLetterCard(n, idx, commentsMap)));
+    sorted.forEach((n, idx) => cols[idx % colCount].push(renderLetterCard(n, idx)));
 
     return refreshWarn + toolbarHtml +
       (sorted.length
@@ -2738,75 +2536,11 @@
       }
       return;
     }
-    const clipsTabBtn = event.target.closest('[data-clips-tab]');
-    if (clipsTabBtn) {
-      const nextTab = clipsTabBtn.dataset.clipsTab === 'tv' ? 'tv' : 'works';
-      if (nextTab !== ui.clipsTab) {
-        ui.clipsTab = nextTab;
-        render();
-      }
-      return;
-    }
-    const workSelBtn = event.target.closest('[data-select-work]');
-    if (workSelBtn) {
-      ui.workId = workSelBtn.dataset.selectWork || 'love';
-      ui.workUnknown = '';
-      history.replaceState(null, '', '#/clips?work=' + encodeURIComponent(ui.workId));
-      render();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    const workFiltBtn = event.target.closest('[data-work-filter]');
-    if (workFiltBtn) {
-      ui.workFilter = workFiltBtn.dataset.workFilter || 'all';
-      render();
-      return;
-    }
-    if (event.target.closest('[data-reset-work-filter]')) {
-      ui.workFilter = 'all';
-      ui.workQ = '';
-      render();
-      return;
-    }
-    if (event.target.closest('[data-jump-tracklist]')) {
-      document.getElementById('worksTracklist')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return;
-    }
-    const wallOpenBtn = event.target.closest('[data-wall-open-compose]');
-    if (wallOpenBtn) {
-      const targetWork = wallOpenBtn.dataset.wallOpenCompose || '';
-      if (targetWork) {
-        ui.wallComposeOpen = true;
-        ui.wallComposeWork = targetWork;
-        ui.wallPreviewing = false;
-      } else {
-        ui.wallComposeOpen = !ui.wallComposeOpen;
-        if (!ui.wallComposeOpen) ui.wallPreviewing = false;
-      }
-      const host = document.getElementById('hmWallComposeHost');
-      if (host && data) host.innerHTML = renderWallComposeHtml(data);
-      else render();
-      return;
-    }
-    if (event.target.closest('[data-wall-close-compose]')) {
-      ui.wallComposeOpen = false;
-      ui.wallPreviewing = false;
-      const host = document.getElementById('hmWallComposeHost');
-      if (host && data) host.innerHTML = renderWallComposeHtml(data);
-      return;
-    }
-    const insertWorkBtn = event.target.closest('[data-wall-insert-work]');
-    if (insertWorkBtn) {
-      const title = insertWorkBtn.dataset.wallInsertWork || '';
-      const ta = document.querySelector('#hmWallForm textarea[name="content"]');
-      if (ta && title) {
-        const tag = `《${title}》`;
-        if (!ta.value.includes(tag)) {
-          ta.value = ta.value ? `${tag} ${ta.value}` : `${tag} `;
-          ta.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-        ta.focus();
-      }
+    if (event.target.closest('[data-live-journal-retry]')) {
+      liveJournalState.status = 'idle';
+      const host = document.getElementById('hmLiveJournalHost');
+      if (host) host.innerHTML = renderLiveJournalHtml();
+      ensureLiveJournalLoaded();
       return;
     }
     if (event.target.closest('[data-wall-preview]')) {
@@ -2848,26 +2582,6 @@
       const host = document.getElementById('hmWallLettersHost');
       if (host && data) host.innerHTML = renderWallLettersSection(data);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    const cmtToggle = event.target.closest('[data-cmt-toggle]');
-    if (cmtToggle) {
-      const nid = cmtToggle.dataset.cmtToggle;
-      if (nid) {
-        ui.wallOpenComments[nid] = !ui.wallOpenComments[nid];
-        const host = document.getElementById('hmWallLettersHost');
-        if (host && data) host.innerHTML = renderWallLettersSection(data);
-      }
-      return;
-    }
-    const cmtSort = event.target.closest('[data-cmt-sort]');
-    if (cmtSort) {
-      const nid = cmtSort.dataset.cmtParent;
-      if (nid) {
-        ui.wallCommentSort[nid] = cmtSort.dataset.cmtSort === 'latest' ? 'latest' : 'hot';
-        const host = document.getElementById('hmWallLettersHost');
-        if (host && data) host.innerHTML = renderWallLettersSection(data);
-      }
       return;
     }
     if (event.target.closest('[data-wall-refresh]')) {
@@ -3054,11 +2768,10 @@
 
   async function submitForm(event) {
     const form = event.target;
-    const commentParentId = form.dataset?.hmCommentForm || '';
     const quick = form.id === 'quickNoteForm';
     const archive = form.id === 'hmArchSubForm';
     const wall = form.id === 'hmWallForm';
-    if (!quick && !archive && !wall && !commentParentId && form.id !== 'hmSubmitForm') return;
+    if (!quick && !archive && !wall && form.id !== 'hmSubmitForm') return;
     event.preventDefault();
     if (form.dataset.pending) return;
     const fd = new FormData(form);
@@ -3070,15 +2783,7 @@
     try {
       const payload = { star_slug: slug };
       let type = 'wall';
-      if (commentParentId) {
-        payload.nick = get('nick');
-        const body = get('body');
-        if (!payload.nick) throw new Error('请填写评论昵称');
-        if (!body) throw new Error('请填写评论内容');
-        const targetNick = String(form.dataset.targetNick || '米崽').replace(/[\s(（:：]/g, '').slice(0, 18) || '米崽';
-        payload.content = `回复 @${targetNick} (#${commentParentId})：${body}`.slice(0, 240);
-        if (button) button.textContent = '发送中…';
-      } else if (quick || wall || archive) {
+      if (quick || wall || archive) {
         payload.nick = get('nick');
         if (!payload.nick) throw new Error('请填写米崽昵称');
         if (archive) {
@@ -3116,7 +2821,6 @@
       form.reset();
       if (wall) {
         clearWallDraft();
-        ui.wallComposeOpen = false;
         ui.wallPreviewing = false;
         ui.wallJustSentId = result?.id != null ? String(result.id) : '';
         ui.wallRefreshFailed = false;
@@ -3132,29 +2836,23 @@
       if (preview) { preview.hidden = true; preview.removeAttribute('src'); }
       if (archive) form.hidden = true;
       if (form.querySelector('#aspectField')) updateAspect(form);
-      if (commentParentId) {
-        ui.wallOpenComments[commentParentId] = true;
-        toast(result.message || '评论已发布！');
-        await load({ afterWrite: true });
-      } else {
-        toast(archive ? '手账已提交，经管理员审核精选后收录到档案。' : (result.message || (result.status === 'approved' ? '已公开寄出！' : '已提交！')));
-        if (quick || wall) play?.addXp?.(8);
-        if (wall) {
-          const ch = document.getElementById('hmWallComposeHost');
-          if (ch && data) ch.innerHTML = renderWallComposeHtml(data);
-        }
-        const okRefresh = await load({ afterWrite: true });
-        if (wall && !okRefresh) {
-          ui.wallRefreshFailed = true;
-          const lh = document.getElementById('hmWallLettersHost');
-          if (lh && data) lh.innerHTML = renderWallLettersSection(data);
-        }
-        if (quick || wall) {
-          const note = data?.notes.find(n => String(n.id) === String(result.id));
-          if (note && !isInternalNote(note)) spawnRealNoteBubble(note, true);
-          if (wall && ui.wallJustSentId) {
-            document.querySelector(`[data-note-id="${CSS.escape(ui.wallJustSentId)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
+      toast(archive ? '手账已提交，经管理员审核精选后收录到档案。' : (result.message || (result.status === 'approved' ? '已公开寄出！' : '已提交！')));
+      if (quick || wall) play?.addXp?.(8);
+      if (wall) {
+        const ch = document.getElementById('hmWallComposeHost');
+        if (ch && data) ch.innerHTML = renderWallComposeHtml(data);
+      }
+      const okRefresh = await load({ afterWrite: true });
+      if (wall && !okRefresh) {
+        ui.wallRefreshFailed = true;
+        const lh = document.getElementById('hmWallLettersHost');
+        if (lh && data) lh.innerHTML = renderWallLettersSection(data);
+      }
+      if (quick || wall) {
+        const note = data?.notes.find(n => String(n.id) === String(result.id));
+        if (note && !isInternalNote(note)) spawnRealNoteBubble(note, true);
+        if (wall && ui.wallJustSentId) {
+          document.querySelector(`[data-note-id="${CSS.escape(ui.wallJustSentId)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
       }
     } catch (error) {
@@ -3186,32 +2884,6 @@
       const host = document.getElementById('lexGridHost');
       if (host) host.innerHTML = renderLexGridHtml(data);
     }
-    if (event.target && event.target.id === 'hmWorkSearch' && data) {
-      ui.workQ = event.target.value;
-      const allWorks = getCuratedWorks(data);
-      const q = ui.workQ.trim().toLowerCase();
-      const filter = ui.workFilter || 'all';
-      const filtered = allWorks.filter(w => {
-        if (filter !== 'all' && w.type !== filter) return false;
-        if (!q) return true;
-        return [w.title, w.originalTitle, w.mood, w.typeLabel, ...(w.aliases || [])].join(' ').toLowerCase().includes(q);
-      });
-      const host = document.getElementById('hmWorkTrackItems');
-      if (host) {
-        host.innerHTML = filtered.length
-          ? filtered.map(w => {
-              const ord = String(allWorks.indexOf(w) + 1).padStart(2, '0');
-              const isOn = w.id === ui.workId;
-              return '<button type="button" class="work-track-item' + (isOn ? ' is-active' : '') + '" data-select-work="' + esc(w.id) + '">' +
-                '<span class="wti-num">' + ord + '</span>' +
-                '<img class="wti-ico" src="' + esc(w.icon || w.cover) + '" alt="" loading="lazy" decoding="async">' +
-                '<span class="wti-meta"><strong>' + esc(w.title) + '</strong><span>' + esc(w.originalTitle && w.originalTitle !== w.title ? (w.originalTitle + ' · ' + w.mood) : (w.typeLabel + ' · ' + w.mood)) + '</span></span>' +
-                '<span class="wti-dot">' + (isOn ? '●' : '›') + '</span>' +
-              '</button>';
-            }).join('')
-          : '<div class="plush-empty" style="padding:20px"><p>没有找到匹配的曲目或片段。</p><button type="button" class="pg-btn is-solid" data-reset-work-filter>查看全部作品</button></div>';
-      }
-    }
     if (event.target?.closest?.('#hmWallForm')) {
       const f = document.getElementById('hmWallForm');
       if (f) {
@@ -3231,16 +2903,6 @@
 
   view.addEventListener('change', async event => {
     const input = event.target;
-    if (input.id === 'hmWallWorkFilter') {
-      ui.wallWork = input.value || 'all';
-      const params = new URLSearchParams();
-      if (ui.wallView === 'read') params.set('view', 'read');
-      if (ui.wallWork !== 'all') params.set('work', ui.wallWork);
-      history.replaceState(null, '', '#/wall' + (params.toString() ? '?' + params.toString() : ''));
-      const host = document.getElementById('hmWallLettersHost');
-      if (host && data) host.innerHTML = renderWallLettersSection(data);
-      return;
-    }
     if (input.id === 'hmWallHideSign') {
       ui.wallHideSign = Boolean(input.checked);
       const host = document.getElementById('hmWallLettersHost');
@@ -3866,6 +3528,12 @@
       const file = avatarInput.files?.[0];
       if (!file) return;
       try {
+        if (!/^image\/(jpeg|png|webp|gif)$/i.test(file.type)) {
+          throw new Error('请使用 JPG、PNG、WebP 或 GIF 图片作为头像');
+        }
+        if (file.size > MAX_STATIC_SOURCE_BYTES) {
+          throw new Error('自定义头像图片不能超过 8 MB，请压缩后再试');
+        }
         const url = await media.imageData(file);
         const img = new Image();
         img.src = url;
@@ -3873,8 +3541,8 @@
         customAvatarImg = img;
         if (avatarResetBtn) avatarResetBtn.hidden = false;
         drawCard();
-      } catch {
-        toast('无法读取该头像图片，请换一张 JPG / PNG / WebP');
+      } catch (err) {
+        toast(err?.message || '无法读取该头像图片，请换一张 JPG / PNG / WebP');
       } finally {
         avatarInput.value = '';
       }
@@ -3885,6 +3553,18 @@
       avatarResetBtn.hidden = true;
       drawCard();
     });
+
+    resetEntryCardForAccount = () => {
+      customAvatarImg = null;
+      if (avatarResetBtn) avatarResetBtn.hidden = true;
+      if (nickEl) nickEl.value = profile?.getState?.().loggedIn ? profile.getState().shortLabel : '';
+      if (dateEl) dateEl.value = '';
+      if (quoteEl) quoteEl.value = '';
+      if (customWorkEl) { customWorkEl.value = ''; customWorkEl.hidden = true; }
+      currentSerialNum = readSerialNum();
+      currentSerial = formatSerialNo(currentSerialNum);
+      if (dlg.open) drawCard();
+    };
 
     function openEntryCard() {
       currentSerialNum = readSerialNum();
@@ -3918,15 +3598,20 @@
     document.getElementById('ecDownloadBtn')?.addEventListener('click', async () => {
       await drawCard();
       const issuedSerial = currentSerial;
-      const a = document.createElement('a');
-      a.download = `mizai-archive-card-${issuedSerial}.png`;
-      a.href = canvas.toDataURL('image/png');
-      a.click();
-      currentSerialNum += 1;
-      currentSerial = formatSerialNo(currentSerialNum);
-      saveSerialNum(currentSerialNum);
-      drawCard();
-      toast(`已保存米崽入坑档案卡 ${issuedSerial} PNG`);
+      try {
+        const dataUrl = canvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.download = `mizai-archive-card-${issuedSerial}.png`;
+        a.href = dataUrl;
+        a.click();
+        currentSerialNum += 1;
+        currentSerial = formatSerialNo(currentSerialNum);
+        saveSerialNum(currentSerialNum);
+        drawCard();
+        toast(`已保存米崽入坑档案卡 ${issuedSerial} PNG`);
+      } catch {
+        toast('导出纪念卡图片失败，请尝试换一张本地头像或直接截图保存');
+      }
     });
 
     document.getElementById('ecToWallBtn')?.addEventListener('click', () => {
@@ -4106,10 +3791,11 @@
     setInterval(() => { if (route === 'home' && !document.hidden) load({ isPoll: true }); }, 60000);
     window.addEventListener('online', () => { if (failed) load(); });
 
-    // 异步补充站点配置：若详情先于配置返回，使用保留的原始详情 rawData 重新 resolveData，修复竞态
+    // 异步补充站点配置：原地更新共享 cfg 并同步通知 pet / studio 子模块，同时重算 rawData 修复竞态
     requestJson('/stars/huashengmi/site-config.json', undefined, 4500).then(local => {
-      cfg = { ...FALLBACK_CONFIG, ...local };
-      setupPlaylistSongs();
+      if (local && typeof local === 'object') Object.assign(cfg, local);
+      play?.updateConfig?.(cfg);
+      studio?.updateConfig?.(cfg);
       updateCoverMetrics();
       if (route === 'home') renderArrivalCard();
       if (rawData) {
@@ -4121,7 +3807,7 @@
         tierList.setDancePool(clipsEngine.getDancePool([], cfg));
       }
       const editing = view.querySelector('form:not([hidden])');
-      const activeSearching = document.activeElement && (document.activeElement.id === 'hmMemeSearch' || document.activeElement.id === 'hmWorkSearch');
+      const activeSearching = document.activeElement && document.activeElement.id === 'hmMemeSearch';
       if (data && !editing && !activeSearching) {
         render();
       } else if (data && route === 'archive' && ui.archivePart === 'lex') {
@@ -4134,9 +3820,7 @@
   }
 
   window.HuashengmiAppCore = {
-    resolveData,
-    matchWorksInNote,
-    foldShortBurstNotes
+    resolveData
   };
 
   document.addEventListener('error', event => {

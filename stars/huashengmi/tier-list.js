@@ -521,11 +521,15 @@ window.HuashengmiTierList = (() => {
     ctx.fillText('花生米的练舞室 · 纪念演出票根', W - 54, H - 38);
     ctx.textAlign = 'left';
 
-    const a = document.createElement('a');
-    a.href = canvas.toDataURL('image/png');
-    a.download = 'peanut-encore-ticket.png';
-    a.click();
-    toastFn('已保存「今晚的返场」演出票根 PNG');
+    try {
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = 'peanut-encore-ticket.png';
+      a.click();
+      toastFn('已保存「今晚的返场」演出票根 PNG');
+    } catch {
+      toastFn('导出票根图片失败，请直接截图保存');
+    }
   }
 
   function setMode(mode) {
