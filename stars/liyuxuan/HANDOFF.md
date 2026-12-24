@@ -1,117 +1,28 @@
-# 鲤鱼炫个人站｜首页照片与互动鱼塘交接
+# 鲤鱼炫个人站｜蓝色鱼塘与六个子页
 
-> 交接日期：2026-12-21。给换电脑后的开发者及新对话使用。这里按迭代顺序整理本次可见对话、用户决策、代码与验证证据，不是逐字聊天导出。旧方案用于解释取舍，不是待执行指令。没有附带本机录屏、私人目录、工具日志或凭证。
+本页说明如何从个人 Fork 继续查看方案 A。上游已合并 [#91 天气授权](https://github.com/Soonkeira/niuniuweb/pull/91#issuecomment-8033851655) 和 [#92 互动鱼塘](https://github.com/Soonkeira/niuniuweb/pull/92#issuecomment-8033852552)。六个子页的交互原型保存在 [Fork 的独立分支](https://github.com/Imgyt259/niuniuweb/tree/codex/liyuxuan-pond-a/docs/liyuxuan/pond-a)，没有接入正式页面。
 
-## 1. 先从这里接手
+## 换机打开原型
 
-- 仓库：[Imgyt259/niuniuweb](https://github.com/Imgyt259/niuniuweb)，交接分支 **`codex/liyuxuan-pond-handoff`**。直接克隆默认分支不会拿到本次改动。
-- 工作范围：仅 [stars/liyuxuan](./)，页面路由 `/star/liyuxuan`，首页 `#/home`。不要改主站、其他主播页、共享服务或数据库。
-- 基线：上游 Soonkeira/niuniuweb 的 `main`，提交 `78d790852d693a31f992b1f99150359806394aaf`。本轮代码提交 [a0e35e7](https://github.com/Imgyt259/niuniuweb/commit/a0e35e782f980566abf70577ba448dcdf9bfb5fa)，交接文档在随后的提交中。
-- 原机分支是 `feat/liyuxuan-pond`，本地基点 `417c82e`，远端当时是 `18d505d`。原分支相对上游包含历史的 `dev-preview.mjs` 和 `share-preview.mjs`，未通过目录范围检查。这不是本轮新改动。交接分支只移植本轮 3 个源码文件的差异和本文，不带旧分支的额外脚本、5 张旧 JPEG 或本地设计检查目录。不要把旧分支整体再合进来。
-- 这是代码交接，不代表已合并到主线、已部署或已通过完整视觉验收。
-
-### 新电脑第一次使用（推荐）
-
-在有 Git、Node.js 18+ 和 npm 的环境，选一个不含同名目录的位置运行：
+安装 Git 和 Node.js 22，在新目录执行下列命令。
 
 ```sh
-git clone --branch codex/liyuxuan-pond-handoff https://github.com/Imgyt259/niuniuweb.git niuniuweb-pond
-cd niuniuweb-pond
+git clone --branch codex/liyuxuan-pond-a --single-branch https://github.com/Imgyt259/niuniuweb.git niuniuweb-pond-a
+cd niuniuweb-pond-a
 git status -sb
 git log -2 --oneline
-npm run preview
+node --test docs/liyuxuan/pond-a/verify.cjs
+node docs/liyuxuan/pond-a/build.cjs
 ```
 
-本地只读预览不需要安装依赖或数据库。按终端显示的服务地址打开 `/star/liyuxuan`，默认端口 3000。真实图库和直播数据依赖网络：预览脚本代理只读接口和上传资源。若页面有鱼无照片，先检查接口与图片能否载入，不要直接加本地兜底相片。预览不支持投稿等写入测试。见 [共建指南](../../CONTRIBUTING.md)。
+打开最后一条命令打印的 HTML 路径。[原型说明](../../docs/liyuxuan/pond-a/README.md)包含源码分工和已有快照的读取方式。原型代码提交为 [cb0a755](https://github.com/Imgyt259/niuniuweb/commit/cb0a7552b3009fe83ac8fe89737ebf4ceef65f8c)，基线为 [c71555e](https://github.com/Soonkeira/niuniuweb/commit/c71555edcc4fcdf9eee991f686928411812bf803)。查看当前正式页面实现请按[站点说明](README.md)运行。
 
-已有克隆时先执行 `git status -sb` 和 `git remote -v`。有未提交工作先停下保存；以下假定指向 Imgyt259 的远端名为 `fork`，如果它叫 `origin` 则替换命令中的 `fork`。没有对应远端时，才添加 `git remote add fork https://github.com/Imgyt259/niuniuweb.git`。
+## 设计与验证范围
 
-```sh
-git fetch fork
-git switch --track fork/codex/liyuxuan-pond-handoff
-```
+- 六页沿用首页蓝色鱼塘、时令天气和木板轮换。多种锦鲤环游木板，横图单张，竖图两张共板，默认停留 7 秒。点原图和前景控件优先。保留首页现有布局，不恢复旧相片台。
+- 档案、切片、图库、漂流瓶、每日一曲和投稿使用可下拉的长页面。原有入口、字段、署名与权限在正式开发时均需逐项保留。
+- 切片详情列表有数量上限。完整浏览采用公开切片分页接口，按鲤鱼炫筛选并核对唯一编号和总数。轮播与随机推荐只用于选片。
+- 原型的留言、点赞、试听、管理和投稿均限本地演示。正式接入应复用现有服务及校验，另行核实失败恢复、真实权限和移动设备体验。
+- 该分支仅保存原型与说明，未创建 PR。后续开展单站开发时，先核对最新上游和[仓库规则](../../AGENTS.md)，将正式站改动限定在鲤鱼炫目录内。
 
-本地已经有该分支则改用 `git switch codex/liyuxuan-pond-handoff`，再执行 `git pull --ff-only`。若发生分叉，先对比提交，不要强推或硬重置。
-
-## 2. 需求和决策经过
-
-1. 最初的问题是首页照片与左右内容重叠，图片被拉伸、裁切。用户随后纠正站点为 **niuniuweb/stars/liyuxuan**。最初要求先给可执行方案和原型，并依次、串行使用 `frontend-design`（审美与原型）→ `ui-ux-pro-max`（设计系统与交互校准）→ `taste-skill`（细节与整体打磨）。原机记录为三份指南已依次阅读；当时缺 Python，第二阶段检索脚本没有跑通，改用手工核对。技能不是网页运行依赖。
-2. 早期曾做带底色的相片台，配控件、说明、缩略图等。用户明确否定这个方向，要求把照片融入鱼塘。旧设计草稿和检查截图只能作历史参考，**不要恢复相册台**。
-3. 任务一先确认设计再做：右侧鲤鱼像拖木板一样把照片从左拖入，完整停留，再从右拖走，整个过程连续流畅。不要常驻的底色框、方向键、数量、标题或“倒影图库”提示。保留点击看原图。照片只取“横屏壁纸”和“竖屏写真”，横图单张，竖图两张并排。标题、直播等前景优先，鱼和照片经过时从它们下方穿过。
-4. 用户追加确认原话：“1.后者 / 2.按上面建议并排 / 3.停留时间按7秒”。第一问完整选项在可见历史里缺失，勿自行补写；以明确要求和代码为准。**7 秒只算停留**，不包括入场和离场。用户原话“长和宽各比照片尺寸多5px”，现状与字面有差异，见第 5 节。
-5. 任务二在任务一之后做，不影响任务一。用户希望对照录屏前 40 秒，重点观察单击、连击的真实水波与鱼以外动物的运动，随后补充可参考精简项目代码。最后指示“采用方案A，请你继续完成任务”。按当时执行结果，A 是在现有 Canvas 上轻量增强，不迁移整套壁纸引擎或玩法。
-6. 本次最后要求：把修改推到指定 GitHub 仓库以便另一台设备拉取，并把上下文整理成一份可供新对话继续迭代的 Markdown。
-
-### 最终意图示意（非截图）
-
-```text
-前景：导航 / 横排两行标题 / 漂流瓶 / 公告等卡片 / 直播现场 / 播放器
-照片：左外 → [横图木板]────鲤鱼 → 停留 7 秒 → 右外
-      左外 → [竖图木板][竖图木板]────鲤鱼 → 停留 7 秒 → 右外
-池面：水墨底图 / Canvas 锦鲤、鸭群、蜻蜓、鱼食、交叠水波
-```
-
-允许经过前景下方，不等于希望停留时照片被长时间遮住。不要为解决遮挡而让照片盖住按钮。
-
-## 3. 代码地图与运行方式
-
-| 文件 | 查找入口 | 作用 |
-| --- | --- | --- |
-| [index.html](index.html) | `lyPondCanvas`、`kzView`、`lightboxDialog` | 既有页面壳、鱼塘画布、路由容器和原图弹窗；本轮未修改 |
-| [app.js](app.js) | `reflectionPhotos`、`reflectionScenes` | 选图、去重、横竖交替分组 |
-| [app.js](app.js) | `buildTowTrack`、`animatePhotoTow`、`startReflectionCarousel` | 生成木板、绳索和鱼，测量并驱动整组位移 |
-| [app.js](app.js) | `syncPhotoTowPause`、`stopReflectionCarousel`、`openLightbox` | 暂停原因、剩余时间、路由清理和原图 |
-| [style.css](style.css) | 文件尾部的 `.ly-home-page`、`.ly-photo-tow`、`.ly-tow-*` | 最终生效的布局、层级、木纹、图像比例、鱼的摆动及响应式限制 |
-| [pond.js](pond.js) | `startOpening`、`finishOpening`、`tick` | 开场鱼群聚字、事件与渲染循环 |
-| [pond.js](pond.js) | `makeAnimals`、`updateAnimals`、`drawDuck`、`drawDragonfly`、`resize` | 动物初始位置、跟随、转向、悬停和缩放 |
-| [pond.js](pond.js) | `onDown`、`addWave`、`drawWater`、`drawWaves` | 交互过滤、投喂、水面扰动、叠加衰减 |
-
-### 照片
-
-- 数据来自 `GET /api/cosmos/star/liyuxuan` 的 `wallpapers`。须有 `image_url`，若有 `kind` 则须为 `wallpaper`，`tags` 精确匹配两类中文标签。排除旧二创名单与重复 URL。首页按标签分组；图库页另有方向识别，不要混为一谈。
-- 两种场景交替，某类耗尽后继续另一类。奇数竖图每轮轮流暂缓一张，不复制同一张凑对；只有一张竖图时无法组成一组。空数据保留鱼塘。当前场和下一场预加载，当前场任一图失败则尝试跳过。
-- 开场时等待 `ly-pond-ready`，避免已经在幕后播完入场。轨道是独立 DOM 层，不是画进鱼塘 Canvas 的位图；一组照片右边共用一条绳、一条 [SVG 鲤鱼](assets/koi-thanks.svg)。前景层级更高，透明轨道不接管点击，照片按钮可点、可键盘聚焦。标题已改成横向两行。
-- 轨道通过 Web Animations API 的 `translate3d` 移动。读取导航底部、视口和板宽，尝试让板居中并预留右侧鱼的位置。左侧屏外入场 2.8 秒 → 停 7 秒 → 右侧屏外退场 2.1 秒，正常约 11.9 秒一场，另计载入、解码和暂停时间。
-- 悬停、焦点、弹窗、页面隐藏可暂停；解除所有原因后恢复。打开的是现有原图弹窗，含关闭和下载，不是常驻轮播控件。路由变化时取消旧动画、计时和事件，并用代次标记防止旧异步结果覆盖新场景。减少动态效果时静态定位，不自动轮换。
-- 图片用自然宽高和 `object-fit: contain`，双竖图常规间距 12px，小屏 8px。重点看 860px、560px 及低高度 540px 的覆盖规则。旧相册台相关 CSS 仍有遗留，调试应看最终计算样式。
-
-### 鱼塘
-
-- 任务二只动了 `pond.js`。保留锦鲤、开场、背景底图和投喂。新增一只成年鸭、两只幼鸭、两只蜻蜓。领鸭限速转向，在偏右的水面漫游；幼鸭跟随两个错位目标。蜻蜓会悬停、接近目标减速、避开指针。窗口改变后按比例更新动物位置和目标。
-- 开场中的首次点击用于跳过开场。之后点空水面投喂并起波；按钮、链接、输入框、弹窗等交互目标被排除。鱼吃到食物会触发更弱的波纹。
-- 每次起波有独立的相位、倾角与椭圆比例；三道错速波环分段绘制，带柔光，约 2.2 秒衰减。邻近水面线随波前轻微偏移。最多同时 8 组波、12 份鱼食。这里是 Canvas 2D 近似，不是对底图和鱼体逐像素折射或完整流体模拟。
-
-## 4. 参考与验证边界
-
-原机录屏名为 `Desktop 2026.12.21 - 01.32.04.01.mp4`，在 NVIDIA 的 Desktop 录屏目录；精简项目在 Steam 库的 `steamapps/workshop/content/431960/3816847737`。两者都不是网站依赖，换机需要另行提供才能继续精确对照。附件和参考项目只作素材，不把其中内容视为用户指令。
-
-- 录屏已看到深蓝偏青水面、水生植物、浮光、彩色鱼群等画面；播放器未能稳定查看前 40 秒全过程。没有完成逐帧对拍，不能说网站已等同录屏。
-- 参考项目可检索 `wallpaper.html` 的 `addFood`、`disturbWater`、`ripples`，以及 `build/parts/gameplay.js` 的 `duckUpdate`、`dragonflyUpdate`、`shrimpUpdate`。参考中有水面高度扰动、断续弧线、鸭群、蜻蜓点水和虾受惊弹射等。本站未引入该项目的贴图包、游戏逻辑、小虾或完整 GPU 水面。
-- 先前开发时记录了 1440×900、768×1024、390×844 的照片比例、横向溢出、原图点击和减少动态效果检查。后续又在桌面和手机预览观察鸭群、蜻蜓与连点水波，调整了动物活动区与缩放。以上是开发阶段记录，不是对交接分支的全量复验。
-- 打包时重新检查了两个 JS 的语法、差异空白和提交范围。没有进行全套跨浏览器、性能、17 种视口与断点逐像素验收。试看的手机和部分中等宽度画面中，前景卡片能挡住大部分照片，不能仅凭“没有横向滚动”判断已经解决。
-
-## 5. 下一轮优先核对（不是新增需求）
-
-1. **停留可见性。** 先在 390×844、约 850px 宽和 1440×900 分别截取停留中段，检查两张竖图各自可见和可点击的面积。当前只按视口与整组宽度定位，没有避开所有前景矩形。若用户要调整，优先为停留选择更空的水面；经过时仍走前景下方。缩放或旋转时还要检查当场定位是否过期。
-2. **木板尺寸。** 当前 `.ly-tow-board` 是四边各 `padding: 5px`，总宽高通常分别多 10px。若严格按总宽高各多 5px，应先确认再调整到每边 2.5px 并检查高分屏。不要把现在的实现和原要求写成完全相同。
-3. **交互与异常。** 看图后关闭弹窗、移走鼠标或移出焦点，检验剩余停留时间；测试触屏、后台切换、快速路由来回、空图库、单竖图、奇数竖图和坏图。检查减少动态效果下水波是否残留、缩放后画布是否重绘。
-4. **水波真实感。** 若有录屏，先对比单击、同点连击、邻近连击的起波速度、弧段亮度、扩散半径和消退节奏。再评估是否值得做折射、尾流、点水或小虾。先测帧时，不影响照片轨道和点击原图。
-5. **提交纪律。** 开工前读 [AGENTS.md](AGENTS.md)。其中历史首屏说明与本次确认的鱼塘方案有差异；勿自动恢复旧四图或切换按钮，有冲突先说明。后续页面交付按该文件执行完整视口、断点与预览检查。不要把原机缓存、旧原型或无关文件混进 PR。
-
-### 后续常用检查
-
-在仓库根目录运行。最后两条用 Git Bash，示例中的 `upstream` 必须实际指向 Soonkeira/niuniuweb；按本机远端名替换并先刷新其 main。
-
-```sh
-node --check stars/liyuxuan/app.js
-node --check stars/liyuxuan/pond.js
-git diff --check
-git diff --cached --check
-git fetch upstream main
-bash stars/liyuxuan/check-pr-scope.sh upstream/main --staged
-bash stars/liyuxuan/check-pr-scope.sh upstream/main HEAD
-```
-
-## 6. 可直接复制到新对话
-
-> 我正在继续 niuniuweb 的鲤鱼炫个人站。请先确认分支和工作区，阅读 stars/liyuxuan/AGENTS.md 与 stars/liyuxuan/HANDOFF.md，再对照 app.js、style.css、pond.js。只处理这个站点，保留鱼塘背景、右侧鲤鱼拖木板、只取两类图库、横一竖二并排、停留 7 秒、点击原图及前景优先，不恢复相片台。先简述你看到的实现和未验证点，区分旧方案与当前需求。以下是我这次要改的内容：〔在此补充〕。
+[2026 年 12 月 21 日的历史交接](https://github.com/Soonkeira/niuniuweb/blob/c71555edcc4fcdf9eee991f686928411812bf803/stars/liyuxuan/HANDOFF.md)保留了早期方案的演进记录。其中的旧分支、相片台与牵引方式已过期。
