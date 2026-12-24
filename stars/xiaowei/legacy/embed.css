@@ -1,30 +1,441 @@
-/* Preserve the old page's feature CSS inside its own document. Hide only unrelated page sections. */
+/* Unified Apple Liquid Rose Glass styling for Xiaowei embedded modes (cards, club, wall, cheer).
+   Preserves legacy mode visibility rules while unifying surfaces, radii, glass controls, and dark mode. */
 html[data-embed] #mast,html[data-embed] #skip,html[data-embed] #foot{display:none!important}
-html[data-embed] body{padding-top:0!important}
+html[data-embed] body{padding-top:0!important;font-family:var(--xwt-font,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif)}
 html[data-embed] #main{margin:0!important;padding:0!important;max-width:none!important}
 html[data-embed] .backline{display:none!important}
 html[data-embed="cards"] #wonderland>:not(#club):not(#collector){display:none!important}
-html[data-embed="club"] #wonderland>:not(#ticket):not(#club){display:none!important}
+html[data-embed="club"] #wonderland>:not(#ticket):not(#club):not(#cozy-home){display:none!important}
 html[data-embed="cheer"] #wonderland{display:none!important}
 html[data-embed="cheer"] #main{min-height:100dvh}
-html[data-embed="cheer"] body{background:radial-gradient(ellipse at 50% 52%,#622150,#160921 70%);color:white}
+html[data-embed="cheer"] body{background:radial-gradient(ellipse at 50% 52%,#5c264e,#160e1d 72%);color:#fff}
 html[data-embed="cheer"] #cheer-launch{display:grid;min-height:100dvh;place-content:center;gap:24px;text-align:center;padding:24px}
 #cheer-launch{display:none}
-#cheer-launch h2{font:italic clamp(40px,7vw,80px) Georgia;margin:0}
-#cheer-launch button{border:1px solid #ffc7e4;border-radius:40px;background:#ffffff17;color:white;padding:14px 36px;font-weight:700}
-html[data-embed="cards"] #collector{min-height:calc(100dvh - 110px);border:0;margin:0}
+#cheer-launch h2{font:italic clamp(40px,7vw,80px) Georgia,serif;margin:0}
+#cheer-launch button{
+  border:1px solid rgba(255,214,236,.42);border-radius:var(--xwt-r-pill,999px);
+  background:rgba(255,255,255,.12);backdrop-filter:blur(14px) saturate(150%);-webkit-backdrop-filter:blur(14px) saturate(150%);
+  color:#fff;padding:14px 36px;font-weight:700;box-shadow:0 12px 32px rgba(0,0,0,.35);
+}
+html[data-embed="cards"] #collector{min-height:auto}
 html[data-embed="cards"] #club,html[data-embed="club"] #club{margin-top:0}
-html[data-embed="wall"] #inner{padding-top:12px!important}
+html[data-embed="cards"] #club{margin:12px auto 12px!important;padding:16px 22px!important}
+html[data-embed="wall"] #inner{padding-top:16px!important}
 html[data-embed="wall"] #view{margin-top:0!important}
-html[data-embed] .storageHint{margin-inline:20px}
+html[data-embed] .storageHint{
+  margin:14px auto 22px;max-width:1120px;width:calc(100% - clamp(32px,8vw,96px));
+  background:var(--xwt-surface-2)!important;color:var(--xwt-muted)!important;
+  border:1px solid var(--xwt-border);border-radius:var(--xwt-r-md,16px);padding:12px 18px;font-size:12px;
+}
 @media(max-width:800px){html[data-embed="cards"] #collector{min-height:auto}}
-html[data-embed] body{--sky:#fbf0f4!important;--haze:#fffafb!important;--letter:#483942!important;--accent:#98516b!important;--rose:#98516b;--ink:#483942;--soft:#fff8fa;--border:#ecdee4}
-html[data-embed]:not([data-embed="cheer"]) body,html[data-embed] #ticket{background:#fffafb;color:#483942}
-html[data-embed] #club{background:#fbf0f4;color:#483942;border-color:#ecdee4}
-html[data-embed] #club>div{border-color:#e8d9df}
-html[data-embed] :is(#collector,.pearl){background:radial-gradient(ellipse at 23% 45%,#fff,transparent 52%),linear-gradient(125deg,#f7e9ef,#fffafb 55%,#f9eef2);color:#483942}
-html[data-embed] #collector .dark{background:#91516a;color:white}
-html[data-embed] #concert{background:radial-gradient(ellipse at 50% 78%,#aa758c,transparent 70%),#493344;color:white}
-html[data-embed] #concert .beams,html[data-embed] #sea{filter:saturate(.55)}
 
+/* Semantic variable bridge into legacy styles */
+html[data-embed] body{
+  --sky:var(--xwt-bg)!important;
+  --haze:var(--xwt-surface-2)!important;
+  --letter:var(--xwt-text)!important;
+  --accent:var(--xwt-accent)!important;
+  --rose:var(--xwt-accent)!important;
+  --ink:var(--xwt-text)!important;
+  --soft:var(--xwt-surface)!important;
+  --border:var(--xwt-border)!important;
+  --paper:var(--xwt-surface-2)!important;
+  --berry:var(--xwt-text-2)!important;
+}
+html[data-embed]:not([data-embed="cheer"]) body{
+  background:var(--xwt-bg-tint),var(--xwt-bg)!important;
+  background-repeat:no-repeat!important;
+  color:var(--xwt-text)!important;
+}
+
+/* Shared cards/club header strips (#ticket and #club) */
+html[data-embed] #ticket{
+  max-width:1120px;width:calc(100% - clamp(32px,8vw,96px));margin:18px auto 14px!important;
+  padding:14px 16px;background:var(--xwt-surface)!important;color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border)!important;border-radius:var(--xwt-r-lg,24px)!important;
+  box-shadow:var(--xwt-shadow);
+}
+html[data-embed] #ticket button{
+  border-right:1px solid var(--xwt-border)!important;border-radius:var(--xwt-r-sm,12px);
+  padding:10px 8px;color:var(--xwt-text);transition:background .18s,color .18s;
+}
+html[data-embed] #ticket button:last-child{border-right:0!important}
+html[data-embed] #ticket button:hover{background:var(--xwt-accent-soft);color:var(--xwt-accent)}
+html[data-embed] #ticket span{color:var(--xwt-accent)!important}
+
+html[data-embed] #club{
+  max-width:1120px;width:calc(100% - clamp(32px,8vw,96px));margin:18px auto 16px!important;
+  padding:22px 24px!important;background:var(--xwt-surface)!important;color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border)!important;border-radius:var(--xwt-r-lg,24px)!important;
+  box-shadow:var(--xwt-shadow);
+}
+html[data-embed] #club>div{border-color:var(--xwt-border)!important}
+html[data-embed] #club small{color:var(--xwt-accent)!important}
+html[data-embed] #club b{color:var(--xwt-text)!important}
+html[data-embed] #club button:not(#face){
+  margin-top:8px;padding:7px 14px;border-radius:var(--xwt-r-pill,999px);
+  border:1px solid var(--xwt-border);background:var(--xwt-surface-2);color:var(--xwt-text);
+  font-size:12px;font-weight:600;transition:background .18s,border-color .18s,color .18s;
+}
+html[data-embed] #club button:not(#face):hover{border-color:var(--xwt-accent);color:var(--xwt-accent)}
+html[data-embed] #club button#signIn{
+  background:var(--xwt-accent)!important;border-color:var(--xwt-accent)!important;color:var(--xwt-accent-ink)!important;
+}
+html[data-embed] #club #face{border-radius:var(--xwt-r-md,16px);overflow:hidden;border:1px solid var(--xwt-border)}
+
+/* Cards collector main panel */
+html[data-embed] #collector{
+  max-width:1120px;width:calc(100% - clamp(32px,8vw,96px));margin:0 auto 24px!important;
+  background:var(--xwt-surface)!important;color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border)!important;border-radius:var(--xwt-r-lg,24px)!important;
+  box-shadow:var(--xwt-shadow);padding:clamp(20px,2.8vw,34px) clamp(24px,3.5vw,42px)!important;
+}
+html[data-embed="cards"] #collector article{padding:0!important}
+html[data-embed="cards"] #collector h2{font-size:clamp(34px,4.2vw,60px)!important;line-height:1.06!important;margin:4px 0 8px!important}
+html[data-embed="cards"] #collector .stack{height:clamp(240px,23vw,330px)!important}
+html[data-embed="cards"] #collector .stack .backside{
+  justify-content:space-between;gap:4px;padding:13% 8%;
+}
+html[data-embed="cards"] #collector .stack .backside small:first-child,
+html[data-embed="cards"] #collector .stack .backside :last-child{
+  position:static!important;margin:0;
+}
+html[data-embed="cards"] #collector .stack .backside strong{
+  font:italic bold clamp(32px,3.1vw,46px)/1 Georgia,serif!important;
+  letter-spacing:-.05em!important;white-space:nowrap;
+}
+html[data-embed="cards"] #collector .stack .backside i{
+  font:italic clamp(14px,1.25vw,19px)/1.2 Georgia,serif!important;
+}
+html[data-embed] #collector small{color:var(--xwt-accent)!important}
+html[data-embed] #collector h2{color:var(--xwt-text)!important}
+html[data-embed] #collector p,html[data-embed] #hint{color:var(--xwt-text-2)!important}
+html[data-embed] #collector #album{
+  padding:6px 14px;border-radius:var(--xwt-r-pill,999px);
+  background:var(--xwt-accent-soft);color:var(--xwt-accent);font-weight:600;
+}
+html[data-embed] #meter{background:var(--xwt-surface-3)!important;border-radius:var(--xwt-r-pill,999px)!important}
+html[data-embed] #meter i{background:var(--xwt-surface-3)!important}
+html[data-embed] #meter .yes{background:var(--xwt-accent)!important}
+html[data-embed] #rates69 span{
+  background:var(--xwt-surface-2)!important;color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border);border-radius:var(--xwt-r-sm,12px)!important;
+}
+html[data-embed] #rates69 small{color:var(--xwt-muted)!important}
+html[data-embed] #collector .dark,
+html[data-embed] #deck .pill.dark{
+  background:var(--xwt-accent)!important;color:var(--xwt-accent-ink)!important;
+  border-color:var(--xwt-accent)!important;border-radius:var(--xwt-r-pill,999px)!important;
+}
+html[data-embed] #collector .forgeLink,
+html[data-embed] #collector .mapLink,
+html[data-embed] #deck:not([data-rank="SP"]):not([data-rank="SECRET"]):not([data-mode="map"]) :is(#tools13,#extra13,#after13) button:not(.pill),
+html[data-embed] #deck #list{
+  background:var(--xwt-surface-2)!important;color:var(--xwt-accent)!important;
+  border:1px solid var(--xwt-border)!important;border-radius:var(--xwt-r-pill,999px)!important;
+}
+html[data-embed] #deck #extra13 #press13 button[aria-pressed="true"]{
+  background:var(--xwt-accent)!important;color:var(--xwt-accent-ink)!important;border-color:var(--xwt-accent)!important;
+}
+
+/* Pearl & note dialogs (Apple frosted sheets; preserves special SP/SECRET/map foil modals) */
+html[data-embed] dialog::backdrop{
+  background:var(--xwt-backdrop)!important;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+html[data-embed] .pearl:not(#deck[data-rank="SP"]):not(#deck[data-rank="SECRET"]):not(#deck[data-mode="map"]){
+  background:var(--xwt-surface-elevated)!important;color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border-strong)!important;border-radius:var(--xwt-r-lg,24px)!important;
+  box-shadow:var(--xwt-shadow-lg)!important;
+}
+html[data-embed] .pearl:not(#deck[data-rank="SP"]):not(#deck[data-rank="SECRET"]):not(#deck[data-mode="map"]) small{
+  color:var(--xwt-accent)!important;
+}
+html[data-embed] .pearl .x,
+html[data-embed] .pearl [data-close]{
+  border-radius:var(--xwt-r-pill,999px);
+  background:var(--xwt-surface-2);color:var(--xwt-text);border:1px solid var(--xwt-border);
+}
+/* Dear Xiaowei wish textarea & all modal form controls */
+html[data-embed] .pearl :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),textarea,select){
+  background:var(--xwt-surface-2)!important;color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border-strong)!important;border-radius:var(--xwt-r-sm,12px)!important;
+}
+html[data-embed] .pearl :is(input,textarea)::placeholder{color:var(--xwt-muted)!important}
+html[data-embed] .pearl :is(input,textarea,select):focus{
+  border-color:var(--xwt-accent)!important;box-shadow:0 0 0 3px var(--xwt-accent-soft);outline:none;
+}
+/* Passport & booklet modal (#inside) */
+html[data-embed] #inside .stamp{
+  background:var(--xwt-surface-2)!important;color:var(--xwt-text)!important;
+  border:1.5px dashed var(--xwt-accent)!important;border-radius:var(--xwt-r-md,16px)!important;
+}
+html[data-embed] #inside .row{border-bottom-color:var(--xwt-border)!important}
+html[data-embed] #inside button:not(.pill){
+  margin:4px;padding:7px 14px;border-radius:var(--xwt-r-pill,999px);
+  background:var(--xwt-surface-2);border:1px solid var(--xwt-border-strong);
+  color:var(--xwt-accent);font-weight:600;
+}
+html[data-embed] #inside button:not(.pill):hover{border-color:var(--xwt-accent);background:var(--xwt-accent-soft)}
+html[data-embed] #inside .pill{
+  background:var(--xwt-accent)!important;color:var(--xwt-accent-ink)!important;
+  border-color:var(--xwt-accent)!important;border-radius:var(--xwt-r-pill,999px)!important;
+}
+/* Wonder modals: Milk Shop (#ice), Photo Booth (#lab), Secret Book (#content10) */
+html[data-embed] #content10 :is(button,label,select,input:not([hidden])){
+  background:var(--xwt-surface-2)!important;color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border-strong)!important;border-radius:var(--xwt-r-sm,12px)!important;
+}
+html[data-embed] #content10 :is(button,label):hover{
+  border-color:var(--xwt-accent)!important;
+}
+html[data-embed] #content10 :is(button[aria-pressed="true"],#take10,#print10){
+  background:var(--xwt-accent)!important;color:var(--xwt-accent-ink)!important;
+  border-color:var(--xwt-accent)!important;
+}
+html[data-embed] #ice{
+  border-radius:var(--xwt-r-md,16px)!important;padding:12px 8px!important;
+}
+html[data-theme="dark"][data-embed] #ice{
+  background:linear-gradient(180deg,#252030,#1b1723)!important;
+  border:1px solid var(--xwt-border-strong)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+}
+html[data-theme="dark"][data-embed] #content10 #ice button{
+  background:rgba(255,255,255,.04)!important;color:var(--xwt-text)!important;
+  border:1px solid transparent!important;border-bottom:3px solid rgba(255,232,243,.14)!important;
+  border-radius:var(--xwt-r-sm,12px)!important;
+}
+html[data-theme="dark"][data-embed] #content10 #ice button:hover{
+  background:var(--xwt-accent-soft)!important;border-color:var(--xwt-border-strong)!important;
+}
+html[data-theme="dark"][data-embed] #ice b{color:#2f1726!important}
+@media(max-width:600px){
+  html[data-embed] #lab{grid-template-columns:1fr!important;gap:14px!important}
+  html[data-embed] #strip10{position:static!important;max-width:190px;margin:0 auto}
+}
+/* 69-card binder (#deck / #shelf / #binder / #balance69 / Star Map) */
+html[data-embed] #deck{max-height:92dvh;overflow-y:auto}
+html[data-embed] #balance69{color:var(--xwt-text-2)!important;font-weight:500}
+html[data-embed] #filters69 select{
+  background:var(--xwt-surface-2)!important;color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border-strong)!important;border-radius:var(--xwt-r-sm,12px)!important;
+}
+html[data-embed] #deck .letter13{
+  background:var(--xwt-surface-2)!important;color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border);border-radius:var(--xwt-r-md,16px)!important;
+}
+html[data-theme="dark"][data-embed] #slots button{
+  background:linear-gradient(135deg,var(--xwt-surface-2),var(--xwt-surface-3))!important;
+}
+html[data-theme="dark"][data-embed] #binder{
+  background:#231b27!important;border:1px solid var(--xwt-border-strong)!important;
+  outline-color:rgba(255,232,243,.18)!important;border-radius:var(--xwt-r-md,16px)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 20px rgba(0,0,0,.45)!important;
+}
+html[data-embed] #deck[data-mode="map"]{
+  border:1px solid rgba(255,226,161,.32)!important;border-radius:var(--xwt-r-lg,24px)!important;
+  box-shadow:0 24px 64px rgba(0,0,0,.68)!important;
+}
+html[data-embed] #deck[data-mode="map"] button:not(.x){
+  background:rgba(255,226,161,.16)!important;color:#ffe9b5!important;
+  border:1px solid rgba(255,226,161,.38)!important;border-radius:var(--xwt-r-pill,999px)!important;
+}
+html[data-embed] #deck[data-mode="map"] .x{
+  background:rgba(255,226,161,.14)!important;border-color:rgba(255,226,161,.32)!important;color:#ffe9b5!important;
+}
+
+/* Fan wall (#/wall -> #inner / #view / notes / compose) */
+html[data-embed="wall"] #inner{
+  background:transparent!important;color:var(--xwt-text)!important;
+  padding:20px clamp(16px,4vw,48px) 64px!important;
+}
+html[data-embed="wall"] #view{
+  max-width:1120px;margin:0 auto!important;
+  background:var(--xwt-surface)!important;color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border)!important;border-radius:var(--xwt-r-lg,24px)!important;
+  box-shadow:var(--xwt-shadow);padding:clamp(20px,3.2vw,40px)!important;
+}
+html[data-embed="wall"] #view .section-head h2{color:var(--xwt-text)!important}
+html[data-embed="wall"] #view .section-head p,
+html[data-embed="wall"] .compose>form>p,
+html[data-embed="wall"] .wall-toolbar>span{color:var(--xwt-text-2)!important}
+html[data-embed="wall"] .form-panel,
+html[data-embed="wall"] #homeCompose .form-panel{
+  background:var(--xwt-surface-2)!important;color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border)!important;border-radius:var(--xwt-r-lg,24px)!important;
+  box-shadow:none!important;
+}
+html[data-embed="wall"] .field{color:var(--xwt-text)!important}
+html[data-embed="wall"] .field :is(input,select,textarea),
+html[data-embed="wall"] .note-dialog .field :is(input,textarea){
+  background:var(--xwt-surface)!important;color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border)!important;border-radius:var(--xwt-r-sm,12px)!important;
+}
+html[data-embed="wall"] .field :is(input,textarea)::placeholder{color:var(--xwt-muted)!important}
+html[data-embed="wall"] .field :is(input,select,textarea):focus{
+  border-color:var(--xwt-accent)!important;box-shadow:0 0 0 3px var(--xwt-accent-soft);outline:none;
+}
+html[data-embed="wall"] .field input::file-selector-button{
+  background:var(--xwt-accent-soft)!important;color:var(--xwt-accent)!important;border-radius:var(--xwt-r-pill,999px)!important;
+}
+html[data-embed="wall"] .wall-toolbar button,
+html[data-embed="wall"] .emoji-bar button,
+html[data-embed="wall"] .filters button,
+html[data-embed] .button.outline{
+  background:var(--xwt-surface-2)!important;color:var(--xwt-text-2)!important;
+  border:1px solid var(--xwt-border)!important;border-radius:var(--xwt-r-pill,999px)!important;
+}
+html[data-embed="wall"] .wall-toolbar button:hover,
+html[data-embed="wall"] .emoji-bar button:hover{
+  border-color:var(--xwt-accent)!important;color:var(--xwt-accent)!important;
+}
+html[data-embed="wall"] .wall-toolbar button[aria-pressed="true"],
+html[data-embed="wall"] .filters [aria-pressed="true"],
+html[data-embed] .button.primary,
+html[data-embed="wall"] .form-panel .button.primary{
+  background:var(--xwt-accent)!important;color:var(--xwt-accent-ink)!important;
+  border-color:var(--xwt-accent)!important;border-radius:var(--xwt-r-pill,999px)!important;
+}
+html[data-embed="wall"] article.note{
+  background:var(--xwt-surface-2)!important;color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border)!important;border-radius:var(--xwt-r-md,16px)!important;
+  box-shadow:var(--xwt-shadow-sm)!important;
+}
+html[data-embed="wall"] article.note p,
+html[data-embed="wall"] #notes .note p{color:var(--xwt-text)!important}
+html[data-embed="wall"] .mail-cat-photo{
+  border-bottom-color:var(--xwt-border)!important;
+}
+html[data-embed="wall"] .mail-cat-photo span{color:var(--xwt-accent)!important;font-weight:600}
+html[data-embed="wall"] article.note:hover{
+  border-color:var(--xwt-border-strong)!important;box-shadow:var(--xwt-shadow)!important;
+}
+html[data-embed="wall"] .note .note-source,
+html[data-embed="wall"] .note-time{color:var(--xwt-muted)!important}
+html[data-embed="wall"] .note-footer{color:var(--xwt-text-2)!important}
+html[data-embed="wall"] .note-footer>button,
+html[data-embed="wall"] .original-likes{
+  background:var(--xwt-accent-soft)!important;color:var(--xwt-accent)!important;
+  border:1px solid transparent;border-radius:var(--xwt-r-pill,999px)!important;
+}
+html[data-embed="wall"] .note-footer>button[aria-pressed="true"]{
+  background:var(--xwt-accent)!important;color:var(--xwt-accent-ink)!important;
+}
+html[data-embed="wall"] .note-tools{
+  color:var(--xwt-accent)!important;border-top-color:var(--xwt-border)!important;
+}
+html[data-embed="wall"] .form-feedback:not(:empty){color:var(--xwt-accent)!important}
+html[data-embed="wall"] .source-note{
+  background:var(--xwt-surface-2);color:var(--xwt-text-2);
+  border:1px solid var(--xwt-border);border-radius:var(--xwt-r-sm,12px);padding:10px 14px;
+}
+
+/* Brighten verified supporter nickname gradients in dark mode for WCAG legibility */
+html[data-theme="dark"] .xw-note-avatar{
+  background:#2a2230!important;color:#f5edf1!important;
+}
+html[data-theme="dark"] .xw-nick-egg{--xw-ink:linear-gradient(95deg,#cfa8ff,#f5d284)}
+html[data-theme="dark"] .xw-nick-bull{--xw-ink:linear-gradient(95deg,#6ee5b9,#a6f0d8)}
+html[data-theme="dark"] .xw-nick-rose{--xw-ink:linear-gradient(95deg,#ff94cc,#9db3ff)}
+html[data-theme="dark"] .xw-nick-dual,
+html[data-theme="dark"] .xw-nick-aurora{--xw-ink:linear-gradient(95deg,#f3cc7a,#cca4ff,#6de4c4,#f3cc7a)}
+html[data-theme="dark"] .xw-nick-gold{--xw-ink:linear-gradient(95deg,#f5cf78,#ffe9ad,#eab759)}
+
+/* Cheer stage: keep immersive concert dark mode, unify Apple frosted glass pills */
+html[data-embed] #concert{
+  background:radial-gradient(ellipse at 50% 78%,rgba(196,94,142,.48),transparent 68%),#19111d!important;
+  color:#fff;
+}
+html[data-embed] #concert .beams,html[data-embed] #sea{filter:saturate(.65)}
 #concert .concertTop{justify-content:space-between}
+html[data-embed] #concert .concertTop button,
+html[data-embed] #concert #mix14 button{
+  border-radius:var(--xwt-r-pill,999px)!important;
+  background:rgba(30,20,38,.56)!important;
+  backdrop-filter:blur(14px) saturate(150%);-webkit-backdrop-filter:blur(14px) saturate(150%);
+  border:1px solid rgba(255,232,244,.24)!important;color:#fff!important;
+}
+html[data-embed] #concert .concertTop #demo[aria-pressed="true"]{
+  background:var(--xwt-accent)!important;
+  border-color:var(--xwt-accent)!important;
+  color:var(--xwt-accent-ink)!important;
+}
+html[data-embed] #concert.freeze14.showing14 #ruan14,
+html[data-embed] #concert.freeze14.showing14 .lyrics{opacity:1!important}
+html[data-embed] #concert #tools>button{
+  white-space:nowrap;padding:8px 12px!important;border-radius:var(--xwt-r-pill,999px)!important;
+  background:rgba(30,20,38,.48)!important;backdrop-filter:blur(12px) saturate(150%);-webkit-backdrop-filter:blur(12px) saturate(150%);
+  border:1px solid rgba(255,232,244,.22)!important;text-align:center!important;
+}
+html[data-embed] #concert #helpPanel14{
+  border-radius:var(--xwt-r-lg,24px)!important;
+  background:rgba(28,19,34,.86)!important;
+  backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);
+  border:1px solid rgba(255,232,244,.20)!important;
+}
+
+/* Unified frosted toast pill & floating Ruanruan pet badge/menu */
+html[data-embed] #toast,
+html[data-embed] #notice10{
+  pointer-events:none;bottom:max(16px,env(safe-area-inset-bottom))!important;top:auto!important;
+  max-width:calc(100vw - 32px);
+  border-radius:var(--xwt-r-pill,999px)!important;
+  background:var(--xwt-glass-strong)!important;
+  backdrop-filter:var(--xwt-glass-blur);-webkit-backdrop-filter:var(--xwt-glass-blur);
+  color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border-strong)!important;
+  box-shadow:var(--xwt-shadow-lg)!important;
+}
+html[data-embed] #petOptions{
+  background:var(--xwt-glass-strong)!important;
+  backdrop-filter:var(--xwt-glass-blur);-webkit-backdrop-filter:var(--xwt-glass-blur);
+  color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border-strong)!important;
+  border-radius:var(--xwt-r-pill,999px)!important;
+  box-shadow:var(--xwt-shadow)!important;
+}
+html[data-embed] .walker[data-say]:before{
+  background:var(--xwt-glass-strong)!important;color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border-strong)!important;border-radius:var(--xwt-r-md,16px)!important;
+  box-shadow:var(--xwt-shadow)!important;
+}
+html[data-embed] #petMenu{
+  background:var(--xwt-surface-elevated)!important;color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border-strong)!important;border-radius:var(--xwt-r-lg,24px)!important;
+  box-shadow:var(--xwt-shadow-lg)!important;
+}
+html[data-embed] #petMenu small,
+html[data-embed] #petMenu #mood,
+html[data-embed] #petMenu #petWish{color:var(--xwt-text-2)!important}
+html[data-embed] #petMenu .acts button{
+  background:var(--xwt-surface-2)!important;color:var(--xwt-text)!important;
+  border:1px solid var(--xwt-border)!important;border-radius:var(--xwt-r-sm,12px)!important;
+}
+html[data-embed] #petMenu .acts button:hover{
+  background:var(--xwt-accent-soft)!important;border-color:var(--xwt-accent)!important;
+}
+html[data-embed] #petMenu .acts i{color:var(--xwt-accent)!important}
+html[data-embed] #petMenu .hearts i{background:var(--xwt-surface-3)!important}
+html[data-embed] #petMenu .hearts i.on{background:var(--xwt-accent)!important}
+
+@media(max-width:800px){
+  html[data-embed] #ticket,
+  html[data-embed] #club,
+  html[data-embed] #collector,
+  html[data-embed="wall"] #view{
+    width:calc(100% - 28px)!important;
+    border-radius:var(--xwt-r-md,16px)!important;
+  }
+  html[data-embed="wall"] #inner{padding:14px 14px 96px!important}
+  html[data-embed="wall"] #view{width:100%!important;padding:16px!important}
+  html[data-embed="cards"] #club{margin:12px auto 12px!important;padding:16px!important}
+  html[data-embed="cards"] #collector{padding:20px 16px 104px!important}
+  html[data-embed="cards"] #collector .stack{height:clamp(210px,56vw,270px)!important}
+  html[data-embed="cards"] #collector .stack .backside strong{font-size:clamp(26px,8.2vw,38px)!important}
+  html[data-embed="cards"] #collector .stack .backside i{font-size:clamp(13px,3.6vw,17px)!important}
+  html[data-embed] #ticket button{border-right:0!important}
+  html[data-embed="club"] #wonderland{padding-bottom:104px!important}
+  html[data-embed] .walker.ruanruan-widget{width:58px!important}
+  html[data-embed] #petOptions{font-size:10px!important;padding:3px 6px!important;white-space:nowrap}
+}

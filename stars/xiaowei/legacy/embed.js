@@ -2,6 +2,7 @@
   const mode = new URLSearchParams(location.search).get('mode');
   if (!['cards','club','wall','cheer'].includes(mode)) return;
   document.documentElement.dataset.embed = mode;
+  window.XiaoweiTheme?.syncMeta();
   const send = route => parent.postMessage({type:'xiaowei:navigate',route}, location.origin);
   document.addEventListener('DOMContentLoaded', () => {
     const launch = document.createElement('div');

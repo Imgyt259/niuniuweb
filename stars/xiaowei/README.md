@@ -4,7 +4,7 @@
 
 ## 页面文件
 
-- `index.html`、`style.css`、`app.js` 负责新版融合写真首页、兔形玻璃菜单、实时直播状态、精选切片/留言及内嵌页切换。
+- `index.html`、`theme.css`、`theme.js`、`style.css`、`fusion-menu.css`、`app.js` 负责新版融合写真首页、统一 Apple 风格液态玫瑰雾主题（浅色/深色/跟随系统三态切换与同心圆角阶梯）、兔形玻璃菜单、实时直播状态、精选切片/留言及内嵌页切换。
 - `photo-manifest.js`、`photo-quality.js` 负责小唯写真与图库的分级响应式缩略图、取消陈旧滑动加载及按需解码（不再首屏全量预载全部大图）。
 - `legacy/`（`app.js`、`style.css`、`session.js`、`universe.js`、`universe.css`）配合服务端受控模板 `public/xiaowei-frame.html` 提供双面舞台、软软桌宠、签到护照、69 款小卡、人生四格与 609 应援现场（通过 `/stars/xiaowei/legacy/index.html?mode=<cards|cheer|club|wall>&v=20261221-xw5` 白名单路由承载）。
   > 维护注意：`stars/xiaowei/app.js`、`public/xiaowei-frame.html` 与 `server.mjs` 的 `xwFrames` 当前共享固定版本参数 `20261221-xw5`；主站已递归扫描分站文件，但内嵌模板仍采用固定白名单。不要改白名单 URL。修改内嵌资源时只更新受控模板的对应资源内容摘要版本，保持旧框架 URL 兼容。
@@ -16,7 +16,7 @@
 
 公开来信使用 `POST /api/cosmos/submit/wall`，点赞使用 `POST /api/cosmos/wall/<id>/like`。视频、图片与梗词分别使用仓库的 `clip`、`gallery`、`meme` 投稿接口。表情包通过图片接口提交。审核与公开范围遵循站内设置。仓库的轻量预览服务仅适合读操作。
 
-签到、卡册、生日祝福、发现册、豆奶包装、软软亲密度和本机应援次数以当前浏览器为准。每个当地日签到后获得累计签到天数乘以 7 的当日抽卡次数。同域同浏览器可接续旧版十张收藏与 V12 的 69 款小卡数量、当日已用抽数。人生四格的本机照片仅在浏览器处理。
+签到、卡册、生日祝福、发现册、豆奶包装、软软亲密度、外观主题偏好（`xw.theme`：`auto` / `light` / `dark`，默认跟随系统）和本机应援次数以当前浏览器为准。每个当地日签到后获得累计签到天数乘以 7 的当日抽卡次数。同域同浏览器可接续旧版十张收藏与 V12 的 69 款小卡数量、当日已用抽数。人生四格的本机照片仅在浏览器处理。
 
 独立演示环境可显式启用 `data-guestbook="native"` 并另配留言及应援服务。仓库版默认走牛牛宇宙的同源接口，灯海统计显示本机累计。无需复制独立演示环境的数据库、隧道程序或配置。
 
@@ -48,4 +48,18 @@
 - #/voice 是主视图按需加载的同源 JS 模块，不存在独立 HTML / 第三方 iframe。原视频仅外链；离开页面、后台标签页与 pagehide 均停止声音和节拍。CSS/JS 引用使用站点内容哈希，音频使用固定内容版本 `?v=3018bb728d7b`（音频更新时同步更换），导入剪辑只在本机内存。
 - 保留原声按键、混音、变声、真实犬吠鼓机、匿名听力挑战与消消乐。
 
-首页首张写真由 HTML 响应式预载；投稿与内容脚本按需加载，前台空闲时预热内容，路由切换仅淡入当前视图，边缘渐变画布降采样，避免整页截图转场卡顿。
+首页首张写真由 HTML 响应式预载，轮播使用不超过原图真实分辨率的响应式候选（淘汰反向放大的 `-1440.webp`，高分屏直接加载原生高清原图，避免无意义像素膨胀与显存暴涨），切图逐张错峰解码并在前台空闲时仅低优先级预热下一组；页脚边缘过渡采用按四组写真预计算的静态多段 CSS 渐变，移除运行时 Canvas `getImageData` 同步回读；右图暗度改用不透明度叠加替代 `filter: brightness(.78)`；粉丝投稿图集与内嵌相册在网格按 `thumb_url` / `preview_url` 渲染，点开灯箱后渐进无损升级为完整原图 `image_url`；鼠标星光拖尾改为预渲染离屏贴图以去除每帧 `shadowBlur`，并移除 `#menu` 与 `#viewer::backdrop` 的全屏嵌套 `backdrop-filter`。投稿与内容脚本继续按需加载，前台空闲时预热内容，路由切换仅淡入当前视图。
+
+## 统一主题与暗黑模式
+
+- 全站 11 个视图（主壳 6 页、声音工坊 Shadow DOM、4 个受控内嵌页）共用 `theme.css` 的 `--xwt-*` 语义色板、同心圆角阶梯（`8 / 12 / 16 / 24 / 999px`）与克制毛玻璃材质（仅用于顶栏、菜单、分段胶囊、弹窗与音频控件），并通过 `--sm-*` 映射自动适配 `#/submit` 公共投稿组件，不改动公共 `star-modules.css`。
+- `theme.js` 在 `<head>` 同步初始化，依据 `localStorage['xw.theme']` 与 `prefers-color-scheme` 在首帧前设置 `data-theme` 与 `theme-color`，避免深色模式白屏闪烁；兔耳菜单底栏提供「自动 / 浅色 / 深色」三态切换，并通过同源 `postMessage` 与 `storage` 事件实时同步至内嵌 iframe 与声音工坊。`#/cheer` 保持沉浸式暗底舞台氛围，`#/home` 首屏保留全幅暗色摄影并在浅色模式页脚平滑过渡至浅玫瑰雾底色；全站非首页统一顶栏高度（桌面 `64px` / 移动端 `56px`）、移动端 `14px` 统一边距与 `16px` 卡片圆角，主菜单支持全 11 项直显与背景滚动锁定，提示胶囊与桌宠避让所有核心控件。
+
+## 失败与空状态及本地验收
+
+- **失败与空状态**：`GET /api/cosmos/star/xiaowei` 超时或异常时保留本地 `source-content.js` 切片与来信数据，直播徽标显示「直播状态暂未同步」；同源 `/api/bili-cover` 失败时显示 `.original-cover-missing` 标题占位，不降级直连 `*.hdslb.com`；图集某分类为空时展示「暂无图片」提示；内嵌帧加载超时或失败时回退原路由并弹出提示。
+- **自动化验证**：在仓库根目录运行：
+  - `node --check stars/xiaowei/app.js stars/xiaowei/photo-quality.js stars/xiaowei/theme.js stars/xiaowei/legacy/app.js stars/xiaowei/legacy/universe.js stars/xiaowei/legacy/embed.js stars/xiaowei/legacy/cozy-home.js stars/xiaowei/voice/module.js`
+  - `node --test tests/xiaowei-compat.test.mjs tests/xiaowei-voice-review.test.mjs`
+  - `git diff --check`
+- **桌面与手机验收**：运行 `node dev-preview.mjs` 打开 `http://127.0.0.1:3000/star/xiaowei`，分别在桌面 `1440×900`、窄桌面 `1000×900` 与移动 `390×844` 下切换浅色/深色外观，核查全部 11 个子路由直达深链（含 `#/home`、`#/archive`、`#/clips`、`#/gallery`、`#/dance`、`#/cards`、`#/cheer`、`#/club`、`#/wall`、`#/voice`、`#/submit`）、主菜单滚动锁、图集竖图与粉丝投稿灯箱、609 大秀暂停与退出、无横向溢出与控制台零报错。

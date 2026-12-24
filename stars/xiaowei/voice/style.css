@@ -17,6 +17,311 @@ nav[aria-label="玩法切换"] button{white-space:nowrap}
 
 .dog-option{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;border:1px solid #eadce4;padding:6px;border-radius:13px;background:#fff9fb}.dog-option button{padding:7px;min-width:0;font-size:12px}.dog-option .dog-audition{background:transparent;border:0}.dog-option .dog-audition:disabled{opacity:.65}.gamepads button{font-weight:600;letter-spacing:.05em}
 
-:host{display:block;min-width:0;contain:layout style}main{min-height:0;margin:0;max-width:none}[hidden]{display:none!important}
+:host{display:block;min-width:0;contain:layout style}main,.voice-main{min-height:0;margin:0;max-width:none}[hidden]{display:none!important}
 
-:host,main{text-align:left}
+:host,main,.voice-main{text-align:left}
+
+/* === Unified Apple Liquid Rose Glass theme layer (Light & Dark) === */
+:host{
+  --ink:var(--xwt-text,#241b21);
+  --muted:var(--xwt-muted,#836e7a);
+  --pink:var(--xwt-accent,#b84a72);
+  --line:var(--xwt-border,rgba(74,48,62,.11));
+  --paper:var(--xwt-surface,#ffffff);
+  --bg:var(--xwt-bg,#faf6f8);
+  color:var(--xwt-text,#241b21);
+  background:transparent;
+}
+main,.voice-main{
+  background:transparent;
+  color:var(--xwt-text,#241b21);
+  font:14px/1.55 var(--xwt-font,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);
+  padding:8px 0 32px;
+}
+header{color:var(--xwt-muted)}
+header a{color:var(--xwt-accent);font-weight:600}
+button{
+  border:1px solid var(--xwt-border);
+  background:var(--xwt-surface);
+  color:var(--xwt-text);
+  border-radius:var(--xwt-r-pill,999px);
+  box-shadow:var(--xwt-shadow-sm);
+  transition:background .18s,border-color .18s,color .18s,transform .15s;
+}
+button:hover:not(:disabled){
+  border-color:var(--xwt-accent);
+  color:var(--xwt-accent);
+}
+button[aria-pressed="true"]{
+  background:var(--xwt-accent-soft-2);
+  border-color:var(--xwt-accent);
+  color:var(--xwt-accent);
+  font-weight:600;
+}
+.primary,
+.slot.active,
+.beat-step[aria-pressed="true"],
+.gamepads button.lit{
+  background:var(--xwt-accent);
+  border-color:var(--xwt-accent);
+  color:var(--xwt-accent-ink);
+  font-weight:600;
+}
+.primary:hover:not(:disabled){
+  background:var(--xwt-accent-hover);
+  border-color:var(--xwt-accent-hover);
+  color:var(--xwt-accent-ink);
+}
+:focus-visible{outline:2px solid var(--xwt-accent);outline-offset:2px}
+
+/* Hero, source, and primary panels — concentric 24px outer / 16px inner */
+.hero,.source,.panel{
+  background:var(--xwt-surface);
+  border:1px solid var(--xwt-border);
+  border-radius:var(--xwt-r-lg,24px);
+  box-shadow:var(--xwt-shadow);
+  color:var(--xwt-text);
+  max-width:100%;
+}
+.hero>*,.intro,.deck{min-width:0;max-width:100%}
+.portrait{border-radius:var(--xwt-r-md,16px);border:1px solid var(--xwt-border)}
+.deck{
+  background:var(--xwt-glass);
+  backdrop-filter:var(--xwt-glass-blur);
+  -webkit-backdrop-filter:var(--xwt-glass-blur);
+  border:1px solid var(--xwt-border);
+  border-radius:var(--xwt-r-md,16px);
+  padding:10px 14px;
+  overflow:hidden;
+}
+.disc{
+  background:repeating-radial-gradient(circle,var(--xwt-accent-soft-2) 0 3px,var(--xwt-surface-2) 4px 6px);
+  color:var(--xwt-accent);
+  border:1px solid var(--xwt-border);
+}
+progress,progress::-webkit-progress-bar{background:var(--xwt-surface-3)}
+progress::-webkit-progress-value{background:var(--xwt-accent)}
+input[type="range"]{accent-color:var(--xwt-accent)}
+.flag,.dog-chip{
+  border-radius:var(--xwt-r-pill,999px);
+  background:var(--xwt-accent-soft);
+  border:1px solid transparent;
+  color:var(--xwt-accent);
+  font-weight:600;
+}
+.source-grid>a,.source-grid article{
+  background:var(--xwt-surface-2);
+  border:1px solid var(--xwt-border);
+  border-radius:var(--xwt-r-md,16px);
+  color:var(--xwt-text-2);
+}
+.source-grid .confirmed,.source .confirmed{
+  background:var(--xwt-accent-soft);
+  border-color:var(--xwt-border-strong);
+}
+.source-grid a{color:var(--xwt-accent)}
+.confirmed button{background:var(--xwt-surface)}
+
+/* Apple Segmented Control mode switcher */
+nav[aria-label="玩法切换"]{
+  display:flex;width:fit-content;max-width:100%;margin:0 auto 20px;
+  padding:5px;gap:4px;border-radius:var(--xwt-r-pill,999px);
+  background:var(--xwt-glass);
+  backdrop-filter:var(--xwt-glass-blur);
+  -webkit-backdrop-filter:var(--xwt-glass-blur);
+  border:1px solid var(--xwt-border);
+  box-shadow:var(--xwt-shadow-sm);
+}
+nav[aria-label="玩法切换"] button{
+  border:0;box-shadow:none;background:transparent;color:var(--xwt-text-2);padding:8px 16px;
+}
+nav[aria-label="玩法切换"] button[aria-pressed="true"]{
+  background:var(--xwt-surface-elevated);color:var(--xwt-accent);
+  box-shadow:var(--xwt-shadow-sm);
+}
+
+/* Sound pads & queue */
+.filters button{background:transparent;border:0;box-shadow:none;color:var(--xwt-text-2);border-radius:var(--xwt-r-pill,999px);padding:6px 14px}
+.filters button[aria-pressed="true"]{background:var(--xwt-accent-soft);color:var(--xwt-accent);border:0}
+.pad{
+  border:1px solid var(--xwt-border);
+  border-bottom:2px solid var(--xwt-border-strong);
+  border-radius:var(--xwt-r-md,16px);
+  background:var(--xwt-surface-2);
+  color:var(--xwt-text);
+  box-shadow:none;
+}
+.pad:hover{border-color:var(--xwt-accent)}
+.pad.active{
+  background:var(--xwt-accent-soft-2);
+  border-color:var(--xwt-accent);
+}
+.pad-main i{
+  background:var(--xwt-accent-soft);
+  color:var(--xwt-accent);
+  border-radius:var(--xwt-r-xs,8px);
+}
+.fav{color:var(--xwt-accent);box-shadow:none}
+.slot{
+  border:1px dashed var(--xwt-border-strong);
+  border-radius:var(--xwt-r-sm,12px);
+  background:var(--xwt-surface-2);
+  color:var(--xwt-muted);
+}
+.slot.filled{
+  background:var(--xwt-accent-soft);
+  border:1px solid var(--xwt-border-strong);
+  color:var(--xwt-text);
+}
+summary{color:var(--xwt-accent);font-weight:600}
+.form input,.beat-row select,.fun-label select{
+  background:var(--xwt-surface-2);
+  color:var(--xwt-text);
+  border:1px solid var(--xwt-border);
+  border-radius:var(--xwt-r-sm,12px);
+  min-height:40px;
+}
+.form input[type="file"]{padding:5px 8px}
+.form input[type="file"]::file-selector-button{
+  margin-right:8px;padding:5px 12px;border:0;border-radius:var(--xwt-r-pill,999px);
+  background:var(--xwt-accent-soft);color:var(--xwt-accent);font-size:11px;font-weight:600;cursor:pointer;
+}
+.form input[type="file"]::file-selector-button:hover{
+  background:var(--xwt-accent);color:var(--xwt-accent-ink);
+}
+.approve{background:var(--xwt-accent-soft);color:var(--xwt-accent)}
+
+/* Beat drum machine & voice changer */
+.beat-step{
+  border-radius:var(--xwt-r-xs,8px);
+  background:var(--xwt-surface-2);
+  border:1px solid var(--xwt-border);
+  box-shadow:none;
+}
+.bark-track{color:var(--xwt-text-2)}
+.bark-test{border-radius:var(--xwt-r-sm,12px)}
+.fx-list button{
+  border-radius:var(--xwt-r-sm,12px);
+  background:var(--xwt-surface-2);
+  border:1px solid var(--xwt-border);
+  color:var(--xwt-text);
+  box-shadow:none;
+}
+.fx-list button[aria-pressed="true"]{
+  background:var(--xwt-accent-soft-2);
+  border-color:var(--xwt-accent);
+  color:var(--xwt-text);
+  box-shadow:var(--xwt-shadow-sm);
+}
+.fx-list i{
+  border-radius:var(--xwt-r-xs,8px);
+  background:var(--xwt-accent-soft);
+  color:var(--xwt-accent);
+}
+.fx-deck{
+  background:var(--xwt-surface-2);
+  border:1px solid var(--xwt-border);
+  border-radius:var(--xwt-r-lg,24px);
+}
+.fx-vinyl{
+  background:repeating-radial-gradient(circle,var(--xwt-border-strong) 0 2px,var(--xwt-surface-3) 3px 6px);
+  border-color:var(--xwt-surface);
+  box-shadow:var(--xwt-shadow);
+}
+.fx-vinyl span{background:var(--xwt-surface);color:var(--xwt-accent)}
+.fx-wave i{background:var(--xwt-accent)}
+
+/* Fun lab, memory game & dog challenge */
+.gamepads button{
+  border-radius:var(--xwt-r-md,16px);
+  background:var(--xwt-surface-2);
+  border:1px solid var(--xwt-border);
+  color:var(--xwt-text);
+}
+.luck-card{
+  border-radius:var(--xwt-r-md,16px);
+  background:var(--xwt-surface-2);
+  border:1px solid var(--xwt-border);
+  color:var(--xwt-accent);
+}
+.fun-counter{color:var(--xwt-accent);font-weight:600}
+.repeat-presets button,.scene-strip button{
+  border-radius:var(--xwt-r-sm,12px);
+  background:var(--xwt-surface-2);
+  border:1px solid var(--xwt-border);
+  color:var(--xwt-text);
+  box-shadow:none;
+}
+.match-grid button{
+  border-radius:var(--xwt-r-sm,12px);
+  background:var(--xwt-surface-2);
+  border:1px solid var(--xwt-border);
+  color:var(--xwt-accent);
+  box-shadow:none;
+}
+.match-grid .selected{
+  background:var(--xwt-accent-soft-2);
+  border-color:var(--xwt-accent);
+}
+.match-grid .matched{
+  background:var(--xwt-ok-bg);
+  border-color:var(--xwt-ok-border);
+  color:var(--xwt-ok-text);
+}
+.dog-stage,.dog-reply{background:var(--xwt-surface)}
+.dog-screen{
+  border:1px solid var(--xwt-border);
+  background:var(--xwt-surface-2);
+  border-radius:var(--xwt-r-md,16px);
+}
+.dog-screen small{color:var(--xwt-muted)}
+.dog-choices button.right{background:var(--xwt-ok-bg);color:var(--xwt-ok-text);border-color:var(--xwt-ok-border)}
+.dog-choices button.wrong{background:var(--xwt-err-bg);color:var(--xwt-err-text);border-color:var(--xwt-err-border)}
+.reply-strip span{
+  background:var(--xwt-surface-2);
+  border:1px solid var(--xwt-border);
+  border-radius:var(--xwt-r-sm,12px);
+  color:var(--xwt-text);
+}
+.reply-strip i{color:var(--xwt-accent)}
+.dog-option{
+  border:1px solid var(--xwt-border);
+  border-radius:var(--xwt-r-sm,12px);
+  background:var(--xwt-surface-2);
+}
+.dog-option button{box-shadow:none}
+.more-nav summary{background:var(--xwt-surface);border-color:var(--xwt-border)}
+.more-nav>div{
+  background:var(--xwt-glass-strong);
+  backdrop-filter:var(--xwt-glass-blur);
+  -webkit-backdrop-filter:var(--xwt-glass-blur);
+  border:1px solid var(--xwt-border);
+  border-radius:var(--xwt-r-sm,12px);
+  box-shadow:var(--xwt-shadow-lg);
+}
+.status,footer{color:var(--xwt-muted)}
+
+:host([data-theme="dark"]) .pad-main i,
+:host([data-theme="dark"]) .fx-list i{
+  background:rgba(240,138,177,.16);
+}
+:host([data-theme="dark"]) .fx-vinyl{
+  background:repeating-radial-gradient(circle,#3c2e42 0 2px,#1f1823 3px 6px);
+  border-color:#2d2332;
+}
+:host([data-theme="dark"]) .dog-option .dog-audition{color:var(--xwt-text-2)}
+@media(max-width:640px){
+  .hero{grid-template-columns:1fr;gap:14px;padding:14px;border-radius:var(--xwt-r-md,16px)}
+  .source,.panel{border-radius:var(--xwt-r-md,16px)}
+  .portrait{height:186px}
+  .deck{padding:9px 11px;gap:10px}
+  .disc{width:42px;height:42px}
+  .controls{flex-wrap:wrap}
+  nav[aria-label="玩法切换"]{
+    flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;justify-content:flex-start;
+    width:100%;padding:4px;gap:3px;border-radius:var(--xwt-r-pill,999px);
+    -webkit-overflow-scrolling:touch;
+  }
+  nav[aria-label="玩法切换"]::-webkit-scrollbar{display:none}
+  nav[aria-label="玩法切换"] button{flex:1 0 auto;padding:7px 9px;font-size:11.5px;white-space:nowrap}
+}

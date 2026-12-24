@@ -27,7 +27,7 @@
       <div class="cozy-shop"><h2>小家装饰</h2><div class="cozy-decor-grid">
         <button data-decor="lamp" data-cost="1"><span>✦</span><b>星星小灯</b><small>1 小鱼干</small></button>
         <button data-decor="rug" data-cost="2"><span>🌸</span><b>花朵软垫</b><small>2 小鱼干</small></button>
-        <button data-decor="ribbon" data-cost="3"><span>🎀</span><b>粉丝蝴蝶结</b><small>3 小鱼干</small></button>
+        <button data-decor="ribbon" data-cost="3"><span>🎀</span><b>粉色蝴蝶结</b><small>3 小鱼干</small></button>
         <button data-decor="moon" data-cost="4"><span>☾</span><b>月光挂饰</b><small>4 小鱼干</small></button>
       </div><p class="cozy-local">装饰和陪伴记录保存在本机。</p></div>
     </div>

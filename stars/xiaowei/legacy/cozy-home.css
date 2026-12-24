@@ -1,28 +1,162 @@
-/* A warm, soft-pink room with the site's real cat photography. */
+/* Cozy Milk Room (#/club) — unified with Apple Liquid Rose Glass light & warm-night dark modes. */
 html[data-embed="club"] #wonderland>:not(#ticket):not(#club):not(#cozy-home){display:none!important}
 html[data-embed="club"] #wonderland>#cozy-home{display:block!important}
-html[data-embed="club"] body{background:#fff8fa}
-#cozy-home{--cozy-ink:#624952;--cozy-pink:#a56d82;--cozy-line:#e9d8df;max-width:1120px;margin:0 auto;padding:30px clamp(16px,5vw,54px) 8px;color:var(--cozy-ink);font:14px "Microsoft YaHei","PingFang SC",sans-serif}
-.cozy-hero{display:grid;grid-template-columns:.9fr 1.1fr;gap:34px;align-items:center;background:#fffdfb;border:1px solid #ead9dd;border-radius:26px;padding:27px;color:var(--cozy-ink)}
-.cozy-intro{padding:6px 10px 6px 13px}.cozy-eyebrow{color:#a17a87;font-size:12px;letter-spacing:.1em}.cozy-intro h1{font:500 clamp(32px,4vw,52px)/1.15 "STSong","Songti SC",serif;margin:8px 0 12px;color:#8d5b71}.cozy-intro p{line-height:1.6;color:#977b85;margin:0 0 26px}.cozy-date{display:grid;grid-template-columns:1fr auto;gap:7px;align-items:center;font-size:13px}.cozy-date b{color:#ae7890;font-size:16px}.cozy-date progress{grid-column:1/-1;appearance:none;height:6px;width:100%;border:0;border-radius:20px;background:#efdfe5;overflow:hidden}.cozy-date progress::-webkit-progress-bar{background:#efdfe5}.cozy-date progress::-webkit-progress-value{background:#cf9eb4}.cozy-balance{margin-top:12px;border-top:1px solid #f0e4e8;padding-top:12px;color:#8f727d}.cozy-balance strong{font-size:20px;color:#ac758b;margin:0 4px}
-.cozy-room{height:280px;position:relative;isolation:isolate;overflow:hidden;border-radius:19px;background:linear-gradient(156deg,#f2e4db,#f4e0e7 70%);border:1px solid #f1e1e6;display:grid;place-items:center}.cozy-window{position:absolute;top:20px;left:50%;transform:translateX(-50%);width:64%;height:73%;background:linear-gradient(150deg,#fffdf4,#f8e5d9);border:8px solid #e5c4b6;border-radius:68px 68px 6px 6px;box-shadow:0 0 20px #fff9}.cozy-pane{position:absolute;inset:0;background:linear-gradient(90deg,transparent 48%,#e5c4b6 48%,#e5c4b6 52%,transparent 52%),linear-gradient(0deg,transparent 47%,#e5c4b6 47%,#e5c4b6 52%,transparent 52%)}.cozy-curtain{position:absolute;top:0;width:14%;height:72%;border-radius:0 0 45% 45%;background:repeating-linear-gradient(90deg,#f0cddc,#e2b9cd 15%,#f3d4e1 30%);z-index:1}.cozy-curtain.left{left:4%;transform:skewX(-7deg)}.cozy-curtain.right{right:4%;transform:skewX(7deg)}.cozy-glow{position:absolute;inset:6% 20% 20%;background:radial-gradient(ellipse,#fff6dba0,transparent 70%);pointer-events:none}.cozy-floor{position:absolute;bottom:0;width:100%;height:25%;background:linear-gradient(0deg,#e7cbd0,#f7e9e6);border-top:1px solid #e5cbd2}.cozy-photo{z-index:2;position:relative;display:flex;flex-direction:column;align-items:center;width:48%;min-width:138px;max-width:205px;padding:8px;background:#fffdf9;box-shadow:0 9px 23px #ac778436;transform:rotate(-3deg);border-radius:9px}.cozy-photo img{width:100%;height:clamp(115px,14vw,176px);object-fit:cover;object-position:center;border-radius:4px;display:block}.cozy-caption{font-size:10px;padding-top:6px;color:#a17e87}.cozy-plant,.cozy-milk,.cozy-paws{position:absolute;bottom:11%;z-index:2;font-size:32px}.cozy-plant{left:10%;transform:rotate(-12deg)}.cozy-milk{right:11%;font-size:27px}.cozy-paws{left:18%;bottom:2%;font-size:20px;opacity:.4;transform:rotate(20deg)}.cozy-ornament{position:absolute;z-index:3;line-height:1}.cozy-ornament.lamp{left:20%;top:12%;color:#b88c49;font-size:34px;text-shadow:0 0 14px #fff}.cozy-ornament.rug{bottom:2%;left:48%;font-size:40px;transform:translateX(-50%)}.cozy-ornament.ribbon{right:21%;top:20%;font-size:36px}.cozy-ornament.moon{right:15%;top:8%;font-size:39px;color:#b98b53;text-shadow:0 0 12px white}.cozy-bounce{animation:cozy-bounce .5s ease-out}@keyframes cozy-bounce{0%,100%{transform:rotate(-3deg)}40%{transform:translateY(-10px) rotate(2deg)}}
-.cozy-play{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:14px}.cozy-care,.cozy-shop{padding:17px;border:1px solid #ead9dd;background:#fffafb;border-radius:18px}.cozy-play h2,.cozy-legacy-title h2{font-size:17px;font-weight:600;margin:0 0 13px;color:#8d5b71}.cozy-actions,.cozy-decor-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.cozy-decor-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.cozy-play button{padding:11px 4px;border:1px solid #ecdbe2;background:#fbf1f6;border-radius:12px;display:grid;gap:4px;justify-items:center;min-width:0;color:#805b6d}.cozy-play button span{font-size:21px;line-height:1.2}.cozy-play button b{font-weight:600;font-size:11px;text-align:center}.cozy-play button small{color:#a98695;font-size:10px}.cozy-play button.done{background:#f7e5ec;border-color:#d8b7c8}.cozy-play button:focus-visible{outline:2px solid #a26d85;outline-offset:2px}.cozy-play button:active{transform:translateY(1px)}#cozy-message,.cozy-local{font-size:11px;margin:12px 0 0;color:#a48792;min-height:18px;line-height:1.5}.cozy-legacy-title{margin:22px 0 0}.cozy-legacy-title h2{margin:0 0 4px}.cozy-legacy-title p{color:#a48792;font-size:11px;margin:0}
-html[data-embed="club"] #ticket,html[data-embed="club"] #club{max-width:1012px;margin:0 auto 14px!important;width:calc(100% - clamp(32px,10vw,108px));border:1px solid #ead9dd;border-radius:14px;overflow:hidden}
-@media(max-width:720px){#cozy-home{padding-top:16px}.cozy-hero{grid-template-columns:1fr;gap:15px;padding:15px}.cozy-intro{padding:4px}.cozy-intro p{margin-bottom:13px}.cozy-room{height:225px}.cozy-photo img{height:125px}.cozy-play{grid-template-columns:1fr}.cozy-decor-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.cozy-play button b{font-size:10px}}@media(prefers-reduced-motion:reduce){.cozy-bounce{animation:none}}
-#cozy-home h1,#cozy-home h2,#cozy-home b,#cozy-home strong{text-shadow:none!important;font-style:normal!important; -webkit-text-stroke:0!important}
-#cozy-home .cozy-intro h1{font-family:"STSong","Songti SC","SimSun",serif;letter-spacing:.035em}
-.cozy-room .cozy-plant,.cozy-room .cozy-milk,.cozy-room .cozy-paws{filter:saturate(.55)}
+html[data-embed="club"] body{background:var(--xwt-bg-tint),var(--xwt-bg)!important;background-repeat:no-repeat!important}
+#cozy-home{
+  --cozy-ink:var(--xwt-text,#241b21);
+  --cozy-pink:var(--xwt-accent,#b84a72);
+  --cozy-line:var(--xwt-border,rgba(74,48,62,.11));
+  max-width:1120px;margin:0 auto;padding:24px clamp(14px,4vw,48px) 8px;
+  color:var(--cozy-ink);font:14px/1.55 var(--xwt-font,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);
+}
+.cozy-hero{
+  display:grid;grid-template-columns:.9fr 1.1fr;gap:30px;align-items:center;
+  background:var(--xwt-surface);border:1px solid var(--xwt-border);
+  border-radius:var(--xwt-r-lg,24px);padding:24px;color:var(--xwt-text);
+  box-shadow:var(--xwt-shadow);
+}
+.cozy-intro{padding:6px 10px 6px 12px}
+.cozy-eyebrow{color:var(--xwt-accent);font-size:12px;font-weight:600;letter-spacing:.1em}
+.cozy-intro h1{margin:8px 0 12px;color:var(--xwt-text)}
+.cozy-intro p{line-height:1.65;color:var(--xwt-text-2);margin:0 0 24px}
+.cozy-date{display:grid;grid-template-columns:1fr auto;gap:7px;align-items:center;font-size:13px;color:var(--xwt-text-2)}
+.cozy-date b{color:var(--xwt-accent);font-size:16px;font-variant-numeric:tabular-nums}
+.cozy-date progress{grid-column:1/-1;appearance:none;height:7px;width:100%;border:0;border-radius:var(--xwt-r-pill,999px);background:var(--xwt-surface-3);overflow:hidden}
+.cozy-date progress::-webkit-progress-bar{background:var(--xwt-surface-3)}
+.cozy-date progress::-webkit-progress-value{background:var(--xwt-accent);border-radius:var(--xwt-r-pill,999px)}
+.cozy-balance{margin-top:14px;border-top:1px solid var(--xwt-border);padding-top:12px;color:var(--xwt-text-2)}
+.cozy-balance strong{font-size:20px;color:var(--xwt-accent);margin:0 4px;font-variant-numeric:tabular-nums}
+
+/* Illustrated cat window room — daylight rose (light) & warm nightlamp (dark) */
+.cozy-room{
+  height:280px;position:relative;isolation:isolate;overflow:hidden;
+  border-radius:var(--xwt-r-md,16px);
+  background:linear-gradient(156deg,#f3e5dd,#f5e1e9 70%);
+  border:1px solid var(--xwt-border);display:grid;place-items:center;
+}
+.cozy-window{
+  position:absolute;top:20px;left:50%;transform:translateX(-50%);width:64%;height:73%;
+  background:linear-gradient(150deg,#fffdf4,#f8e5d9);border:8px solid #e5c4b6;
+  border-radius:68px 68px 8px 8px;box-shadow:0 0 20px rgba(255,255,255,.55);
+}
+.cozy-pane{position:absolute;inset:0;background:linear-gradient(90deg,transparent 48%,#e5c4b6 48%,#e5c4b6 52%,transparent 52%),linear-gradient(0deg,transparent 47%,#e5c4b6 47%,#e5c4b6 52%,transparent 52%)}
+.cozy-curtain{position:absolute;top:0;width:14%;height:72%;border-radius:0 0 45% 45%;background:repeating-linear-gradient(90deg,#f0cddc,#e2b9cd 15%,#f3d4e1 30%);z-index:1}
+.cozy-curtain.left{left:4%;transform:skewX(-7deg)}
+.cozy-curtain.right{right:4%;transform:skewX(7deg)}
+.cozy-glow{position:absolute;inset:6% 20% 20%;background:radial-gradient(ellipse,#fff6dba0,transparent 70%);pointer-events:none}
+.cozy-floor{position:absolute;bottom:0;width:100%;height:25%;background:linear-gradient(0deg,#e7cbd0,#f7e9e6);border-top:1px solid #e5cbd2}
+.cozy-photo{
+  z-index:2;position:relative;display:flex;flex-direction:column;align-items:center;
+  width:48%;min-width:138px;max-width:205px;padding:8px;background:#fffdf9;
+  box-shadow:0 12px 26px rgba(108,58,76,.22);transform:rotate(-3deg);
+  border-radius:var(--xwt-r-sm,12px);
+}
+.cozy-photo img{width:100%;height:clamp(115px,14vw,176px);object-fit:cover;object-position:center;border-radius:var(--xwt-r-xs,8px);display:block;background:var(--xwt-surface-2)}
+.cozy-caption{font-size:10px;padding-top:6px;color:#8e6b77}
+.cozy-plant,.cozy-milk,.cozy-paws{position:absolute;bottom:11%;z-index:2;font-size:32px;filter:saturate(.6)}
+.cozy-plant{left:10%;transform:rotate(-12deg)}
+.cozy-milk{right:11%;font-size:27px}
+.cozy-paws{left:18%;bottom:2%;font-size:20px;opacity:.4;transform:rotate(20deg)}
+.cozy-ornament{position:absolute;z-index:3;line-height:1}
+.cozy-ornament.lamp{left:20%;top:12%;color:#c79647;font-size:34px;text-shadow:0 0 14px #fff}
+.cozy-ornament.rug{bottom:2%;left:48%;font-size:40px;transform:translateX(-50%)}
+.cozy-ornament.ribbon{right:21%;top:20%;font-size:36px}
+.cozy-ornament.moon{right:15%;top:8%;font-size:39px;color:#c99a56;text-shadow:0 0 12px #fff}
+.cozy-bounce{animation:cozy-bounce .5s ease-out}
+@keyframes cozy-bounce{0%,100%{transform:rotate(-3deg)}40%{transform:translateY(-10px) rotate(2deg)}}
+
+/* Warm nightlamp dark mode for the cat window room */
+html[data-theme="dark"] .cozy-room{
+  background:linear-gradient(156deg,#241a28,#1a1420 72%);
+  border-color:var(--xwt-border-strong);
+}
+html[data-theme="dark"] .cozy-window{
+  background:radial-gradient(circle at 74% 26%,rgba(255,228,176,.35),transparent 36%),linear-gradient(160deg,#1a1630,#2d2042 68%,#3e2948);
+  border-color:#533e4f;
+  box-shadow:0 0 28px rgba(240,138,177,.14),inset 0 0 18px rgba(255,225,180,.08);
+}
+html[data-theme="dark"] .cozy-pane{
+  background:linear-gradient(90deg,transparent 48%,#533e4f 48%,#533e4f 52%,transparent 52%),linear-gradient(0deg,transparent 47%,#533e4f 47%,#533e4f 52%,transparent 52%);
+}
+html[data-theme="dark"] .cozy-curtain{
+  background:repeating-linear-gradient(90deg,#52364c,#432a3e 15%,#5b3c54 30%);
+}
+html[data-theme="dark"] .cozy-glow{
+  background:radial-gradient(ellipse,rgba(255,214,160,.22),transparent 70%);
+}
+html[data-theme="dark"] .cozy-floor{
+  background:linear-gradient(0deg,#201724,#2c2030);border-top-color:#3f2f45;
+}
+html[data-theme="dark"] .cozy-photo{
+  background:#28202c;border:1px solid rgba(255,232,243,.14);box-shadow:0 14px 30px rgba(0,0,0,.55);
+}
+html[data-theme="dark"] .cozy-caption{color:var(--xwt-muted)}
+html[data-theme="dark"] .cozy-ornament.lamp,
+html[data-theme="dark"] .cozy-ornament.moon{color:#f5ce80;text-shadow:0 0 16px rgba(255,214,128,.65)}
+
+/* Action & decoration cards */
+.cozy-play{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.cozy-care,.cozy-shop{
+  padding:20px;border:1px solid var(--xwt-border);background:var(--xwt-surface);
+  border-radius:var(--xwt-r-lg,24px);box-shadow:var(--xwt-shadow);
+}
+.cozy-play h2,.cozy-legacy-title h2{font-size:17px;font-weight:600;margin:0 0 14px;color:var(--xwt-text)}
+.cozy-actions,.cozy-decor-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cozy-decor-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cozy-play button{
+  padding:12px 6px;border:1px solid var(--xwt-border);background:var(--xwt-surface-2);
+  border-radius:var(--xwt-r-sm,12px);display:grid;gap:4px;justify-items:center;
+  min-width:0;color:var(--xwt-text);transition:background .18s,border-color .18s,transform .14s;
+}
+.cozy-play button:hover{border-color:var(--xwt-accent);background:var(--xwt-accent-soft)}
+.cozy-play button span{font-size:21px;line-height:1.2}
+.cozy-play button b{font-weight:600;font-size:11px;text-align:center;color:var(--xwt-text)}
+.cozy-play button small{color:var(--xwt-muted);font-size:10px}
+.cozy-play button.done{background:var(--xwt-accent-soft);border-color:var(--xwt-accent)}
+.cozy-play button.done small{color:var(--xwt-accent);font-weight:600}
+.cozy-play button:focus-visible{outline:2px solid var(--xwt-accent);outline-offset:2px}
+.cozy-play button:active{transform:translateY(1px)}
+#cozy-message,.cozy-local{font-size:12px;margin:12px 0 0;color:var(--xwt-muted);min-height:18px;line-height:1.5}
+.cozy-legacy-title{margin:24px 0 0;padding-inline:4px}
+.cozy-legacy-title h2{margin:0 0 4px}
+.cozy-legacy-title p{color:var(--xwt-muted);font-size:12px;margin:0}
+
+html[data-embed="club"] #ticket,
+html[data-embed="club"] #club{
+  max-width:1024px;margin:0 auto 16px!important;
+  width:calc(100% - clamp(28px,8vw,96px))!important;
+  border:1px solid var(--xwt-border)!important;
+  border-radius:var(--xwt-r-lg,24px)!important;overflow:hidden;
+}
+
+@media(max-width:800px){
+  #cozy-home{padding:14px 14px 8px}
+  .cozy-hero{grid-template-columns:1fr;gap:16px;padding:16px;border-radius:var(--xwt-r-md,16px)}
+  .cozy-intro{padding:4px}
+  .cozy-intro p{margin-bottom:14px}
+  .cozy-room{height:225px}
+  .cozy-photo img{height:125px}
+  .cozy-play{grid-template-columns:1fr}
+  .cozy-care,.cozy-shop{border-radius:var(--xwt-r-md,16px);padding:16px}
+  .cozy-decor-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cozy-play button b{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){.cozy-bounce{animation:none}}
+
+#cozy-home h1,#cozy-home h2,#cozy-home b,#cozy-home strong{text-shadow:none!important;font-style:normal!important;-webkit-text-stroke:0!important}
 /* Never inherit the main stage's chrome/metallic title effects in the room. */
 html[data-embed="club"] #cozy-home .cozy-intro h1{
-  font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif!important;
-  font-weight:600!important;font-style:normal!important;
-  font-size:clamp(32px,3.4vw,44px);line-height:1.2;letter-spacing:.065em;
+  font-family:var(--xwt-font,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif)!important;
+  font-weight:700!important;font-style:normal!important;
+  font-size:clamp(30px,3.2vw,42px);line-height:1.18;letter-spacing:.04em;
   transform:none!important;filter:none!important;background:none!important;
   -webkit-background-clip:border-box!important;background-clip:border-box!important;
-  -webkit-text-fill-color:#966578!important;color:#966578!important;
-  -webkit-text-stroke:0!important;text-shadow:none!important;margin:10px 0 13px;
+  -webkit-text-fill-color:var(--xwt-text)!important;color:var(--xwt-text)!important;
+  -webkit-text-stroke:0!important;text-shadow:none!important;margin:8px 0 12px;
 }
 html[data-embed="club"] #cozy-home .cozy-intro h1::before,
 html[data-embed="club"] #cozy-home .cozy-intro h1::after{content:none!important}
-.cozy-photo img{background:#f6e9ed;object-fit:cover}
-.cozy-photo-unavailable::before{content:"♡";font-size:46px;display:grid;place-items:center;width:100%;min-height:125px;color:#c59aaf;background:#f8edf1;border-radius:4px}
+.cozy-photo-unavailable::before{
+  content:"♡";font-size:46px;display:grid;place-items:center;width:100%;min-height:125px;
+  color:var(--xwt-accent);background:var(--xwt-surface-2);border-radius:var(--xwt-r-xs,8px);
+}
