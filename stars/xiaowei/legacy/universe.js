@@ -141,12 +141,17 @@
   }
   function clipCard(c) {
     const href = safeUrl(c.url),
-      cover = safeUrl(c.cover_url);
+      cover = safeUrl(c.cover_thumb_url) || safeUrl(c.cover_preview_url) || safeUrl(c.cover_url);
     return `<article class="clip">${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">` : '<div>'}<div class="clip-image">${cover ? `<img data-video-cover src="${esc(cover)}" alt="${esc(c.title || '视频封面')}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '<span class="cover-missing">原视频暂无封面</span>'}<span class="play" aria-hidden="true">▷</span>${c.duration ? `<span class="duration">${esc(c.duration)}</span>` : ''}</div><h3>${esc(c.title || '未命名切片')}</h3><p class="meta">${esc(c.author_nick || '水友分享')} · ${esc({ bilibili: '哔哩哔哩', huya: '虎牙', douyin: '抖音', local: '站内视频' }[c.platform] || c.platform || '视频')}${c.play_count != null ? ' · ' + number(c.play_count) + ' 次播放' : ''}</p>${href ? '</a>' : '</div>'}</article>`;
   }
   function galleryCards(items) {
     state.galleryPhotos = items;
-    return `<div class="gallery">${items.map((g, i) => `<article class="gallery-card"><button data-photo="${i}" aria-label="查看 ${esc(g.title || '图片')}"><img src="${esc(g.image_url)}" alt="${esc(g.title || '粉丝作品')}" loading="lazy" decoding="async"></button><div class="gallery-caption"><h3>${esc(g.title || '云朵收藏')}</h3><p class="meta">${esc(g.author_nick || '水友分享')}</p></div></article>`).join('')}</div>`;
+    return `<div class="gallery">${items.map((g, i) => {
+      const thumb = safeUrl(g.thumb_url) || safeUrl(g.preview_url) || (window.XiaoweiPhotoQuality ? window.XiaoweiPhotoQuality.thumb(g.image_url) : g.image_url);
+      const preview = safeUrl(g.preview_url) || g.image_url;
+      const srcset = thumb && preview && thumb !== preview && preview !== g.image_url ? ` srcset="${esc(thumb)} 480w, ${esc(preview)} 1280w" sizes="(max-width: 800px) 44vw, 24vw"` : '';
+      return `<article class="gallery-card"><button data-photo="${i}" aria-label="查看 ${esc(g.title || '图片')}"><img src="${esc(thumb)}"${srcset} alt="${esc(g.title || '粉丝作品')}" loading="lazy" decoding="async"></button><div class="gallery-caption"><h3>${esc(g.title || '云朵收藏')}</h3><p class="meta">${esc(g.author_nick || '水友分享')}</p></div></article>`;
+    }).join('')}</div>`;
   }
 
   const XW = window.XW,
@@ -155,7 +160,7 @@
     inner = $('#inner');
   const compose = document.createElement('section');
   compose.className = 'compose';
-  compose.innerHTML = `<form id="wallForm" class="form-panel"><div class="mail-cat-photo"><img src="/stars/xiaowei/assets/ruanruan-hug.webp" alt="小唯抱着软软"><span>猫咪邮局 · 营业中 ฅ</span></div><h3>寄一封喵喵来信</h3><p>填写展示 ID 就能留言，不需要注册。寄出的来信会展示给所有访客。</p><label class="field"><span>你的 ID / 昵称</span><input name="nick" maxlength="24" required autocomplete="nickname" placeholder="留下豆奶们熟悉的名字" value="${esc(readLocal('display-id', ''))}"></label><label class="field"><span>想对小唯说的话</span><textarea name="content" minlength="2" maxlength="240" required placeholder="今天也辛苦啦…"></textarea></label><div class="emoji-bar" role="group" aria-label="添加表情">${['♡', '加油！', '晚安 ☾', '软软 ฅ^•ﻌ•^ฅ', '豆奶集合！'].map((t) => `<button type="button" data-emoji="${esc(t)}">${esc(t)}</button>`).join('')}</div><div class="compose-meta"><span>草稿自动保存</span><output id="wallCount">0 / 240</output></div><button class="button primary" type="submit">寄出这封信</button><p class="form-feedback" role="status"></p></form>`;
+  compose.innerHTML = `<form id="wallForm" class="form-panel"><div class="mail-cat-photo"><img src="/stars/xiaowei/assets/ruanruan-hug.webp" alt="小唯抱着软软" loading="lazy" decoding="async"><span>猫咪邮局 · 营业中 ฅ</span></div><h3>寄一封喵喵来信</h3><p>填写展示 ID 就能留言，不需要注册。寄出的来信会展示给所有访客。</p><label class="field"><span>你的 ID / 昵称</span><input name="nick" maxlength="24" required autocomplete="nickname" placeholder="留下豆奶们熟悉的名字" value="${esc(readLocal('display-id', ''))}"></label><label class="field"><span>想对小唯说的话</span><textarea name="content" minlength="2" maxlength="240" required placeholder="今天也辛苦啦…"></textarea></label><div class="emoji-bar" role="group" aria-label="添加表情">${['♡', '加油！', '晚安 ☾', '软软 ฅ^•ﻌ•^ฅ', '豆奶集合！'].map((t) => `<button type="button" data-emoji="${esc(t)}">${esc(t)}</button>`).join('')}</div><div class="compose-meta"><span>草稿自动保存</span><output id="wallCount">0 / 240</output></div><button class="button primary" type="submit">寄出这封信</button><p class="form-feedback" role="status"></p></form>`;
   const wallForm = $('#wallForm', compose);
   if (nativeWall)
     wallForm.querySelector('p').textContent =
@@ -807,15 +812,22 @@
     const g = items[state.photoIndex],
       src = safeUrl(g.image_url);
     if (!src) return;
+    const preview = safeUrl(g.preview_url) || safeUrl(g.thumb_url);
+    const imgEl = $('#lightboxImage');
     $('#lightboxTitle').textContent = g.title || '小唯写真集';
-    XW.enter($('#lightboxImage'));
-    $('#lightboxImage').src = src;
-    $('#lightboxImage').alt = g.title || '小唯写真集图片';
+    XW.enter(imgEl);
+    if (window.XiaoweiPhotoQuality) {
+      window.XiaoweiPhotoQuality.detail(imgEl, src, $('#lightbox').open ? 85 : 0, preview || undefined);
+    } else {
+      imgEl.src = src;
+    }
+    imgEl.alt = g.title || '小唯写真集图片';
     $('#imageDownload').href = src;
     $('#imageCount').textContent = `${state.photoIndex + 1} / ${items.length}`;
     $('#prevImage').disabled = $('#nextImage').disabled = items.length < 2;
     if (!$('#lightbox').open) $('#lightbox').showModal();
   }
+  $('#lightbox').addEventListener('close', () => window.XiaoweiPhotoQuality?.cancel($('#lightboxImage')));
   async function post(url, payload, method = 'POST') {
     const controller = new AbortController(),
       timer = setTimeout(() => controller.abort(), 20000);

@@ -19,17 +19,17 @@ header{position:fixed;inset:0 0 auto;z-index:5;display:flex;justify-content:spac
 header>*{pointer-events:auto}
 .brand{width:86px}
 #toggle{display:grid;justify-items:end;gap:5px;padding:13px 0 13px 14px}
-#toggle i{display:block;height:2px;width:30px;background:currentColor;transition:.25s}
+#toggle i{display:block;height:2px;width:30px;background:currentColor;transition:transform .25s,opacity .25s,width .25s}
 #toggle i:last-child{width:20px}
-.home:not(.opened) :is(header,aside){color:white;filter:drop-shadow(0 1px 4px #0004)}
+.home :is(header,aside){color:white;filter:drop-shadow(0 1px 4px #0004)}
 .opened #toggle i:first-child{transform:translateY(7px) rotate(45deg)}
 .opened #toggle i:nth-child(2){opacity:0}
 .opened #toggle i:last-child{transform:translateY(-7px) rotate(-45deg);width:30px}
-.opened,body:has(dialog[open]){overflow:hidden}
+html:has(body.opened),html:has(dialog[open]),.opened,body:has(dialog[open]){overflow:hidden;overscroll-behavior:none}
 .opened header{color:white;background:transparent!important}
 .home.opened .glass{text-shadow:0 1px 4px #0009}
 .home.opened .identity,.home.opened .switch{opacity:0}
-body:not(.home).opened header{color:var(--ink)}
+body:not(.home):not(.fusion-cheer).opened header{color:var(--ink)}
 body:not(.home) #menu{color:var(--ink);background:#ffffff35}
 body:not(.home) .glass{background:#ffffffab;border-color:#fff}
 body:not(.home) #items .selected{color:var(--pink)}
@@ -37,7 +37,7 @@ body:not(.home) footer{border-color:#0002}
 nav{
   position:fixed;inset:0;z-index:4;display:grid;place-items:center end;
   overflow:auto;padding:74px var(--edge);justify-items:end;color:white;background:linear-gradient(90deg,#10091408 45%,#10091433);
-  backdrop-filter:blur(2px);animation:fade .22s ease-out;
+  animation:fade .22s ease-out;
 }
 .glass{
   width:min(186px,86vw);padding:9px;
@@ -73,7 +73,7 @@ aside a{font-weight:900;font-size:11px;letter-spacing:-.08em}
 aside svg{width:22px;height:22px;fill:currentColor}
 .scene,.frame,#photos{position:absolute;inset:0;overflow:hidden}
 .scene{background:#393332;color:white}
-.frame{display:flex;animation:fade .8s both}
+.frame{display:flex;background:#000;animation:fade .8s both}
 .frame img{flex:1;min-width:0;height:100%;object-fit:cover;object-position:50% 32%}
 .frame img:only-child{width:100%}
 .frame img:last-child:not(:only-child){object-position:50% 50%}
@@ -83,7 +83,7 @@ aside svg{width:22px;height:22px;fill:currentColor}
   .f1 img:first-child,.f3 img:first-child{order:1;flex:1.55}
   .f1 img:last-child,.f3 img:last-child{order:2}
   .f1 img:nth-child(2),.f3 img:nth-child(2){object-position:50% 20%}
-  .frame img:last-child:not(:only-child){filter:brightness(.78)}
+  .frame img:last-child:not(:only-child),.frame>.boot-second img{opacity:.78}
   .f0 img:last-child:not(:only-child){object-position:50% 64%}
 }
 .identity,.switch{position:absolute;right:4.8%;z-index:1}
@@ -102,8 +102,8 @@ aside svg{width:22px;height:22px;fill:currentColor}
 .switch span:before{content:"";display:block;width:25%;height:100%;background:white;margin-left:var(--at);transition:.35s}
 .rail{position:fixed;right:5vw;top:45%;transform:translateY(-50%);writing-mode:vertical-rl;display:flex;align-items:center;gap:24px;letter-spacing:.15em;font-size:12px;font-weight:bold}
 .rail i{width:1px;height:125px;background:currentColor}
-section{margin:auto;width:min(74%,1130px);padding:105px 0 80px;text-align:center;animation:enter .4s ease-out}
-section>h1{font-size:clamp(26px,3vw,50px);letter-spacing:.08em;margin:12px 0 38px}
+section{margin:auto;width:min(74%,1130px);padding:96px 0 72px;text-align:center;animation:enter .22s ease-out}
+section>h1{font-size:clamp(26px,3vw,50px);letter-spacing:.08em;margin:10px 0 32px}
 .archive{padding:0}
 .profile{display:flex;justify-content:center;align-items:flex-end;gap:6vw;min-height:100svh;padding:16vh 0;align-content:center;flex-wrap:wrap}
 .profile-index{align-self:flex-start;letter-spacing:.23em;font-weight:bold;text-align:right;line-height:2;font-size:12px}
@@ -177,8 +177,8 @@ output{position:fixed;bottom:6vh;left:50%;transform:translateX(-50%);background:
   .switch{bottom:4%;right:5%;gap:10px}
   aside{bottom:6%;gap:18px;left:5%}
   body:not(.home) aside,.rail,.profile-index{display:none}
-  section{width:88%;padding-top:82px}
-  section>h1{margin-bottom:24px}
+  section{width:calc(100% - 28px);padding:72px 0 48px}
+  section>h1{margin:4px 0 20px}
   .profile{display:block;padding:13vh 0 6vh}
   figure{width:min(70vw,44vh);margin:auto}
   .profile article{width:min(70vw,44vh);margin:30px auto}

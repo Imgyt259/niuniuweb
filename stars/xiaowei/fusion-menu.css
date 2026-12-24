@@ -3,7 +3,8 @@
   --wheel-row: 56px;
   --wheel-height: min(350px, 57dvh);
   background: linear-gradient(90deg,transparent 55%,rgba(25,12,29,.10));
-  backdrop-filter: blur(1.5px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   padding: 76px var(--edge) 22px;
   align-items: center;
 }
@@ -97,7 +98,7 @@ body.fusion-cheer #items .selected{color:white}
 #items a.selected{opacity:1}
 #items{mask-image:linear-gradient(to bottom,transparent 0%,black 17%,black 83%,transparent 100%)}
 /* Slim, refractive rabbit silhouette — a quiet detail rather than a cartoon badge. */
-#menu{--wheel-row:54px;--wheel-height:min(324px,56dvh);backdrop-filter:blur(.7px)}
+#menu{--wheel-row:54px;--wheel-height:min(324px,56dvh);backdrop-filter:none;-webkit-backdrop-filter:none}
 #menu .glass{
   width:min(168px,76vw);padding:7px 7px 9px;
   border-radius:30px 29px 30px 29px;
@@ -164,14 +165,22 @@ body:not(.home) .liquid-bubble::before,body:not(.home) .liquid-bubble::after{bor
 #items a{scroll-snap-align:none}
 .liquid-bubble{top:var(--bubble-y,36px);transition:top .13s ease-out,transform .26s cubic-bezier(.22,.75,.24,1.3),border-radius .28s ease-out}
 .wheel-shell{overflow:hidden;overflow-clip-margin:16px}
-body.fusion-page header{height:64px;padding-block:0;box-sizing:border-box}
-body.fusion-page header .brand img{height:44px;width:auto;max-width:86px;object-fit:contain}
-@media(max-width:600px){body.fusion-page header{height:55px}body.fusion-page header .brand img{height:37px;max-width:66px}}
+/* Unified top bar across all non-home pages (main views & embedded modes) */
+body:not(.home) header{height:64px;padding-block:0;box-sizing:border-box}
+body:not(.home) header .brand{width:auto;display:flex;align-items:center}
+body:not(.home) header .brand img{height:42px;width:auto;max-width:86px;object-fit:contain}
+@media(max-width:800px){
+  body:not(.home) header{height:56px;padding:0 16px}
+  body:not(.home) header .brand img{height:36px;max-width:66px}
+  body.home header{padding:10px 16px}
+  body.fusion-page #page{padding-top:56px}
+}
 /* Final proportions: Apple-style popover anchored cleanly right below the top-right toggle button. */
 #menu{
-  --wheel-row:48px;--wheel-height:min(410px,62dvh);
+  --wheel-row:44px;--wheel-height:min(516px,calc(100dvh - 186px));
   place-items:start end;align-items:start;justify-items:end;
-  padding:74px var(--edge) 22px;
+  padding:72px var(--edge) 18px;
+  touch-action:none;
 }
 #menu .glass{
   width:min(180px,78vw);padding:8px 8px 10px;border-radius:28px;
@@ -182,7 +191,9 @@ body.fusion-page header .brand img{height:44px;width:auto;max-width:86px;object-
   box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 18px 46px rgba(10,4,14,.36);
 }
 #menu .glass::before{width:24px;height:3px;opacity:.24;margin:1px auto 2px}
-#items{padding-block:18px 10px}
+#items{padding-block:12px 10px;scrollbar-width:thin;scrollbar-color:rgba(184,74,114,.32) transparent}
+#items::-webkit-scrollbar{display:block;width:3px}
+#items::-webkit-scrollbar-thumb{background:rgba(184,74,114,.32);border-radius:99px}
 #items a{font-size:14px;gap:9px;padding-inline:12px}
 #items a svg{width:15px;height:15px}
 .liquid-bubble{inset-inline:1px;height:calc(var(--wheel-row) - 8px)}
@@ -210,12 +221,9 @@ body.fusion-page header .brand img{height:44px;width:auto;max-width:86px;object-
 #menu #sound{width:30px;padding:0}
 #menu #themeToggle:hover,#menu #sound:hover{opacity:1;background:rgba(255,255,255,.22)}
 @media(max-width:800px){
- #menu{padding:62px var(--edge) 18px}
-}
-@media(max-width:600px){
- #menu{--wheel-row:46px;--wheel-height:min(380px,60dvh);padding:58px 16px 14px;align-items:start}
- #menu .glass{width:min(172px,78vw)}
- #items a{font-size:13px;padding-inline:10px;gap:8px}
+ #menu{--wheel-row:42px;--wheel-height:min(488px,calc(100dvh - 168px));padding:62px 16px 14px;align-items:start}
+ #menu .glass{width:min(176px,78vw)}
+ #items a{font-size:13.5px;padding-inline:11px;gap:8px}
 }
 #menu .liquid-bubble{transition:top 110ms ease-out,transform 115ms ease-out,border-radius 125ms ease-out}
 #menu #items a{transition:opacity 85ms,transform 85ms,color 85ms}
@@ -306,6 +314,7 @@ body.fusion-page header{
   border-bottom:1px solid var(--xwt-border);
 }
 body.fusion-cheer,body.fusion-cheer header{background:#1c1322;border-bottom-color:rgba(255,232,243,.10);color:#fff}
+body.fusion-cheer.opened header{color:#fff;background:transparent!important}
 body.fusion-cheer #menu .glass{background:rgba(36,23,44,.76);border-color:rgba(255,220,240,.18)}
 
 /* Main shell pages: Apple concentric corners, semantic elevation, and glass controls */
@@ -437,9 +446,9 @@ body:not(.home) div.dance>button:not(:disabled):hover{
 
 /* Lightbox dialog (#viewer) adaptive Apple Photos frosted controls */
 #viewer{color:var(--xwt-text)}
-#viewer::backdrop{background:rgba(248,243,246,.88);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+#viewer::backdrop{background:rgba(248,243,246,.92)}
 html[data-theme="dark"] #viewer{color:#fff}
-html[data-theme="dark"] #viewer::backdrop{background:rgba(10,7,13,.86)}
+html[data-theme="dark"] #viewer::backdrop{background:rgba(10,7,13,.90)}
 #viewer img{border-radius:var(--xwt-r-md);box-shadow:0 24px 64px rgba(0,0,0,.28)}
 html[data-theme="dark"] #viewer img{box-shadow:0 24px 64px rgba(0,0,0,.62)}
 #viewer button{
@@ -462,7 +471,7 @@ html[data-theme="dark"] #viewer img{box-shadow:0 24px 64px rgba(0,0,0,.62)}
 }
 #viewer a:hover{opacity:1;border-color:var(--xwt-accent);color:var(--xwt-accent)}
 @media(max-width:640px){
-  #viewer img{width:92vw;max-width:92vw;height:72dvh;max-height:72dvh}
+  #viewer img{width:auto;height:auto;max-width:92vw;max-height:72dvh}
   #viewer button{width:38px;height:38px;font-size:20px}
   #viewer .back,#viewer .next{top:auto;bottom:max(20px,env(safe-area-inset-bottom))}
   #viewer .back{left:18px}
@@ -470,6 +479,7 @@ html[data-theme="dark"] #viewer img{box-shadow:0 24px 64px rgba(0,0,0,.62)}
   #viewer .dismiss{top:16px;right:16px}
   #viewer a{position:fixed;left:50%;transform:translateX(-50%);bottom:max(20px,env(safe-area-inset-bottom));margin:0;height:38px;padding:0 18px}
 }
+body:has(#viewer[open]) :is(header,aside,.rail){opacity:0;pointer-events:none;transition:opacity .15s}
 
 /* Submit view (star-modules.css) dark mode, centered tabs, styled file picker & concentric radii */
 body:not(.home) .submit .sm-card,
@@ -528,25 +538,42 @@ body:not(.home) .submit .sm-btn-solid:hover{
   background:var(--xwt-accent);border-color:var(--xwt-accent);color:var(--xwt-accent-ink);
 }
 
-/* Toast output pill */
+/* Toast output pill: centered inside empty header band (Dynamic Island style) so it never blocks menu, headings, bottom controls, or iframe toast */
 body:not(.home) output,
 body.home output{
+  top:13px;bottom:auto;pointer-events:none;
+  max-width:calc(100vw - 240px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  text-align:center;line-height:1.3;
   border-radius:var(--xwt-r-pill);
   background:var(--xwt-glass-strong);
   backdrop-filter:var(--xwt-glass-blur);
   -webkit-backdrop-filter:var(--xwt-glass-blur);
   color:var(--xwt-text);
   border:1px solid var(--xwt-border-strong);
-  box-shadow:var(--xwt-shadow-lg);
-  padding:11px 22px;font-size:13px;font-weight:500;
+  box-shadow:var(--xwt-shadow-sm);
+  padding:8px 18px;font-size:13px;font-weight:500;
 }
 body.home output{
-  background:rgba(28,20,30,.78);color:#fff;border-color:rgba(255,255,255,.22);
+  background:rgba(28,20,30,.82);color:#fff;border-color:rgba(255,255,255,.22);
+}
+@media(max-width:800px){
+  body:not(.home) output,
+  body.home output{top:10px;max-width:calc(100vw - 156px);padding:7px 14px;font-size:12px}
 }
 
-/* Voice host wrapper inside section.voice */
-section.voice{width:min(92%,1080px);padding-top:90px}
+/* Voice host wrapper inside section.voice & narrow-desktop side-rail clearance */
+section.voice{width:min(calc(100% - 176px),1080px);padding-top:86px}
 section.voice>h1{display:none}
+@media(max-width:1120px){
+  body:not(.home) aside,.rail{display:none}
+  section,section.voice{width:min(92%,1040px)}
+}
+@media(max-width:800px){
+  section.voice{width:calc(100% - 28px);padding-top:66px}
+  body:not(.home) .profile article{padding:20px 22px;border-radius:var(--xwt-r-md)}
+  body:not(.home) figure,body:not(.home) figure img,body:not(.home) figure:before{border-radius:var(--xwt-r-md)}
+  body:not(.home) .submit .sm-card,body:not(.home) .submit .sm-wall-form,body:not(.home) .submit .sm-empty{border-radius:var(--xwt-r-md);padding:16px}
+}
 
 /* Continuous photo-edge extension; native reversible scrolling, no scroll-linked resizing. */
 .home #page{position:relative;min-height:100vh;min-height:100svh}
@@ -578,6 +605,15 @@ body.fusion-page .site-credit{display:none}
 .home .credit-names li{color:rgba(255,255,255,.83)}
 .home .credit-bottom,.home .credit-top{color:rgba(255,255,255,.70)}
 .home .credit-inner{text-shadow:0 1px 2px #0003}
+html[data-theme="light"] body.home .credit-echo::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(250,246,248,0) 0%,rgba(250,246,248,.86) 44%,var(--xwt-bg) 72%);
+}
+html[data-theme="light"] body.home .credit-inner{text-shadow:none}
+html[data-theme="light"] body.home .credit-line h2,
+html[data-theme="light"] body.home .credit-bottom,
+html[data-theme="light"] body.home .credit-top{color:var(--xwt-muted)}
+html[data-theme="light"] body.home .credit-names li{color:var(--xwt-text-2)}
 html:has(body.home){scrollbar-width:thin;scrollbar-color:#9b9b9ba0 transparent}
 @media(max-width:800px){
   .home aside{top:calc(100svh - 6svh)}
@@ -638,7 +674,7 @@ html:has(body.home){scrollbar-width:thin;scrollbar-color:#9b9b9ba0 transparent}
 body>.legacy-feature{position:fixed;inset:64px 0 0;height:calc(100dvh - 64px);z-index:2;background:var(--xwt-bg)}
 body>.legacy-feature[data-mode=cheer]{background:#1c1322}
 body>.legacy-feature.staging{opacity:0;pointer-events:none;z-index:-1}
-@media(max-width:600px){body>.legacy-feature{top:55px;height:calc(100dvh - 55px)}}
+@media(max-width:800px){body>.legacy-feature{top:56px;height:calc(100dvh - 56px)}}
 body.route-loading::after{content:"";position:fixed;z-index:8;top:0;left:0;height:2px;width:100%;background:var(--xwt-accent);transform-origin:left;animation:route-progress 3s .18s ease-out both;pointer-events:none}
 @keyframes route-progress{from{transform:scaleX(0)}to{transform:scaleX(.92)}}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:220ms;animation-timing-function:ease-out}
@@ -646,7 +682,7 @@ body.route-loading::after{content:"";position:fixed;z-index:8;top:0;left:0;heigh
 
 
 ::view-transition{pointer-events:none}
-#viewer img{width:81vw;height:82dvh;object-fit:contain}
+#viewer img{width:auto;height:auto;max-width:82vw;max-height:82dvh;object-fit:contain}
 
 /* First screen is already in the HTML, with the responsive portrait decoded asynchronously. */
 #photos .boot-frame{animation:none!important}

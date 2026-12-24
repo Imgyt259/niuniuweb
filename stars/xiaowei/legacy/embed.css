@@ -17,9 +17,10 @@ html[data-embed="cheer"] #cheer-launch{display:grid;min-height:100dvh;place-cont
   background:rgba(255,255,255,.12);backdrop-filter:blur(14px) saturate(150%);-webkit-backdrop-filter:blur(14px) saturate(150%);
   color:#fff;padding:14px 36px;font-weight:700;box-shadow:0 12px 32px rgba(0,0,0,.35);
 }
-html[data-embed="cards"] #collector{min-height:calc(100dvh - 180px)}
+html[data-embed="cards"] #collector{min-height:auto}
 html[data-embed="cards"] #club,html[data-embed="club"] #club{margin-top:0}
-html[data-embed="wall"] #inner{padding-top:20px!important}
+html[data-embed="cards"] #club{margin:12px auto 12px!important;padding:16px 22px!important}
+html[data-embed="wall"] #inner{padding-top:16px!important}
 html[data-embed="wall"] #view{margin-top:0!important}
 html[data-embed] .storageHint{
   margin:14px auto 22px;max-width:1120px;width:calc(100% - clamp(32px,8vw,96px));
@@ -84,10 +85,27 @@ html[data-embed] #club #face{border-radius:var(--xwt-r-md,16px);overflow:hidden;
 
 /* Cards collector main panel */
 html[data-embed] #collector{
-  max-width:1120px;width:calc(100% - clamp(32px,8vw,96px));margin:0 auto 28px!important;
+  max-width:1120px;width:calc(100% - clamp(32px,8vw,96px));margin:0 auto 24px!important;
   background:var(--xwt-surface)!important;color:var(--xwt-text)!important;
   border:1px solid var(--xwt-border)!important;border-radius:var(--xwt-r-lg,24px)!important;
-  box-shadow:var(--xwt-shadow);padding:clamp(24px,4vw,48px)!important;
+  box-shadow:var(--xwt-shadow);padding:clamp(20px,2.8vw,34px) clamp(24px,3.5vw,42px)!important;
+}
+html[data-embed="cards"] #collector article{padding:0!important}
+html[data-embed="cards"] #collector h2{font-size:clamp(34px,4.2vw,60px)!important;line-height:1.06!important;margin:4px 0 8px!important}
+html[data-embed="cards"] #collector .stack{height:clamp(240px,23vw,330px)!important}
+html[data-embed="cards"] #collector .stack .backside{
+  justify-content:space-between;gap:4px;padding:13% 8%;
+}
+html[data-embed="cards"] #collector .stack .backside small:first-child,
+html[data-embed="cards"] #collector .stack .backside :last-child{
+  position:static!important;margin:0;
+}
+html[data-embed="cards"] #collector .stack .backside strong{
+  font:italic bold clamp(32px,3.1vw,46px)/1 Georgia,serif!important;
+  letter-spacing:-.05em!important;white-space:nowrap;
+}
+html[data-embed="cards"] #collector .stack .backside i{
+  font:italic clamp(14px,1.25vw,19px)/1.2 Georgia,serif!important;
 }
 html[data-embed] #collector small{color:var(--xwt-accent)!important}
 html[data-embed] #collector h2{color:var(--xwt-text)!important}
@@ -338,6 +356,13 @@ html[data-embed] #concert #mix14 button{
   backdrop-filter:blur(14px) saturate(150%);-webkit-backdrop-filter:blur(14px) saturate(150%);
   border:1px solid rgba(255,232,244,.24)!important;color:#fff!important;
 }
+html[data-embed] #concert .concertTop #demo[aria-pressed="true"]{
+  background:var(--xwt-accent)!important;
+  border-color:var(--xwt-accent)!important;
+  color:var(--xwt-accent-ink)!important;
+}
+html[data-embed] #concert.freeze14.showing14 #ruan14,
+html[data-embed] #concert.freeze14.showing14 .lyrics{opacity:1!important}
 html[data-embed] #concert #tools>button{
   white-space:nowrap;padding:8px 12px!important;border-radius:var(--xwt-r-pill,999px)!important;
   background:rgba(30,20,38,.48)!important;backdrop-filter:blur(12px) saturate(150%);-webkit-backdrop-filter:blur(12px) saturate(150%);
@@ -353,6 +378,8 @@ html[data-embed] #concert #helpPanel14{
 /* Unified frosted toast pill & floating Ruanruan pet badge/menu */
 html[data-embed] #toast,
 html[data-embed] #notice10{
+  pointer-events:none;bottom:max(16px,env(safe-area-inset-bottom))!important;top:auto!important;
+  max-width:calc(100vw - 32px);
   border-radius:var(--xwt-r-pill,999px)!important;
   background:var(--xwt-glass-strong)!important;
   backdrop-filter:var(--xwt-glass-blur);-webkit-backdrop-filter:var(--xwt-glass-blur);
@@ -392,17 +419,23 @@ html[data-embed] #petMenu .acts i{color:var(--xwt-accent)!important}
 html[data-embed] #petMenu .hearts i{background:var(--xwt-surface-3)!important}
 html[data-embed] #petMenu .hearts i.on{background:var(--xwt-accent)!important}
 
-@media(max-width:720px){
+@media(max-width:800px){
   html[data-embed] #ticket,
   html[data-embed] #club,
-  html[data-embed] #collector{
+  html[data-embed] #collector,
+  html[data-embed="wall"] #view{
     width:calc(100% - 28px)!important;
     border-radius:var(--xwt-r-md,16px)!important;
   }
+  html[data-embed="wall"] #inner{padding:14px 14px 96px!important}
+  html[data-embed="wall"] #view{width:100%!important;padding:16px!important}
+  html[data-embed="cards"] #club{margin:12px auto 12px!important;padding:16px!important}
+  html[data-embed="cards"] #collector{padding:20px 16px 104px!important}
+  html[data-embed="cards"] #collector .stack{height:clamp(210px,56vw,270px)!important}
+  html[data-embed="cards"] #collector .stack .backside strong{font-size:clamp(26px,8.2vw,38px)!important}
+  html[data-embed="cards"] #collector .stack .backside i{font-size:clamp(13px,3.6vw,17px)!important}
   html[data-embed] #ticket button{border-right:0!important}
-  html[data-embed="cards"] #collector{padding-bottom:108px!important}
-  html[data-embed="club"] #wonderland,
-  html[data-embed="wall"] #inner{padding-bottom:108px!important}
-  html[data-embed] .walker.ruanruan-widget{width:72px!important;right:12px!important;bottom:12px!important}
-  html[data-embed] #petOptions{font-size:10px!important;padding:4px 6px!important}
+  html[data-embed="club"] #wonderland{padding-bottom:104px!important}
+  html[data-embed] .walker.ruanruan-widget{width:58px!important}
+  html[data-embed] #petOptions{font-size:10px!important;padding:3px 6px!important;white-space:nowrap}
 }

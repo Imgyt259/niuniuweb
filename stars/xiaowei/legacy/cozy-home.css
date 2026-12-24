@@ -129,8 +129,8 @@ html[data-embed="club"] #club{
   border-radius:var(--xwt-r-lg,24px)!important;overflow:hidden;
 }
 
-@media(max-width:720px){
-  #cozy-home{padding-top:16px}
+@media(max-width:800px){
+  #cozy-home{padding:14px 14px 8px}
   .cozy-hero{grid-template-columns:1fr;gap:16px;padding:16px;border-radius:var(--xwt-r-md,16px)}
   .cozy-intro{padding:4px}
   .cozy-intro p{margin-bottom:14px}

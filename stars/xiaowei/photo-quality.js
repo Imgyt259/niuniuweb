@@ -2,6 +2,7 @@
   'use strict';
   const manifest=window.XiaoweiPhotoManifest||{};
   const dir='/stars/xiaowei/assets/';
+  const fast960=new Set(['frame-1.webp','frame-5.webp','frame-6.webp','look-35.webp','look-36.webp','look-37.webp','silk.jpg']);
   const known=new WeakMap();
   function photo(src){
     if(!src)return null;
@@ -29,8 +30,12 @@
     }
     const view=options.hd || Boolean(img.closest('#viewer,#galleryViewer,#lightbox')) || ['full','lightboxImage','portrait','picked'].includes(img.id);
     const isHero=options.hero||Boolean(img.closest('#photos'));
-    const rows=(view||isHero)?[entry[2]]:[entry[0],entry[2]];
-    const candidates=[...new Map(rows.map(row=>[row[0],row])).values()].map(row=>dir+row[0]+' '+row[1]+'w').join(', ');
+    const origName=entry[0][0], origW=entry[0][1];
+    const origUrl=srcFor(entry);
+    const list=[];
+    if(!(view||isHero)&&origW>480)list.push(dir+'quality/fast/'+origName+'-480.webp 480w');
+    list.push(origUrl+' '+entry[2][1]+'w');
+    const candidates=list.join(', ');
 
     const sz=view?'100vw':sizesFor(img,entry,options);
     if(img.getAttribute('sizes')!==sz)img.setAttribute('sizes',sz);
@@ -45,13 +50,19 @@
     const entry=photo(src);
     return entry?dir+'quality/fast/'+entry[0][0]+'-480.webp':src;
   }
-  function hero(img,src,sizes){
+  function hero(img,src,sizes,priority='high'){
     const entry=photo(src);
-    img.fetchPriority='high';img.decoding='async';
+    img.fetchPriority=priority;img.decoding='async';
     if(entry){
-      const base=dir+'quality/fast/'+entry[0][0];
+      const name=entry[0][0], origW=entry[0][1];
+      const base=dir+'quality/fast/'+name;
+      const origUrl=srcFor(entry);
+      const list=[];
+      if(origW>480)list.push(base+'-480.webp 480w');
+      if(origW>960&&fast960.has(name))list.push(base+'-960.webp 960w');
+      list.push(origUrl+' '+origW+'w');
       img.sizes=sizes;
-      img.srcset=base+'-960.webp 960w, '+base+'-1440.webp 1440w';
+      img.srcset=list.join(', ');
       known.set(img,src);
     }
     img.src=src;
@@ -63,24 +74,30 @@
     const job=jobs.get(img);
     if(job){clearTimeout(job.timer);job.loader?.removeAttribute('src');jobs.delete(img)}
   }
-  function tile(img,src){
+  function tile(img,src,previewSrc=''){
     cancel(img);controlled.add(img);
     img.decoding='async';img.removeAttribute('srcset');img.removeAttribute('sizes');
-    const small=thumb(src);
+    const small=previewSrc||thumb(src);
     img.onerror=()=>{img.onerror=null;if(small!==src)img.src=src};
     if(img.getAttribute('src')!==small)img.src=small;
   }
-  function detail(img,src,delay=0){
+  function detail(img,src,delay=0,previewSrc=''){
     const target=hd(src);
     if(jobs.get(img)?.target===target||img.getAttribute('src')===target)return;
-    tile(img,src);
-    if(target===thumb(src))return;
+    if(decoded.has(target)){
+      cancel(img);controlled.add(img);
+      img.decoding='async';img.removeAttribute('srcset');img.removeAttribute('sizes');
+      img.onerror=null;img.src=target;
+      return;
+    }
+    const initial=previewSrc||thumb(src);
+    tile(img,src,initial);
+    if(target===initial)return;
     const job={target};jobs.set(img,job);
     const show=()=>{
       if(jobs.get(img)!==job)return;
       img.onerror=null;img.src=target;jobs.delete(img);
     };
-    if(decoded.has(target)){show();return}
     job.timer=setTimeout(async()=>{
       const loader=job.loader=new Image();
       loader.decoding='async';loader.fetchPriority='high';loader.src=target;
@@ -126,7 +143,7 @@
   }
   let raf=0;
   const queued=new Set();
-  function queue(img){if(controlled.has(img))return;queued.add(img);if(!raf)raf=requestAnimationFrame(flush);}
+  function queue(img){if(controlled.has(img)||(!known.has(img)&&!photo(img.getAttribute('src'))))return;queued.add(img);if(!raf)raf=requestAnimationFrame(flush);}
   function flush(){
     raf=0;
     // Batch layout reads before changing any responsive image attributes.
@@ -156,7 +173,8 @@
       }
     });
     observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['src','href','poster']});
-    addEventListener('resize',()=>document.querySelectorAll('img').forEach(queue),{passive:true});
+    let resizeTimer;
+    addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(!document.hidden)document.querySelectorAll('img').forEach(queue)},150)},{passive:true});
     document.addEventListener('error',e=>{
       const img=e.target;
       if(img instanceof HTMLImageElement&&known.has(img)&&img.hasAttribute('srcset')){

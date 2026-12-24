@@ -22,7 +22,8 @@
   const asset = name => '/stars/xiaowei/assets/' + name;
   const pad = n => String(n).padStart(2,'0');
   const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const safe = url => /^(https:\/\/|\/(?![\/\\]))/.test(url) ? esc(url) : '';
+  const rawSafe = url => typeof url==='string' && /^(https:\/\/|\/(?![\/\\]))/.test(url) ? url : '';
+  const safe = url => rawSafe(url) ? esc(url) : '';
   const ext = 'target="_blank" rel="noopener noreferrer"';
   const pages = {
     home:['首页','Home',home], archive:['简介','Profile',profile], clips:['切片','Video',video],
@@ -69,102 +70,66 @@
   ];
   const landscape = matchMedia('(min-aspect-ratio: 6/5)');
   const frames = [5,1,3,6,8].map(id=>asset('frame-'+id+'.webp'));
-  let revision=0,returnPhoto=null;
-  let lastTailLayer=null, lastTailSize='';
-  // Sample the visible bottom edge of each actual photograph. Extend only its
-  // colors, not mirrored faces or objects, and leave the hero itself untouched.
-  function paintCreditTail(layer){
-    const echo=$('.credit-echo');
-    if(!echo||!layer?.isConnected)return;
-    const box=layer.getBoundingClientRect();
-    if(!box.width||!box.height)return;
-    const key=Math.round(box.width)+'x'+Math.round(box.height);
-    if(layer===lastTailLayer&&lastTailSize===key)return;
-    lastTailLayer=layer;lastTailSize=key;
-    const width=Math.max(1,Math.round(Math.min(400,box.width)));
-    const strip=document.createElement('canvas');
-    strip.width=width;strip.height=1;
-    const sample=strip.getContext('2d',{willReadFrequently:true});
-    sample.fillStyle='#393332';sample.fillRect(0,0,width,1);
-    const fraction=(value)=>value==='center'?.5:value==='right'||value==='bottom'?1:value==='left'||value==='top'?0:(parseFloat(value)||0)/100;
-    try{
-      for(const img of layer.querySelectorAll('img')){
-        if(!img.naturalWidth||!img.naturalHeight)continue;
-        const rect=img.getBoundingClientRect(),style=getComputedStyle(img);
-        if(!rect.width||!rect.height)continue;
-        const zoom=Math.max(rect.width/img.naturalWidth,rect.height/img.naturalHeight);
-        const iw=img.naturalWidth*zoom,ih=img.naturalHeight*zoom;
-        const [px='50%',py='50%']=style.objectPosition.split(/\s+/);
-        const x=Math.max(0,(iw-rect.width)*fraction(px)/zoom);
-        const bottom=Math.min(img.naturalHeight,(rect.height+(ih-rect.height)*fraction(py))/zoom);
-        const sh=Math.max(1,Math.min(1/zoom,bottom));
-        const sw=Math.min(img.naturalWidth-x,rect.width/zoom);
-        const dx=Math.round((rect.left-box.left)/box.width*width);
-        const end=Math.round((rect.right-box.left)/box.width*width);
-        sample.filter=style.filter==='none'?'none':style.filter;
-        sample.drawImage(img,x,Math.max(0,bottom-sh),sw,sh,dx,0,Math.max(1,end-dx),1);
-      }
-      sample.filter='none';
-      const pixels=sample.getImageData(0,0,width,1).data;
-      // Composite the exact final bottom-edge overlays from .scene:after.
-      // The first footer pixel now matches the rendered photo, not its unshaded source.
-      const narrow=matchMedia('(max-width:800px)').matches;
-      const tint=(i,r,g,b,a)=>{
-        pixels[i]=Math.round(pixels[i]*(1-a)+r*a);
-        pixels[i+1]=Math.round(pixels[i+1]*(1-a)+g*a);
-        pixels[i+2]=Math.round(pixels[i+2]*(1-a)+b*a);
-      };
-      for(let x=0;x<width;x++){
-        const i=x*4,p=x/Math.max(1,width-1);
-        if(narrow)tint(i,22,14,19,166/255);
-        else{
-          tint(i,16,10,19,64/255);
-          if(p<.25)tint(i,18,10,18,43/255*(1-p/.25));
-          if(p>.55)tint(i,10,7,11,87/255*((p-.55)/.45));
-        }
-      }
-      const mean=[0,0,0];
-      for(let i=0;i<pixels.length;i+=4){mean[0]+=pixels[i];mean[1]+=pixels[i+1];mean[2]+=pixels[i+2]}
-      for(let i=0;i<3;i++)mean[i]/=width;
-      const luminance=.2126*mean[0]+.7152*mean[1]+.0722*mean[2];
-      // Darken only when necessary for pale credit text, without applying a tint.
-      const factor=Math.min(1,112/Math.max(1,luminance));
-      const color=mean.map(v=>Math.round(v*factor));
-      const canvas=document.createElement('canvas');
-      canvas.className='credit-tail';canvas.width=width;canvas.height=48;
-      canvas.setAttribute('aria-hidden','true');canvas.dataset.palette=color.join(',');
-      const ctx=canvas.getContext('2d');
-      // Progressively defocus horizontally as the sampled colors descend.
-      // At the seam pixels remain the original edge; farther down colors merge
-      // smoothly instead of reflecting objects or stretching visible stripes.
-      const sums=[new Float64Array(width+1),new Float64Array(width+1),new Float64Array(width+1)];
-      for(let x=0;x<width;x++)for(let c=0;c<3;c++)sums[c][x+1]=sums[c][x]+pixels[x*4+c];
-      const output=ctx.createImageData(width,canvas.height);
-      const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
-      for(let y=0;y<canvas.height;y++){
-        const t=y/(canvas.height-1);
-        const blur=Math.round(width*.22*smooth(t/.30));
-        const mix=smooth(t/.78);
-        for(let x=0;x<width;x++){
-          const l=Math.max(0,x-blur),r=Math.min(width,x+blur+1),i=(y*width+x)*4;
-          for(let c=0;c<3;c++){
-            const local=(sums[c][r]-sums[c][l])/(r-l);
-            output.data[i+c]=Math.round(local*(1-mix)+color[c]*mix);
-          }
-          output.data[i+3]=255;
-        }
-      }
-      ctx.putImageData(output,0,0);
-      if(!echo.children.length)echo.style.backgroundColor='rgb('+color.join(',')+')';
-      echo.append(canvas);
-      while(echo.children.length>2)echo.firstChild.remove();
-    }catch(err){console.warn('Photo edge unavailable',err)}
+  // Pre-sampled bottom-edge gradients for the 4 fixed hero spreads (desktop / mobile),
+  // avoiding per-slide canvas drawImage + getImageData GPU-to-CPU readback stalls.
+  const creditTails = [
+    ['#42362c','#9a837a 0%, #8c6f50 12%, #2a2423 25%, #3d2c1b 38%, #644d30 50%, #191312 62%, #130e0f 75%, #372a20 88%, #323c4b 100%','#201819','#221c1f 0%, #231b1e 12%, #1c1618 25%, #1e181a 38%, #1e191b 50%, #1f181b 62%, #120c0e 75%, #1b1213 88%, #4a3522 100%'],
+    ['#0b070c','#0e070d 0%, #0c080d 12%, #0b080c 25%, #09060d 38%, #0a070c 50%, #0d080d 62%, #09060a 75%, #0a070a 88%, #0b070b 100%','#110b10','#100b11 0%, #100b10 12%, #110b10 25%, #110b10 38%, #110b10 50%, #120c10 62%, #110b10 75%, #130c11 88%, #110b10 100%'],
+    ['#3b4347','#3a3f42 0%, #3a4547 12%, #6a7f81 25%, #4d4c4a 38%, #303233 50%, #303d44 62%, #30383d 75%, #282b32 88%, #2e343d 100%','#39383b','#2d2f33 0%, #202126 12%, #303234 25%, #535658 38%, #464a4e 50%, #4d4e4f 62%, #363336 75%, #282122 88%, #282326 100%'],
+    ['#494544','#5e5654 0%, #322f30 12%, #322f30 25%, #908981 38%, #5f5b58 50%, #64605f 62%, #373434 75%, #292729 88%, #1e1b1c 100%','#413a3a','#4b4443 0%, #4a4140 12%, #493e3b 25%, #373031 38%, #352f30 50%, #3b3536 62%, #474142 75%, #474142 88%, #3b3436 100%']
+  ];
+  const heroSizes = (s, i) => {
+    const two = spreads[s].length === 2;
+    const vw = two ? (i ? 48 : 52) : (i ? 32 : 35);
+    const vh = s === 3 ? 56 : 74;
+    return '(min-aspect-ratio: 6/5) max(' + vw + 'vw, ' + vh + 'vh), max(100vw, 74vh)';
+  };
+  let revision=0,returnPhoto=null,lastTailKey='',warmSpreadHandle=0,warmSpreadIdle=false;
+  const warmedSpreads=new Map();
+  function cancelWarmSpread(){
+    if(!warmSpreadHandle)return;
+    if(warmSpreadIdle&&window.cancelIdleCallback)cancelIdleCallback(warmSpreadHandle);
+    else clearTimeout(warmSpreadHandle);
+    warmSpreadHandle=0;warmSpreadIdle=false;
   }
-  let tailResize;
-  window.addEventListener('resize',()=>{
-    cancelAnimationFrame(tailResize);
-    tailResize=requestAnimationFrame(()=>{if(route==='home'){const run=()=>paintCreditTail($('#photos .frame:last-child'));if(window.requestIdleCallback)requestIdleCallback(run,{timeout:1600});else setTimeout(run,100)}});
-  },{passive:true});
+  function warmNextSpread(fromSlide){
+    cancelWarmSpread();
+    if(route!=='home'||paused||readingCredit||document.hidden)return;
+    if(navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||''))return;
+    const next=(fromSlide+1)%spreads.length, desktop=landscape.matches;
+    const key=next+(desktop?':d':':m');
+    if(warmedSpreads.has(key))return;
+    const run=()=>{
+      warmSpreadHandle=0;warmSpreadIdle=false;
+      if(route!=='home'||document.hidden||warmedSpreads.has(key))return;
+      const preloads=spreads[next].slice(0,desktop?3:1).map((file,i)=>{
+        const img=new Image();
+        if(window.XiaoweiPhotoQuality)window.XiaoweiPhotoQuality.hero(img,asset(file),heroSizes(next,i),'low');
+        else{img.fetchPriority='low';img.decoding='async';img.src=asset(file);}
+        return img;
+      });
+      warmedSpreads.set(key,preloads);
+    };
+    if(window.requestIdleCallback){warmSpreadIdle=true;warmSpreadHandle=requestIdleCallback(run,{timeout:1800});}
+    else{warmSpreadIdle=false;warmSpreadHandle=setTimeout(run,900);}
+  }
+  function paintCreditTail(index=slide){
+    const echo=$('.credit-echo');
+    if(!echo)return;
+    const desktop=landscape.matches;
+    const key=index+(desktop?':d':':m');
+    if(key===lastTailKey&&echo.children.length)return;
+    lastTailKey=key;
+    const entry=creditTails[index]||creditTails[0];
+    const base=desktop?entry[0]:entry[2], stops=desktop?entry[1]:entry[3];
+    const tail=document.createElement('div');
+    tail.className='credit-tail';
+    tail.setAttribute('aria-hidden','true');
+    tail.style.background='linear-gradient(to bottom, transparent 0%, '+base+' 78%, '+base+' 100%), linear-gradient(to right, '+stops+')';
+    echo.style.backgroundColor=base;
+    echo.append(tail);
+    while(echo.children.length>2)echo.firstChild.remove();
+  }
   let painting=false;
   function paintSpread(){
     const desktop=landscape.matches;
@@ -172,49 +137,68 @@
     if(!holder)return;
     const boot=holder.querySelector('.boot-frame');
     if(boot&&slide===0){boot.classList.remove('boot-frame');painting=false;
-      const ready=()=>{if(!boot.isConnected)return;schedule();const task=()=>paintCreditTail(boot);if(window.requestIdleCallback)requestIdleCallback(task,{timeout:1800});else setTimeout(task,350)};
+      paintCreditTail(0);
+      const ready=()=>{if(!boot.isConnected)return;schedule();warmNextSpread(0);};
       const visible=[...boot.querySelectorAll('img')].filter(img=>img.getBoundingClientRect().width>0);
       Promise.allSettled(visible.map(img=>img.decode())).then(ready);return}
-    painting=true;clearTimeout(timer);
+    painting=true;clearTimeout(timer);cancelWarmSpread();
     const id=++revision;
+    const current=slide;
     const layer=document.createElement('div');
-    layer.className='frame f'+slide;
-    const images=spreads[slide].slice(0,desktop?3:1).map((file,i)=>{
+    layer.className='frame f'+current;
+    const images=spreads[current].slice(0,desktop?3:1).map((file,i)=>{
       const img=new Image();
       img.alt=i===0?'小唯写真':'';
-      if(window.XiaoweiPhotoQuality)window.XiaoweiPhotoQuality.hero(img,asset(file),
-        '(min-aspect-ratio: 6/5) max('+(spreads[slide].length===2?(i?46:55):(i?29:44))+'vw, '+(slide===3?56:74)+'vh), max(100vw, 74vh)');
+      if(window.XiaoweiPhotoQuality)window.XiaoweiPhotoQuality.hero(img,asset(file),heroSizes(current,i));
       else img.src=asset(file);
       return img;
     });
-    Promise.allSettled(images.map(async(img,i)=>{
+    const cold=!holder.children.length;
+    if(cold){
+      layer.style.animation='none';
+      layer.append(...images);
+      holder.append(layer);
+      paintCreditTail(current);
+    }
+    const decodeOne=async(img,i)=>{
       try{await img.decode()}catch{
         if(id!==revision||img.naturalWidth)return;
         img.removeAttribute('srcset');img.removeAttribute('sizes');
-        img.src=asset(spreads[slide][i]);await img.decode();
+        img.src=asset(spreads[current][i]);
+        try{await img.decode()}catch{}
       }
-    })).then(()=>{
-      if(id!==revision || !holder.isConnected)return;
+    };
+    (async()=>{
+      for(let i=0;i<images.length;i++){
+        if(id!==revision||!holder.isConnected)return;
+        await decodeOne(images[i],i);
+        if(i+1<images.length&&id===revision)await new Promise(r=>requestAnimationFrame(r));
+      }
+      if(id!==revision||!holder.isConnected)return;
       painting=false;schedule();
+      if(cold){
+        warmNextSpread(current);
+        return;
+      }
       const ready=images.filter(img=>img.naturalWidth);
       if(!ready.length)return;
       layer.append(...ready);
-      if(!holder.children.length)layer.style.animation='none';
       holder.append(layer);
       while(holder.children.length>2)holder.firstChild.remove();
       const old=layer.previousElementSibling;
       if(old)setTimeout(()=>{if(layer.isConnected)old.remove()},850);
-      const paint=()=>{if(id===revision&&layer.isConnected)paintCreditTail(layer)};
-      if(window.requestIdleCallback)requestIdleCallback(paint,{timeout:1800});else requestAnimationFrame(paint);
-    });
+      paintCreditTail(current);
+      warmNextSpread(current);
+    })();
   }
-  landscape.addEventListener('change',paintSpread);
+  landscape.addEventListener('change',()=>{if(route==='home')paintSpread()});
   const series = (key,n) => Array.from({length:n},(_,i)=>asset(key+'-'+pad(i+1)+'.webp'));
   const looks = series('look',49), cats = series('cat',10);
   const classic = [8,2,1,3,5,9,13,10,4,6].map(id=>asset('wei-'+pad(id)+'.webp'));
   let liveConnection='pending';
   let route, timer, toastTimer, slide=0, paused=false, album=0, sheet=0, track=0, featured=0;
   let pictures=[], photo=0, loaded=false, readingCredit=false;
+  const pictureVariants=new Map();
   function toast(text){
     const out=$('output');
     out.textContent=text;
@@ -383,6 +367,7 @@
     settle=setTimeout(()=>{programmed=false;positionBubble()},90);
   },{passive:false});
   items.addEventListener('touchstart',()=>{programmed=false},{passive:true});
+  menu.addEventListener('wheel',e=>{if(!items.contains(e.target))e.preventDefault();},{passive:false});
   links.forEach((link,i)=>{
     link.addEventListener('focus',()=>{if(i!==selected)moveTo(i,'smooth')});
     link.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&i!==selected)select(i,false)});
@@ -498,22 +483,38 @@
     return `<div class="pager"><button data-sheet="${sheet-1}" ${sheet===0?'disabled':''}>←</button>${pad(sheet+1)}　/　${pad(last)}<button data-sheet="${sheet+1}" ${sheet===last-1?'disabled':''}>→</button></div>`;
   }
   function gallery(){
+    pictureVariants.clear();
+    const fanItems=[...(data.wallpapers||[]),...(data.fanart||[]),...(data.stickers||[])];
+    for(const item of fanItems){
+      const full=rawSafe(item?.image_url);
+      if(!full)continue;
+      const thumb=rawSafe(item?.thumb_url), preview=rawSafe(item?.preview_url);
+      if(thumb||preview)pictureVariants.set(full,{thumb:thumb||preview||full,preview:preview||thumb||full});
+    }
     const groups = [
       ['写真',[...frames,asset('profile.webp'),...library.photos.map(x=>x.image_url),...classic,asset('wei-07.jpg'),asset('cover.jpg')]],
       ['造型',looks],['软软',[...cats,...['birthday','cake','curl','hug','idle','letter','mirror','nap','sleep','yawn'].map(n=>asset('ruanruan-'+n+'.webp'))]],
-      ['粉丝投稿',[...(data.wallpapers||[]),...(data.fanart||[]),...(data.stickers||[])].map(i=>i.image_url)]
+      ['粉丝投稿',fanItems.map(i=>i?.image_url)]
     ];
-    pictures=[...new Set(groups[album][1].filter(safe))];
+    pictures=[...new Set(groups[album][1].filter(rawSafe))];
+    const renderTile=(url,i)=>{
+      const v=pictureVariants.get(url);
+      const thumbSrc=v?v.thumb:window.XiaoweiPhotoQuality.thumb(url);
+      const srcset=v&&v.thumb!==v.preview?` srcset="${esc(v.thumb)} 480w, ${esc(v.preview)} 1280w" sizes="(max-width: 800px) 44vw, 20vw"`:'';
+      return `<button data-photo="${sheet*12+i}"><img loading="lazy" decoding="async" alt="查看照片 ${sheet*12+i+1}" src="${esc(thumbSrc)}"${srcset} data-original="${esc(url)}"></button>`;
+    };
     return `<div class="tabs">${groups.map(([name],i)=>`<button data-album="${i}" aria-pressed="${album===i}">${name}</button>`).join('')}</div>
-      <div class="gallery">${pictures.slice(sheet*12,sheet*12+12).map((url,i)=>`<button data-photo="${sheet*12+i}"><img loading="lazy" decoding="async" alt="查看照片 ${sheet*12+i+1}" src="${safe(window.XiaoweiPhotoQuality.thumb(url))}" data-original="${safe(url)}"></button>`).join('')}</div>
+      <div class="gallery">${pictures.slice(sheet*12,sheet*12+12).map(renderTile).join('')}</div>
       ${pictures.length?pager(pictures.length,12):'<p>暂无图片</p>'}`;
   }
   function lightbox(i){
     photo=(i+pictures.length)%pictures.length;
-    const full=$('#viewer img');
-    window.XiaoweiPhotoQuality.detail(full,pictures[photo],viewer.open?85:0);
+    const full=$('#viewer img'), url=pictures[photo], v=pictureVariants.get(url);
+    const tileImg=page.querySelector(`button[data-photo="${photo}"] img`);
+    const cached=tileImg?.complete&&tileImg.naturalWidth?(tileImg.currentSrc||tileImg.getAttribute('src')):'';
+    window.XiaoweiPhotoQuality.detail(full,url,viewer.open?85:0,cached||(v?v.thumb:undefined));
     $('#viewer img').alt='照片 '+(photo+1);
-    $('#viewer a').href=pictures[photo];
+    $('#viewer a').href=url;
     if(!viewer.open)viewer.showModal();
   }
   viewer.addEventListener('close',()=>window.XiaoweiPhotoQuality.cancel($('#viewer img')));
@@ -543,13 +544,17 @@
     }catch{}
     return '';
   }
-  function coverPaths(v){
+  function coverPaths(v,preferThumb=false){
     const id=videoKey(v);
     const original=id?[...(library.original_clips||[]),...(library.clips||[]),...(library.dances||[]),...(library.spotlights||[]),...(library.replays||[])].find(c=>videoKey(c)===id&&c.cover_url):null;
-    return [...new Set([v.cover_url,library.bili_covers?.[id],original?.cover_url].map(coverPath).filter(Boolean))];
+    const preferred=preferThumb?[v.cover_thumb_url,v.cover_preview_url,v.cover_url]:[v.cover_preview_url,v.cover_url];
+    return [...new Set([...preferred,library.bili_covers?.[id],original?.cover_url].map(coverPath).filter(Boolean))];
   }
   function cover(v){
-    const options=coverPaths(v),first=options.shift();
+    return renderCover(v,false);
+  }
+  function renderCover(v,preferThumb){
+    const options=coverPaths(v,preferThumb),first=options.shift();
     const title=esc(v.title||'视频');
     const img=first?'<img loading="lazy" decoding="async" alt="" referrerpolicy="no-referrer" data-cover-paths="'+esc(JSON.stringify(options))+'" src="'+safe(first)+'">':'';
     return img+'<span class="original-cover-missing" '+(first?'hidden':'')+'><span>'+title+'</span><small>原封面暂不可用</small></span><span class="triangle">▶</span>';
@@ -558,7 +563,7 @@
     const img=e.target;
     if(img.matches?.('img[data-original]')){
       const original=img.dataset.original;delete img.dataset.original;
-      if(original&&original!==img.getAttribute('src'))img.src=original;
+      if(original&&original!==img.getAttribute('src')){img.removeAttribute('srcset');img.removeAttribute('sizes');img.src=original;}
       return;
     }
     if(!img.matches?.('.media img[data-cover-paths]'))return;
@@ -578,7 +583,7 @@
     return `<div class="video">
       <a class="media screen" href="${safe(v.url)}" ${ext}>${cover(v)}</a>
       <h2>${esc(v.title)}</h2><small>${esc(v.author_nick)}　 /　 ${esc(v.duration)}　 ·　 ${Number(v.play_count||0).toLocaleString()} 次播放</small>
-      <div class="strip">${clips.slice(sheet*4,sheet*4+4).map((c,i)=>`<button data-clip="${sheet*4+i}" aria-pressed="${sheet*4+i===featured}"><div class="media">${cover(c)}</div>${esc(c.title)}</button>`).join('')}</div>
+      <div class="strip">${clips.slice(sheet*4,sheet*4+4).map((c,i)=>`<button data-clip="${sheet*4+i}" aria-pressed="${sheet*4+i===featured}"><div class="media">${renderCover(c,true)}</div>${esc(c.title)}</button>`).join('')}</div>
       ${pager(clips.length,4)}</div>`;
   }
   function dance(){
@@ -622,23 +627,27 @@
     document.body.classList.toggle('fusion-cheer',route==='cheer');
     window.XiaoweiTheme?.syncMeta();
     if(legacy){page.replaceChildren();return}
-    const repaging=route==='gallery'&&page.querySelector('section.gallery');
+    const sameSection=Boolean(page.querySelector('section.'+route));
     const index=Object.keys(pages).indexOf(route);
     if(!(route==='home'&&page.querySelector('.boot-frame')))page.innerHTML=route==='home'?home():`
       <div class="rail">${pad(index)}<i></i>${title.toUpperCase()}</div>
       <section class="${route}">${route==='archive'?'':`<h1>${title.toUpperCase()}</h1>`}${build()}</section>`;
     if(route==='home'){
-      readingCredit=false;lastTailLayer=null;$('.credit-echo').replaceChildren();
+      readingCredit=false;lastTailKey='';$('.credit-echo').replaceChildren();
       if(returnPhoto){
         returnPhoto.style.animation='none';
         $('#photos').append(returnPhoto);
         returnPhoto=null;
       }
       change(0);
-    }
-    if(repaging)page.querySelector('section.gallery').style.animation='none';
+    }else cancelWarmSpread();
+    if(sameSection){const s=page.querySelector('section.'+route);if(s)s.style.animation='none';}
     if(route==='gallery'){
-      window.XiaoweiPhotoQuality.warmTiles(pictures.slice((sheet+1)*12,(sheet+1)*12+4).filter(src=>window.XiaoweiPhotoQuality.thumb(src)!==src));
+      window.XiaoweiPhotoQuality.warmTiles(pictures.slice((sheet+1)*12,(sheet+1)*12+4).map(src=>{
+        const v=pictureVariants.get(src);
+        if(v)return v.thumb!==src?v.thumb:'';
+        return window.XiaoweiPhotoQuality.thumb(src)!==src?src:'';
+      }).filter(Boolean));
     }else window.XiaoweiPhotoQuality.warmTiles([]);
     if(route==='dance')paintDance();
     if(route==='voice')mountVoiceView();
@@ -701,7 +710,7 @@
       busy(false);
     };
     commit();
-    if(!first&&!reduce.matches)(incoming||page).animate([{opacity:.78},{opacity:1}],{duration:150,easing:'ease-out'});
+    if(!first&&!reduce.matches)(incoming||page).animate([{opacity:.92},{opacity:1}],{duration:110,easing:'ease-out'});
   }
   page.addEventListener('click',e=>{
     const btn=e.target.closest('button');

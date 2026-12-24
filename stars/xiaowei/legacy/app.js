@@ -649,28 +649,46 @@
       }
     });
 
+    const dustSprites = {};
+    for (const color of ['#ff78b5', '#fff']) {
+      for (const isStar of [false, true]) {
+        const c = document.createElement('canvas');
+        c.width = c.height = 36;
+        const g = c.getContext('2d');
+        g.shadowBlur = 7;
+        g.shadowColor = '#ff4396';
+        g.fillStyle = color;
+        g.beginPath();
+        if (isStar) {
+          for (let j = 0; j < 8; j++) {
+            const a = (j * Math.PI) / 4,
+              l = j % 2 ? 2.5 : 9;
+            g.lineTo(18 + Math.cos(a) * l, 18 + Math.sin(a) * l);
+          }
+        } else g.arc(18, 18, 5, 0, Math.PI * 2);
+        g.fill();
+        dustSprites[color + (isStar ? ':s' : ':d')] = c;
+      }
+    }
     function animate(t) {
       pen.clearRect(0, 0, w, h);
+      if (document.hidden) {
+        tailFrame = 0;
+        return;
+      }
       particles = particles.filter((b) => t - b.t < 460);
       for (let b of particles) {
         let q = Math.max(0, (t - b.t) / 460),
           r = b.r * (1 - q);
+        if (r <= 0.1) continue;
         pen.globalAlpha = 0.87 * (1 - q);
-        pen.fillStyle = b.color;
-        pen.shadowBlur = 7;
-        pen.shadowColor = '#ff4396';
-        pen.beginPath();
         let x = b.x + b.dx * q,
           y = b.y + q * 16;
-        if (b.star) {
-          for (let j = 0; j < 8; j++) {
-            let a = (j * Math.PI) / 4,
-              l = j % 2 ? r * 0.28 : r;
-            pen.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
-          }
-        } else pen.arc(x, y, r, 0, Math.PI * 2);
-        pen.fill();
+        const sprite = dustSprites[b.color + (b.star ? ':s' : ':d')];
+        const sz = r * (b.star ? 4 : 7.2);
+        pen.drawImage(sprite, x - sz / 2, y - sz / 2, sz, sz);
       }
+      pen.globalAlpha = 1;
       tailFrame = particles.length ? requestAnimationFrame(animate) : 0;
     }
     function label() {
@@ -1096,9 +1114,12 @@
         frozen14 = now;
         clearTimeout(showTimer14);
         for (const anim of animations) anim.pause();
+        if (now - showStart14 < 2500) concert.classList.add('brief14');
+        if (!concert.hidden) drawSky(now);
       } else {
         showStart14 += now - frozen14;
         frozen14 = null;
+        concert.classList.remove('brief14');
         for (const anim of animations) anim.play();
         showTimer14 = setTimeout(stopShow14, Math.max(0, 15000 - now + showStart14));
       }
@@ -1191,8 +1212,11 @@
           );
           anim.id = 'gemini-show';
         }
-      } else feedback('609 ✦ 我要和小唯在一起一辈子');
-      showTimer14 = setTimeout(stopShow14, stillLight() ? 4500 : 15000);
+      } else {
+        feedback('609 ✦ 我要和小唯在一起一辈子');
+        drawSky(performance.now());
+      }
+      showTimer14 = setTimeout(stopShow14, stillLight() ? 12000 : 15000);
     }
     $('#demo').onclick = () => (running14 ? stopShow14() : show14());
     function live14(now) {
@@ -1698,9 +1722,17 @@
       'afterend',
       '<button id="petsOn">放出桌宠</button>',
     );
-    const bottom = () =>
-      innerWidth < 700 ? Math.max(10, innerHeight - 133) : Math.max(10, innerHeight - 178);
-    let x = innerWidth - (innerWidth < 700 ? 94 : 139),
+    const embeddedPet = Boolean(document.documentElement.dataset.embed);
+    const compactPet = () => embeddedPet && innerWidth <= 800;
+    const bottom = () => {
+      const ph = pet.offsetHeight || (innerWidth <= 800 ? 84 : 115);
+      return Math.max(10, innerHeight - ph - (embeddedPet ? 12 : 24));
+    };
+    const rightEdge = () => {
+      const pw = pet.offsetWidth || (innerWidth <= 800 ? 64 : 104);
+      return Math.max(8, innerWidth - pw - (embeddedPet ? 10 : 18));
+    };
+    let x = rightEdge(),
       y = bottom(),
       sleeping = false,
       flower = !!get('flower', true),
@@ -1796,7 +1828,7 @@
       pet.hidden = !show;
       rest(false);
       if (show && expand) {
-        x = innerWidth - (innerWidth < 700 ? 94 : 139);
+        x = rightEdge();
         y = bottom();
       }
       displayMenu(show && expand);
@@ -1985,7 +2017,10 @@
     addEventListener('keydown', (e) => {
       if (e.key === 'Escape') displayMenu(false);
     });
-    addEventListener('resize', () => move(x, y));
+    addEventListener('resize', () => {
+      if (compactPet()) move(rightEdge(), bottom());
+      else move(x, y);
+    });
     addEventListener('pointermove', (e) => {
       if (reduce.matches || pet.hidden || sleeping || drag || e.pointerType !== 'mouse') return;
       photo.style.setProperty('--tilt', Math.tanh((e.clientX - x - 42) / 320) * 3 + 'deg');
@@ -2007,7 +2042,7 @@
         say('眯一会儿…');
         return;
       }
-      if (reduce.matches) return;
+      if (reduce.matches || compactPet()) return;
       let from = x,
         dx = (x < 70 ? 1 : x > innerWidth - 150 ? -1 : Math.random() < 0.5 ? 1 : -1) * 43,
         start = performance.now(),
@@ -2028,7 +2063,7 @@
     document.addEventListener('xw:navigate', () => {
       displayMenu(false);
       if (!pet.hidden) {
-        move(innerWidth - (innerWidth < 700 ? 94 : 139), bottom());
+        move(rightEdge(), bottom());
         until = Date.now() + 5300;
       }
     });
@@ -2037,24 +2072,15 @@
     let pendingPerch = 0,
       grace = 0;
     const interactive =
-      '#mast a,#mast button,main :is(input,textarea,select,button,a,summary),#foot :is(button,a)';
+      '#mast a,#mast button,main :is(input,textarea,select,button,a,summary),#foot :is(button,a),.cozy-intro h1,.cozy-legacy-title,#collector h2,#toast,#notice10';
     function spots() {
-      const width = innerWidth,
-        height = innerHeight;
+      const height = innerHeight;
       const items = [];
       for (const node of document.querySelectorAll(interactive)) {
         if (node.id === 'split') continue;
         const r = node.getBoundingClientRect();
         if (!r.width || !r.height || r.top > height || r.bottom < 0) continue;
-        const big = r.height > 110 && r.width > 100;
-        if (big) {
-          items.push({
-            left: r.left + r.width / 2 - 25,
-            right: r.left + r.width / 2 + 25,
-            top: r.top + r.height / 2 - 25,
-            bottom: r.top + r.height / 2 + 25,
-          });
-        } else items.push(r);
+        items.push(r);
       }
       return items;
     }
@@ -2068,6 +2094,10 @@
         Date.now() < grace
       )
         return;
+      if (compactPet()) {
+        move(rightEdge(), bottom());
+        return;
+      }
       const obstacles = spots(),
         w = pet.offsetWidth,
         h = pet.offsetHeight;

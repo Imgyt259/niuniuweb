@@ -18,7 +18,7 @@ test('all four modes preserve the allowlisted frame URL; changed resources carry
   assert.match(app,/legacy\/index\.html\?mode='\+mode\+'&v=20261221-xw5/);
   assert.match(read('server.mjs'),/xwFramePath \+ '\?mode=' \+ mode \+ '&v=20261221-xw5'/);
   assert.match(read('dev-preview.mjs'),/mode=\(cards\|cheer\|club\|wall\)&v=20261221-xw5/);
-  for(const rel of ['stars/xiaowei/theme.js','stars/xiaowei/theme.css','stars/xiaowei/source-content.js','stars/xiaowei/legacy/app.js','stars/xiaowei/legacy/universe.js','stars/xiaowei/legacy/universe.css','stars/xiaowei/legacy/embed.css','stars/xiaowei/legacy/embed.js','stars/xiaowei/legacy/cozy-home.css','stars/xiaowei/legacy/cozy-home.js']){
+  for(const rel of ['stars/xiaowei/theme.js','stars/xiaowei/theme.css','stars/xiaowei/source-content.js','stars/xiaowei/photo-quality.js','stars/xiaowei/legacy/app.js','stars/xiaowei/legacy/universe.js','stars/xiaowei/legacy/universe.css','stars/xiaowei/legacy/embed.css','stars/xiaowei/legacy/embed.js','stars/xiaowei/legacy/cozy-home.css','stars/xiaowei/legacy/cozy-home.js']){
     const hash=crypto.createHash('sha256').update(read(rel).replace(/\r\n/g, '\n')).digest('hex').slice(0,12);
     assert.ok(frame.includes('/'+rel+'?v='+hash),rel);
   }
@@ -98,4 +98,78 @@ test('unified theme supports auto/light/dark cycle, frame sync, and avoids --xw-
  }
  assert.equal(docEl.dataset.theme,'dark');
  assert.equal(store.has('xw.theme'),false);
+});
+test('lossless image loading avoids upscaled 1440w hero copies, GPU readback, and per-frame shadowBlur',()=>{
+ const html=read('stars/xiaowei/index.html');
+ const pq=read('stars/xiaowei/photo-quality.js');
+ const css=read('stars/xiaowei/style.css');
+ const legacyApp=read('stars/xiaowei/legacy/app.js');
+ const legacyUni=read('stars/xiaowei/legacy/universe.js');
+ assert.doesNotMatch(html,/-1440\.webp/);
+ assert.doesNotMatch(pq,/-1440\.webp/);
+ assert.match(pq,/\(!known\.has\(img\)&&!photo\(img\.getAttribute\('src'\)\)\)/);
+ assert.match(pq,/clearTimeout\(resizeTimer\)/);
+ assert.doesNotMatch(app,/getImageData\(/);
+ assert.match(app,/thumb_url/);
+ assert.match(app,/preview_url/);
+ assert.match(app,/cover_thumb_url/);
+ assert.doesNotMatch(css,/filter:brightness\(\.78\)/);
+ assert.doesNotMatch(legacyApp,/pen\.shadowBlur/);
+ assert.match(legacyUni,/thumb_url/);
+
+ // Execute photo-quality hero/apply against real manifest to verify zero upscaling and full original availability.
+ const win={location:{href:'https://preview.example/star/xiaowei',origin:'https://preview.example'},navigator:{},addEventListener(){}};
+ const doc={readyState:'loading',addEventListener(){}};
+ const sandbox={window:win,document:doc,location:win.location,navigator:win.navigator,URL,addEventListener(){},requestAnimationFrame:()=>{}};
+ vm.runInNewContext(read('stars/xiaowei/photo-manifest.js'),sandbox);
+ vm.runInNewContext(pq,sandbox);
+ const api=win.XiaoweiPhotoQuality;
+ const mkImg=(src='')=>{
+   const attrs=new Map(src?[['src',src]]:[]);
+   return {
+     attrs,
+     getAttribute:k=>attrs.get(k)??null,
+     setAttribute:(k,v)=>attrs.set(k,String(v)),
+     removeAttribute:k=>attrs.delete(k),
+     hasAttribute:k=>attrs.has(k),
+     closest:()=>null,
+     get src(){return attrs.get('src')||'';},
+     set src(v){attrs.set('src',String(v));},
+     get srcset(){return attrs.get('srcset')||'';},
+     set srcset(v){attrs.set('srcset',String(v));},
+     get sizes(){return attrs.get('sizes')||'';},
+     set sizes(v){attrs.set('sizes',String(v));},
+   };
+ };
+ const heroWide=mkImg();
+ api.hero(heroWide,'/stars/xiaowei/assets/frame-5.webp','52vw');
+ assert.match(heroWide.srcset,/frame-5\.webp-960\.webp 960w/);
+ assert.match(heroWide.srcset,/\/stars\/xiaowei\/assets\/frame-5\.webp 1156w/);
+ assert.doesNotMatch(heroWide.srcset,/-1440\.webp/);
+ const heroNarrowOrig=mkImg();
+ api.hero(heroNarrowOrig,'/stars/xiaowei/assets/look-12.webp','35vw');
+ assert.doesNotMatch(heroNarrowOrig.srcset,/-960\.webp|-1440\.webp/);
+ assert.match(heroNarrowOrig.srcset,/\/stars\/xiaowei\/assets\/look-12\.webp 924w/);
+ const cardImg=mkImg('/stars/xiaowei/assets/profile.webp');
+ api.apply(cardImg);
+ assert.match(cardImg.srcset,/profile\.webp-480\.webp 480w/);
+ assert.match(cardImg.srcset,/\/stars\/xiaowei\/assets\/profile\.webp 1156w/);
+ const hdImg=mkImg('/stars/xiaowei/assets/profile.webp');
+ api.apply(hdImg,null,{hd:true});
+ assert.equal(hdImg.srcset,'/stars/xiaowei/assets/profile.webp 1156w');
+});
+test('black-box QA fixes: XHS SVG icon, unified header/mobile layout, menu scroll lock, cheer contrast, and voice landmark',()=>{
+ const html=read('stars/xiaowei/index.html');
+ const css=read('stars/xiaowei/style.css');
+ const menuCss=read('stars/xiaowei/fusion-menu.css');
+ const embedCss=read('stars/xiaowei/legacy/embed.css');
+ const voiceJs=read('stars/xiaowei/voice/module.js');
+ assert.match(html,/aria-label="小红书">\s*<svg viewBox="0 0 24 24"/);
+ assert.match(css,/html:has\(body\.opened\),html:has\(dialog\[open\]\)/);
+ assert.match(css,/body:not\(\.home\):not\(\.fusion-cheer\)\.opened header/);
+ assert.match(menuCss,/body\.fusion-cheer\.opened header\{color:#fff/);
+ assert.match(menuCss,/body:not\(\.home\) header\{height:64px/);
+ assert.match(menuCss,/#viewer img\{width:auto;height:auto;max-width:82vw;max-height:82dvh/);
+ assert.match(embedCss,/html\[data-embed="cards"\] #collector \.stack \.backside strong/);
+ assert.doesNotMatch(voiceJs,/createElement\('main'\)/);
 });

@@ -17,9 +17,9 @@ nav[aria-label="玩法切换"] button{white-space:nowrap}
 
 .dog-option{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;border:1px solid #eadce4;padding:6px;border-radius:13px;background:#fff9fb}.dog-option button{padding:7px;min-width:0;font-size:12px}.dog-option .dog-audition{background:transparent;border:0}.dog-option .dog-audition:disabled{opacity:.65}.gamepads button{font-weight:600;letter-spacing:.05em}
 
-:host{display:block;min-width:0;contain:layout style}main{min-height:0;margin:0;max-width:none}[hidden]{display:none!important}
+:host{display:block;min-width:0;contain:layout style}main,.voice-main{min-height:0;margin:0;max-width:none}[hidden]{display:none!important}
 
-:host,main{text-align:left}
+:host,main,.voice-main{text-align:left}
 
 /* === Unified Apple Liquid Rose Glass theme layer (Light & Dark) === */
 :host{
@@ -32,10 +32,10 @@ nav[aria-label="玩法切换"] button{white-space:nowrap}
   color:var(--xwt-text,#241b21);
   background:transparent;
 }
-main{
+main,.voice-main{
   background:transparent;
   color:var(--xwt-text,#241b21);
-  font-family:var(--xwt-font,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);
+  font:14px/1.55 var(--xwt-font,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);
   padding:8px 0 32px;
 }
 header{color:var(--xwt-muted)}
@@ -311,10 +311,17 @@ summary{color:var(--xwt-accent);font-weight:600}
 }
 :host([data-theme="dark"]) .dog-option .dog-audition{color:var(--xwt-text-2)}
 @media(max-width:640px){
-  .hero{grid-template-columns:1fr;gap:14px;padding:14px}
+  .hero{grid-template-columns:1fr;gap:14px;padding:14px;border-radius:var(--xwt-r-md,16px)}
+  .source,.panel{border-radius:var(--xwt-r-md,16px)}
   .portrait{height:186px}
   .deck{padding:9px 11px;gap:10px}
   .disc{width:42px;height:42px}
   .controls{flex-wrap:wrap}
-  nav[aria-label="玩法切换"]{border-radius:var(--xwt-r-md,16px);width:100%;justify-content:center}
+  nav[aria-label="玩法切换"]{
+    flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;justify-content:flex-start;
+    width:100%;padding:4px;gap:3px;border-radius:var(--xwt-r-pill,999px);
+    -webkit-overflow-scrolling:touch;
+  }
+  nav[aria-label="玩法切换"]::-webkit-scrollbar{display:none}
+  nav[aria-label="玩法切换"] button{flex:1 0 auto;padding:7px 9px;font-size:11.5px;white-space:nowrap}
 }
