@@ -102,26 +102,25 @@
     }).join('');
   }
 
-  function syncPlayer(forceSource) {
+  function syncPlayer(playNow) {
     if (!playerEl) return;
     playerEl.hidden = false;
     var song = activeSong();
     if (!song) {
       playerTitle.textContent = songState.error ? '歌曲库暂时不可用' : '鱼塘还没有放歌';
       playerArtist.textContent = songState.error || '前往每日一曲管理上传 MP3';
-      if (audioEl && audioEl.getAttribute('src')) { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); }
+      if (audioEl && audioEl.hasAttribute('src')) { audioEl.pause(); audioEl.removeAttribute('src'); }
       renderSongQueue();
       return;
     }
     playerTitle.textContent = song.title || '未命名歌曲';
     playerArtist.textContent = song.artist || '鲤鱼炫鱼塘曲单';
     var src = songSrc(song);
-    if (audioEl && src && (forceSource || audioEl.dataset.songId !== String(song.id))) {
-      var wasPlaying = !audioEl.paused;
-      audioEl.dataset.songId = String(song.id);
-      audioEl.src = src;
-      audioEl.load();
-      if (wasPlaying) audioEl.play().catch(function () {});
+    // Render the queue without attaching media until playback is requested.
+    if (audioEl && src && (playNow || !audioEl.paused)) {
+      var changed = audioEl.getAttribute('src') !== src;
+      if (changed) audioEl.src = src;
+      if (playNow || changed) audioEl.play().catch(function () {});
     }
     renderSongQueue();
   }
@@ -302,7 +301,7 @@
     var board = document.createElement('div');
     board.className = 'ly-tow-board';
     board.setAttribute('role', 'group');
-    board.setAttribute('aria-label', scene.orientation === 'landscape' ? '锦鲤牵引的横屏壁纸' : '锦鲤牵引的两张竖屏写真');
+    board.setAttribute('aria-label', scene.orientation === 'landscape' ? '锦鲤环游的横屏壁纸' : '锦鲤环游的两张竖屏写真');
     scene.photos.forEach(function (photo, index) {
       var button = document.createElement('button');
       button.type = 'button';
@@ -317,18 +316,21 @@
     var school = document.createElement('canvas');
     school.className = 'ly-tow-koi';
     school.setAttribute('aria-hidden', 'true');
-    track.append(board, school);
+    track.append(school, board);
     host.replaceChildren(track);
 
-    // The lane is symmetric. Only the board is centered, with space for fish on its right.
+    // Keep the board centered. The school's canvas extends beyond all four edges.
     var ratios = images.map(function (img) { return img.naturalWidth / img.naturalHeight; });
     var combinedRatio = ratios.reduce(function (sum, ratio) { return sum + ratio; }, 0);
     var motion = {
       paused: photoTowPaused,
-      get speed() {
+      get velocity() {
         if (!photoTowAnimation) return 0;
-        var t = photoTowAnimation.currentTime / photoTowAnimation.effect.getTiming().duration;
-        return Math.min(1, (track.dataset.phase === 'enter' ? 1 - t : t) * 3);
+        var duration = photoTowAnimation.effect.getTiming().duration;
+        var t = Math.min(1, photoTowAnimation.currentTime / duration);
+        // Both easing curves have x control points close to 1/3 and 2/3.
+        if (track.dataset.phase === 'exit') t = 1 - t;
+        return motion.distance * 1000 / duration * (1 - t) * (1.2 + 2.4 * t);
       }
     };
     towMotion = motion;
@@ -343,6 +345,7 @@
         img.style.width = (imageHeight * ratios[index]) + 'px';
         img.style.height = imageHeight + 'px';
       });
+      motion.distance = (window.innerWidth + school.getBoundingClientRect().width) / 2 + 24;
       if (window.LyPondScene && window.LyPondScene.setTow) window.LyPondScene.setTow(school, motion);
     }
     layout();
@@ -356,7 +359,7 @@
     var entering = phase === 'enter';
     track.dataset.phase = phase;
     // Relative distances follow the viewport and board even during a rotation.
-    var offscreen = entering ? 'translateX(calc(-50vw - 50% - var(--school) - 24px))' : 'translateX(calc(50vw + 50% + 24px))';
+    var offscreen = entering ? 'translateX(calc(-50vw - 50% - var(--school) - 24px))' : 'translateX(calc(50vw + 50% + var(--school) + 24px))';
     var frames = [{ transform: offscreen }, { transform: 'translateX(0)' }];
     var pace = Math.max(.74, Math.min(1.6, Math.sqrt(window.innerWidth / 1440)));
     var animation = track.animate(entering ? frames : frames.reverse(), {
@@ -557,7 +560,7 @@
       songState.activeId = songState.serverActiveId;
       songState.ready = true;
       songState.error = '';
-      syncPlayer(true);
+      syncPlayer(false);
       return songState.songs;
     }).catch(function (err) {
       songState.ready = true;
@@ -571,8 +574,7 @@
     var song = songState.songs.find(function (s) { return String(s.id) === String(id); });
     if (!song) return;
     songState.activeId = song.id;
-    syncPlayer(true);
-    if (autoplay && audioEl) audioEl.play().catch(function () {});
+    syncPlayer(autoplay);
   }
 
   function stepPlayer(delta) {
@@ -659,7 +661,7 @@
       '<div class="ly-home-right"><aside class="ly-live-card ly-pool-card">' +
         homeHeading('live', '直播现场', '<span class="ly-live-state"></span>') +
         liveRow('直播时长', 'duration') + liveRow('今日弹幕', 'chats') + liveRow('已收录内容', 'items') +
-        liveRow('房间号', 'room') + liveRow('粉丝牌', 'badge') + '<div class="ly-live-row"><span>当前水温</span><b>晴日 · 蓝</b></div>' +
+        liveRow('房间号', 'room') + liveRow('粉丝牌', 'badge') + '<button type="button" class="ly-live-row ly-sky-trigger" aria-haspopup="dialog" aria-controls="lyWeather"><span>鱼塘天气</span><b></b>' + homeIcon('arrow') + '</button>' +
       '</aside>' + renderHomeNotices(s) + '</div></section>';
   }
 
@@ -1084,6 +1086,9 @@
     if (state.route === 'wall') bindWallBottles();
     if (state.route === 'home') {
       syncHomeLiveCard(d);
+      var weatherButton = view.querySelector('.ly-sky-trigger');
+      if (weatherButton && window.LyWeather) window.LyWeather.bind(weatherButton);
+      else if (weatherButton) weatherButton.hidden = true;
       startReflectionCarousel(state.data);
     }
     if (state.route === 'home' && window.LyPondScene) window.LyPondScene.setMode('home');
@@ -1182,7 +1187,7 @@
     });
     document.addEventListener('click', function (e) {
       var toggle = e.target.closest('[data-song-toggle]');
-      if (toggle && audioEl) { if (audioEl.paused) audioEl.play().catch(function () {}); else audioEl.pause(); return; }
+      if (toggle && audioEl) { if (audioEl.paused) syncPlayer(true); else audioEl.pause(); return; }
       var prev = e.target.closest('[data-song-prev]'); if (prev) { stepPlayer(-1); return; }
       var next = e.target.closest('[data-song-next]'); if (next) { stepPlayer(1); return; }
       var queue = e.target.closest('[data-song-queue]'); if (queue && playerQueue) { playerQueue.hidden = !playerQueue.hidden; return; }
