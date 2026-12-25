@@ -1,5 +1,6 @@
 # Dependencies & Runtime Data
 node_modules/
+dist/
 data/
 *.db
 *.db-wal
