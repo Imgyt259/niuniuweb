@@ -1,5 +1,5 @@
 /* Cozy Milk Room (#/club) — unified with Apple Liquid Rose Glass light & warm-night dark modes. */
-html[data-embed="club"] #wonderland>:not(#ticket):not(#club):not(#cozy-home){display:none!important}
+html[data-embed="club"] #wonderland>:not(#xwCloudBar):not(#ticket):not(#club):not(#cozy-home){display:none!important}
 html[data-embed="club"] #wonderland>#cozy-home{display:block!important}
 html[data-embed="club"] body{background:var(--xwt-bg-tint),var(--xwt-bg)!important;background-repeat:no-repeat!important}
 #cozy-home{

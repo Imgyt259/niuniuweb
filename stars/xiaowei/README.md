@@ -6,7 +6,7 @@
 
 - `index.html`、`theme.css`、`theme.js`、`style.css`、`fusion-menu.css`、`app.js` 负责新版融合写真首页、统一 Apple 风格液态玫瑰雾主题（浅色/深色/跟随系统三态切换与同心圆角阶梯）、兔形玻璃菜单、实时直播状态、精选切片/留言及内嵌页切换。
 - `photo-manifest.js`、`photo-quality.js` 负责小唯写真与图库的分级响应式缩略图、取消陈旧滑动加载及按需解码（不再首屏全量预载全部大图）。
-- `legacy/`（`app.js`、`style.css`、`session.js`、`universe.js`、`universe.css`）配合服务端受控模板 `public/xiaowei-frame.html` 提供双面舞台、软软桌宠、签到护照、69 款小卡、人生四格与 609 应援现场（通过 `/stars/xiaowei/legacy/index.html?mode=<cards|cheer|club|wall>&v=20261221-xw5` 白名单路由承载）。
+- `legacy/`（`app.js`、`cloud-save.js`、`style.css`、`session.js`、`universe.js`、`universe.css`）配合服务端受控模板 `public/xiaowei-frame.html` 提供双面舞台、软软桌宠、签到护照、69 款小卡、人生四格与 609 应援现场（通过 `/stars/xiaowei/legacy/index.html?mode=<cards|cheer|club|wall>&v=20261221-xw5` 白名单路由承载）。
   > 维护注意：`stars/xiaowei/app.js`、`public/xiaowei-frame.html` 与 `server.mjs` 的 `xwFrames` 当前共享固定版本参数 `20261221-xw5`；主站已递归扫描分站文件，但内嵌模板仍采用固定白名单。不要改白名单 URL。修改内嵌资源时只更新受控模板的对应资源内容摘要版本，保持旧框架 URL 兼容。
 - `assets/` 存放小唯写真（含分级 WebP 缩略图）、软软形象、软软原声短片（H.264）与界面子集字体（许可见 `assets/OFL-*.txt`）。站内切片通过同源 `/api/bili-cover` 缓存代理获取原视频封面，失败展示标题占位，不直连外部图床。切片视频继续使用外链。
 
@@ -16,7 +16,11 @@
 
 公开来信使用 `POST /api/cosmos/submit/wall`，点赞使用 `POST /api/cosmos/wall/<id>/like`。视频、图片与梗词分别使用仓库的 `clip`、`gallery`、`meme` 投稿接口。表情包通过图片接口提交。审核与公开范围遵循站内设置。仓库的轻量预览服务仅适合读操作。
 
-签到、卡册、生日祝福、发现册、豆奶包装、软软亲密度、外观主题偏好（`xw.theme`：`auto` / `light` / `dark`，默认跟随系统）和本机应援次数以当前浏览器为准。每个当地日签到后获得累计签到天数乘以 7 的当日抽卡次数。同域同浏览器可接续旧版十张收藏与 V12 的 69 款小卡数量、当日已用抽数。人生四格的本机照片仅在浏览器处理。
+主壳接入公共登录组件 `/assets/member-ui.js`（兔耳菜单底栏提供账号登录/退出入口，并与内嵌页同源同步身份态）。**签到护照、69 款小卡卡册、豆奶便利店与秘密发现册**支持双模式：
+- **登录会员**：通过 `GET/POST /api/member/xiaowei-save` 同步至服务端会员云存档（按北京时间结算，抽卡与合成均在服务端完成）；空云端存档且检测到本机已有记录时，提供一次性「继承到云端」或「全新开始」选择（原数据保留在本机）；退出或切号立即清空旧账号内存态；若后端接口尚未部署（返回 404 或落入旧后端管理鉴权 401）自动降级为本机保存，不产生循环请求。
+- **未登录游客**：保持当前浏览器 `localStorage` 本地保存，不强制登录。每个当地日签到后获得累计签到天数乘以 7 的当日抽卡次数，同域同浏览器可接续旧版十张收藏与 V12 的 69 款小卡数量。
+
+生日祝福、软软亲密度、豆奶小屋小鱼干/房间装饰、外观主题偏好（`xw.theme`：`auto` / `light` / `dark`，默认跟随系统）、声音工坊成绩和本机应援次数继续以当前浏览器为准。人生四格的本机照片与声音工坊导入剪辑仅在浏览器处理，不上传服务器。
 
 独立演示环境可显式启用 `data-guestbook="native"` 并另配留言及应援服务。仓库版默认走牛牛宇宙的同源接口，灯海统计显示本机累计。无需复制独立演示环境的数据库、隧道程序或配置。
 
@@ -59,7 +63,7 @@
 
 - **失败与空状态**：`GET /api/cosmos/star/xiaowei` 超时或异常时保留本地 `source-content.js` 切片与来信数据，直播徽标显示「直播状态暂未同步」；同源 `/api/bili-cover` 失败时显示 `.original-cover-missing` 标题占位，不降级直连 `*.hdslb.com`；图集某分类为空时展示「暂无图片」提示；内嵌帧加载超时或失败时回退原路由并弹出提示。
 - **自动化验证**：在仓库根目录运行：
-  - `node --check stars/xiaowei/app.js stars/xiaowei/photo-quality.js stars/xiaowei/theme.js stars/xiaowei/legacy/app.js stars/xiaowei/legacy/universe.js stars/xiaowei/legacy/embed.js stars/xiaowei/legacy/cozy-home.js stars/xiaowei/voice/module.js`
+  - `node --check stars/xiaowei/app.js stars/xiaowei/photo-quality.js stars/xiaowei/theme.js stars/xiaowei/legacy/cloud-save.js stars/xiaowei/legacy/app.js stars/xiaowei/legacy/universe.js stars/xiaowei/legacy/embed.js stars/xiaowei/legacy/cozy-home.js stars/xiaowei/voice/module.js`
   - `node --test tests/xiaowei-compat.test.mjs tests/xiaowei-voice-review.test.mjs`
   - `git diff --check`
 - **桌面与手机验收**：运行 `node dev-preview.mjs` 打开 `http://127.0.0.1:3000/star/xiaowei`，分别在桌面 `1440×900`、窄桌面 `1000×900` 与移动 `390×844` 下切换浅色/深色外观，核查全部 11 个子路由直达深链（含 `#/home`、`#/archive`、`#/clips`、`#/gallery`、`#/dance`、`#/cards`、`#/cheer`、`#/club`、`#/wall`、`#/voice`、`#/submit`）、主菜单滚动锁、图集竖图与粉丝投稿灯箱、609 大秀暂停与退出、无横向溢出与控制台零报错。

@@ -741,6 +741,21 @@
       inside = $('#inside');
     const get = (key, fallback) => XW.get('gemini.' + key, fallback);
     const save = (key, value) => XW.set('gemini.' + key, value);
+    const cloud = () => window.XiaoweiCloud;
+    const cloudReady = () => Boolean(cloud()?.isActive());
+    const cloudGuard = () => {
+      const c = cloud();
+      if (!c) return false;
+      if (c.needsChoice()) {
+        c.promptChoice();
+        return true;
+      }
+      if (c.isBlocked()) {
+        notify10('云存档同步中，请稍候再试');
+        return true;
+      }
+      return false;
+    };
 
     function openBook(name, content) {
       $('#heading').textContent = name;
@@ -1509,7 +1524,8 @@
       inside.querySelector('img').src = inside.querySelector('a').href = pics[id];
     }
     const pad = (x) => String(x).padStart(2, '0'),
-      day = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+      day = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000,
+      activeDay = () => (cloudReady() ? cloud().today() : day(new Date()));
     let today, dates, streak;
     function clock() {
       let now = new Date(),
@@ -1523,14 +1539,17 @@
         : Math.floor(s / 86400) +
           '天 ' +
           [Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60].map(pad).join(':');
-      if (today !== day(now)) {
-        today = day(now);
+      const curDay = activeDay();
+      if (today !== curDay) {
+        today = curDay;
         refreshDays();
         if (happy) fire();
       }
     }
     function refreshDays() {
-      dates = datesOf(get('dates', []));
+      today = activeDay();
+      const cs = cloudReady() ? cloud().state() : null;
+      dates = datesOf(cs ? cs.dates : get('dates', []));
       let signed = dates.includes(today),
         last = signed ? today : today - 1;
       streak = 0;
@@ -1539,11 +1558,16 @@
       $('#signIn').disabled = signed;
       $('#signIn').textContent = signed ? '今日已签到 ✓' : '今日签到 ✦';
       document.dispatchEvent(new Event('passport69'));
-      if (streak >= 7) save('week', true);
-      if (streak >= 30) save('month', true);
+      if (!cs) {
+        if (streak >= 7) save('week', true);
+        if (streak >= 30) save('month', true);
+      }
     }
-    function passport() {
+    function passport(afterSign = false) {
       refreshDays();
+      const cs = cloudReady() ? cloud().state() : null;
+      const hasWeek = cs ? !!cs.week : get('week', false);
+      const hasMonth = cs ? !!cs.month : get('month', false);
       openBook(
         'My Passport',
         '<div class="stamp">唯唯豆奶　♡　累计 ' +
@@ -1551,27 +1575,42 @@
           ' 天<br>连续签到 ' +
           streak +
           ' 天</div><p>连续 7 天领取限定卡 · 30 天点亮徽章</p>' +
-          (get('week', false) ? '<button id="weekly">领取七日限定卡 ♡</button>' : '') +
-          (get('month', false) ? '<p>✦ 月光守护者 ✦</p>' : '') +
+          (hasWeek ? '<button id="weekly">领取七日限定卡 ♡</button>' : '') +
+          (hasMonth ? '<p>✦ 月光守护者 ✦</p>' : '') +
           '<p>' +
           dates
             .slice(-14)
             .reverse()
             .map((d) => new Date(d * 86400000).toISOString().slice(5, 10) + ' ✓')
             .join('　') +
-          '</p><small>记录保存在本机浏览器</small>',
+          '</p><small>' +
+          (cs ? '已同步至云端账号（北京时间结算）' : '记录保存在本机浏览器') +
+          '</small>',
       );
       if ($('#weekly')) $('#weekly').onclick = () => prize('Seven Days', 2);
+      if (afterSign) document.dispatchEvent(new Event('xw:passport-signed'));
     }
-    $('#passport').onclick = passport;
-    $('#signIn').onclick = () => {
+    $('#passport').onclick = () => passport(false);
+    $('#signIn').onclick = async () => {
       clock();
+      if (cloudGuard()) return;
+      if (cloudReady()) {
+        const btn = $('#signIn');
+        btn.disabled = true;
+        const res = await cloud().act({ action: 'checkin' });
+        if (!res) {
+          refreshDays();
+          return;
+        }
+        passport(true);
+        return;
+      }
       refreshDays();
       if (!dates.includes(today)) {
         dates.push(today);
         save('dates', dates);
       }
-      passport();
+      passport(true);
     };
     clock();
     const clockMode = new URLSearchParams(location.search).get('mode');
@@ -2162,7 +2201,8 @@
         '把镜面推到两端',
         '拖动软软到便利店',
       ];
-    let found = buckets(get('found10', []), 5),
+    const readFound = () => (cloudReady() ? buckets(cloud().state().found, 5) : buckets(get('found10', []), 5));
+    let found = readFound(),
       lock = get('scene10', null),
       scene,
       edges = 0,
@@ -2186,7 +2226,22 @@
       clearTimeout(noticeTimer);
       noticeTimer = setTimeout(() => (a.hidden = true), 2800);
     }
-    function unlock(i) {
+    function unlock(i, extra) {
+      if (cloudGuard()) return false;
+      if (cloudReady()) {
+        if (i === 2) return false;
+        found = readFound();
+        if (found.includes(i)) return false;
+        cloud()
+          .act({ action: 'secret', id: i, ...(extra || {}) })
+          .then((res) => {
+            if (!res) return;
+            found = buckets(res.state.found, 5);
+            if (found.includes(i)) notify10('发现秘密 ✦ ' + finds[i]);
+            if (W.open && $('#wTitle').textContent === 'Secret Book') secrets();
+          });
+        return true;
+      }
       if (!found.includes(i)) {
         found.push(i);
         save('found10', found);
@@ -2326,7 +2381,8 @@
       }
     };
     function hiddenPhoto() {
-      unlock(1);
+      if (cloudGuard()) return;
+      unlock(1, { pin: '0609' });
       pop('Secret 0609', '<img alt="秘密写真" src="' + pics[5] + '"><p>06 / 09　✦　红墙白纱 · 特别版</p>');
     }
     addEventListener('keydown', (e) => {
@@ -2335,6 +2391,7 @@
       if (code === '0609') hiddenPhoto();
     });
     function secrets() {
+      found = readFound();
       pop(
         'Secret Book',
         '<p>秘密发现册　' +
@@ -2382,26 +2439,51 @@
     // Milk shop shares the original passport
     const flavors = ['原味', '草莓', '蓝莓', '巧克力', '樱花', '生日', '软软', '双子'],
       inks = ['#ffe4a7', '#ff9ac1', '#aad3ff', '#d7a189', '#ffcde6', '#c4f6e7', '#ffbb74', '#c7b3ff'];
-    let fridge = buckets(get('fridge10', []), 8),
-      pats = integer(get('pats10', 0));
+    const readFridge = () => (cloudReady() ? buckets(cloud().state().fridge, 8) : buckets(get('fridge10', []), 8));
+    const readPats = () => (cloudReady() ? integer(cloud().state().pats) : integer(get('pats10', 0)));
+    let fridge = readFridge(),
+      pats = readPats();
     function petPat() {
+      if (cloudGuard()) return;
+      if (cloudReady()) {
+        const hadCat = readFound().includes(2);
+        cloud()
+          .act({ action: 'pat' })
+          .then((res) => {
+            if (!res) return;
+            pats = integer(res.state.pats);
+            found = buckets(res.state.found, 5);
+            if (!hadCat && found.includes(2)) notify10('发现秘密 ✦ ' + finds[2]);
+          });
+        return;
+      }
       save('pats10', ++pats);
       if (pats >= 9) unlock(2);
     }
     function shop() {
       clock();
       refreshDays();
-      fridge = buckets(get('fridge10', []), 8);
-      let now = new Date(),
-        m = now.getMonth() + 1,
-        signed = dates.includes(today);
+      fridge = readFridge();
+      pats = readPats();
+      found = readFound();
+      let m, dayOfMonth;
+      if (cloudReady() && cloud().todayKey()) {
+        const parts = cloud().todayKey().split('-');
+        m = Number(parts[1]) || 1;
+        dayOfMonth = Number(parts[2]) || 1;
+      } else {
+        const now = new Date();
+        m = now.getMonth() + 1;
+        dayOfMonth = now.getDate();
+      }
+      let signed = dates.includes(today);
       const eligible = [
         true,
         scene < 2,
         scene >= 2,
         streak >= 7,
         m >= 3 && m <= 5,
-        m === 6 && now.getDate() === 9,
+        m === 6 && dayOfMonth === 9,
         pats > 0,
         found.includes(3),
       ];
@@ -2415,7 +2497,7 @@
         '摸摸软软',
         '解开镜面秘密',
       ];
-      const used = get('milkDay', -1) === today;
+      const used = cloudReady() ? Boolean(cloud().snapshot().milkUsed) : get('milkDay', -1) === today;
       pop(
         'Milk Shop',
         '<p>唯唯豆奶便利店　·　已收藏 ' +
@@ -2449,8 +2531,24 @@
             let take = $('#take10');
             take.hidden = used || !eligible[i];
             take.textContent = (signed ? '' : '签到并') + '领取' + flavors[i] + '豆奶';
-            take.onclick = () => {
+            take.onclick = async () => {
               clock();
+              if (cloudGuard()) return;
+              if (cloudReady()) {
+                take.disabled = true;
+                const res = await cloud().act({ action: 'milk', flavor: i, scene });
+                if (!res) {
+                  shop();
+                  return;
+                }
+                refreshDays();
+                shop();
+                $('#rule10').textContent = '已放入冰箱！拆出「' + flavors[i] + '」四格相框 ♡';
+                $('#take10').hidden = false;
+                $('#take10').textContent = '去拍人生四格 ↗';
+                $('#take10').onclick = () => studio(i);
+                return;
+              }
               refreshDays();
               if (get('milkDay', -1) === today) {
                 shop();
@@ -2474,7 +2572,7 @@
       );
     }
     $('#milk').onclick = shop;
-    $('#signIn').addEventListener('click', () => {
+    document.addEventListener('xw:passport-signed', () => {
       if (box.open) {
         let b = document.createElement('button');
         b.textContent = '去领今日豆奶 ↗';
@@ -2562,7 +2660,7 @@
       const catalog11 = [...new Set([...series11[scene], ...series11.slice(0, 4).flat()])]
         .map(look11)
         .concat(original11);
-      fridge = buckets(get('fridge10', []), 8);
+      fridge = readFridge();
       pop(
         'Photo Booth',
         '<div id="lab"><canvas id="strip10" width="800" height="2480"></canvas><div><b>人生四格</b><p>选一格，再点写真替换。个人照片只在本页使用。</p><div id="pick10"></div><div id="thumb10"></div><label id="localPhoto" tabindex="0" role="button">＋ 选本机照片<input hidden type="file" accept="image/*" id="upload10"></label><select id="frame10" aria-label="相框"><option value="-1">Sweet · 樱粉</option><option value="-2">Cool · 黑粉</option><option value="-3">Gemini · 珠光</option><option value="-4">软软 · 奶油</option>' +
@@ -2821,6 +2919,32 @@
       }
       const legacy = getLegacy();
       function state() {
+        if (cloudReady()) {
+          const snap = cloud().snapshot();
+          const cs = snap.state;
+          const counts = cards.map((_, i) => integer(cs.counts?.[i]));
+          const d = snap.today;
+          const used = cs.used && typeof cs.used === 'object' ? { ...cs.used } : {};
+          const data = { counts, used };
+          const item = cs.pending;
+          if (validId(item?.id) && counts[item.id - 1]) {
+            data.pending = {
+              id: item.id,
+              source: item.source === 'forge' ? 'forge' : 'draw',
+              first: !!item.first,
+              last: !!item.last && counts.every(Boolean),
+              ticket: typeof item.ticket === 'string' ? item.ticket : 'cloud-' + item.id,
+            };
+          }
+          return {
+            data,
+            d,
+            limit: snap.limit,
+            left: snap.left,
+            signed: snap.signed,
+            total: snap.totalCards,
+          };
+        }
         const current = get(storeKey, null),
           old = get('collection69', null);
         const raw = Array.isArray(current?.counts) ? current : old;
@@ -2850,6 +2974,11 @@
         $('#meter').innerHTML = '<i class="yes" style="flex:none;width:' + (total / 69) * 100 + '%"></i>';
         const info = signed ? '今日剩余 ' + left + ' / ' + limit + ' 抽' : '今日尚未签到';
         $('#quota69').textContent = $('#balance69').textContent = info;
+        if ($('#hint')) {
+          $('#hint').textContent = cloudReady()
+            ? '每日签到后可抽 7 × 累计签到天数次，当天有效（北京时间结算）。每次独立抽取，允许重复。同等级内等概率，收藏已同步至云端。'
+            : '每日签到后可抽 7 × 累计签到天数次，当天有效。每次独立抽取，允许重复。同等级内等概率，收藏保存在本机。';
+        }
         document.querySelectorAll('.draw').forEach((b) => {
           b.disabled = signed && !left && !data.pending;
           b.textContent = data.pending
@@ -2877,7 +3006,7 @@
         spread = [],
         motion = 0;
       function readPrefs() {
-        const raw = get('binder13', null),
+        const raw = cloudReady() ? cloud().state().binder : get('binder13', null),
           custom = unique(raw?.order, validId);
         return {
           order: [...custom, ...activeIds.filter((id) => !custom.includes(id))],
@@ -2888,16 +3017,39 @@
       }
       let prefs = readPrefs(),
         cancelHold = () => {},
-        stepDirection = null;
+        stepDirection = null,
+        revealingCloud = false;
       function coverCard() {
         const card = cards[prefs.pin - 1],
           img = $('.stack img');
         const url = card && state().data.counts[card.id - 1] ? card.src : pics[6];
         if(img.getAttribute('src')!==photos.thumb(url))photos.tile(img,url);
       }
-      function remember() {
+      async function remember() {
+        if (cloudGuard()) {
+          prefs = readPrefs();
+          coverCard();
+          return false;
+        }
+        if (cloudReady()) {
+          coverCard();
+          const res = await cloud().act({
+            action: 'binder',
+            order: prefs.order,
+            skin: prefs.skin,
+            pin: prefs.pin,
+            locks: prefs.locks,
+          });
+          if (!res) {
+            prefs = readPrefs();
+            coverCard();
+            return false;
+          }
+          return true;
+        }
         save('binder13', prefs);
         coverCard();
+        return true;
       }
       coverCard();
       const locked = (fn) => XW.lock('gemini-draw', fn);
@@ -2937,8 +3089,9 @@
         refresh();
         unpack(data.pending);
       }
-      function draw() {
+      async function draw() {
         clock();
+        if (cloudGuard()) return;
         const { data, signed, left, d } = state();
         if (data.pending) return unpack(data.pending);
         if (!signed) {
@@ -2949,6 +3102,16 @@
         }
         if (!left) {
           refresh();
+          return;
+        }
+        if (cloudReady()) {
+          const res = await cloud().act({ action: 'draw' });
+          if (!res) {
+            refresh();
+            return;
+          }
+          refresh();
+          if (res.state.pending) unpack(res.state.pending);
           return;
         }
         const card = pick();
@@ -2999,10 +3162,23 @@
       }
       function finish(p, skip = false) {
         const stamp = motion;
-        locked(() => {
+        locked(async () => {
           const { data } = state();
           if (!deck.open || motion !== stamp) return;
           if (data.pending?.ticket !== p.ticket) return album();
+          if (cloudReady()) {
+            revealingCloud = true;
+            let res;
+            try {
+              res = await cloud().act({ action: 'reveal', ticket: p.ticket });
+            } finally {
+              revealingCloud = false;
+            }
+            if (!res || !deck.open || motion !== stamp) return;
+            refresh();
+            reveal(cards[p.id - 1], { ...p, skip });
+            return;
+          }
           delete data.pending;
           save(storeKey, data);
           refresh();
@@ -3197,19 +3373,37 @@
             '</button>';
         if (!secret) {
           if ($('#lit13')) $('#lit13').onclick = map13;
-          $('#pin13').onclick = () => {
-            prefs = readPrefs();
-            prefs.pin = prefs.pin === id ? 0 : id;
-            remember();
-            reveal(card);
+          $('#pin13').onclick = async () => {
+            if (cloudGuard()) return;
+            const btn = $('#pin13');
+            if (btn) btn.disabled = true;
+            const stamp = motion;
+            const prev = readPrefs();
+            prefs = { ...prev, order: prev.order.slice(), locks: prev.locks.slice(), pin: prev.pin === id ? 0 : id };
+            const ok = await remember();
+            if (!ok) {
+              prefs = readPrefs();
+              coverCard();
+            }
+            if (deck.open && deck.dataset.mode === 'card' && motion === stamp) reveal(card);
           };
-          $('#lock13').onclick = () => {
-            prefs = readPrefs();
-            prefs.locks = prefs.locks.includes(id)
-              ? prefs.locks.filter((n) => n !== id)
-              : [...prefs.locks, id];
-            remember();
-            reveal(card);
+          $('#lock13').onclick = async () => {
+            if (cloudGuard()) return;
+            const btn = $('#lock13');
+            if (btn) btn.disabled = true;
+            const stamp = motion;
+            const prev = readPrefs();
+            prefs = {
+              ...prev,
+              order: prev.order.slice(),
+              locks: prev.locks.includes(id) ? prev.locks.filter((n) => n !== id) : [...prev.locks, id],
+            };
+            const ok = await remember();
+            if (!ok) {
+              prefs = readPrefs();
+              coverCard();
+            }
+            if (deck.open && deck.dataset.mode === 'card' && motion === stamp) reveal(card);
           };
         }
         if (p) {
@@ -3305,12 +3499,23 @@
         const stamp = motion;
         $('#make13').onclick = () => {
           if (chosen.length !== 5) return;
+          if (cloudGuard()) return;
           $('#make13').disabled = true;
-          locked(() => {
+          locked(async () => {
             if (!deck.open || motion !== stamp) return;
             prefs = readPrefs();
             const fresh = state().data;
             if (fresh.pending || chosen.length !== 5) return forge();
+            if (cloudReady()) {
+              const ids = chosen.slice();
+              const res = await cloud().act({ action: 'forge', ids });
+              if (!res || !deck.open || motion !== stamp) return;
+              chosen = [];
+              refresh();
+              if (res.state.pending) unpack(res.state.pending);
+              else album();
+              return;
+            }
             for (const id of chosen) {
               if (!tiers[tier][2].includes(id) || fresh.counts[id - 1] <= 1 || prefs.locks.includes(id))
                 return forge();
@@ -3372,19 +3577,40 @@
             img.alt = title;
             img.draggable = false;
             b.prepend(img);
-            b.onclick = () => {
+            b.onclick = async () => {
               if (clickedByDrag) return;
               if (!editing) return reveal(card);
-              if (!selection) selection = id;
-              else {
-                let a = prefs.order.indexOf(selection),
-                  z = prefs.order.indexOf(id);
-                prefs.order[a] = id;
-                prefs.order[z] = selection;
-                selection = 0;
-                remember();
+              if (!selection) {
+                selection = id;
+                album();
+                return;
               }
+              if (selection === id) {
+                selection = 0;
+                album();
+                return;
+              }
+              if (cloudGuard()) return;
+              const prev = readPrefs();
+              const nextOrder = prev.order.slice();
+              const a = nextOrder.indexOf(selection),
+                z = nextOrder.indexOf(id);
+              if (a === -1 || z === -1) {
+                selection = 0;
+                album();
+                return;
+              }
+              nextOrder[a] = id;
+              nextOrder[z] = selection;
+              selection = 0;
+              prefs = { ...prev, order: nextOrder, locks: prev.locks.slice() };
               album();
+              const ok = await remember();
+              if (!ok) {
+                prefs = readPrefs();
+                coverCard();
+                if (deck.open && deck.dataset.mode === 'album') album();
+              }
             };
           }
           slots.append(b);
@@ -3425,10 +3651,22 @@
         $('#next13').disabled = page >= pages - 1;
         $('#prev13').onclick = () => turn(-1);
         $('#next13').onclick = () => turn(1);
-        $('#skin13').onclick = () => {
-          prefs.skin = (prefs.skin + 1) % bindings.length;
-          remember();
+        $('#skin13').onclick = async () => {
+          if (cloudGuard()) return;
+          const prev = readPrefs();
+          prefs = {
+            ...prev,
+            order: prev.order.slice(),
+            locks: prev.locks.slice(),
+            skin: (prev.skin + 1) % bindings.length,
+          };
           album();
+          const ok = await remember();
+          if (!ok) {
+            prefs = readPrefs();
+            coverCard();
+            if (deck.open && deck.dataset.mode === 'album') album();
+          }
         };
         $('#sort13').onclick = () => {
           editing = !editing;
@@ -3649,17 +3887,44 @@
 
       $('.forgeLink').onclick = forge;
       $('.mapLink').onclick = map13;
-      $('#signIn').addEventListener('click', () => {
+      document.addEventListener('xw:passport-signed', () => {
         if (box.open) {
           let b = document.createElement('button');
           b.textContent = '去抽小卡 ✦';
           b.onclick = () => {
             box.close();
-            if ($('#wonderland').hidden) location.hash = 'collector';
+            if (embedMode && embedMode !== 'cards' && parent !== window) {
+              parent.postMessage({ type: 'xiaowei:navigate', route: 'cards' }, location.origin);
+            } else if ($('#wonderland').hidden) location.hash = 'collector';
             else $('#collector').scrollIntoView({ block: 'center' });
           };
           inside.prepend(b);
         }
+      });
+      document.addEventListener('xw:cloud-change', (e) => {
+        found = readFound();
+        if (scene === 4 && !found.includes(0)) {
+          if (lock === 4) lock = null;
+          setScene(autoScene());
+        }
+        fridge = readFridge();
+        pats = readPats();
+        prefs = readPrefs();
+        refreshDays();
+        coverCard();
+        refresh();
+        if (e.detail?.accountChanged) {
+          if (deck.open) deck.close();
+          if (W.open) W.close();
+          if (box.open) box.close();
+          return;
+        }
+        if (deck.open && deck.dataset.mode === 'album') album();
+        else if (deck.open && deck.dataset.mode === 'forge') forge();
+        else if (!revealingCloud && deck.open && ['scratch', 'pack'].includes(deck.dataset.mode) && !state().data.pending)
+          album();
+        if (W.open && $('#wTitle').textContent === 'Milk Shop') shop();
+        else if (W.open && $('#wTitle').textContent === 'Secret Book') secrets();
       });
       document.addEventListener('passport69', refresh);
       addEventListener('storage', (e) => {
@@ -3669,8 +3934,8 @@
           energy = integer(get('energy', 0));
           bar();
         }
-        if (changed === 'gemini.fridge10') fridge = buckets(get('fridge10', []), 8);
-        if (changed === 'gemini.found10') found = buckets(get('found10', []), 5);
+        if (changed === 'gemini.fridge10') fridge = readFridge();
+        if (changed === 'gemini.found10') found = readFound();
         if (['gemini.binder13', 'gemini.secret13', 'gemini.collection69', null].includes(changed)) {
           prefs = readPrefs();
           coverCard();
