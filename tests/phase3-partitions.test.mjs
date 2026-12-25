@@ -573,8 +573,38 @@ test(
       assert.deepEqual(farFutureFreeze.frozen, []);
       assert.equal(farFutureFreeze.skipped.length, 4);
 
-      // 10) initPgSchema() on server/collector restart remains 100% compatible with partitioned tables
-      await initPgSchema(db);
+      // 10) initPgSchema() on server/collector/jobs restart skips existing indexes (0 ShareLocks, no 40P01 deadlock)
+      //     and remains 100% compatible with partitioned tables even while collector holds RowExclusiveLocks.
+      const writer = await db.pool.connect();
+      try {
+        await writer.query('BEGIN');
+        await writer.query(
+          `INSERT INTO chats (room_id, uid, nick, content, ts, is_verify) VALUES ('r1', 'u-lock', 'n', 'hi', $1, 0)`,
+          [todayStart + 1000]
+        );
+        await writer.query(
+          `INSERT INTO room_minute_stats (room_id, bucket_ts, chats) VALUES ('r1', $1, 1)
+           ON CONFLICT (room_id, bucket_ts) DO UPDATE SET chats = room_minute_stats.chats + 1`,
+          [todayStart]
+        );
+        let createIndexCalls = 0;
+        const origQuery = db.pool.query.bind(db.pool);
+        db.pool.query = (sql, ...rest) => {
+          if (typeof sql === 'string' && /\bCREATE\s+(?:UNIQUE\s+)?INDEX\b/i.test(sql)) {
+            createIndexCalls += 1;
+          }
+          return origQuery(sql, ...rest);
+        };
+        try {
+          await initPgSchema(db);
+        } finally {
+          db.pool.query = origQuery;
+        }
+        assert.equal(createIndexCalls, 0, 'initPgSchema must skip existing indexes to avoid ShareLock/40P01 deadlocks');
+        await writer.query('ROLLBACK');
+      } finally {
+        writer.release();
+      }
       assert.deepEqual(await getTableRelkinds(db), {
         chats: 'p',
         gifts: 'p',
