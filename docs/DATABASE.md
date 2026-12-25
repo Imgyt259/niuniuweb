@@ -17,7 +17,7 @@
 | 钱包与考试 | `member_wallets`、`member_wallet_transactions`、`member_cosmetics`、`member_exam_attempts` | 余额、流水与奖励需要一致的事务和防重语义 |
 | 每日答题 | `member_daily_quiz_questions`、`member_daily_quiz_answers`、`member_quiz_scores` | 作答记录按 `(actor_key, day_key)` 唯一，区分游客记录与会员奖励 |
 | 乔乔 ihu考试 | `member_quiz_test_rounds` | 一轮一行，`round_key` 唯一；`actor_key` 为登录会员 `m:<member_id>`（仅登录会员可参加，游客不写库），仅 `status = 'completed'` 且 `member_id` 非空的轮次进入排行榜；`seed` 派生题目与选项顺序，服务端判题并记录答对数与用时 |
-| 采集与聚合 | `rooms`、`users`、`chats`、`gifts`、`online_samples`、`exp_samples`、`live_sessions`、`daily_room_stats`、`room_minute_stats`、`daily_room_user_stats`、`rollup_watermarks`、`sliding_window_snapshots`、`meta` | `users` 是采集侧资料，不能当作会员账号。`room_minute_stats`（1 分钟粒度）、`daily_room_user_stats`（日-房-用户精确去重与消费）、`rollup_watermarks`（增量水位与 `finalized_day`）与 `sliding_window_snapshots`（7d/30d 5 分钟精确滑动快照）为增量读模型，改表同步评估采集、汇总、清理、读接口 |
+| 采集与聚合 | `rooms`、`users`、`chats`、`gifts`、`online_samples`、`exp_samples`、`live_sessions`、`daily_room_stats`、`room_minute_stats`、`daily_room_user_stats`、`rollup_watermarks`、`sliding_window_snapshots`、`meta` | `users` 是采集侧资料，不能当作会员账号。`room_minute_stats`（1 分钟粒度）、`daily_room_user_stats`（日-房-用户精确去重与消费）、`rollup_watermarks`（增量水位与 `finalized_day`）与 `sliding_window_snapshots`（7d/30d 5 分钟精确滑动快照）为增量读模型；`chats`/`gifts`/`online_samples`/`exp_samples` 支持经 `migrate-phase3-partitions.mjs` 切换为按北京时间声明式日分区（`collector.mjs` 自动检测 `relkind = 'p'` 并切换 O(1) `DROP TABLE` 清理与冻结） |
 | 访问与贡献 | `site_visitors`、`site_daily_visits`、`community_contributors` | 保护访问标识、隐藏信息和人工维护字段 |
 | 后台异步任务 | `media_jobs` | 持久化图片派生转码队列（`filename` 唯一，`status` 为 `pending`/`processing`/`retry`/`done`/`failed`，失败上限 2 次隔离毒丸），由独立 `jobs` 容器消费 |
 
@@ -44,3 +44,4 @@
 | [2026-12-25 小唯站会员云存档](changes/2026-12-25-xiaowei-cloud-save.md) | 新增 `xiaowei_saves` 表，按会员编号保存签到护照、69 款小卡、豆奶便利店与秘密发现册进度 | 拟议（`feat/xiaowei-cloud-save-api`） |
 | [2026-12-25 媒体派生持久化任务队列表](changes/2026-12-25-media-jobs-queue.md) | 新增 `media_jobs` 表与部分索引 `idx_media_jobs_pending`，支撑独立 `jobs` 容器异步转码 | 拟议（`perf/phase-1-edge-cache-isolation`） |
 | [2026-12-25 Phase 2 增量 Rollup 与在线并发索引迁移](changes/2026-12-25-phase2-pg-rollups.md) | 新增 4 张增量聚合/快照表、14 个轻量索引，提供独立并发迁移器 `migrate-phase2.mjs` 清理冗余 `chats` 全量索引并收缩全表 GIN | 拟议（`perf/phase-2-pg-rollups-collector-v2`） |
+| [2026-12-25 Phase 3 声明式按日分区与 O(1) 清理](changes/2026-12-25-phase3-daily-partitions.md) | 为 `chats`、`gifts`、`online_samples`、`exp_samples` 提供在线 `expand -> backfill -> swap -> rollback-swap` 声明式日分区迁移工具 `migrate-phase3-partitions.mjs`，`collector.mjs` 自动切换 O(1) `DROP TABLE` 清理与 `VACUUM (FREEZE, ANALYZE)` | 拟议（`perf/phase-3-partitions-frontend-compiler`） |
