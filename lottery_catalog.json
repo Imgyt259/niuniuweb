@@ -49,12 +49,12 @@
       "id": "citie",
       "name": "守护磁铁（抽铁）",
       "desc": "守护幸运抽 / 磁铁盲盒活动",
-      "ticket_ids": [],
+      "ticket_ids": [21299],
       "ticket_names": ["守护磁铁", "磁铁", "幸运磁铁", "超级磁铁", "吸铁石"],
       "exclusive_prize_ids": [],
       "exclusive_prize_names": [],
-      "companion_prize_ids": [],
-      "companion_prize_names": []
+      "companion_prize_ids": [-1020001, -1020002, -1020003],
+      "companion_prize_names": ["初爱守护", "超级守护", "至尊守护", "真爱守护", "挚爱守护"]
     },
     {
       "id": "guizu",
@@ -117,6 +117,39 @@
       "desc": "小金锤 / 弹弓打鸟等限时抽奖玩法",
       "ticket_ids": [23219],
       "ticket_names": ["小金锤", "弹弓", "金弹弓", "幸运弹弓", "打鸟弹弓", "捕鸟网"],
+      "exclusive_prize_ids": [],
+      "exclusive_prize_names": [],
+      "companion_prize_ids": [],
+      "companion_prize_names": []
+    },
+    {
+      "id": "shijianyinji",
+      "name": "时间印记",
+      "desc": "时间印记盲盒活动",
+      "ticket_ids": [22981],
+      "ticket_names": ["时间印记"],
+      "exclusive_prize_ids": [],
+      "exclusive_prize_names": [],
+      "companion_prize_ids": [],
+      "companion_prize_names": []
+    },
+    {
+      "id": "tangguo",
+      "name": "糖果空投",
+      "desc": "糖果空投盲盒活动",
+      "ticket_ids": [21091],
+      "ticket_names": ["糖果空投"],
+      "exclusive_prize_ids": [],
+      "exclusive_prize_names": [],
+      "companion_prize_ids": [],
+      "companion_prize_names": []
+    },
+    {
+      "id": "shengdan",
+      "name": "圣诞铃铛",
+      "desc": "圣诞铃铛盲盒活动",
+      "ticket_ids": [23591],
+      "ticket_names": ["圣诞铃铛"],
       "exclusive_prize_ids": [],
       "exclusive_prize_names": [],
       "companion_prize_ids": [],

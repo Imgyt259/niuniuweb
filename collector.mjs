@@ -13,6 +13,7 @@ import { loadRoomsConfig } from './config-loader.mjs';
 import { R } from './jce.mjs';
 import * as rollupMod from './rollup.mjs';
 import * as partitionsMod from './migrate-phase3-partitions.mjs';
+import { calculateGuardBilling } from './spending.mjs';
 
 const { formatYmd, isVerificationChat, rollupDay } = rollupMod;
 
@@ -114,6 +115,19 @@ const toAvatar = (v) => {
   if (/^http:\/\//i.test(s)) return 'https://' + s.slice(7);
   return /^https:\/\//i.test(s) ? s : '';
 };
+
+function resolveGuardBilling(unitFen, openDays) {
+  if (typeof calculateGuardBilling === 'function') {
+    return calculateGuardBilling(unitFen, openDays);
+  }
+  const unit = Math.max(0, Number(unitFen) || 0);
+  const days = Number(openDays) || 30;
+  if (days > 0 && days < 30) {
+    return { count: 1, amountFen: Math.round((unit * days) / 30) };
+  }
+  const months = Math.max(1, Math.floor(days / 30));
+  return { count: months, amountFen: unit * months };
+}
 
 const SKETCH_STOP_WORDS = new Set([
   '的', '了', '吗', '呢', '吧', '啊', '呀', '哦', '嗯', '哈', '呵', '嘛', '么',
@@ -249,6 +263,28 @@ for (const roomId of roomIds) {
     c ? (c.badge_name ?? null) : null
   );
 }
+
+// 关闭已移出采集列表的房间遗留的未闭合 live_sessions（防止历史停采房间无限累积开播时长）
+async function closeOrphanedLiveSessions(activeRoomIds) {
+  const res = await db.qRun(
+    `UPDATE live_sessions
+     SET end_ts = GREATEST(
+       live_sessions.start_ts,
+       COALESCE(
+         (SELECT NULLIF(r.last_live_ts, 0) FROM rooms r WHERE r.room_id = live_sessions.room_id),
+         live_sessions.start_ts
+       )
+     )
+     WHERE live_sessions.end_ts IS NULL
+       AND NOT (live_sessions.room_id = ANY(?::text[]))`,
+    activeRoomIds
+  );
+  if (res && res.rowCount > 0) {
+    log(`[main] closed ${res.rowCount} orphaned live_session(s) for inactive rooms`);
+  }
+  return res ? res.rowCount : 0;
+}
+await closeOrphanedLiveSessions(roomIds);
 
 // ---------- 500ms 批量写缓冲（列式 UNNEST 单往返 + 60s users LRU 合并 + Spill-WAL） ----------
 let pendingChats = [];
@@ -911,12 +947,14 @@ async function drainWrites() {
 const flushTimer = setInterval(flushBatch, FLUSH_INTERVAL_MS);
 
 // ---------- 房间状态 ----------
-const roomUidRows = await db.qAll('SELECT room_id, uid FROM rooms');
+const roomUidRows = await db.qAll('SELECT room_id, uid, last_live_ts FROM rooms');
 const roomUidMap = new Map(roomUidRows.map((r) => [String(r.room_id), r.uid != null ? Number(r.uid) : null]));
+const roomLastLiveMap = new Map(roomUidRows.map((r) => [String(r.room_id), Number(r.last_live_ts || 0)]));
 const initialKeywordDay = formatBeijingYmd(Date.now());
 const states = roomIds.map((room) => ({
   room,
   uid: roomUidMap.has(room) ? roomUidMap.get(room) : null,
+  lastLiveTs: roomLastLiveMap.get(room) || 0,
   seen: new TwoGenDedup(),
   recentKeys: new Map(),
   keywordSketch: new SpaceSavingSketch(200),
@@ -1080,7 +1118,6 @@ function dispatch(state, uri, body, msgId) {
       const nick = toStr(p[4]) || '匿名';
       const avatar = toAvatar(p[9]);
       const openDays = Number(p[6] ?? 30) || 30;
-      const months = Math.max(1, Math.floor(openDays / 30));
       const guardType = Number(p[11] ?? 0);
       const guardLevel = Number(p[2] ?? 1);
       const endTime = Number(p[14] ?? 0);
@@ -1101,13 +1138,13 @@ function dispatch(state, uri, body, msgId) {
       }
       const payId = `guard:${uid}:${endTime}:${guardLevel}:${openDays}`;
       if (isRecentDupKey(state, payId)) return;
-      const amountFen = unitFen * months;
+      const { count: billingCount, amountFen } = resolveGuardBilling(unitFen, openDays);
       enqueueUser(uid, nick, avatar, ts, true);
       queued();
-      pendingGifts.push({ room: state.room, ts, uid, nick, itemId, itemName: guardName, count: months, amountFen, payId, templateType: 1020001 });
+      pendingGifts.push({ room: state.room, ts, uid, nick, itemId, itemName: guardName, count: billingCount, amountFen, payId, templateType: 1020001 });
       state.statGifts++;
       state.statGuards++;
-      log(`[guard] room=${state.room} uid=${uid} nick=${nick} name=${guardName} months=${months} yuan=${(amountFen / 100).toFixed(2)} op=${Number(p[17] ?? 0)} type=${guardType}`);
+      log(`[guard] room=${state.room} uid=${uid} nick=${nick} name=${guardName} days=${openDays} count=${billingCount} yuan=${(amountFen / 100).toFixed(2)} op=${Number(p[17] ?? 0)} type=${guardType}`);
     } else if (uri === 1001 || uri === 1006) {
       // 贵族开通/续费/升级 (1001 NobleNotice / 1006 NobleLevelNotice)
       // p[0] = NobleBase: 0=lUid, 1=sNickName, 2=iLevel, 3=sName, 5=lPid, 9=lEndTime, 12=iOpenFlag(1=荣升/开通,2=续费), 13=iMonths, 18=sLogoUrl, 22=tLevel{0:iNobleLevel,1:iAttrType}, 25=fPayValue
@@ -1475,6 +1512,8 @@ async function pollMeta(state) {
   const uid = p.uid != null ? Number(p.uid) : null;
   const nick = p.nick || '';
   const avatar = toAvatar(p.avatar180 || '');
+  const rawFans = Number(p.activityCount || 0);
+  const fans = Number.isFinite(rawFans) && rawFans > 0 ? Math.floor(rawFans) : 0;
   const liveStatus = d.liveStatus || 'OFF';
   const now = Date.now();
 
@@ -1484,12 +1523,28 @@ async function pollMeta(state) {
   const isOn = liveStatus === 'ON';
   let openedSession = false;
   if (isOn) {
+    state.lastLiveTs = now;
     if (!open) {
       await db.qRun('INSERT INTO live_sessions(room_id, uid, start_ts, end_ts) VALUES (?, ?, ?, NULL)', state.room, uid, now);
       openedSession = true;
     }
   } else if (open) {
-    await db.qRun('UPDATE live_sessions SET end_ts = ? WHERE room_id = ? AND end_ts IS NULL', now, state.room);
+    let lastLiveTs = Number(state.lastLiveTs || 0);
+    if (!(lastLiveTs > 0)) {
+      const roomRow = await db.qGet('SELECT last_live_ts FROM rooms WHERE room_id = ?', state.room);
+      lastLiveTs = Number((roomRow && roomRow.last_live_ts) || 0);
+    }
+    const metaIntervalMs = typeof META_INTERVAL_MS === 'number' ? META_INTERVAL_MS : 45 * 1000;
+    if (lastLiveTs > 0 && now - lastLiveTs > 2 * metaIntervalMs) {
+      await db.qRun(
+        'UPDATE live_sessions SET end_ts = GREATEST(start_ts, ?) WHERE room_id = ? AND end_ts IS NULL',
+        lastLiveTs,
+        state.room
+      );
+      log(`[meta] room ${state.room} closed stale live_session at last_live_ts=${lastLiveTs} (gap=${Math.round((now - lastLiveTs) / 1000)}s)`);
+    } else {
+      await db.qRun('UPDATE live_sessions SET end_ts = ? WHERE room_id = ? AND end_ts IS NULL', now, state.room);
+    }
   }
 
   await db.qRun(
@@ -1497,12 +1552,13 @@ async function pollMeta(state) {
        uid = COALESCE(?, uid),
        nick = COALESCE(NULLIF(?, ''), nick),
        avatar = COALESCE(NULLIF(?, ''), avatar),
+       fans = CASE WHEN ? > 0 THEN ? ELSE fans END,
        live_status = ?,
        live_since = CASE WHEN ? THEN (CASE WHEN ? THEN ? ELSE COALESCE(live_since, ?) END) ELSE NULL END,
        last_live_ts = CASE WHEN ? THEN ? ELSE last_live_ts END,
        updated_at = ?
      WHERE room_id = ?`,
-    uid, nick, avatar, liveStatus,
+    uid, nick, avatar, fans, fans, liveStatus,
     isOn, openedSession, now, now,
     isOn, now,
     now, state.room

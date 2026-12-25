@@ -10,7 +10,24 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDbPool, initPgSchema } from './db.mjs';
 import { loadRoomsConfig } from './config-loader.mjs';
-import { roomAudience, highlightSamples, computeExpRevenueMap, extractTopKeywords, getExpFullStartMs, VERIFICATION_CHAT_SQL_REGEX, isVerificationChat } from './rollup.mjs';
+import {
+  ATTR_LOOKBACK_MS,
+  MAX_HIGHLIGHT_SPAN_MS,
+  attrLookbackFrom,
+  attributeGiftsInWindow,
+  computeExpRevenueMap,
+  extractTopKeywords,
+  getExpFullStartMs,
+  highlightSamples,
+  isVerificationChat,
+  mergeHighlightSpikes,
+  mergePaidGiftsForAttribution,
+  persistExpFullStartMs,
+  resolveDigestSource,
+  roomAudience,
+  roomOutputMapFromAttributed,
+  VERIFICATION_CHAT_SQL_REGEX,
+} from './rollup.mjs';
 import { createCosmosService } from './cosmos.mjs';
 import {
   aggregateConsumers,
@@ -40,6 +57,7 @@ const DAY_MS = 24 * HOUR_MS;
 
 const db = createDbPool({ max: Number(process.env.PG_POOL_MAX || 20) });
 await initPgSchema(db);
+await persistExpFullStartMs(db).catch(() => {});
 
 const num = (v) => (v == null ? 0 : Number(v) || 0);
 const round1 = (n) => Math.round((Number(n) || 0) * 10) / 10;
@@ -79,6 +97,7 @@ function unlinkPrivacyEdgeSnapshots() {
   edgeCache.clearPrefix('cosmos-star-');
 }
 function invalidatePrivacyCaches({ displayUid, cosmeticsOnly, broadcast = true } = {}) {
+  if (cosmeticsOnly) ledgerCache.clear();
   if (cosmeticsOnly) {
     apiCache.deletePrefix('cosmos_pulse:');
     return;
@@ -189,11 +208,27 @@ function getClientIp(req) {
   return remoteAddr || 'unknown';
 }
 
-// ---------- 时间范围 ----------
+// ---------- 时间范围（严格按 Asia/Shanghai UTC+8 计算） ----------
+const SH_OFFSET_MS = 8 * HOUR_MS;
+
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+function shYmd(tsMs) {
+  const d = new Date(Number(tsMs) + SH_OFFSET_MS);
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+}
+
+function shDayStartMs(ymd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
+  if (!m) return 0;
+  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) - SH_OFFSET_MS;
+}
+
 function startOfDay(ts) {
-  const d = new Date(ts);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
+  const d = new Date(Number(ts) + SH_OFFSET_MS);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - SH_OFFSET_MS;
 }
 
 function parseDateParam(raw) {
@@ -202,13 +237,9 @@ function parseDateParam(raw) {
   const y = Number(m[1]);
   const mo = Number(m[2]);
   const d = Number(m[3]);
-  const dt = new Date(y, mo - 1, d, 0, 0, 0, 0);
-  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
-  return { y, m: mo, d, ts: dt.getTime() };
-}
-
-function pad2(n) {
-  return String(n).padStart(2, '0');
+  const dt = new Date(Date.UTC(y, mo - 1, d, 0, 0, 0, 0));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return { y, m: mo, d, ts: dt.getTime() - SH_OFFSET_MS };
 }
 
 function customRangeLabel(a, b) {
@@ -234,7 +265,7 @@ function getRange(rawKey, rawFrom, rawTo, allowAll = false) {
     if (fromDate && toDate) {
       const days = Math.round((toDate.ts - fromDate.ts) / DAY_MS) + 1;
       if (toDate.ts >= fromDate.ts && days <= 366) {
-        const toExclusive = new Date(toDate.y, toDate.m - 1, toDate.d + 1, 0, 0, 0, 0).getTime();
+        const toExclusive = Date.UTC(toDate.y, toDate.m - 1, toDate.d + 1, 0, 0, 0, 0) - SH_OFFSET_MS;
         return {
           key: 'custom',
           from: fromDate.ts,
@@ -248,34 +279,24 @@ function getRange(rawKey, rawFrom, rawTo, allowAll = false) {
   }
 
   if (key === 'yesterday') {
-    const y = new Date(todayStart);
-    y.setDate(y.getDate() - 1);
-    return { key, from: y.getTime(), to: todayStart, label: '昨天', closed: true };
+    return { key, from: todayStart - DAY_MS, to: todayStart, label: '昨天', closed: true };
   }
   if (key === '7d') {
-    const s = new Date(todayStart);
-    s.setDate(s.getDate() - 6);
-    return { key, from: s.getTime(), to: now, label: '近7天', closed: false };
+    return { key, from: todayStart - 6 * DAY_MS, to: now, label: '近7天', closed: false };
   }
   if (key === 'month') {
-    const s = new Date(now);
-    s.setDate(1);
-    s.setHours(0, 0, 0, 0);
-    return { key, from: s.getTime(), to: now, label: '本月', closed: false };
+    const shNow = new Date(now + SH_OFFSET_MS);
+    const monthStart = Date.UTC(shNow.getUTCFullYear(), shNow.getUTCMonth(), 1) - SH_OFFSET_MS;
+    return { key, from: monthStart, to: now, label: '本月', closed: false };
   }
   if (key === 'lastmonth') {
-    const s = new Date(now);
-    s.setDate(1);
-    s.setHours(0, 0, 0, 0);
-    const end = s.getTime();
-    const p = new Date(s);
-    p.setMonth(p.getMonth() - 1);
-    return { key, from: p.getTime(), to: end, label: '上月', closed: true };
+    const shNow = new Date(now + SH_OFFSET_MS);
+    const end = Date.UTC(shNow.getUTCFullYear(), shNow.getUTCMonth(), 1) - SH_OFFSET_MS;
+    const start = Date.UTC(shNow.getUTCFullYear(), shNow.getUTCMonth() - 1, 1) - SH_OFFSET_MS;
+    return { key, from: start, to: end, label: '上月', closed: true };
   }
   if (key === '30d') {
-    const s = new Date(todayStart);
-    s.setDate(s.getDate() - 29);
-    return { key, from: s.getTime(), to: now, label: '近30天', closed: false };
+    return { key, from: todayStart - 29 * DAY_MS, to: now, label: '近30天', closed: false };
   }
   return { key: 'today', from: todayStart, to: now, label: '今天', closed: false };
 }
@@ -441,8 +462,17 @@ async function buildRevenueMaps(from, to, paidGiftRows, preAttributed = null) {
     getExpFullStart(),
     computeExpRevenueMap(db, from, to),
   ]);
-  const attributed = Array.isArray(preAttributed) ? preAttributed : attributeGifts(paidGiftRows);
-  const giftOutMap = summarizeAttributedByRoom(attributed);
+  const attributed = Array.isArray(preAttributed)
+    ? preAttributed
+    : (typeof attributeGiftsInWindow === 'function'
+        ? attributeGiftsInWindow(paidGiftRows, from, to)
+        : attributeGifts(paidGiftRows).filter((a) => {
+            const t = num(a.row.ts);
+            return t >= from && t < to;
+          }));
+  const giftOutMap = typeof roomOutputMapFromAttributed === 'function'
+    ? roomOutputMapFromAttributed(attributed)
+    : summarizeAttributedByRoom(attributed);
 
   let source = 'gift';
   let preGiftMap = null;
@@ -888,14 +918,15 @@ async function collectOverviewMaps(from, to, opts = {}) {
   }
 
   const liveTo = Math.min(to, Date.now());
+  const giftFrom = typeof attrLookbackFrom === 'function' ? attrLookbackFrom(from) : Math.max(0, from - 6000);
   const [{ chatMap, giftMap, activeMap }, paidGiftRows, peakRows, liveRows] = await Promise.all([
     roomAudience(db, from, to),
     wantAttributed
-      ? queryPaidGifts('ts >= ? AND ts < ?', from, to)
+      ? queryPaidGifts('ts >= ? AND ts < ?', giftFrom, to)
       : qAll(
           `SELECT id, ts, room_id, uid, item_id, item_name, count, amount_fen, pay_id
            FROM gifts WHERE ts >= ? AND ts < ? AND amount_fen > 0`,
-          from, to
+          giftFrom, to
         ),
     qAll(
       `SELECT room_id, MAX(online) AS p FROM online_samples WHERE ts >= ? AND ts < ? GROUP BY room_id`,
@@ -1077,11 +1108,8 @@ async function buildTrend(roomId, range, preAttributed = null) {
   }
   count = Math.min(count, 400);
   const buckets = [];
-  const d = new Date(start);
   for (let i = 0; i < count; i++) {
-    buckets.push({ t: d.getTime(), revenue: 0, chats: 0 });
-    if (isHour) d.setHours(d.getHours() + 1);
-    else d.setDate(d.getDate() + 1);
+    buckets.push({ t: start + i * span, revenue: 0, chats: 0 });
   }
   const expStart = await getExpFullStart();
 
@@ -1167,6 +1195,7 @@ async function buildTrend(roomId, range, preAttributed = null) {
           if (filledToday) return buckets;
           // 仅对今日单桶回退原表（跳过 6–29 天历史扫描）
           const todayUseExp = expStart != null && openStart >= expStart;
+          const todayGiftFrom = typeof attrLookbackFrom === 'function' ? attrLookbackFrom(openStart) : Math.max(0, openStart - 6000);
           const [todayChatRow, todayExpMap, todayPaid] = await Promise.all([
             qGet(
               `SELECT COUNT(*) AS c FROM chats WHERE room_id = ? AND ts >= ? AND ts < ? AND ${VERIFY_SQL_NOT}`,
@@ -1175,7 +1204,7 @@ async function buildTrend(roomId, range, preAttributed = null) {
             todayUseExp ? computeExpRevenueMap(db, openStart, to) : Promise.resolve(new Map()),
             Array.isArray(preAttributed)
               ? Promise.resolve(null)
-              : queryPaidGifts('room_id = ? AND ts >= ? AND ts < ?', roomId, openStart, to),
+              : queryPaidGifts('room_id = ? AND ts >= ? AND ts < ?', roomId, todayGiftFrom, to),
           ]);
           let todayFen = 0;
           const expInfo = todayExpMap.get(String(roomId));
@@ -1186,7 +1215,13 @@ async function buildTrend(roomId, range, preAttributed = null) {
               if (a.outputFen > 0 && num(a.row.ts) >= openStart && num(a.row.ts) < to) todayFen += a.outputFen;
             }
           } else if (todayPaid && todayPaid.length) {
-            for (const a of attributeGifts(todayPaid)) {
+            const todayAttr = typeof attributeGiftsInWindow === 'function'
+              ? attributeGiftsInWindow(todayPaid, openStart, to)
+              : attributeGifts(todayPaid).filter((a) => {
+                  const t = num(a.row.ts);
+                  return t >= openStart && t < to;
+                });
+            for (const a of todayAttr) {
               if (a.outputFen > 0) todayFen += a.outputFen;
             }
           }
@@ -1212,8 +1247,13 @@ async function buildTrend(roomId, range, preAttributed = null) {
         roomId, expWindowFrom
       ),
     ]);
-    if (expRows.length) {
-      let prev = anchor && num(anchor.exp) > 0 ? num(anchor.exp) : null;
+    const anchorExp = anchor && num(anchor.exp) > 0 ? num(anchor.exp) : 0;
+    let positiveCount = 0;
+    for (const er of expRows) {
+      if (num(er.exp) > 0) positiveCount++;
+    }
+    if (positiveCount >= 1 && (positiveCount + (anchorExp > 0 ? 1 : 0)) >= 2) {
+      let prev = anchorExp > 0 ? anchorExp : null;
       for (const er of expRows) {
         const cur = num(er.exp);
         if (!(cur > 0)) continue;
@@ -1228,8 +1268,9 @@ async function buildTrend(roomId, range, preAttributed = null) {
   }
   const giftCutoff = usedExpBuckets ? expWindowFrom : to;
   const reuseAttr = Array.isArray(preAttributed);
+  const trendGiftFrom = typeof attrLookbackFrom === 'function' ? attrLookbackFrom(from) : Math.max(0, from - 6000);
   const [paidTrendGifts, chatTrend] = await Promise.all([
-    (!reuseAttr && from < giftCutoff) ? queryPaidGifts('room_id = ? AND ts >= ? AND ts < ?', roomId, from, giftCutoff) : Promise.resolve([]),
+    (!reuseAttr && from < giftCutoff) ? queryPaidGifts('room_id = ? AND ts >= ? AND ts < ?', roomId, trendGiftFrom, giftCutoff) : Promise.resolve([]),
     qAll(
       `SELECT FLOOR((ts - ?)::double precision / ?)::integer AS b, COUNT(*) AS c
        FROM chats WHERE room_id = ? AND ts >= ? AND ts < ? AND ${VERIFY_SQL_NOT} GROUP BY b`,
@@ -1237,7 +1278,16 @@ async function buildTrend(roomId, range, preAttributed = null) {
     ),
   ]);
   if (from < giftCutoff) {
-    const attrTrend = reuseAttr ? preAttributed : (paidTrendGifts.length ? attributeGifts(paidTrendGifts) : []);
+    const attrTrend = reuseAttr
+      ? preAttributed
+      : (paidTrendGifts.length
+          ? (typeof attributeGiftsInWindow === 'function'
+              ? attributeGiftsInWindow(paidTrendGifts, from, giftCutoff)
+              : attributeGifts(paidTrendGifts).filter((a) => {
+                  const t = num(a.row.ts);
+                  return t >= from && t < giftCutoff;
+                }))
+          : []);
     for (const a of attrTrend) {
       if (a.outputFen <= 0) continue;
       const ats = num(a.row.ts);
@@ -1295,6 +1345,7 @@ async function computeRoomStats(roomId, from, to, prePaidRows = null, preAttribu
         active_users: num(r.active_users),
         peak_online: num(r.peak_online),
         live_seconds: num(r.live_seconds),
+        gift_count: num(r.gift_count),
       };
     }
   }
@@ -1311,7 +1362,7 @@ async function computeRoomStats(roomId, from, to, prePaidRows = null, preAttribu
               COALESCE(SUM(amount_fen), 0) AS fen
        FROM gifts WHERE room_id = ? AND ts >= ? AND ts < ?`, roomId, from, to
     ),
-    Array.isArray(prePaidRows) ? Promise.resolve(prePaidRows) : queryPaidGifts('room_id = ? AND ts >= ? AND ts < ?', roomId, from, to),
+    Array.isArray(prePaidRows) ? Promise.resolve(prePaidRows) : queryPaidGifts('room_id = ? AND ts >= ? AND ts < ?', roomId, attrLookbackFrom(from), to),
     qGet(
       `SELECT COUNT(*) AS u FROM (
          SELECT uid FROM chats WHERE room_id = ? AND ts >= ? AND ts < ? AND uid IS NOT NULL AND uid <> '' AND ${VERIFY_SQL_NOT}
@@ -1368,8 +1419,8 @@ async function buildRoomDetail(roomId, range, opts) {
   const { from, to } = range;
   const now = range.closed || range.key === 'custom' ? Date.now() : to;
   const base = roomBase(row);
-  const paidRoomGifts = await queryPaidGifts('room_id = ? AND ts >= ? AND ts < ?', roomId, from, to);
-  const attributed = attributeGifts(paidRoomGifts);
+  const paidRoomGifts = await queryPaidGifts('room_id = ? AND ts >= ? AND ts < ?', roomId, attrLookbackFrom(from), to);
+  const attributed = attributeGiftsInWindow(paidRoomGifts, from, to);
   const cat = loadLotteryCatalog();
   const kindById = new Map();
   const outByUid = new Map();
@@ -1406,10 +1457,10 @@ async function buildRoomDetail(roomId, range, opts) {
       roomId, from, to
     ),
     qAll(
-      `SELECT g.id, g.ts, g.uid,
+      `SELECT g.id, g.ts, g.room_id, g.uid,
               COALESCE(NULLIF(u.nick, ''), NULLIF(g.nick, ''), '匿名') AS nick,
               COALESCE(NULLIF(u.avatar, ''), g.avatar, '') AS avatar,
-              g.item_name, g.count, g.amount_fen
+              g.item_id, g.item_name, g.count, g.amount_fen, g.pay_id
        FROM gifts g
        LEFT JOIN users u ON u.uid = g.uid
        WHERE g.room_id = ? AND g.ts >= ? AND g.ts < ?
@@ -1432,25 +1483,41 @@ async function buildRoomDetail(roomId, range, opts) {
     getRetentionDays(),
   ]);
 
+  const mergedPaidForRecent = mergePaidGiftsForAttribution(paidRoomGifts, rawRecentGifts, roomId);
+  if (mergedPaidForRecent.length > paidRoomGifts.length) {
+    const recentAttributed = attributeGiftsInWindow(mergedPaidForRecent, from, to);
+    for (const a of recentAttributed) {
+      kindById.set(num(a.row.id), { kind: a.kind, activity_name: activityLabelFor(a, cat) });
+    }
+  }
+
   const stats = { ...baseStats, online_now: base.online_now };
   // 原始聚合不剔除 hiddenUids，由 projectRoomDetail 按 viewer 实时过滤并投影
-  const sortedGifters = rawGifterCounts
-    .map((r) => {
-      const uid = String(r.uid ?? '');
-      const st = outByUid.get(uid) || { outputFen: 0, spendFen: 0 };
-      return {
-        uid,
-        nick: String(r.nick ?? '') || '匿名',
-        avatar: normalizeAvatar(r.avatar),
-        outputFen: st.outputFen,
-        spendFen: st.spendFen,
-        count: num(r.cnt),
-      };
-    })
+  const allGifters = rawGifterCounts.map((r) => {
+    const uid = String(r.uid ?? '');
+    const st = outByUid.get(uid) || { outputFen: 0, spendFen: 0 };
+    return {
+      uid,
+      nick: String(r.nick ?? '') || '匿名',
+      avatar: normalizeAvatar(r.avatar),
+      outputFen: st.outputFen,
+      spendFen: st.spendFen,
+      count: num(r.cnt),
+    };
+  });
+  const sortedGifters = allGifters
+    .slice()
     .sort((a, b) => (b.outputFen - a.outputFen) || (b.count - a.count) || (b.spendFen - a.spendFen))
     .slice(0, 30);
-  const topProfMap = await getUserProfileMap(sortedGifters.map((x) => x.uid));
-  const top_gifters = sortedGifters.map((r) => {
+  const sortedGiftersByCount = allGifters
+    .slice()
+    .sort((a, b) => (b.count - a.count) || (a.uid < b.uid ? -1 : (a.uid > b.uid ? 1 : 0)))
+    .slice(0, 30);
+  const topProfMap = await getUserProfileMap([
+    ...sortedGifters.map((x) => x.uid),
+    ...sortedGiftersByCount.map((x) => x.uid),
+  ]);
+  const mapGifter = (r) => {
     const p = topProfMap.get(r.uid);
     return {
       uid: r.uid,
@@ -1460,7 +1527,9 @@ async function buildRoomDetail(roomId, range, opts) {
       spend: round2(r.spendFen / 100),
       count: r.count,
     };
-  });
+  };
+  const top_gifters = sortedGifters.map(mapGifter);
+  const top_gifters_by_count = sortedGiftersByCount.map(mapGifter);
 
   const top_chatters = rawTopChatters.map((r) => ({
     uid: String(r.uid ?? ''),
@@ -1504,6 +1573,7 @@ async function buildRoomDetail(roomId, range, opts) {
     stats,
     trend,
     top_gifters,
+    top_gifters_by_count,
     top_chatters,
     recent_gifts,
     recent_chats,
@@ -1602,8 +1672,12 @@ async function searchUsers(range, rawQ, roomId = null, vctx = null) {
         ),
     vctx && vctx.hiddenUids ? Promise.resolve(vctx.hiddenUids) : getHiddenUidSet(),
   ]);
+  const selfUid = String((vctx && vctx.selfHuyaUid) || '').trim();
   const candidates = (!isSuperAdmin && hiddenUids.size)
-    ? rawCandidates.filter((c) => !hiddenUids.has(String(c.uid)))
+    ? rawCandidates.filter((c) => {
+        const uid = String(c.uid);
+        return (selfUid && uid === selfUid) || !hiddenUids.has(uid);
+      })
     : rawCandidates;
   if (!candidates.length) {
     return { range: rangeOut, room_id: roomId || null, users: [], has_history_matches: false, opt_in_only: !isSuperAdmin };
@@ -1629,10 +1703,10 @@ async function searchUsers(range, rawQ, roomId = null, vctx = null) {
       ...uids, from, to, ...extraRoom
     ),
     canSeeRevenue
-      ? queryPaidGifts(`uid IN (${ph}) AND ts >= ? AND ts < ?${roomSql}`, ...uids, from, to, ...extraRoom)
+      ? queryPaidGifts(`uid IN (${ph}) AND ts >= ? AND ts < ?${roomSql}`, ...uids, attrLookbackFrom(from), to, ...extraRoom)
       : Promise.resolve([]),
   ]);
-  const attrSearch = canSeeRevenue ? attributeGifts(paidSearchGifts) : [];
+  const attrSearch = canSeeRevenue ? attributeGiftsInWindow(paidSearchGifts, from, to) : [];
   const outFenByUid = new Map();
   for (const a of attrSearch) {
     const u = String(a.row.uid ?? '');
@@ -1790,7 +1864,7 @@ async function buildUserDetail(uid, range, opts = {}) {
   chatParams.push(chatLimit + 1);
 
   const [userPaidGifts, roomRowsAllRaw, rawGifts, rawChats, breakChatRows, breakGiftRows] = await Promise.all([
-    queryPaidGifts('uid = ? AND ts >= ? AND ts < ?', id, from, to),
+    queryPaidGifts('uid = ? AND ts >= ? AND ts < ?', id, attrLookbackFrom(from), to),
     getRooms(),
     qAll(
       `SELECT id, ts, room_id, item_name, count, amount_fen FROM gifts
@@ -1806,7 +1880,7 @@ async function buildUserDetail(uid, range, opts = {}) {
     qAll('SELECT room_id, COUNT(*) AS cnt FROM gifts WHERE uid = ? AND ts >= ? AND ts < ? GROUP BY room_id', id, from, to),
   ]);
 
-  const userAttributed = attributeGifts(userPaidGifts);
+  const userAttributed = attributeGiftsInWindow(userPaidGifts, from, to);
   const cat = loadLotteryCatalog();
   const kindById = new Map();
   const roomOutputFenMap = new Map();
@@ -1981,8 +2055,8 @@ async function searchChats(range, rawQ, opts = {}) {
   let allowedUids = null;
   if (!isSuperAdmin) {
     const allowedSet = new Set();
-    if (vctx && vctx.publicProfileUids) {
-      for (const u of vctx.publicProfileUids) allowedSet.add(String(u));
+    if (vctx && vctx.publicNamedProfileUids) {
+      for (const u of vctx.publicNamedProfileUids) allowedSet.add(String(u));
     }
     if (vctx && vctx.selfHuyaUid) allowedSet.add(String(vctx.selfHuyaUid));
     allowedUids = [...allowedSet];
@@ -2070,8 +2144,12 @@ async function searchChats(range, rawQ, opts = {}) {
   }
 
   const hiddenUids = (vctx && vctx.hiddenUids) ? vctx.hiddenUids : await getHiddenUidSet();
+  const selfUid = String((vctx && vctx.selfHuyaUid) || '').trim();
   const visibleRows = (!isSuperAdmin && hiddenUids.size)
-    ? rawRows.filter((r) => !hiddenUids.has(String(r.uid ?? '')))
+    ? rawRows.filter((r) => {
+        const uid = String(r.uid ?? '');
+        return (selfUid && uid === selfUid) || !hiddenUids.has(uid);
+      })
     : rawRows;
   const hasMore = visibleRows.length > limit;
   const sliced = hasMore ? visibleRows.slice(0, limit) : visibleRows;
@@ -2118,10 +2196,10 @@ async function buildGroupGifters(range, groupFilter, limitRaw) {
   const { from, to } = range;
 
   const [paidRows, hiddenUids] = await Promise.all([
-    queryPaidGifts(`room_id IN (${ph}) AND ts >= ? AND ts < ?`, ...roomIds, from, to),
+    queryPaidGifts(`room_id IN (${ph}) AND ts >= ? AND ts < ?`, ...roomIds, attrLookbackFrom(from), to),
     getHiddenUidSet(),
   ]);
-  const attributed = attributeGifts(paidRows);
+  const attributed = attributeGiftsInWindow(paidRows, from, to);
   let totalOutputFen = 0;
   const byUid = new Map();
   for (const a of attributed) {
@@ -2164,12 +2242,12 @@ async function buildGroupGifters(range, groupFilter, limitRaw) {
        FROM gifts
        WHERE room_id IN (${ph}) AND ts >= ? AND ts < ? AND uid IS NOT NULL AND uid <> ''
        GROUP BY uid ORDER BY cnt DESC LIMIT ?`,
-      ...roomIds, from, to, limit + have.size
+      ...roomIds, from, to, limit + have.size + hiddenUids.size
     );
     for (const fr of freeRows) {
       if (ranked.length >= limit) break;
-      const uid = String(fr.uid ?? '');
-      if (!uid || have.has(uid)) continue;
+      const uid = String(fr.uid ?? '').trim();
+      if (!uid || have.has(uid) || hiddenUids.has(uid)) continue;
       have.add(uid);
       ranked.push({
         uid,
@@ -2312,50 +2390,78 @@ async function buildHighlights(range, opts = {}) {
     const spikes = list.filter((x) => x.c >= threshold);
     if (!spikes.length) continue;
 
-    let cur = null;
-    const flushCur = () => {
-      if (!cur) return;
-      const info = roomMap.get(rid) || {
-        room_id: rid, nick: rid, avatar_proxy: '', group: 'niuniu', group_label: '牛牛传媒', role: '主播',
-      };
-      const peakStart = range.from + cur.peakB * bucketMs;
-      const peakTs = peakStart + Math.floor(bucketMs / 2);
+    const mergedSpikes = typeof mergeHighlightSpikes === 'function'
+      ? mergeHighlightSpikes(spikes, {
+          rangeFrom: range.from,
+          rangeTo: range.to,
+          bucketMs,
+          mergeGapBuckets,
+          maxSpanMs: typeof MAX_HIGHLIGHT_SPAN_MS === 'number' ? MAX_HIGHLIGHT_SPAN_MS : 30 * 60 * 1000,
+        })
+      : (() => {
+          const maxSpanMs = 30 * 60 * 1000;
+          const out = [];
+          let cur = null;
+          const flushCur = () => {
+            if (!cur) return;
+            const bucketStart = range.from + cur.firstB * bucketMs;
+            const bucketEnd = Math.max(bucketStart, Math.min(range.from + (cur.lastB + 1) * bucketMs, range.to));
+            const peakStart = range.from + cur.peakB * bucketMs;
+            const peakTs = Math.max(bucketStart, Math.min(peakStart + Math.floor(bucketMs / 2), bucketEnd));
+            out.push({
+              ...cur,
+              ts: peakTs,
+              bucket_start: bucketStart,
+              bucket_end: bucketEnd,
+              duration_sec: Math.max(0, Math.round((bucketEnd - bucketStart) / 1000)),
+            });
+            cur = null;
+          };
+          for (const sp of spikes) {
+            if (!cur) {
+              cur = { firstB: sp.b, lastB: sp.b, peakB: sp.b, peakC: sp.c, totalC: sp.c };
+            } else {
+              const candStart = range.from + cur.firstB * bucketMs;
+              const candEnd = Math.min(range.from + (sp.b + 1) * bucketMs, range.to);
+              if (sp.b - cur.lastB <= mergeGapBuckets && (candEnd - candStart) <= maxSpanMs) {
+                cur.lastB = sp.b;
+                cur.totalC += sp.c;
+                if (sp.c > cur.peakC) {
+                  cur.peakC = sp.c;
+                  cur.peakB = sp.b;
+                }
+              } else {
+                flushCur();
+                cur = { firstB: sp.b, lastB: sp.b, peakB: sp.b, peakC: sp.c, totalC: sp.c };
+              }
+            }
+          }
+          flushCur();
+          return out;
+        })();
+
+    const info = roomMap.get(rid) || {
+      room_id: rid, nick: rid, avatar_proxy: '', group: 'niuniu', group_label: '牛牛传媒', role: '主播',
+    };
+    for (const cur of mergedSpikes) {
       events.push({
-        id: `${rid}:${peakTs}`,
+        id: `${rid}:${cur.ts}`,
         room_id: rid,
         nick: info.nick,
         avatar_proxy: info.avatar_proxy,
         group: info.group,
         group_label: info.group_label,
         role: info.role,
-        ts: peakTs,
-        bucket_start: range.from + cur.firstB * bucketMs,
-        bucket_end: range.from + (cur.lastB + 1) * bucketMs,
+        ts: cur.ts,
+        bucket_start: cur.bucket_start,
+        bucket_end: cur.bucket_end,
         count: cur.peakC,
         total_count: cur.totalC,
         baseline: round1(baseline),
         multiplier: round1(cur.peakC / baseline),
-        duration_sec: Math.round(((cur.lastB - cur.firstB + 1) * bucketMs) / 1000),
+        duration_sec: cur.duration_sec,
       });
-      cur = null;
-    };
-
-    for (const sp of spikes) {
-      if (!cur) {
-        cur = { firstB: sp.b, lastB: sp.b, peakB: sp.b, peakC: sp.c, totalC: sp.c };
-      } else if (sp.b - cur.lastB <= mergeGapBuckets) {
-        cur.lastB = sp.b;
-        cur.totalC += sp.c;
-        if (sp.c > cur.peakC) {
-          cur.peakC = sp.c;
-          cur.peakB = sp.b;
-        }
-      } else {
-        flushCur();
-        cur = { firstB: sp.b, lastB: sp.b, peakB: sp.b, peakC: sp.c, totalC: sp.c };
-      }
     }
-    flushCur();
   }
 
   const totalFound = events.length;
@@ -2366,7 +2472,8 @@ async function buildHighlights(range, opts = {}) {
   }
 
   const sliced = events.slice(0, limit);
-  const samples = await highlightSamples(db, sliced);
+  const hiddenUids = typeof getHiddenUidSet === 'function' ? await getHiddenUidSet() : null;
+  const samples = await highlightSamples(db, sliced, hiddenUids);
   const items = sliced.map((ev, index) => {
     const msgs = samples[index];
     const keywords = extractTopKeywords(msgs, 3);
@@ -2442,16 +2549,6 @@ async function buildHighlightReplay(roomId, tsMs, windowSecRaw, vctx = null) {
 }
 
 // ---------- 出勤热力日历与 10×24 昼夜作息矩阵（严格按 Asia/Shanghai UTC+8 切分） ----------
-const SH_OFFSET_MS = 8 * HOUR_MS;
-function shYmd(tsMs) {
-  const d = new Date(tsMs + SH_OFFSET_MS);
-  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
-}
-function shDayStartMs(ymd) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
-  if (!m) return 0;
-  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) - SH_OFFSET_MS;
-}
 
 async function buildAttendance(roomFilter, daysRaw) {
   const days = clampInt(daysRaw, 60, 7, 180);
@@ -2754,8 +2851,16 @@ async function buildDigest(rawDate) {
   const dayStart = shDayStartMs(dateStr);
   const isToday = dateStr === todayStr;
   const dayEnd = isToday ? now : dayStart + DAY_MS;
+  const [rawChatProbe, rawGiftProbe] = !isToday
+    ? await Promise.all([
+        qGet(`SELECT 1 AS ok FROM chats WHERE ts >= ? AND ts < ? AND ${VERIFY_SQL_NOT} LIMIT 1`, dayStart, dayEnd),
+        qGet('SELECT 1 AS ok FROM gifts WHERE ts >= ? AND ts < ? LIMIT 1', dayStart, dayEnd),
+      ])
+    : [null, null];
+  const probedRawDetail = Boolean(rawChatProbe || rawGiftProbe);
+
   let preAttributedDayGifts = null;
-  const [startedAt, earliest, allRoomsRaw, snapshot] = await Promise.all([
+  const [startedAt, earliest, allRoomsRaw, snapshot, rollupRowsEarly, liveProbeEarly] = await Promise.all([
     getCollectionStartedAt(),
     qGet('SELECT MIN(day) AS d FROM daily_room_stats'),
     getRooms(),
@@ -2764,16 +2869,27 @@ async function buildDigest(rawDate) {
           { key:'today',from:dayStart,to:now,closed:false,label:'今天' },
           { onAttributed: (attr) => { preAttributedDayGifts = attr; } }
         )
-      : collectOverviewMaps(dayStart, Math.min(dayEnd, now), { includeAttributed: true })
-          .then((maps) => {
-            if (Array.isArray(maps._attributed)) {
-              preAttributedDayGifts = maps._attributed;
-              delete maps._attributed;
-            }
-            return { maps, generated_at: now };
-          }),
+      : (probedRawDetail
+          ? collectOverviewMaps(dayStart, Math.min(dayEnd, now), { includeAttributed: true })
+              .then((maps) => {
+                if (Array.isArray(maps._attributed)) {
+                  preAttributedDayGifts = maps._attributed;
+                  delete maps._attributed;
+                }
+                return { maps, generated_at: now };
+              })
+          : Promise.resolve({ maps: null, generated_at: now })),
+    (!isToday && !probedRawDetail)
+      ? qAll('SELECT * FROM daily_room_stats WHERE day = ?', dateStr)
+      : Promise.resolve([]),
+    (!isToday && !probedRawDetail)
+      ? qGet(
+          'SELECT 1 AS ok FROM live_sessions WHERE start_ts < ? AND (end_ts IS NULL OR end_ts > ?) LIMIT 1',
+          Math.min(dayEnd, now), dayStart
+        )
+      : Promise.resolve(null),
   ]);
-  const { maps } = snapshot;
+  let maps = snapshot.maps;
   const cutoff = isToday ? snapshot.generated_at : dayEnd;
   const minStartDate = startedAt ? shYmd(startedAt) : todayStr;
   let minDate = minStartDate;
@@ -2782,21 +2898,40 @@ async function buildDigest(rawDate) {
   const allRooms = allRoomsRaw.map(roomBase);
   const roomMap = new Map(allRooms.map((r) => [String(r.room_id), r]));
 
-  let rawAny = false;
-  for (const r of allRooms) {
-    const rid = r.room_id;
-    if (num(maps.chatMap.get(rid)?.c) > 0 || num(maps.giftMap.get(rid)?.c) > 0 || num(maps.liveMap.get(rid)?.sec) > 0) {
-      rawAny = true;
-      break;
-    }
-  }
-
+  let hasRawDetail = false;
+  let hasLiveSession = false;
   let rollupRows = [];
-  if (!rawAny) {
-    rollupRows = await qAll('SELECT * FROM daily_room_stats WHERE day = ?', dateStr);
+  if (isToday) {
+    for (const r of allRooms) {
+      const rid = r.room_id;
+      if (num(maps.chatMap.get(rid)?.c) > 0 || num(maps.giftMap.get(rid)?.c) > 0) hasRawDetail = true;
+      if (num(maps.liveMap.get(rid)?.sec) > 0) hasLiveSession = true;
+    }
+    if (!hasRawDetail && !hasLiveSession) {
+      rollupRows = await qAll('SELECT * FROM daily_room_stats WHERE day = ?', dateStr);
+    }
+  } else if (probedRawDetail) {
+    hasRawDetail = true;
+    for (const r of allRooms) {
+      if (num(maps.liveMap.get(r.room_id)?.sec) > 0) {
+        hasLiveSession = true;
+        break;
+      }
+    }
+  } else {
+    hasRawDetail = false;
+    hasLiveSession = Boolean(liveProbeEarly);
+    rollupRows = rollupRowsEarly;
   }
 
-  if (!rawAny && !rollupRows.length) {
+  const source = resolveDigestSource({
+    isToday,
+    hasRawDetail,
+    hasLiveSession,
+    hasRollup: rollupRows.length > 0,
+  });
+
+  if (source === 'none') {
     const beforeStart = startedAt > 0 && cutoff <= startedAt;
     return {
       date: dateStr,
@@ -2810,7 +2945,10 @@ async function buildDigest(rawDate) {
     };
   }
 
-  const source = rawAny ? 'live' : 'rollup';
+  if (source === 'live' && !maps) {
+    maps = await collectOverviewMaps(dayStart, Math.min(dayEnd, now));
+  }
+
   let ranking = [];
   let totals = { revenue: 0, chats: 0, active_users: 0, gift_users: 0, gift_count: 0, live_seconds: 0, live_rooms_count: 0 };
   let topChatter = null;
@@ -2819,6 +2957,7 @@ async function buildDigest(rawDate) {
   let topChattersPool = [];
   let topSingleGiftsPool = [];
   let topGiftersPool = [];
+  let topGiftersByCountPool = [];
   let hotKeywords = [];
   let highlights = [];
 
@@ -2838,7 +2977,7 @@ async function buildDigest(rawDate) {
       totals.chats += num(ch && ch.c);
       totals.gift_count += num(gf && gf.c);
       totals.live_seconds += liveSec;
-      if (liveSec > 0 || num(ch && ch.c) > 0) totals.live_rooms_count++;
+      if (liveSec > 0) totals.live_rooms_count++;
       return {
         room_id: base.room_id,
         nick: base.nick,
@@ -2859,7 +2998,7 @@ async function buildDigest(rawDate) {
     totals.gift_revenue = round2(totalGiftFen / 100);
     totals.revenue_source = maps.revMaps.source;
 
-    const [uniActive, uniGiftU, tcRows, dayPaidGifts, sampleMsgRows, hlRes] = await Promise.all([
+    const [uniActive, uniGiftU, tcRows, topCountGifterRows, dayPaidGifts, sampleMsgRows, hlRes] = await Promise.all([
       qGet(
         `SELECT COUNT(*) AS u FROM (
            SELECT uid FROM chats WHERE ts >= ? AND ts < ? AND uid IS NOT NULL AND uid <> '' AND ${VERIFY_SQL_NOT}
@@ -2881,7 +3020,16 @@ async function buildDigest(rawDate) {
          GROUP BY c.uid, u.nick, u.avatar ORDER BY cnt DESC LIMIT 10`,
         dayStart, cutoff
       ),
-      Array.isArray(preAttributedDayGifts) ? Promise.resolve(null) : queryPaidGifts('ts >= ? AND ts < ?', dayStart, cutoff),
+      qAll(
+        `SELECT g.uid, COALESCE(NULLIF(u.nick, ''), MAX(NULLIF(g.nick, '')), '匿名') AS nick,
+                COALESCE(NULLIF(u.avatar, ''), MAX(NULLIF(g.avatar, '')), '') AS avatar,
+                COUNT(*) AS cnt
+         FROM gifts g LEFT JOIN users u ON u.uid = g.uid
+         WHERE g.ts >= ? AND g.ts < ? AND g.uid IS NOT NULL AND g.uid <> ''
+         GROUP BY g.uid, u.nick, u.avatar ORDER BY cnt DESC, g.uid ASC LIMIT 10`,
+        dayStart, cutoff
+      ),
+      Array.isArray(preAttributedDayGifts) ? Promise.resolve(null) : queryPaidGifts('ts >= ? AND ts < ?', attrLookbackFrom(dayStart), cutoff),
       qAll(`SELECT content FROM chats WHERE ts >= ? AND ts < ? AND ${VERIFY_SQL_NOT} ORDER BY ts DESC LIMIT 4500`, dayStart, cutoff),
       buildHighlights(
         { key: 'custom', from: dayStart, to: Math.min(cutoff, now), label: dateStr, closed: !isToday },
@@ -2923,7 +3071,7 @@ async function buildDigest(rawDate) {
       topChatter = topChattersPool[0] || null;
     }
 
-    const dayAttributed = Array.isArray(preAttributedDayGifts) ? preAttributedDayGifts : attributeGifts(dayPaidGifts);
+    const dayAttributed = Array.isArray(preAttributedDayGifts) ? preAttributedDayGifts : attributeGiftsInWindow(dayPaidGifts, dayStart, cutoff);
     const singleCandidates = [];
     const digestByUid = new Map();
     for (const a of dayAttributed) {
@@ -2994,6 +3142,17 @@ async function buildDigest(rawDate) {
         count: gifterCntMap.get(g.uid) || g.count || 0,
       };
     });
+    topGiftersByCountPool = topCountGifterRows.filter((r) => num(r.cnt) > 0).map((r) => {
+      const u = String(r.uid);
+      const st = digestByUid.get(u);
+      return {
+        uid: u,
+        nick: String(r.nick || '匿名'),
+        avatar: normalizeAvatar(r.avatar),
+        amount: st ? round2(st.outputFen / 100) : 0,
+        count: num(r.cnt),
+      };
+    });
     topGifter = topGiftersPool[0] || null;
   } else {
     const rMap = new Map(rollupRows.map((r) => [String(r.room_id), r]));
@@ -3014,7 +3173,7 @@ async function buildDigest(rawDate) {
       totals.gift_users += num(rr && rr.gift_users);
       totals.gift_count += num(rr && rr.gift_count);
       totals.live_seconds += liveSec;
-      if (liveSec > 0 || chats > 0) totals.live_rooms_count++;
+      if (liveSec > 0) totals.live_rooms_count++;
       if (rr && rr.top_gifter_uid && num(rr.top_gifter_fen) > bestGifterFen) {
         bestGifterFen = num(rr.top_gifter_fen);
         bestGifterUid = String(rr.top_gifter_uid);
@@ -3077,6 +3236,7 @@ async function buildDigest(rawDate) {
       top_chatters: topChattersPool,
       top_single_gifts: topSingleGiftsPool,
       top_gifters: topGiftersPool,
+      top_gifters_by_count: topGiftersByCountPool,
     },
     highlights,
     ranking,
@@ -3117,8 +3277,12 @@ const consumersBaseCache = new SnapshotCache('consumers',32);
 async function getConsumersBaseCached(range, group, roomIds, nickMap, optional = false) {
   const key = group + ':' + rangeKey(range);
   return consumersBaseCache.get(key, range.closed ? 600000 : 60000, () => runAnalysis(async () => {
-    const rows = await queryPaidGiftsForSpending({ from: range.from, to: range.to, roomIds });
-    return { data:buildConsumersBase(rows, { roomNickMap: nickMap }), range, generatedAt:Date.now() };
+    const rows = await queryPaidGiftsForSpending({ from: attrLookbackFrom(range.from), to: range.to, roomIds });
+    return {
+      data: buildConsumersBase(rows, { roomNickMap: nickMap, windowFrom: range.from, windowTo: range.to }),
+      range,
+      generatedAt: Date.now(),
+    };
   }, analysisOptions(range,optional)), { stale:range.closed ? 1800000 : 300000 });
 }
 
@@ -3126,7 +3290,7 @@ async function buildConsumers(range, opts = {}, vctx = null) {
   const isSuperAdmin = Boolean(vctx && vctx.isSuperAdmin);
   const canSeeRevenue = Boolean(isSuperAdmin || (vctx && vctx.canSeeRevenue));
   let group = String(opts.group || 'all').trim() || 'all';
-  if (!canSeeRevenue && (group === 'boss_behind' || group === 'boss_niuniu')) {
+  if (!canSeeRevenue && (group === 'boss_behind' || group === 'boss_niuniu' || group === 'bosses')) {
     group = 'all';
   }
   const [allRoomsRaw, startedAt, retentionDays] = await Promise.all([
@@ -3230,7 +3394,7 @@ async function buildConsumerDetail(uid, range, opts = {}) {
   const roomIds = group === 'all' ? null : targetRooms.map((r) => String(r.room_id));
 
   const [rows, userKnownRow, anyChatRow] = await Promise.all([
-    queryPaidGiftsForSpending({ from: range.from, to: range.to, roomIds, uid: id }),
+    queryPaidGiftsForSpending({ from: attrLookbackFrom(range.from), to: range.to, roomIds, uid: id }),
     qGet('SELECT 1 AS ok FROM users WHERE uid = ?', id),
     qGet('SELECT 1 AS ok FROM chats WHERE uid = ? LIMIT 1', id),
   ]);
@@ -3245,7 +3409,7 @@ async function buildConsumerDetail(uid, range, opts = {}) {
     getCollectionStartedAt(),
     getRetentionDays(),
   ]);
-  const detail = aggregateConsumerDetail(rows, { roomInfoMap, sort: opts.sort });
+  const detail = aggregateConsumerDetail(rows, { roomInfoMap, sort: opts.sort, windowFrom: range.from, windowTo: range.to });
   const rawNick = (userFull && userFull.nick) || prof.nick;
   const finalNick = (rawNick && rawNick !== '匿名')
     ? rawNick
@@ -3434,17 +3598,59 @@ function fetchAvatarByUrl(rawUrl) {
   return p;
 }
 
-const roomAvatarUrlCache = new SnapshotCache('roomAvatarUrl', 64);
+const ROOM_AVATAR_URL_HIT_TTL_MS = 5 * 60 * 1000;
+const ROOM_AVATAR_URL_MISS_TTL_MS = 60 * 1000;
+const ROOM_AVATAR_URL_CACHE_MAX = 500;
+const roomAvatarUrlCache = new Map(); // roomId -> { url, expiresAt }
+const roomAvatarUrlInflight = new Map(); // roomId -> Promise<string>
+
+function getCachedRoomAvatarUrlSync(roomId) {
+  const key = String(roomId);
+  const entry = roomAvatarUrlCache.get(key);
+  if (!entry) return undefined;
+  if (Date.now() >= entry.expiresAt) {
+    roomAvatarUrlCache.delete(key);
+    return undefined;
+  }
+  roomAvatarUrlCache.delete(key);
+  roomAvatarUrlCache.set(key, entry);
+  return entry.url;
+}
+
+function setCachedRoomAvatarUrl(roomId, url) {
+  const key = String(roomId);
+  roomAvatarUrlCache.delete(key);
+  while (roomAvatarUrlCache.size >= ROOM_AVATAR_URL_CACHE_MAX) {
+    const oldest = roomAvatarUrlCache.keys().next().value;
+    if (oldest === undefined) break;
+    roomAvatarUrlCache.delete(oldest);
+  }
+  const ttl = url ? ROOM_AVATAR_URL_HIT_TTL_MS : ROOM_AVATAR_URL_MISS_TTL_MS;
+  roomAvatarUrlCache.set(key, { url, expiresAt: Date.now() + ttl });
+}
+
+async function resolveRoomAvatarUrl(roomId) {
+  const key = String(roomId);
+  const cached = getCachedRoomAvatarUrlSync(key);
+  if (cached !== undefined) return cached;
+  const inflight = roomAvatarUrlInflight.get(key);
+  if (inflight) return inflight;
+  const p = (async () => {
+    try {
+      const row = await qGet('SELECT avatar FROM rooms WHERE room_id = ?', key);
+      const url = normalizeAvatar(row && row.avatar) || '';
+      setCachedRoomAvatarUrl(key, url);
+      return url;
+    } finally {
+      roomAvatarUrlInflight.delete(key);
+    }
+  })();
+  roomAvatarUrlInflight.set(key, p);
+  return p;
+}
 
 async function fetchRoomAvatar(roomId) {
-  const key = String(roomId);
-  let url = roomAvatarUrlCache.getSync(key);
-  if (url === undefined) {
-    url = await roomAvatarUrlCache.get(key, 60000, async () => {
-      const row = await qGet('SELECT avatar FROM rooms WHERE room_id = ?', key);
-      return normalizeAvatar(row && row.avatar) || '';
-    });
-  }
+  const url = await resolveRoomAvatarUrl(roomId);
   if (!url) return null;
   const hit = avatarCache.get(url);
   if (hit && Date.now() - hit.fetchedAt <= AVATAR_TTL_MS) return hit;
@@ -4263,7 +4469,11 @@ function projectRoomDetail(raw, vctx) {
     return src.slice(0, limit);
   };
 
-  const rawGifters = filterHidden(raw.top_gifters || [], 15);
+  const { top_gifters_by_count: rawGiftersByCount, ...rawRest } = raw;
+  const gifterSource = canSeeRevenue
+    ? (raw.top_gifters || [])
+    : ((Array.isArray(rawGiftersByCount) && rawGiftersByCount.length) ? rawGiftersByCount : (raw.top_gifters || []));
+  const rawGifters = filterHidden(gifterSource, 15);
   if (!canSeeRevenue) {
     rawGifters.sort((a, b) => (b.count - a.count));
   }
@@ -4314,7 +4524,7 @@ function projectRoomDetail(raw, vctx) {
   });
 
   const out = {
-    ...raw,
+    ...rawRest,
     revenue_hidden: !canSeeRevenue,
     stats: canSeeRevenue
       ? raw.stats
@@ -4377,7 +4587,9 @@ async function projectDigest(raw, vctx) {
   const pools = raw._pools || {};
   const tcRaw = pickFirst(pools.top_chatters, raw.awards && raw.awards.top_chatter);
   const sgRaw = pickFirst(pools.top_single_gifts, raw.awards && raw.awards.top_single_gift);
-  const tgRaw = pickFirst(pools.top_gifters, raw.awards && raw.awards.top_gifter);
+  const tgRaw = canSeeRevenue
+    ? pickFirst(pools.top_gifters, raw.awards && raw.awards.top_gifter)
+    : (pickFirst(pools.top_gifters_by_count, null) || pickFirst(pools.top_gifters, raw.awards && raw.awards.top_gifter));
 
   const topChatter = tcRaw
     ? {
@@ -4787,7 +4999,13 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { error: 'invalid room id' });
         return;
       }
-      const cachedUrl = roomAvatarUrlCache.getSync(roomId);
+      const ipAv = getClientIp(req);
+      if (!checkRateLimit(ipAv, 'avatar', 300, 60 * 1000)) {
+        res.writeHead(429, { 'Retry-After': '5' });
+        res.end();
+        return;
+      }
+      const cachedUrl = getCachedRoomAvatarUrlSync(roomId);
       if (cachedUrl !== undefined) {
         if (!cachedUrl) { sendAvatarEntry(req, res, null); return; }
         const hit = avatarCache.get(cachedUrl);
@@ -4845,7 +5063,7 @@ const server = http.createServer(async (req, res) => {
       const limit = url.searchParams.get('limit');
       const ttl = range.closed ? 300000 : 15000;
       const cacheKey = `grp_gifters:${group}:${rangeKey(range)}:${limit || 30}`;
-      const payload = await cachedJson(cacheKey, ttl, () => buildGroupGifters(range, group, limit));
+      const payload = await cachedJson(cacheKey, ttl, () => runAnalysis(() => buildGroupGifters(range, group, limit), analysisOptions(range)));
       sendJson(res, 200, payload);
       return;
     }

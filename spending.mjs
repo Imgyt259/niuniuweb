@@ -19,6 +19,21 @@ const num = (v) => (v == null ? 0 : Number(v) || 0);
 const round1 = (n) => Math.round((Number(n) || 0) * 10) / 10;
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
+/**
+ * 计算虎牙守护开通/续费/升级账单金额与数量：
+ * - openDays > 0 && openDays < 30：按天折算（如 7 天 / 15 天短期体验或活动守护），count = 1
+ * - openDays >= 30：按整月计费，months = Math.max(1, Math.floor(openDays / 30))
+ */
+export function calculateGuardBilling(unitFen, openDays) {
+  const unit = Math.max(0, Number(unitFen) || 0);
+  const days = Number(openDays) || 30;
+  if (days > 0 && days < 30) {
+    return { count: 1, amountFen: Math.round((unit * days) / 30) };
+  }
+  const months = Math.max(1, Math.floor(days / 30));
+  return { count: months, amountFen: unit * months };
+}
+
 const CATALOG_TTL_MS = 60_000;
 let cachedCatalog = { path: '', mtimeMs: 0, checkedAt: 0, compiled: null };
 
@@ -104,7 +119,7 @@ function compileCatalog(raw) {
 
 function isAlwaysDirect(cat, itemId) {
   const id = Number(itemId) || 0;
-  if (id < 0) return true; // 守护 / 贵族开通续费（合成 item_id）
+  if (id < 0) return true; // 守护 / 贵族开通续费（合成 item_id；不参与盲盒门票自学习与未知活动兜底配对，仅显式配置为 companion_prize 时按对应活动归因）
   if (id >= 30000000) return true; // 主播定制专属直刷礼物
   return cat.directWhitelistIds.has(id);
 }
@@ -237,7 +252,7 @@ export function attributeGifts(rows, catalogPath = DEFAULT_CATALOG_PATH) {
     }
   }
 
-  function findNearbyTicket(uid, rid, ts, maxWinMs, requiredActId) {
+  function findNearbyTicket(uid, rid, ts, maxWinMs, requiredActId, maxAfterMs = maxWinMs) {
     if (!uid) return null;
     const uMap = ticketsByRoomUser.get(rid);
     if (!uMap) return null;
@@ -256,14 +271,13 @@ export function attributeGifts(rows, catalogPath = DEFAULT_CATALOG_PATH) {
     let bestDist = Infinity;
     for (let j = lo; j < arr.length; j++) {
       const diff = arr[j].ts - ts;
-      if (diff > maxWinMs) break;
+      if (diff > maxAfterMs) break;
+      if (diff < -maxWinMs) continue;
       const dist = Math.abs(diff);
-      if (dist <= maxWinMs) {
-        if (!requiredActId || arr[j].actId === requiredActId) {
-          if (dist < bestDist) {
-            bestDist = dist;
-            bestAct = arr[j].actId;
-          }
+      if (!requiredActId || arr[j].actId === requiredActId) {
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestAct = arr[j].actId;
         }
       }
     }
@@ -291,9 +305,11 @@ export function attributeGifts(rows, catalogPath = DEFAULT_CATALOG_PATH) {
     }
     if (meta.role === 'companion_prize') {
       const samePayAct = pid ? ticketByPayId.get(pid) : null;
+      // 合成守护等高价值伴生奖品（item_id < 0）正常紧跟门票之后到达，仅容忍 ≤1s 乱序先到，避免先直充守护再抽磁铁被误归因
+      const maxAfterMs = num(r.item_id) < 0 ? Math.min(cat.windowMs, 1000) : cat.windowMs;
       const nearAct = samePayAct === meta.actId
         ? meta.actId
-        : findNearbyTicket(uid, rid, ts, cat.windowMs, meta.actId);
+        : findNearbyTicket(uid, rid, ts, cat.windowMs, meta.actId, maxAfterMs);
       if (nearAct) {
         out[i] = { row: r, kind: 'prize', activityId: nearAct, spendFen: 0, outputFen: fen };
       } else {
@@ -302,11 +318,23 @@ export function attributeGifts(rows, catalogPath = DEFAULT_CATALOG_PATH) {
       }
       continue;
     }
-    // 未知付费礼物：若非基础直刷白名单，且在系统派奖（code=00）或 ±1.5s 内同人同房有门票（或同 pay_id），自动归为该门票开奖产出
-    if (fen > 0 && !isAlwaysDirect(cat, r.item_id)) {
+    // 未知付费礼物：
+    // 1) 虎牙系统派奖（code=00）且 item_id > 0 时，即使命中直刷白名单（如糖果空投开出荧光棒 20206）也允许配对临近门票；
+    // 2) 非基础直刷白名单在 ±1.5s 内同人同房有门票（或同 pay_id）时，自动归为该门票开奖产出；
+    // 3) 手动非 "00" 白名单礼物及 item_id < 0 合成道具不进入未知兜底配对。
+    const itemId = num(r.item_id);
+    const serverPrize = isServerPrizePayId(pid);
+    if (fen > 0 && itemId > 0 && serverPrize) {
       const samePayAct = pid ? ticketByPayId.get(pid) : null;
-      const win = isServerPrizePayId(pid) ? cat.windowMs : cat.autoPairWindowMs;
-      const nearAct = samePayAct || findNearbyTicket(uid, rid, ts, win, null);
+      const nearAct = samePayAct || findNearbyTicket(uid, rid, ts, cat.windowMs, null, Math.min(cat.windowMs, 1000));
+      if (nearAct) {
+        const autoNm = nearAct.startsWith('auto:') ? (autoTickets.get(Number(nearAct.slice(5))) || '') : '';
+        out[i] = { row: r, kind: 'prize', activityId: nearAct, activityName: autoNm, spendFen: 0, outputFen: fen };
+        continue;
+      }
+    } else if (fen > 0 && !isAlwaysDirect(cat, itemId)) {
+      const samePayAct = pid ? ticketByPayId.get(pid) : null;
+      const nearAct = samePayAct || findNearbyTicket(uid, rid, ts, cat.autoPairWindowMs, null);
       if (nearAct) {
         const autoNm = nearAct.startsWith('auto:') ? (autoTickets.get(Number(nearAct.slice(5))) || '') : '';
         out[i] = { row: r, kind: 'prize', activityId: nearAct, activityName: autoNm, spendFen: 0, outputFen: fen };
@@ -371,12 +399,32 @@ const CONSUMER_COMPARATORS = {
   count: (a, b) => (b.count - a.count) || ((b.roi_pct ?? -1) - (a.roi_pct ?? -1)),
 };
 
+function filterAttributedWindow(attributed, windowFrom, windowTo) {
+  const from = windowFrom == null ? NaN : Number(windowFrom);
+  const to = windowTo == null ? NaN : Number(windowTo);
+  const hasFrom = Number.isFinite(from) && from > 0;
+  const hasTo = Number.isFinite(to) && to > 0;
+  if (!hasFrom && !hasTo) return attributed;
+  return attributed.filter((a) => {
+    const ts = num(a.row.ts);
+    if (hasFrom && ts < from) return false;
+    if (hasTo && ts >= to) return false;
+    return true;
+  });
+}
+
 /**
  * 预聚合「大哥消费总榜」底表（与 sort/page/q 无关，可跨排序/分页/搜索共享缓存）。
+ * 可选 opts.windowFrom / opts.windowTo：先用含前向缓冲（如 6s 跨零点门票上下文）的全量行归因，
+ * 再过滤仅聚合 [windowFrom, windowTo) 窗口内的流水，防止跨零点开奖被误判为直刷或双算。
  */
 export function buildConsumersBase(giftRows, opts = {}) {
   const cat = loadLotteryCatalog(opts.catalogPath);
-  const attributed = attributeGifts(giftRows, opts.catalogPath);
+  const attributed = filterAttributedWindow(
+    attributeGifts(giftRows, opts.catalogPath),
+    opts.windowFrom,
+    opts.windowTo
+  );
   const nickMap = opts.roomNickMap || new Map();
 
   const byUser = new Map();
@@ -459,16 +507,27 @@ export function buildConsumersBase(giftRows, opts = {}) {
         _spendFen: u.spendFen,
         _outputFen: u.outputFen,
         _pnlFen: pnlFen,
+        _ticketFen: u.ticketFen,
+        _prizeFen: u.prizeFen,
       };
     });
 
   let luckiest = null;
   let unluckiest = null;
+  let luckiestRoi = null;
+  let unluckiestRoi = null;
   const uidSet = new Set();
   for (const u of list) {
     uidSet.add(u.uid);
     if (u._pnlFen > 0 && (!luckiest || u._pnlFen > luckiest._pnlFen)) luckiest = u;
     if (u._pnlFen < 0 && (!unluckiest || u._pnlFen < unluckiest._pnlFen)) unluckiest = u;
+    if (u.roi_pct != null) {
+      if (u.roi_pct > 100 && (!luckiestRoi || CONSUMER_COMPARATORS.roi_desc(u, luckiestRoi) < 0)) {
+        luckiestRoi = u;
+      } else if (u.roi_pct < 100 && (!unluckiestRoi || CONSUMER_COMPARATORS.roi_asc(u, unluckiestRoi) < 0)) {
+        unluckiestRoi = u;
+      }
+    }
   }
   const sortedBy = {};
   for (const key of REVENUE_SORTS) {
@@ -476,7 +535,7 @@ export function buildConsumersBase(giftRows, opts = {}) {
   }
   const strip = (u) => {
     if (!u) return null;
-    const { _spendFen, _outputFen, _pnlFen, _nickLower, _uidLower, ...clean } = u;
+    const { _spendFen, _outputFen, _pnlFen, _ticketFen, _prizeFen, _nickLower, _uidLower, ...clean } = u;
     return clean;
   };
   return {
@@ -485,6 +544,8 @@ export function buildConsumersBase(giftRows, opts = {}) {
     _uidSet: uidSet,
     _luckiestRaw: luckiest,
     _unluckiestRaw: unluckiest,
+    _luckiestRoiRaw: luckiestRoi,
+    _unluckiestRoiRaw: unluckiestRoi,
     summary: {
       total_spend: round2(totalSpendFen / 100),
       total_output: round2(totalOutputFen / 100),
@@ -670,14 +731,13 @@ export function sliceConsumersBase(base, opts = {}) {
         verified: false,
       };
     } else if (pref.leaderboard_visibility === 'masked') {
-      const clickable = Boolean(pref.profile_public);
       identity = {
-        uid: clickable ? u.uid : null,
+        uid: null,
         uid_masked: null,
         nick: maskConsumerNick(u.nick),
         avatar: '',
         anonymous: false,
-        clickable,
+        clickable: false,
         is_self: false,
         verified: true,
       };
@@ -737,31 +797,115 @@ export function sliceConsumersBase(base, opts = {}) {
   };
 
   // 6. 复用预计算 luckiest / unluckiest（仅当 #1 本身被 hidden 且非超管时才回退重扫）
+  // - 有收入权限时按真实净盈亏 _pnlFen 取最大/最小；
+  // - 游客视图（金额隐藏）与 roi_desc / roi_asc 保持同一 ¥50 门槛优先级（优先 tier 2，其次 tier 1，tie-break count）。
   let luckiest = null;
   let unluckiest = null;
-  const hasPrecomputedAwards = Object.prototype.hasOwnProperty.call(base, '_luckiestRaw')
-    && Object.prototype.hasOwnProperty.call(base, '_unluckiestRaw');
-  if (hasPrecomputedAwards && !filterHidden) {
-    luckiest = base._luckiestRaw;
-    unluckiest = base._unluckiestRaw;
-  } else {
-    const canReuseLuckiest = hasPrecomputedAwards && (!base._luckiestRaw || !hidden.has(base._luckiestRaw.uid));
-    const canReuseUnluckiest = hasPrecomputedAwards && (!base._unluckiestRaw || !hidden.has(base._unluckiestRaw.uid));
-    if (canReuseLuckiest) luckiest = base._luckiestRaw;
-    if (canReuseUnluckiest) unluckiest = base._unluckiestRaw;
-    if (!canReuseLuckiest || !canReuseUnluckiest) {
-      for (let i = 0; i < base.list.length; i++) {
-        const u = base.list[i];
-        if (filterHidden && hidden.has(u.uid)) continue;
-        if (!canReuseLuckiest && u._pnlFen > 0 && (!luckiest || u._pnlFen > luckiest._pnlFen)) luckiest = u;
-        if (!canReuseUnluckiest && u._pnlFen < 0 && (!unluckiest || u._pnlFen < unluckiest._pnlFen)) unluckiest = u;
+  if (effectiveCanSeeRevenue) {
+    const hasPrecomputedAwards = Object.prototype.hasOwnProperty.call(base, '_luckiestRaw')
+      && Object.prototype.hasOwnProperty.call(base, '_unluckiestRaw');
+    if (hasPrecomputedAwards && !filterHidden) {
+      luckiest = base._luckiestRaw;
+      unluckiest = base._unluckiestRaw;
+    } else {
+      const canReuseLuckiest = hasPrecomputedAwards && (!base._luckiestRaw || !hidden.has(base._luckiestRaw.uid));
+      const canReuseUnluckiest = hasPrecomputedAwards && (!base._unluckiestRaw || !hidden.has(base._unluckiestRaw.uid));
+      if (canReuseLuckiest) luckiest = base._luckiestRaw;
+      if (canReuseUnluckiest) unluckiest = base._unluckiestRaw;
+      if (!canReuseLuckiest || !canReuseUnluckiest) {
+        for (let i = 0; i < base.list.length; i++) {
+          const u = base.list[i];
+          if (filterHidden && hidden.has(u.uid)) continue;
+          if (!canReuseLuckiest && u._pnlFen > 0 && (!luckiest || u._pnlFen > luckiest._pnlFen)) luckiest = u;
+          if (!canReuseUnluckiest && u._pnlFen < 0 && (!unluckiest || u._pnlFen < unluckiest._pnlFen)) unluckiest = u;
+        }
       }
     }
+  } else {
+    const hasPrecomputedRoiAwards = Object.prototype.hasOwnProperty.call(base, '_luckiestRoiRaw')
+      && Object.prototype.hasOwnProperty.call(base, '_unluckiestRoiRaw');
+    if (hasPrecomputedRoiAwards && !filterHidden) {
+      luckiest = base._luckiestRoiRaw;
+      unluckiest = base._unluckiestRoiRaw;
+    } else {
+      const canReuseLuckiest = hasPrecomputedRoiAwards && (!base._luckiestRoiRaw || !hidden.has(base._luckiestRoiRaw.uid));
+      const canReuseUnluckiest = hasPrecomputedRoiAwards && (!base._unluckiestRoiRaw || !hidden.has(base._unluckiestRoiRaw.uid));
+      if (canReuseLuckiest) luckiest = base._luckiestRoiRaw;
+      if (canReuseUnluckiest) unluckiest = base._unluckiestRoiRaw;
+      if (!canReuseLuckiest) {
+        const roiDescArr = base.sortedBy && Array.isArray(base.sortedBy.roi_desc) ? base.sortedBy.roi_desc : null;
+        if (roiDescArr) {
+          for (let i = 0; i < roiDescArr.length; i++) {
+            const u = roiDescArr[i];
+            if (filterHidden && hidden.has(u.uid)) continue;
+            if (u.roi_pct != null && u.roi_pct > 100) {
+              luckiest = u;
+              break;
+            }
+          }
+        } else {
+          for (let i = 0; i < base.list.length; i++) {
+            const u = base.list[i];
+            if (filterHidden && hidden.has(u.uid)) continue;
+            if (u.roi_pct != null && u.roi_pct > 100 && (!luckiest || CONSUMER_COMPARATORS.roi_desc(u, luckiest) < 0)) {
+              luckiest = u;
+            }
+          }
+        }
+      }
+      if (!canReuseUnluckiest) {
+        const roiAscArr = base.sortedBy && Array.isArray(base.sortedBy.roi_asc) ? base.sortedBy.roi_asc : null;
+        if (roiAscArr) {
+          for (let i = 0; i < roiAscArr.length; i++) {
+            const u = roiAscArr[i];
+            if (filterHidden && hidden.has(u.uid)) continue;
+            if (u.roi_pct != null && u.roi_pct < 100) {
+              unluckiest = u;
+              break;
+            }
+          }
+        } else {
+          for (let i = 0; i < base.list.length; i++) {
+            const u = base.list[i];
+            if (filterHidden && hidden.has(u.uid)) continue;
+            if (u.roi_pct != null && u.roi_pct < 100 && (!unluckiest || CONSUMER_COMPARATORS.roi_asc(u, unluckiest) < 0)) {
+              unluckiest = u;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const hiddenFiltered = Boolean(filterHidden && visibleCount < base.list.length);
+  let visibleTotals = null;
+  if (hiddenFiltered) {
+    let spendFen = 0;
+    let outputFen = 0;
+    let ticketFen = 0;
+    let prizeFen = 0;
+    for (let i = 0; i < base.list.length; i++) {
+      const u = base.list[i];
+      if (hidden.has(u.uid)) continue;
+      spendFen += u._spendFen != null ? u._spendFen : Math.round(num(u.spend) * 100);
+      outputFen += u._outputFen != null ? u._outputFen : Math.round(num(u.output) * 100);
+      ticketFen += u._ticketFen != null ? u._ticketFen : Math.round(num(u.ticket_spend) * 100);
+      prizeFen += u._prizeFen != null ? u._prizeFen : Math.round(num(u.prize_output) * 100);
+    }
+    visibleTotals = {
+      total_spend: round2(spendFen / 100),
+      total_output: round2(outputFen / 100),
+      total_pnl: round2((outputFen - spendFen) / 100),
+      ticket_spend: round2(ticketFen / 100),
+      prize_output: round2(prizeFen / 100),
+      overall_roi_pct: ticketFen > 0 ? round1((prizeFen / ticketFen) * 100) : null,
+    };
   }
 
   const summary = effectiveCanSeeRevenue
     ? {
         ...base.summary,
+        ...(visibleTotals || {}),
         spender_count: filterHidden ? visibleCount : base.summary.spender_count,
         luckiest: projectRow(luckiest, null, true),
         unluckiest: projectRow(unluckiest, null, true),
@@ -772,7 +916,7 @@ export function sliceConsumersBase(base, opts = {}) {
         total_pnl: null,
         ticket_spend: null,
         prize_output: null,
-        overall_roi_pct: base.summary.overall_roi_pct,
+        overall_roi_pct: visibleTotals ? visibleTotals.overall_roi_pct : base.summary.overall_roi_pct,
         spender_count: visibleCount,
         luckiest: projectRow(luckiest, null, true),
         unluckiest: projectRow(unluckiest, null, true),
@@ -807,7 +951,11 @@ export function aggregateConsumers(giftRows, opts = {}) {
  */
 export function aggregateConsumerDetail(giftRows, opts = {}) {
   const cat = loadLotteryCatalog(opts.catalogPath);
-  const attributed = attributeGifts(giftRows, opts.catalogPath);
+  const attributed = filterAttributedWindow(
+    attributeGifts(giftRows, opts.catalogPath),
+    opts.windowFrom,
+    opts.windowTo
+  );
   const roomInfoMap = opts.roomInfoMap || new Map();
 
   let totalSpendFen = 0;
@@ -862,14 +1010,14 @@ export function aggregateConsumerDetail(giftRows, opts = {}) {
     rm.count += 1;
 
     if (a.spendFen > 0) {
-      const k = `${itemId}:${itemName}`;
+      const k = `${itemId}:${itemName}:${a.kind}`;
       const prev = rm.spendItems.get(k) || { item_id: itemId, item_name: itemName, count: 0, fen: 0, kind: a.kind };
       prev.count += cnt;
       prev.fen += a.spendFen;
       rm.spendItems.set(k, prev);
     }
     if (a.outputFen > 0) {
-      const k = `${itemId}:${itemName}`;
+      const k = `${itemId}:${itemName}:${a.kind}`;
       const prev = rm.outputItems.get(k) || { item_id: itemId, item_name: itemName, count: 0, fen: 0, kind: a.kind };
       prev.count += cnt;
       prev.fen += a.outputFen;

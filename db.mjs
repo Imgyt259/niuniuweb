@@ -51,20 +51,35 @@ export function toPgSql(sql) {
 }
 
 export function createDbPool(opts = {}) {
-  const connectionString = opts.connectionString || process.env.DATABASE_URL;
-  if (!connectionString) {
-    throw new Error('DATABASE_URL environment variable is required');
+  let pool = opts.pool || null;
+  if (!pool) {
+    const connectionString = opts.connectionString || process.env.DATABASE_URL;
+    if (!connectionString) {
+      throw new Error('DATABASE_URL environment variable is required');
+    }
+    pool = new Pool({
+      connectionString,
+      max: Number(opts.max || process.env.PG_POOL_MAX || 16),
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 8000,
+    });
   }
-  const pool = new Pool({
-    connectionString,
-    max: Number(opts.max || process.env.PG_POOL_MAX || 16),
-    idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 8000,
-  });
+  const poolMax = Number((pool.options && pool.options.max) || opts.max || process.env.PG_POOL_MAX || 16);
 
-  pool.on('error', (err) => {
-    console.error('[pg-pool] unexpected idle client error:', errorCode(err));
-  });
+  if (typeof pool.on === 'function') {
+    pool.on('error', (err) => {
+      console.error('[pg-pool] unexpected idle client error:', errorCode(err));
+    });
+  }
+
+  function isPgConnError(err) {
+    if (!err) return false;
+    const code = String(err.code || '');
+    if (code === '57P01' || code === '57P02' || code === '57P03' || code === '08000' || code === '08003' || code === '08006' || code === 'ECONNRESET' || code === 'EPIPE' || code === 'ETIMEDOUT') {
+      return true;
+    }
+    return /Connection terminated|terminating connection|Client has encountered a connection error|socket hang up/i.test(String(err.message || ''));
+  }
 
   async function acquire() {
     const start = performance.now();
@@ -99,42 +114,125 @@ export function createDbPool(opts = {}) {
   // the same analysis. Always end it with ROLLBACK, even after successful reads.
   function readSessions() {
     const idle = [];
-    const clients = new Set();
+    const sessions = new Set();
+
+    function detachListener(session) {
+      if (session.listenerDetached) return;
+      session.listenerDetached = true;
+      if (typeof session.client.removeListener === 'function') {
+        session.client.removeListener('error', session.onError);
+      }
+    }
+
+    function removeFromIdle(session) {
+      const idx = idle.indexOf(session);
+      if (idx >= 0) idle.splice(idx, 1);
+    }
+
+    function releaseSession(session, err = undefined) {
+      if (session.released) return;
+      session.released = true;
+      sessions.delete(session);
+      removeFromIdle(session);
+      detachListener(session);
+      const destroyErr = session.clientErr || err || undefined;
+      session.client.release(destroyErr);
+    }
+
+    function createSession(client) {
+      const session = {
+        client,
+        ms: Infinity,
+        inUse: true,
+        released: false,
+        listenerDetached: false,
+        clientErr: null,
+        onError: null,
+      };
+      session.onError = (err) => {
+        const e = err || new Error('pg client error');
+        session.clientErr = e;
+        console.error('[pg-client] active analysis client error:', errorCode(e));
+        if (!session.inUse && !session.released) {
+          releaseSession(session, e);
+        }
+      };
+      // pool.on('error') 不覆盖已被借出的活动连接；挂载监听防止 PG 断连升级为 uncaughtException
+      if (typeof client.on === 'function') {
+        client.on('error', session.onError);
+      }
+      sessions.add(session);
+      return session;
+    }
+
     async function read(budget, sql, params) {
-      let session = idle.pop();
+      let session = null;
+      while (idle.length) {
+        const cand = idle.pop();
+        if (!cand || cand.released || cand.clientErr) {
+          if (cand && !cand.released) releaseSession(cand, cand.clientErr || new Error('pg client error'));
+          continue;
+        }
+        session = cand;
+        session.inUse = true;
+        break;
+      }
       if (!session) {
         const client = await timedAcquire(budget);
-        clients.add(client);
-        const ms = budget();
-        await client.query('BEGIN READ ONLY; SET LOCAL statement_timeout = ' + ms);
-        session = { client, ms };
-      }
-      const ms = budget();
-      if (ms < session.ms) {
-        await session.client.query('SET LOCAL statement_timeout = ' + ms);
-        session.ms = ms;
+        session = createSession(client);
+        try {
+          const ms = budget();
+          await client.query('BEGIN READ ONLY; SET LOCAL statement_timeout = ' + ms);
+          if (session.clientErr) throw session.clientErr;
+          session.ms = ms;
+        } catch (err) {
+          session.inUse = false;
+          let destroyErr = session.clientErr || (isPgConnError(err) ? err : undefined);
+          if (!destroyErr) {
+            try { await client.query('ROLLBACK'); } catch (rbErr) { destroyErr = rbErr || new Error('pg rollback error'); }
+          }
+          releaseSession(session, destroyErr);
+          throw err;
+        }
       }
       const started = performance.now();
       try {
-        const result = await session.client.query(sql,params);
+        const ms = budget();
+        if (ms < session.ms) {
+          await session.client.query('SET LOCAL statement_timeout = ' + ms);
+          session.ms = ms;
+        }
+        const result = await session.client.query(sql, params);
+        if (session.clientErr) throw session.clientErr;
+        session.inUse = false;
         idle.push(session);
         return result.rows;
       } catch (err) {
-        clients.delete(session.client);
-        try { await session.client.query('ROLLBACK'); session.client.release(); }
-        catch { session.client.release(true); }
+        session.inUse = false;
+        let destroyErr = session.clientErr || (isPgConnError(err) ? err : undefined);
+        if (!destroyErr) {
+          try { await session.client.query('ROLLBACK'); } catch (rbErr) { destroyErr = rbErr || new Error('pg rollback error'); }
+        }
+        releaseSession(session, destroyErr);
         throw err;
       } finally {
-        observe('db.analysisSql',performance.now()-started);
+        observe('db.analysisSql', performance.now() - started);
       }
     }
+
     async function close() {
-      await Promise.all([...clients].map(async client => {
-        let broken = false;
-        try { await client.query('ROLLBACK'); } catch { broken = true; }
-        client.release(broken);
+      const active = [...sessions];
+      idle.length = 0;
+      await Promise.all(active.map(async (session) => {
+        if (session.released) return;
+        let destroyErr = session.clientErr || undefined;
+        if (!destroyErr) {
+          try { await session.client.query('ROLLBACK'); } catch (rbErr) { destroyErr = rbErr || new Error('pg rollback error'); }
+        }
+        releaseSession(session, destroyErr);
       }));
     }
+
     return { read, close };
   }
 
@@ -143,24 +241,43 @@ export function createDbPool(opts = {}) {
       const start = performance.now();
       try {
         if (budget) {
-          if (!resources.has(pool)) resources.set(pool,readSessions());
-          return await resources.get(pool).read(budget,toPgSql(sql),params);
+          if (!resources.has(pool)) resources.set(pool, readSessions());
+          return await resources.get(pool).read(budget, toPgSql(sql), params);
         }
         const client = await acquire();
+        let clientErr = null;
+        let queryErr = null;
+        const onClientError = (err) => {
+          clientErr = err || new Error('pg client error');
+          console.error('[pg-client] active read client error:', errorCode(clientErr));
+        };
+        if (typeof client.on === 'function') {
+          client.on('error', onClientError);
+        }
         const queryStart = performance.now();
-        try { return (await client.query(toPgSql(sql), params)).rows; }
-        finally {
-          observe('db.sql',performance.now()-queryStart);
-          client.release();
+        try {
+          const result = await client.query(toPgSql(sql), params);
+          if (clientErr) throw clientErr;
+          return result.rows;
+        } catch (err) {
+          queryErr = err;
+          throw err;
+        } finally {
+          observe('db.sql', performance.now() - queryStart);
+          if (typeof client.removeListener === 'function') {
+            client.removeListener('error', onClientError);
+          }
+          const destroyErr = clientErr || (isPgConnError(queryErr) ? queryErr : undefined);
+          client.release(destroyErr);
         }
       } catch (err) {
-        observe(err.code === '57014' ? 'db.timeout' : 'db.failed');
-        if (budget && err.code === '57014') throw new AnalysisBusy('sqlTimeout');
+        observe(err && err.code === '57014' ? 'db.timeout' : 'db.failed');
+        if (budget && err && err.code === '57014') throw new AnalysisBusy('sqlTimeout');
         throw err;
       } finally {
-        observe(budget ? 'db.analysisRead' : 'db.read', performance.now()-start);
+        observe(budget ? 'db.analysisRead' : 'db.read', performance.now() - start);
       }
-    }, pool.options.max);
+    }, poolMax);
   }
 
   async function qGet(sql, ...params) {
@@ -176,25 +293,19 @@ export function createDbPool(opts = {}) {
     };
   }
 
-  function isPgConnError(err) {
-    if (!err) return false;
-    const code = String(err.code || '');
-    if (code === '57P01' || code === '57P02' || code === '57P03' || code === '08000' || code === '08003' || code === '08006' || code === 'ECONNRESET' || code === 'EPIPE' || code === 'ETIMEDOUT') {
-      return true;
-    }
-    return /Connection terminated|terminating connection|Client has encountered a connection error|socket hang up/i.test(String(err.message || ''));
-  }
-
   async function withTx(fn) {
     const client = await acquire();
     let clientErr = null;
     let txErr = null;
+    let rollbackErr = null;
     const onClientError = (err) => {
       clientErr = err || new Error('pg client error');
       console.error('[pg-client] active tx client error:', errorCode(clientErr));
     };
     // pool.on('error') 不覆盖已被借出的活动连接；不挂载监听会在 PG 重启/断开时升级为 uncaughtException
-    client.on('error', onClientError);
+    if (typeof client.on === 'function') {
+      client.on('error', onClientError);
+    }
     try {
       await client.query('BEGIN');
       const tx = {
@@ -217,14 +328,14 @@ export function createDbPool(opts = {}) {
     } catch (e) {
       txErr = e;
       if (!clientErr && !isPgConnError(e)) {
-        try { await client.query('ROLLBACK'); } catch {}
+        try { await client.query('ROLLBACK'); } catch (rbErr) { rollbackErr = rbErr || new Error('pg rollback error'); }
       }
       throw e;
     } finally {
       if (typeof client.removeListener === 'function') {
         client.removeListener('error', onClientError);
       }
-      const destroyErr = clientErr || (isPgConnError(txErr) ? txErr : undefined);
+      const destroyErr = clientErr || rollbackErr || (isPgConnError(txErr) ? txErr : undefined);
       client.release(destroyErr);
     }
   }
@@ -822,9 +933,10 @@ export async function initPgSchema(db, opts = {}) {
   // 逐条按需建索引：先查 pg_indexes 跳过已存在索引，避免多语句隐式事务同时对
   // chats/gifts/room_minute_stats 等多表加 ShareLock 与采集器并发写入死锁（40P01）。
   const ensureIndexesIndividually = async (indexSpecs) => {
-    const existingRows = await db.qAll(
+    const existingRes = await db.pool.query(
       `SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()`
     );
+    const existingRows = Array.isArray(existingRes && existingRes.rows) ? existingRes.rows : [];
     const existing = new Set(existingRows.map((r) => String(r.indexname || '').toLowerCase()));
     for (const [name, sql] of indexSpecs) {
       if (existing.has(name.toLowerCase())) continue;

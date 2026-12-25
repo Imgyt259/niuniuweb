@@ -7,6 +7,8 @@ export const SH_OFFSET_MS = 8 * 3600 * 1000;
 export const DAY_MS = 24 * 3600 * 1000;
 export const MINUTE_MS = 60 * 1000;
 export const GIFT_HALO_MS = 10 * 1000;
+export const ATTR_LOOKBACK_MS = 6000;
+export const MAX_HIGHLIGHT_SPAN_MS = 30 * 60 * 1000;
 const UNNEST_CHUNK_SIZE = 1000;
 const DEFAULT_SNAPSHOT_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -30,9 +32,167 @@ export function dayBoundsMs(dayStr) {
   const y = Number(m[1]);
   const mo = Number(m[2]);
   const d = Number(m[3]);
+  const check = new Date(Date.UTC(y, mo - 1, d));
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) return null;
   const start = Date.UTC(y, mo - 1, d, 0, 0, 0, 0) - SH_OFFSET_MS;
   const end = Date.UTC(y, mo - 1, d + 1, 0, 0, 0, 0) - SH_OFFSET_MS;
   return { start, end };
+}
+
+export function attrLookbackFrom(from) {
+  const n = Number(from);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.max(0, n - ATTR_LOOKBACK_MS);
+}
+
+export function attributeGiftsInWindow(rows, from, to, catalogPath) {
+  if (!Array.isArray(rows) || !rows.length) return [];
+  const attributed = catalogPath !== undefined
+    ? attributeGifts(rows, catalogPath)
+    : attributeGifts(rows);
+  const hasFrom = from != null && Number.isFinite(Number(from));
+  const hasTo = to != null && Number.isFinite(Number(to));
+  if (!hasFrom && !hasTo) return attributed;
+  const f = hasFrom ? Number(from) : -Infinity;
+  const t = hasTo ? Number(to) : Infinity;
+  return attributed.filter((a) => {
+    const ts = Number(a && a.row && a.row.ts);
+    return ts >= f && ts < t;
+  });
+}
+
+export function roomOutputMapFromAttributed(attributed) {
+  const byRoom = new Map();
+  if (!Array.isArray(attributed)) return byRoom;
+  for (let i = 0; i < attributed.length; i++) {
+    const a = attributed[i];
+    if (!a || !a.row) continue;
+    const rid = String(a.row.room_id);
+    let st = byRoom.get(rid);
+    if (!st) {
+      st = { outputFen: 0, spendFen: 0, ticketFen: 0, prizeFen: 0, directFen: 0 };
+      byRoom.set(rid, st);
+    }
+    st.outputFen += a.outputFen;
+    st.spendFen += a.spendFen;
+    if (a.kind === 'ticket') st.ticketFen += a.spendFen;
+    else if (a.kind === 'prize') st.prizeFen += a.outputFen;
+    else st.directFen += a.spendFen;
+  }
+  return byRoom;
+}
+
+export function mergePaidGiftsForAttribution(paidRows, recentRows, fallbackRoomId = '') {
+  const out = [];
+  const seenIds = new Set();
+  if (Array.isArray(paidRows)) {
+    for (const r of paidRows) {
+      if (!r) continue;
+      const id = Number(r.id);
+      if (id > 0) {
+        if (seenIds.has(id)) continue;
+        seenIds.add(id);
+      }
+      out.push(r);
+    }
+  }
+  if (Array.isArray(recentRows)) {
+    for (const r of recentRows) {
+      if (!r || !(Number(r.amount_fen) > 0)) continue;
+      const id = Number(r.id);
+      if (id > 0 && seenIds.has(id)) continue;
+      if (id > 0) seenIds.add(id);
+      const rid = (r.room_id != null && String(r.room_id) !== '') ? r.room_id : fallbackRoomId;
+      out.push({
+        id: r.id,
+        ts: r.ts,
+        room_id: rid,
+        uid: r.uid,
+        nick: r.nick,
+        avatar: r.avatar,
+        item_id: r.item_id,
+        item_name: r.item_name,
+        count: r.count,
+        amount_fen: r.amount_fen,
+        pay_id: r.pay_id,
+      });
+    }
+  }
+  return out;
+}
+
+export function mergeHighlightSpikes(spikes, opts = {}) {
+  if (!Array.isArray(spikes) || !spikes.length) return [];
+  const rangeFrom = Number(opts.rangeFrom) || 0;
+  const hasRangeTo = opts.rangeTo != null && Number.isFinite(Number(opts.rangeTo));
+  const rangeTo = hasRangeTo ? Number(opts.rangeTo) : Infinity;
+  const bucketMs = Math.max(1000, Number(opts.bucketMs) || 60 * 1000);
+  const mergeGapBuckets = Math.max(0, Number(opts.mergeGapBuckets ?? 2));
+  const maxSpanMs = Math.max(bucketMs, Number(opts.maxSpanMs) || MAX_HIGHLIGHT_SPAN_MS);
+
+  const sorted = spikes.slice().sort((a, b) => Number(a.b) - Number(b.b));
+  const out = [];
+  let cur = null;
+
+  const flushCur = () => {
+    if (!cur) return;
+    const bucketStart = rangeFrom + cur.firstB * bucketMs;
+    const rawEnd = rangeFrom + (cur.lastB + 1) * bucketMs;
+    const bucketEnd = Math.max(bucketStart, Math.min(rawEnd, rangeTo));
+    const peakStart = rangeFrom + cur.peakB * bucketMs;
+    const peakTs = Math.max(bucketStart, Math.min(peakStart + Math.floor(bucketMs / 2), bucketEnd));
+    out.push({
+      firstB: cur.firstB,
+      lastB: cur.lastB,
+      peakB: cur.peakB,
+      peakC: cur.peakC,
+      totalC: cur.totalC,
+      ts: peakTs,
+      bucket_start: bucketStart,
+      bucket_end: bucketEnd,
+      duration_sec: Math.max(0, Math.round((bucketEnd - bucketStart) / 1000)),
+    });
+    cur = null;
+  };
+
+  for (const sp of sorted) {
+    const b = Number(sp.b);
+    const c = Number(sp.c);
+    if (!cur) {
+      cur = { firstB: b, lastB: b, peakB: b, peakC: c, totalC: c };
+      continue;
+    }
+    const gapOk = (b - cur.lastB) <= mergeGapBuckets;
+    const candidateStart = rangeFrom + cur.firstB * bucketMs;
+    const candidateRawEnd = rangeFrom + (b + 1) * bucketMs;
+    const candidateEnd = Math.min(candidateRawEnd, rangeTo);
+    const spanOk = (candidateEnd - candidateStart) <= maxSpanMs;
+    if (gapOk && spanOk) {
+      cur.lastB = b;
+      cur.totalC += c;
+      if (c > cur.peakC) {
+        cur.peakC = c;
+        cur.peakB = b;
+      }
+    } else {
+      flushCur();
+      cur = { firstB: b, lastB: b, peakB: b, peakC: c, totalC: c };
+    }
+  }
+  flushCur();
+  return out;
+}
+
+export function resolveDigestSource({ isToday = false, hasRawDetail = false, hasLiveSession = false, hasRollup = false } = {}) {
+  if (isToday) {
+    if (hasRawDetail || hasLiveSession) return 'live';
+    if (hasRollup) return 'rollup';
+    return 'none';
+  }
+  if (hasRawDetail) return 'live';
+  if (hasRollup) return 'rollup';
+  if (hasLiveSession) return 'live';
+  return 'none';
 }
 
 export function normalizeChatToken(raw) {
@@ -90,15 +250,46 @@ export async function ensureDailyStatsTable() {
   // 表与索引已由 db.mjs initPgSchema() 统一创建
 }
 
+function computeExpFullStartFromMinTs(minTs) {
+  const t = Number(minTs) || 0;
+  if (!(t > 0)) return null;
+  // 取首次采集经验后的下一个东八区 00:00 整点，确保全员 10 房在边界前均已有经验锚点
+  const shDay = Math.floor((t + SH_OFFSET_MS) / DAY_MS);
+  const sameMidnight = shDay * DAY_MS - SH_OFFSET_MS;
+  return t <= sameMidnight + 60 * 1000 ? sameMidnight : (shDay + 1) * DAY_MS - SH_OFFSET_MS;
+}
+
 export async function getExpFullStartMs(db) {
   try {
+    const saved = await db.qGet("SELECT value FROM meta WHERE key = 'exp_full_start_ms'");
+    const savedNum = Number(saved && saved.value);
+    if (Number.isFinite(savedNum) && savedNum > 0) return savedNum;
+  } catch (err) {
+    if (err instanceof AnalysisBusy) throw err;
+  }
+  try {
     const row = await db.qGet('SELECT MIN(ts) AS t FROM exp_samples');
-    const minTs = Number(row && row.t) || 0;
-    if (!(minTs > 0)) return null;
-    // 取首次采集经验后的下一个东八区 00:00 整点，确保全员 10 房在边界前均已有经验锚点
-    const shDay = Math.floor((minTs + SH_OFFSET_MS) / DAY_MS);
-    const sameMidnight = shDay * DAY_MS - SH_OFFSET_MS;
-    return minTs <= sameMidnight + 60 * 1000 ? sameMidnight : (shDay + 1) * DAY_MS - SH_OFFSET_MS;
+    return computeExpFullStartFromMinTs(row && row.t);
+  } catch (err) {
+    if (err instanceof AnalysisBusy) throw err;
+    return null;
+  }
+}
+
+export async function persistExpFullStartMs(db) {
+  if (!db || typeof db.qGet !== 'function' || typeof db.qRun !== 'function') return null;
+  try {
+    const existing = await db.qGet("SELECT value FROM meta WHERE key = 'exp_full_start_ms'");
+    const existingNum = Number(existing && existing.value);
+    if (Number.isFinite(existingNum) && existingNum > 0) return existingNum;
+    const row = await db.qGet('SELECT MIN(ts) AS t FROM exp_samples');
+    const computed = computeExpFullStartFromMinTs(row && row.t);
+    if (computed == null) return null;
+    await db.qRun(
+      "INSERT INTO meta(key, value) VALUES ('exp_full_start_ms', ?) ON CONFLICT(key) DO NOTHING",
+      String(computed)
+    );
+    return computed;
   } catch (err) {
     if (err instanceof AnalysisBusy) throw err;
     return null;
@@ -200,11 +391,27 @@ export async function roomAudience(db, from, to) {
   return { chatMap, giftMap, activeMap };
 }
 
-export async function highlightSamples(db, events) {
+export async function highlightSamples(db, events, hiddenUids = null) {
   const samples = events.map(() => []);
+  const hiddenArr = hiddenUids && typeof hiddenUids[Symbol.iterator] === 'function'
+    ? [...new Set([...hiddenUids].map((u) => String(u || '').trim()).filter(Boolean))]
+    : [];
+  const hasHidden = hiddenArr.length > 0;
   for (let offset = 0; offset < events.length; offset += 20) {
     const batch = events.slice(offset, offset + 20);
-    const rows = await db.qAll(`
+    const sql = hasHidden
+      ? `
+      SELECT w.n, c.content
+      FROM unnest(?::text[], ?::bigint[]) WITH ORDINALITY AS w(room_id, ts, n)
+      CROSS JOIN LATERAL (
+        SELECT id, content FROM chats
+        WHERE room_id = w.room_id AND ts BETWEEN w.ts - 60000 AND w.ts + 60000
+          AND is_verify = 0
+          AND (uid IS NULL OR uid <> ALL(?::text[]))
+        ORDER BY id LIMIT 450
+      ) c
+      ORDER BY w.n, c.id`
+      : `
       SELECT w.n, c.content
       FROM unnest(?::text[], ?::bigint[]) WITH ORDINALITY AS w(room_id, ts, n)
       CROSS JOIN LATERAL (
@@ -213,7 +420,11 @@ export async function highlightSamples(db, events) {
           AND is_verify = 0
         ORDER BY id LIMIT 450
       ) c
-      ORDER BY w.n, c.id`, batch.map((e) => e.room_id), batch.map((e) => e.ts));
+      ORDER BY w.n, c.id`;
+    const params = hasHidden
+      ? [batch.map((e) => e.room_id), batch.map((e) => e.ts), hiddenArr]
+      : [batch.map((e) => e.room_id), batch.map((e) => e.ts)];
+    const rows = await db.qAll(sql, ...params);
     for (const row of rows) samples[offset + Number(row.n) - 1].push(String(row.content ?? ''));
   }
   return samples;
@@ -445,12 +656,10 @@ export async function rollupDay(db, dayStr, opts = {}) {
   const liveMap = new Map(liveRows.map((r) => [String(r.room_id), r]));
 
   // 10 秒跨午夜盲盒归因光晕：先在 [from - 10s, to + 10s) 上完成归因，再按 [from, to) 过滤回当日产出
-  const attributed = attributeGifts(paidGiftRows);
+  const attributed = attributeGiftsInWindow(paidGiftRows, from, to);
   const outputByRoom = new Map();
   const userOutByRoom = new Map();
   for (const a of attributed) {
-    const t = Number(a.row.ts);
-    if (!(t >= from && t < to)) continue;
     if (a.outputFen <= 0) continue;
     const rid = String(a.row.room_id);
     outputByRoom.set(rid, (outputByRoom.get(rid) || 0) + a.outputFen);
@@ -519,6 +728,8 @@ export async function rollupDay(db, dayStr, opts = {}) {
   }
 
   if (!preparedRows.length) return 0;
+
+  await persistExpFullStartMs(db);
 
   let written = 0;
   await db.withTx(async (tx) => {
@@ -623,10 +834,8 @@ export async function rollupDayUsers(db, dayStr) {
     ensure(String(r.room_id), uid).gifts += Number(r.gifts) || 0;
   }
 
-  const attributed = attributeGifts(paidGiftRows);
+  const attributed = attributeGiftsInWindow(paidGiftRows, from, to);
   for (const a of attributed) {
-    const t = Number(a.row.ts);
-    if (!(t >= from && t < to)) continue;
     const uid = String(a.row.uid || '').trim();
     if (!uid) continue;
     const entry = ensure(String(a.row.room_id), uid);
@@ -760,10 +969,9 @@ export async function rollupDayMinuteStats(db, dayStr, opts = {}) {
   for (const r of giftCountRows) {
     ensure(String(r.room_id), Number(r.bucket_ts)).gifts += Number(r.gifts) || 0;
   }
-  const attributed = attributeGifts(paidGiftRows);
+  const attributed = attributeGiftsInWindow(paidGiftRows, from, to);
   for (const a of attributed) {
     const t = Number(a.row.ts);
-    if (!(t >= from && t < to)) continue;
     const entry = ensure(String(a.row.room_id), minuteBucket(t));
     entry.revenueFen += a.outputFen;
     entry.spendFen += a.spendFen;

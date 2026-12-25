@@ -55,7 +55,8 @@
     arena: {
       a: '10188', b: '116864', pkMetric: 'revenue', days: 60,
       pk: { key: '', loading: false, error: '', data: null, seq: 0 },
-      att: { key: '', loading: false, error: '', data: null, seq: 0 }
+      att: { key: '', loading: false, error: '', data: null, seq: 0 },
+      top2Cache: null, top2Seq: 0
     },
     digest: { date: '', loading: false, error: '', data: null, seq: 0, exporting: false, exportMsg: '' },
     consumers: { group: 'all', q: '', sort: 'spend', page: 1, key: '', loading: false, error: '', data: null, seq: 0 },
@@ -65,7 +66,7 @@
       key: '', range: '30d', tab: 'rooms', openRooms: {}, roomMode: {},
       loading: false, error: '', data: null, seq: 0,
       bind: {
-        loading: false, verifying: false, polling: false, pollTimer: null, pollCount: 0,
+        loading: false, verifying: false, polling: false, pollTimer: null, pollCount: 0, lastVerifyAt: 0,
         code: '', codeText: '', expiresAt: 0, rooms: [], collectorDegraded: false,
         msg: '', msgTone: '', countdownTimer: null
       },
@@ -77,7 +78,7 @@
     roomSearch: { roomId: '', mode: 'chats', q: '', rangeOverride: '', items: [], users: [], loading: false, loadingMore: false, error: '', hasMore: false, nextBeforeId: null, engine: '', optInOnly: false, hasHistoryMatches: false, historyCount: 0, seq: 0 },
     palette: { open: false, q: '', active: 0, model: null, users: [], userQ: '', userSig: '', userRange: '', hasHistoryMatches: false, historyCount: 0, userLoading: false, userErr: false, userSeq: 0, prevFocus: null },
     modal: { open: false, uid: '', preview: {}, originRoom: null, scopeRoom: null, range: 'today', from: '', to: '', chatQ: '', data: null, loading: false, loadingMoreChats: false, loadingMoreGifts: false, error: null, errorCode: '', seq: 0, prevFocus: null, prevFocusSel: null },
-    chatModal: { open: false, q: '', range: 'today', items: [], loading: false, loadingMore: false, error: '', hasMore: false, nextBeforeId: null, engine: '', optInOnly: false, seq: 0, prevFocus: null }
+    chatModal: { open: false, q: '', range: 'today', from: '', to: '', items: [], loading: false, loadingMore: false, error: '', hasMore: false, nextBeforeId: null, engine: '', optInOnly: false, seq: 0, prevFocus: null }
   };
 
   var viewEl, progressEl, clockEl, paletteRoot, modalRoot;
@@ -176,6 +177,10 @@
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   }
   function fmtYMD(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function fmtShYMD(ts) {
+    var d = new Date(num(ts != null ? ts : Date.now()) + 8 * 3600000);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
   function safeAvatar(url) {
     url = String(url == null ? '' : url).trim();
     if (!url) return '';
@@ -308,23 +313,26 @@
       m ? (m.profile_public ? 1 : 0) : 0
     ].join('|');
   }
-  function handleMemberAuthChange(st) {
-    if (!st || typeof st !== 'object') return;
-    var prevSig = memberAuthSig(state.memberAuth);
-    var nextAuth = {
-      logged_in: !!st.logged_in,
-      member: st.member || null,
-      is_super_admin: !!st.is_super_admin,
-      is_admin: !!st.is_admin,
-      revenue_policy: st.revenue_policy || 'admin_only'
-    };
-    var nextSig = memberAuthSig(nextAuth);
-    state.memberAuth = nextAuth;
-    syncAdminViewBanner();
-    if (prevSig === nextSig) {
-      if (state.route && state.route.name === 'me') renderMeContent();
-      return;
-    }
+  function resetRoomSearch() {
+    var S = state.roomSearch;
+    if (roomSearchTimer) { clearTimeout(roomSearchTimer); roomSearchTimer = null; }
+    S.seq++;
+    S.roomId = '';
+    S.q = '';
+    S.rangeOverride = '';
+    S.items = [];
+    S.users = [];
+    S.loading = false;
+    S.loadingMore = false;
+    S.error = '';
+    S.hasMore = false;
+    S.nextBeforeId = null;
+    S.engine = '';
+    S.optInOnly = false;
+    S.hasHistoryMatches = false;
+    S.historyCount = 0;
+  }
+  function invalidateAuthDependentCaches() {
     clearDataCache();
     state.data = null;
     state.dataKey = '';
@@ -336,12 +344,56 @@
     state.digest.data = null;
     state.arena.pk.key = '';
     state.arena.pk.data = null;
+    state.arena.top2Cache = null;
     state.gifters.key = '';
     state.gifters.data = null;
     state.me.key = '';
     state.me.data = null;
+    resetRoomSearch();
+  }
+  function handleMemberAuthChange(st) {
+    if (!st || typeof st !== 'object') return;
+    var prevAuth = state.memberAuth || {};
+    var prevMember = prevAuth.member || null;
+    var prevSig = memberAuthSig(prevAuth);
+    var nextAuth = {
+      logged_in: !!st.logged_in,
+      member: st.member || null,
+      is_super_admin: !!st.is_super_admin,
+      is_admin: !!st.is_admin,
+      revenue_policy: st.revenue_policy || 'admin_only'
+    };
+    var nextSig = memberAuthSig(nextAuth);
+    var nextMember = nextAuth.member || null;
+    var identityChanged = (!!prevAuth.logged_in !== !!nextAuth.logged_in) ||
+      ((prevMember ? (prevMember.id || '') : '') !== (nextMember ? (nextMember.id || '') : '')) ||
+      ((prevMember ? (prevMember.huya_uid || '') : '') !== (nextMember ? (nextMember.huya_uid || '') : ''));
+    state.memberAuth = nextAuth;
+    syncAdminViewBanner();
+    if (prevSig === nextSig) {
+      if (state.route && state.route.name === 'me') renderMeContent();
+      return;
+    }
+    invalidateAuthDependentCaches();
+    if (identityChanged) {
+      resetMeBind();
+      state.me.privacy.msg = '';
+      state.me.privacy.msgTone = '';
+    }
     if (!state.memberAuth.is_super_admin && state.overviewTab === 'gifters') {
       state.overviewTab = 'rank';
+    }
+    if (state.modal.open && state.modal.uid) {
+      var m = state.modal;
+      m.seq++;
+      m.data = null;
+      m.error = null;
+      m.errorCode = '';
+      m.loading = true;
+      m.loadingMoreChats = false;
+      m.loadingMoreGifts = false;
+      renderModal(false);
+      loadUserModal(m.seq, null);
     }
     if (state.mountedSig && state.route && state.route.name !== '__none__' && state.route.name !== '__init__') {
       mountRoute();
@@ -640,7 +692,7 @@
       msg = '本看板自 <b>' + esc(fmtDTShort(started)) + '</b> 开始采集（已运行 ' + esc(fmtElapsed(now - started)) + '），所选「' + esc(rng.label || '') + '」仅包含起点以来的实采数据。';
     } else if (from < retainCutoff) {
       warn = true;
-      msg = '弹幕与礼物明细滚动保留近 <b>' + days + ' 天</b>（最早至 ' + esc(fmtYMD(new Date(retainCutoff))) + '），更早区间的数据已自动清理。';
+      msg = '弹幕与礼物明细滚动保留近 <b>' + days + ' 天</b>（最早至 ' + esc(fmtShYMD(retainCutoff)) + '），更早区间的数据已自动清理。';
     } else {
       host.innerHTML = '';
       return;
@@ -817,6 +869,7 @@
       return;
     }
     if (state.route.name === 'arena') {
+      state.arena.top2Seq++;
       loadArenaPk(true);
       return;
     }
@@ -831,6 +884,10 @@
     }
     loadData({ force: true, reason: 'range' });
     if (state.route.name === 'overview' && state.overviewTab === 'gifters') loadUniverseGifters(false);
+    if (state.route.name === 'room' && state.tab === 'search' && (state.roomSearch.q || '').trim()) {
+      state.roomSearch.rangeOverride = '';
+      runRoomSearch(false);
+    }
   }
   function setGroup(val) {
     if (state.group === val) return;
@@ -962,9 +1019,9 @@
     var pop = document.getElementById('rangePop');
     if (!pop) return;
     state.popover = true;
-    var today = new Date();
-    var todayStr = fmtYMD(today);
-    var fromV = (state.range === 'custom' && state.from) ? state.from : fmtYMD(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6));
+    var nowMs = Date.now();
+    var todayStr = fmtShYMD(nowMs);
+    var fromV = (state.range === 'custom' && state.from) ? state.from : fmtShYMD(nowMs - 6 * 86400000);
     var toV = (state.range === 'custom' && state.to) ? state.to : todayStr;
     var fi = document.getElementById('customFrom'), ti = document.getElementById('customTo');
     if (fi) { fi.value = fromV; fi.max = todayStr; }
@@ -1011,6 +1068,7 @@
       return;
     }
     if (state.route.name === 'arena') {
+      state.arena.top2Seq++;
       loadArenaPk(true);
       return;
     }
@@ -1024,6 +1082,11 @@
       return;
     }
     loadData({ force: true, reason: 'custom' });
+    if (state.route.name === 'overview' && state.overviewTab === 'gifters') loadUniverseGifters(false);
+    if (state.route.name === 'room' && state.tab === 'search' && (state.roomSearch.q || '').trim()) {
+      state.roomSearch.rangeOverride = '';
+      runRoomSearch(false);
+    }
   }
 
   /* ============================================================
@@ -1419,13 +1482,13 @@
     }
     var meta = '';
     if (!filtered) {
-      meta = '<span>活跃人数<b>' + fmtInt(t.active_users) + '</b></span><i aria-hidden="true">·</i>' +
-        '<span>送礼人数<b>' + fmtInt(t.gift_users) + '</b></span><i aria-hidden="true">·</i>' +
+      meta = '<span title="各直播间人数合计（单房去重、跨房按人次累计）">各房活跃人次<b>' + fmtInt(t.active_users) + '</b></span><i aria-hidden="true">·</i>' +
+        '<span title="各直播间送礼人数合计">各房送礼人次<b>' + fmtInt(t.gift_users) + '</b></span><i aria-hidden="true">·</i>' +
         '<span>送礼次数<b>' + fmtInt(t.gift_count) + '</b></span><i aria-hidden="true">·</i>' +
         '<span>直播中<b>' + fmtInt(t.live_rooms) + '</b><span class="mono" style="font-size:11.5px;color:var(--muted)">/' + totalRooms + '</span></span>';
     } else {
-      meta = '<span>弹幕人数<b>' + fmtInt(t.chat_users) + '</b></span><i aria-hidden="true">·</i>' +
-        '<span>送礼人数<b>' + fmtInt(t.gift_users) + '</b></span><i aria-hidden="true">·</i>' +
+      meta = '<span title="各直播间弹幕人数合计（按筛选房间求和）">各房弹幕人次<b>' + fmtInt(t.chat_users) + '</b></span><i aria-hidden="true">·</i>' +
+        '<span title="各直播间送礼人数合计（按筛选房间求和）">各房送礼人次<b>' + fmtInt(t.gift_users) + '</b></span><i aria-hidden="true">·</i>' +
         '<span>送礼次数<b>' + fmtInt(t.gift_count) + '</b></span><i aria-hidden="true">·</i>' +
         '<span>直播中<b>' + fmtInt(t.live_rooms) + '</b><span class="mono" style="font-size:11.5px;color:var(--muted)">/' + n + '</span></span>';
     }
@@ -1526,22 +1589,22 @@
     var cards;
     if (!f.filtered) {
       cards = [
-        { cls: 'stat-a', idx: '[03]', zh: '弹幕数量', en: 'CHATS', num: fmtInt(t.chats), growth: g.chats, filtered: false, cap: '弹幕人数 ' + fmtInt(t.chat_users) + (t.chat_users > 0 ? ' · 人均 ' + (t.chats / t.chat_users).toFixed(1) + ' 条' : '') },
-        { cls: 'stat-b', idx: '[04]', zh: '活跃人数', en: 'ACTIVE', num: fmtInt(t.active_users), growth: g.active_users, filtered: false, cap: '弹幕 ∪ 送礼 · 去重用户' },
-        { cls: 'stat-c', idx: '[05]', zh: '送礼人数', en: 'GIFTERS', num: fmtInt(t.gift_users), growth: g.gift_users, filtered: false, cap: '共 ' + fmtInt(t.gift_count) + ' 次送礼' }
+        { cls: 'stat-a', idx: '[03]', zh: '弹幕数量', en: 'CHATS', num: fmtInt(t.chats), growth: g.chats, filtered: false, cap: '各房累计人次 ' + fmtInt(t.chat_users) + (t.chat_users > 0 ? ' · 人均 ' + (t.chats / t.chat_users).toFixed(1) + ' 条' : ''), tip: '各直播间弹幕人数合计（单房去重、跨房按人次累加）' },
+        { cls: 'stat-b', idx: '[04]', zh: '活跃人次', en: 'ACTIVE', num: fmtInt(t.active_users), growth: g.active_users, filtered: false, cap: '各房累计人次 · 单房弹幕 ∪ 送礼去重后合计', tip: '各直播间人数合计（单房内部去重，跨房按人次累加）' },
+        { cls: 'stat-c', idx: '[05]', zh: '送礼人次', en: 'GIFTERS', num: fmtInt(t.gift_users), growth: g.gift_users, filtered: false, cap: '各直播间人数合计 · 共 ' + fmtInt(t.gift_count) + ' 次送礼', tip: '各直播间送礼人数合计（单房去重、跨房按人次累加）' }
       ];
     } else {
       cards = [
-        { cls: 'stat-a', idx: '[03]', zh: '弹幕数量', en: 'CHATS', num: fmtInt(t.chats), growth: null, filtered: true, cap: t.chat_users > 0 ? '人均 ' + (t.chats / t.chat_users).toFixed(1) + ' 条 / 人' : '筛选后暂无弹幕' },
-        { cls: 'stat-b', idx: '[04]', zh: '弹幕人数', en: 'CHATTERS', num: fmtInt(t.chat_users), growth: null, filtered: true, cap: '按筛选房间求和' },
-        { cls: 'stat-c', idx: '[05]', zh: '送礼人数', en: 'GIFTERS', num: fmtInt(t.gift_users), growth: null, filtered: true, cap: '共 ' + fmtInt(t.gift_count) + ' 次送礼' }
+        { cls: 'stat-a', idx: '[03]', zh: '弹幕数量', en: 'CHATS', num: fmtInt(t.chats), growth: null, filtered: true, cap: t.chat_users > 0 ? '人均 ' + (t.chats / t.chat_users).toFixed(1) + ' 条 / 人次' : '筛选后暂无弹幕', tip: '筛选房间弹幕总数' },
+        { cls: 'stat-b', idx: '[04]', zh: '弹幕人次', en: 'CHATTERS', num: fmtInt(t.chat_users), growth: null, filtered: true, cap: '各直播间人数合计（按筛选房间求和）', tip: '各直播间弹幕人数合计（按筛选房间求和）' },
+        { cls: 'stat-c', idx: '[05]', zh: '送礼人次', en: 'GIFTERS', num: fmtInt(t.gift_users), growth: null, filtered: true, cap: '各直播间人数合计 · 共 ' + fmtInt(t.gift_count) + ' 次送礼', tip: '各直播间送礼人数合计（按筛选房间求和）' }
       ];
     }
     return cards.map(function (c) {
       var row;
       if (c.filtered) row = '<span class="stat-cap">筛选视图不计算环比</span>';
       else row = '<span class="stat-cap">较上期</span>' + growthHTML(c.growth, false);
-      return '<article class="card stat ' + c.cls + '">' +
+      return '<article class="card stat ' + c.cls + '"' + (c.tip ? (' title="' + esc(c.tip) + '"') : '') + '>' +
         '<div class="card-top"><div class="eyebrow"><span class="eyebrow-idx">' + c.idx + '</span><span class="eyebrow-zh">' + c.zh + '</span></div><span class="eyebrow-en">' + c.en + '</span></div>' +
         '<div class="stat-num">' + c.num + '</div>' +
         '<div class="stat-row">' + row + '</div>' +
@@ -2481,7 +2544,7 @@
       closePalette(true);
       if (c.kind === 'chat-search') openChatModal(c.q || '');
       else if (c.kind === 'range') setRange(c.key);
-      else if (c.kind === 'refresh') loadData({ force: true, reason: 'manual' });
+      else if (c.kind === 'refresh') refreshCurrentView();
       else if (c.kind === 'back') go('#/');
     }
   }
@@ -2661,12 +2724,17 @@
     var winPills = [30, 60, 120].map(function (sec) {
       return '<button type="button" class="um-pill' + (R.windowSec === sec ? ' is-on' : '') + '" data-action="replay-win" data-sec="' + sec + '">±' + sec + '秒</button>';
     }).join('');
-    var sub = d
-      ? (fmtClock(d.from) + ' ~ ' + fmtClock(d.to) + ' · 窗口共 ' + fmtInt(d.total_in_window) + ' 条弹幕' + (d.truncated ? '（展示前 200 条）' : ''))
-      : ('高光时刻 ' + fmtMDHM(R.ts) + ' · 正在加载弹幕回放…');
+    var sub = R.loading
+      ? (d ? ('正在切换 ±' + R.windowSec + '秒 时间片弹幕流…') : ('高光时刻 ' + fmtMDHM(R.ts) + ' · 正在加载弹幕回放…'))
+      : (d
+          ? (fmtClock(d.from) + ' ~ ' + fmtClock(d.to) + ' · 窗口共 ' + fmtInt(d.total_in_window) + ' 条弹幕' + (d.truncated ? '（展示前 200 条）' : ''))
+          : ('高光时刻 ' + fmtMDHM(R.ts)));
+    var loadingBanner = R.loading
+      ? '<div class="pal-note" role="status" style="padding:10px 12px;justify-content:center"><i class="spin" aria-hidden="true"></i>正在拉取 ±' + R.windowSec + '秒 时间片弹幕流…</div>'
+      : '';
     var body = '';
     if (R.loading && !d) {
-      body = '<div class="um-body"><div class="pal-note" style="padding:32px 12px;justify-content:center"><i class="spin" aria-hidden="true"></i>正在拉取时间片弹幕流…</div></div>';
+      body = '<div class="um-body" aria-busy="true"><div class="pal-note" role="status" style="padding:32px 12px;justify-content:center"><i class="spin" aria-hidden="true"></i>正在拉取 ±' + R.windowSec + '秒 时间片弹幕流…</div></div>';
     } else if (R.error) {
       body = '<div class="um-body"><div class="um-state"><span class="empty-ic">' + IC.alert + '</span><div class="um-state-t">回放加载失败</div><div class="um-state-s">' + esc(R.error) + '</div></div></div>';
     } else if (d && Array.isArray(d.chats) && d.chats.length) {
@@ -2680,7 +2748,9 @@
           : '<span style="color:var(--muted);margin-right:6px">' + esc(c.nick || '神秘水友') + verifiedDotHTML(c.verified) + '</span>';
         return '<li><span class="um-time">' + esc(fmtClock(c.ts)) + '</span><span class="um-detail">' + uBtn + esc(c.content || '') + '</span></li>';
       }).join('') + '</ul>';
-      body = '<div class="um-body">' + (kws ? '<div class="rp-kw-row">' + kws + '</div>' : '') + list + '</div>';
+      body = '<div class="um-body' + (R.loading ? ' is-stale' : '') + '"' + (R.loading ? ' aria-busy="true"' : '') + '>' + loadingBanner + (kws ? '<div class="rp-kw-row">' + kws + '</div>' : '') + list + '</div>';
+    } else if (R.loading) {
+      body = '<div class="um-body" aria-busy="true">' + loadingBanner + '</div>';
     } else {
       body = '<div class="um-body"><div class="um-empty">该时间片内暂无弹幕</div></div>';
     }
@@ -2775,7 +2845,7 @@
         '<span class="att-24-hr">' + (h % 3 === 0 ? pad2(h) : '') + '</span>' +
       '</div>';
     }
-    var startHint = (A.data && A.data.collection_started_at) ? ('自 ' + fmtYMD(new Date(A.data.collection_started_at)) + ' 起累计') : '';
+    var startHint = (A.data && A.data.collection_started_at) ? ('自 ' + fmtShYMD(A.data.collection_started_at) + ' 起累计') : '';
     return '<div class="att-wrap">' + kpis +
       '<div class="att-head"><span class="att-title">近 60 天出勤热力日历' + (startHint ? (' <span class="mono" style="font-size:11px;color:var(--muted);font-weight:400">· ' + esc(startHint) + '</span>') : '') + '</span>' +
         '<span class="att-leg"><span>0h</span><i class="att-sw att-l0"></i><i class="att-sw att-l1"></i><i class="att-sw att-l2"></i><i class="att-sw att-l3"></i><i class="att-sw att-l4"></i><span>7h+</span></span></div>' +
@@ -2803,6 +2873,69 @@
         '</div>' +
       '</div>' +
     '</div></section>';
+  }
+  function pickTop2FromRooms(rooms, revHidden) {
+    if (!Array.isArray(rooms) || rooms.length < 2) return null;
+    var sorted = rooms.slice().sort(function (a, b) {
+      return revHidden ? (num(b.chats) - num(a.chats)) : (num(b.revenue) - num(a.revenue));
+    });
+    return [String(sorted[0].room_id), String(sorted[1].room_id)];
+  }
+  function applyArenaTop2Preset() {
+    var AR = state.arena;
+    var rq = currentRangeQuery();
+    var ovKey = 'overview|' + rq;
+    var cachedPayload = (state.data && state.dataKey === ovKey) ? state.data : (dataCache[ovKey] ? dataCache[ovKey].payload : null);
+    if (cachedPayload && Array.isArray(cachedPayload.rooms) && cachedPayload.rooms.length >= 2) {
+      var pair0 = pickTop2FromRooms(cachedPayload.rooms, !!cachedPayload.revenue_hidden);
+      if (pair0) {
+        AR.top2Seq++;
+        AR.a = pair0[0];
+        AR.b = pair0[1];
+        loadArenaPk(true);
+        return;
+      }
+    }
+    if (AR.top2Cache && AR.top2Cache.key === rq && Array.isArray(AR.top2Cache.rooms) && AR.top2Cache.rooms.length >= 2) {
+      var pair1 = pickTop2FromRooms(AR.top2Cache.rooms, !!AR.top2Cache.revenueHidden);
+      if (pair1) {
+        AR.top2Seq++;
+        AR.a = pair1[0];
+        AR.b = pair1[1];
+        loadArenaPk(true);
+        return;
+      }
+    }
+    var tseq = ++AR.top2Seq;
+    AR.pk.loading = true;
+    AR.pk.error = '';
+    setProgress(true);
+    renderArenaContent();
+    fetch('api/overview?' + rq, { cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (payload) {
+        if (tseq !== AR.top2Seq || state.route.name !== 'arena') return;
+        var rooms = (payload && Array.isArray(payload.rooms)) ? payload.rooms : [];
+        var revHidden = !!(payload && payload.revenue_hidden);
+        if (rooms.length >= 2) {
+          AR.top2Cache = { key: rq, rooms: rooms, revenueHidden: revHidden };
+          var pair = pickTop2FromRooms(rooms, revHidden);
+          if (pair) {
+            AR.a = pair[0];
+            AR.b = pair[1];
+          }
+        }
+        loadArenaPk(true);
+      })
+      .catch(function () {
+        if (tseq !== AR.top2Seq || state.route.name !== 'arena') return;
+        var rlist = (state.roomsIndex && state.roomsIndex.length >= 2) ? state.roomsIndex : [];
+        if (rlist.length >= 2) {
+          AR.a = String(rlist[0].room_id);
+          AR.b = String(rlist[1].room_id);
+        }
+        loadArenaPk(true);
+      });
   }
   function loadArenaPk(force) {
     var AR = state.arena;
@@ -3024,7 +3157,7 @@
       }).join('');
       body = '<div class="mtx-scroll-hint"><svg class="ni-ico ni-ico-l" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 8H3.5"/><path d="M7.5 4L3.5 8l4 4"/></svg>左右滑动查看完整 24 小时时段<svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></div><div class="mtx-scroll"><table class="mtx-table"><thead><tr>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table></div>';
     }
-    var startHint = (AT.data && AT.data.collection_started_at) ? ('自 ' + fmtYMD(new Date(AT.data.collection_started_at)) + ' 起 · 北京时间 00–23 时') : '北京时间 00–23 时';
+    var startHint = (AT.data && AT.data.collection_started_at) ? ('自 ' + fmtShYMD(AT.data.collection_started_at) + ' 起 · 北京时间 00–23 时') : '北京时间 00–23 时';
     return '<section class="section" aria-labelledby="mtxTitle">' +
       '<div class="sec-head">' +
         '<div class="sec-left"><span class="sec-idx mono">[02]</span><h2 id="mtxTitle">10 人 24 小时昼夜作息矩阵 & 勤奋榜</h2><span class="sec-en mono">CIRCADIAN MATRIX</span></div>' +
@@ -3046,9 +3179,10 @@
      M4: Daily digest & native Canvas 2D PNG export
      ============================================================ */
   function shiftYmd(ymd, deltaDays) {
-    var dt = parseYMD(ymd) || new Date();
-    dt.setDate(dt.getDate() + deltaDays);
-    return fmtYMD(dt);
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '').trim());
+    if (!m) return fmtShYMD(Date.now() + (num(deltaDays) * 86400000));
+    var dt = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]) + (num(deltaDays) * 86400000));
+    return dt.getUTCFullYear() + '-' + pad2(dt.getUTCMonth() + 1) + '-' + pad2(dt.getUTCDate());
   }
   function weekdayZh(ymd) {
     var dt = parseYMD(ymd);
@@ -3057,7 +3191,7 @@
   }
   function loadDigest(dateStr, force) {
     var D = state.digest;
-    var today = fmtYMD(new Date());
+    var today = fmtShYMD(Date.now());
     var target = dateStr || D.date || today;
     if (!force && D.date === target && (D.data || D.loading)) { renderDigestContent(); return; }
     var seq = ++D.seq;
@@ -3084,7 +3218,7 @@
     var content = document.getElementById('content');
     if (!content || state.route.name !== 'digest') return;
     var D = state.digest;
-    var today = fmtYMD(new Date());
+    var today = fmtShYMD(Date.now());
     var yest = shiftYmd(today, -1);
     var curDate = D.date || today;
     var d = D.data;
@@ -3718,9 +3852,10 @@
       : '';
 
     var actNames = acts.map(function (a) { return a.name; }).join(' · ');
+    var roiTierHint = (revHidden || C.sort === 'roi_desc' || C.sort === 'roi_asc') ? ' · 回报率排行优先展示盲盒门票 ≥ ¥50' : '';
     var noteBar = '<div class="cs-note-bar">' +
       '<span>' + (C.q.trim() ? ('搜索「<b style="color:var(--text)">' + esc(C.q.trim()) + '</b>」' + (fb ? ('在' + esc(fb.label)) : '') + '找到 ') : '共 ') + '<b class="mono" style="color:var(--text)">' + fmtInt(P.total) + '</b> 位上榜水友（第 ' + P.page + ' / ' + P.total_pages + ' 页）</span>' +
-      '<span class="mono" style="font-size:11px">已覆盖活动：' + esc(actNames) + '</span>' +
+      '<span class="mono" style="font-size:11px">已覆盖活动：' + esc(actNames) + esc(roiTierHint) + '</span>' +
     '</div>';
 
     var gridHTML = '';
@@ -3830,6 +3965,11 @@
     var key = uid + '|' + currentRangeQuery() + '|g=' + D.group + '|s=' + D.sort;
     if (!force && D.key === key && (D.data || D.loading)) { renderConsumerDetailContent(); return; }
     var seq = ++D.seq;
+    if (D.uid !== uid) {
+      D.data = null;
+      D.openRooms = {};
+      D.roomMode = {};
+    }
     D.uid = uid; D.key = key; D.loading = true; D.error = ''; D.errorCode = '';
     setProgress(true);
     renderConsumerDetailContent();
@@ -4004,7 +4144,7 @@
                 '<td class="ta-r mono"><b>¥' + money(r.amount) + '</b></td></tr>';
             }).join('') + '</tbody></table></div>'
         : '<div class="empty"><div class="empty-t">暂无送礼流水</div></div>';
-      panelBody = (d.room_breakdown && d.room_breakdown.length ? '<div style="padding:14px 16px 0">' + userDnaCardHTML(d) + '</div>' : '') + dailyHTML + recHTML;
+      panelBody = (d.room_breakdown && d.room_breakdown.length ? '<div style="padding:14px 16px 0">' + userDnaCardHTML(d, { uid: d.uid, nick: d.nick, avatar: d.avatar, range: state.range }) + '</div>' : '') + dailyHTML + recHTML;
     }
 
     content.innerHTML = headCard + '<section class="card cd-panel">' + tabsBar + panelBody + '</section>';
@@ -4014,11 +4154,20 @@
      user detail modal
      ============================================================ */
   var DNA_COLORS = ['#09090B', '#FF6A1A', '#12B76A', '#3B82F6', '#A855F7', '#D97706', '#0EA5E9', '#71717A'];
-  function userDnaCardHTML(d) {
+  function userDnaCardHTML(d, opts) {
+    opts = opts || {};
     var br = Array.isArray(d.room_breakdown) ? d.room_breakdown : [];
     var tags = Array.isArray(d.tags) ? d.tags : [];
     var uni = d.universe_stats || {};
     if (!br.length && !tags.length) return '';
+    var ctxUid = opts.uid != null ? String(opts.uid) : (d && d.uid != null ? String(d.uid) : '');
+    var ctxNick = opts.nick != null ? String(opts.nick) : (d && d.nick != null ? String(d.nick) : '');
+    var ctxAvatar = opts.avatar != null ? String(opts.avatar) : (d && d.avatar != null ? String(d.avatar) : '');
+    var ctxRange = opts.range != null ? String(opts.range) : '';
+    var ctxAttrs = (ctxUid ? (' data-uid="' + esc(ctxUid) + '"') : '') +
+      (ctxNick ? (' data-nick="' + esc(ctxNick) + '"') : '') +
+      (ctxAvatar ? (' data-avatar="' + esc(safeAvatar(ctxAvatar)) + '"') : '') +
+      (ctxRange ? (' data-range="' + esc(ctxRange) + '"') : '');
     var tagHtml = tags.length
       ? '<div class="dna-tags">' + tags.map(function (t) {
           return '<span class="dna-tag is-' + esc(t.tone || 'ink') + '" title="' + esc(t.desc || '') + '">' + esc(t.label) + '</span>';
@@ -4031,7 +4180,7 @@
       var pct = num(r.share_pct);
       segs += '<span class="dna-seg" style="width:' + Math.max(3, pct).toFixed(1) + '%;background:' + col + '" title="' + esc(r.nick) + ' ' + pct.toFixed(1) + '%"></span>';
       var metricTxt = num(r.chats) > 0 ? (pct.toFixed(0) + '% · ' + fmtInt(r.chats) + '条') : ('¥' + money(r.amount));
-      leg += '<button type="button" class="dna-item" data-action="modal-scope" data-room="' + esc(r.room_id) + '" title="点击仅看 TA 在 ' + esc(r.nick) + ' 的记录"><i class="dna-dot" style="background:' + col + '"></i><span>' + esc(r.nick) + '</span><span class="dna-pct">' + esc(metricTxt) + '</span></button>';
+      leg += '<button type="button" class="dna-item" data-action="modal-scope" data-room="' + esc(r.room_id) + '"' + ctxAttrs + ' title="点击仅看 TA 在 ' + esc(r.nick) + ' 的记录"><i class="dna-dot" style="background:' + col + '"></i><span>' + esc(r.nick) + '</span><span class="dna-pct">' + esc(metricTxt) + '</span></button>';
     });
     return '<section class="um-dna" aria-label="牛牛宇宙成分卡">' +
       '<div class="dna-head"><span class="dna-title">牛牛宇宙成分卡</span><span class="dna-sub">活跃 ' + fmtInt(uni.active_rooms || br.length) + ' / 10 个直播间</span></div>' +
@@ -4211,12 +4360,15 @@
     var rangePills = MODAL_RANGES.map(function (r) {
       return '<button type="button" class="um-pill' + (m.range === r[0] ? ' is-on' : '') + '" data-action="modal-range" data-range="' + r[0] + '">' + r[1] + '</button>';
     }).join('');
-    var toolbar = '<div class="um-toolbar">' +
+    var toolbarInner =
       '<div class="um-pills" role="group" aria-label="主播范围">' + scopePills + '</div>' +
-      '<div class="um-pills" role="group" aria-label="时间范围">' + rangePills + '</div>' +
-    '</div>';
+      '<div class="um-pills" role="group" aria-label="时间范围">' + rangePills + '</div>';
+    var toolbar = '<div class="um-toolbar" id="umToolbar">' + toolbarInner + '</div>';
 
     var body = '';
+    var bodyTopHTML = '';
+    var chatRowsHTML = '';
+    var chatCountTxt = '';
     if (m.loading && !d) {
       body = '<div class="um-body" aria-busy="true">' +
         '<div class="um-stats" aria-hidden="true">' +
@@ -4266,26 +4418,45 @@
       } else {
         giftRows = '<div class="um-empty">暂无送礼记录</div>';
       }
-      var chatRows = '';
       if (chats.length) {
-        chatRows = '<ul class="um-list">' + chats.map(function (c) {
+        chatRowsHTML = '<ul class="um-list">' + chats.map(function (c) {
           var roomTag = (!m.scopeRoom && c.room_nick) ? '<span class="um-room">' + esc(c.room_nick) + '</span>' : '';
           return '<li><span class="um-time">' + esc(fmtMDHM(c.ts)) + '</span><span class="um-detail">' + highlightHTML(c.content || '', m.chatQ) + roomTag + '</span></li>';
         }).join('') + '</ul>' +
         (d.has_more_chats ? '<div class="um-more"><button type="button" class="btn btn-sm" data-action="modal-more-chats"' + (m.loadingMoreChats ? ' disabled' : '') + '>' + (m.loadingMoreChats ? '加载中…' : '加载更多弹幕') + '</button></div>' : '');
       } else {
-        chatRows = '<div class="um-empty">' + (m.chatQ.trim() ? '没有匹配该关键词的弹幕' : '暂无弹幕记录') + '</div>';
+        chatRowsHTML = '<div class="um-empty">' + (m.chatQ.trim() ? '没有匹配该关键词的弹幕' : '暂无弹幕记录') + '</div>';
       }
-      var chatCountTxt = m.chatQ.trim() ? (chats.length + ' 条匹配') : (chats.length + ' / ' + fmtInt(st.chat_count));
-      body = '<div class="um-body">' + statsHTML + userDnaCardHTML(d) +
-        '<section class="um-sec"><div class="um-sec-head"><h3>送礼记录</h3><span class="um-count mono">' + gifts.length + ' / ' + fmtInt(st.gift_count) + '</span></div>' + giftRows + '</section>' +
-        '<section class="um-sec"><div class="um-sec-head"><h3>弹幕记录</h3><div class="um-chat-tools"><input id="umChatQ" class="um-filter-inp" type="text" placeholder="筛 TA 的弹幕…" value="' + esc(m.chatQ) + '" autocomplete="off" spellcheck="false"><span class="um-count mono">' + esc(chatCountTxt) + '</span></div></div>' + chatRows + '</section>' +
+      chatCountTxt = m.chatQ.trim() ? (chats.length + ' 条匹配') : (chats.length + ' / ' + fmtInt(st.chat_count));
+      bodyTopHTML = statsHTML + userDnaCardHTML(d, { uid: m.uid, nick: nick, avatar: avatar, range: m.range }) +
+        '<section class="um-sec"><div class="um-sec-head"><h3>送礼记录</h3><span class="um-count mono">' + gifts.length + ' / ' + fmtInt(st.gift_count) + '</span></div>' + giftRows + '</section>';
+      body = '<div class="um-body"><div id="umBodyTop">' + bodyTopHTML + '</div>' +
+        '<section class="um-sec"><div class="um-sec-head"><h3>弹幕记录</h3><div class="um-chat-tools"><input id="umChatQ" class="um-filter-inp" type="text" placeholder="筛 TA 的弹幕…" value="' + esc(m.chatQ) + '" autocomplete="off" spellcheck="false"><span class="um-count mono" id="umChatCount">' + esc(chatCountTxt) + '</span></div></div><div id="umChatsWrap">' + chatRowsHTML + '</div></section>' +
       '</div>';
     }
-    modalRoot.innerHTML = '<div class="overlay" data-overlay="modal"><div class="um" role="dialog" aria-modal="true" aria-labelledby="umTitle">' +
+
+    var existingUm = modalRoot.querySelector('.um');
+    var existingChatsWrap = document.getElementById('umChatsWrap');
+    var existingTop = document.getElementById('umBodyTop');
+    if (!focusClose && d && !m.error && !m.errorCode && oldInp && existingChatsWrap && existingUm && existingUm.dataset && existingUm.dataset.uid === String(m.uid)) {
+      var subEl = document.getElementById('umSub');
+      if (subEl) subEl.textContent = sub;
+      var tbEl = document.getElementById('umToolbar');
+      if (tbEl) tbEl.innerHTML = toolbarInner;
+      if (existingTop) existingTop.innerHTML = bodyTopHTML;
+      var cntEl = document.getElementById('umChatCount');
+      if (cntEl) cntEl.textContent = chatCountTxt;
+      existingChatsWrap.innerHTML = chatRowsHTML;
+      if (!imeComposing && document.activeElement !== oldInp && oldInp.value !== m.chatQ) {
+        oldInp.value = m.chatQ;
+      }
+      return;
+    }
+
+    modalRoot.innerHTML = '<div class="overlay" data-overlay="modal"><div class="um" data-uid="' + esc(m.uid) + '" role="dialog" aria-modal="true" aria-labelledby="umTitle">' +
       '<div class="um-head">' +
         avatarHTML(avatar, nick, 'av-44',false,d&&d.cosmetics) +
-        '<div class="um-id"><h2 class="um-nick'+cosmeticClass(d&&d.cosmetics,'nickname')+'" id="umTitle">' + esc(nick || '用户') + '</h2><div class="um-sub">' + esc(sub) + '</div></div>' +
+        '<div class="um-id"><h2 class="um-nick'+cosmeticClass(d&&d.cosmetics,'nickname')+'" id="umTitle">' + esc(nick || '用户') + '</h2><div class="um-sub" id="umSub">' + esc(sub) + '</div></div>' +
         '<div class="um-actions">' +
           '<a class="btn btn-ghost btn-xs" href="#/gifter/' + encodeURIComponent(m.uid) + '" title="查看完整总投入、总开出与盲盒爆率账本">欧非账本</a>' +
           '<button type="button" class="icon-btn" data-action="modal-retry" title="刷新该用户数据" aria-label="刷新">' + IC.refresh + '</button>' +
@@ -4311,6 +4482,8 @@
     var C = state.chatModal;
     C.seq++;
     C.open = true; C.q = String(initialQ || ''); C.range = state.range || 'today';
+    C.from = (C.range === 'custom' && state.from) ? state.from : '';
+    C.to = (C.range === 'custom' && state.to) ? state.to : '';
     C.items = []; C.loading = false; C.loadingMore = false; C.error = ''; C.hasMore = false; C.nextBeforeId = null; C.engine = '';
     C.prevFocus = document.activeElement;
     updateScrollLock();
@@ -4339,7 +4512,11 @@
     if (append) C.loadingMore = true;
     else { C.loading = true; C.error = ''; C.hasMore = false; C.nextBeforeId = null; }
     renderChatModal(false);
-    var url = 'api/chats/search?q=' + encodeURIComponent(q) + '&range=' + encodeURIComponent(C.range) + '&limit=50' + (append && C.nextBeforeId ? '&before_id=' + encodeURIComponent(C.nextBeforeId) : '');
+    var rangeQ = 'range=' + encodeURIComponent(C.range);
+    if (C.range === 'custom' && C.from && C.to) {
+      rangeQ += '&from=' + encodeURIComponent(C.from) + '&to=' + encodeURIComponent(C.to);
+    }
+    var url = 'api/chats/search?q=' + encodeURIComponent(q) + '&' + rangeQ + '&limit=50' + (append && C.nextBeforeId ? '&before_id=' + encodeURIComponent(C.nextBeforeId) : '');
     fetch(url, { cache: 'no-store', headers: { Accept: 'application/json' } })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (res) {
@@ -4372,7 +4549,9 @@
 
     var rangePills = MODAL_RANGES.map(function (r) {
       return '<button type="button" class="um-pill' + (C.range === r[0] ? ' is-on' : '') + '" data-action="cm-range" data-range="' + r[0] + '">' + r[1] + '</button>';
-    }).join('');
+    }).join('') + (C.from && C.to
+      ? ('<button type="button" class="um-pill' + (C.range === 'custom' ? ' is-on' : '') + '" data-action="cm-range" data-range="custom">' + esc((C.from.slice(0, 4) === C.to.slice(0, 4)) ? (C.from.slice(5) + ' ~ ' + C.to.slice(5)) : (C.from + ' ~ ' + C.to)) + '</button>')
+      : '');
     var body = '';
     if (!C.q.trim()) {
       body = '<div class="um-body"><div class="um-empty" style="padding:34px 12px">输入关键词搜索全公会 10 个直播间的历史弹幕</div></div>';
@@ -4484,7 +4663,7 @@
       state.consumerDetail.roomMode = {};
       loadConsumerDetail(state.route.uid, true);
     } else if (state.route.name === 'digest') {
-      loadDigest(state.digest.date || fmtYMD(new Date()), false);
+      loadDigest(state.digest.date || fmtShYMD(Date.now()), false);
     } else if (state.route.name === 'me') {
       renderMeContent();
       var mUser = state.memberAuth && state.memberAuth.member;
@@ -4497,11 +4676,63 @@
   /* ============================================================
      Personal Ledger & Privacy Center (#/me)
      ============================================================ */
+  var ME_BIND_POLL_MS = 5000;
+  var ME_BIND_FOCUS_COOLDOWN_MS = 3000;
   function stopMeBindTimers() {
     var B = state.me.bind;
     if (B.pollTimer) { clearInterval(B.pollTimer); B.pollTimer = null; }
     if (B.countdownTimer) { clearInterval(B.countdownTimer); B.countdownTimer = null; }
     B.polling = false;
+  }
+  function resetMeBind() {
+    stopMeBindTimers();
+    var B = state.me.bind;
+    B.loading = false;
+    B.verifying = false;
+    B.pollCount = 0;
+    B.lastVerifyAt = 0;
+    B.code = '';
+    B.codeText = '';
+    B.expiresAt = 0;
+    B.rooms = [];
+    B.collectorDegraded = false;
+    B.msg = '';
+    B.msgTone = '';
+  }
+  function maybeVerifyMeBindOnFocus() {
+    var B = state.me.bind;
+    if (document.hidden || document.visibilityState === 'hidden') return;
+    if (state.route.name !== 'me' || !B.polling || !B.codeText || B.verifying) return;
+    var now = Date.now();
+    if (B.lastVerifyAt && (now - B.lastVerifyAt) < ME_BIND_FOCUS_COOLDOWN_MS) return;
+    verifyMeBind(true);
+  }
+  function copyTextWithFallback(txt, onOk, onErr) {
+    function fallbackCopy() {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.top = '0';
+        document.body.appendChild(ta);
+        if (ta.select) ta.select();
+        if (ta.setSelectionRange) { try { ta.setSelectionRange(0, txt.length); } catch (e) {} }
+        var ok = typeof document.execCommand === 'function' && document.execCommand('copy');
+        if (ta.parentNode && ta.parentNode.removeChild) ta.parentNode.removeChild(ta);
+        else if (document.body && document.body.removeChild) document.body.removeChild(ta);
+        if (ok) onOk();
+        else onErr();
+      } catch (e) {
+        onErr();
+      }
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      Promise.resolve(navigator.clipboard.writeText(txt)).then(onOk).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
   }
   function mePreviewText(vis, profPub) {
     var lbTxt = vis === 'public'
@@ -4549,6 +4780,7 @@
         B.pollCount = 0;
         B.polling = true;
         B.countdownTimer = setInterval(function () {
+          if (document.hidden) return;
           var el = document.getElementById('meBindCountdown');
           if (!el) return;
           var left = Math.max(0, Math.ceil((B.expiresAt - Date.now()) / 1000));
@@ -4562,6 +4794,7 @@
           }
         }, 1000);
         B.pollTimer = setInterval(function () {
+          if (document.hidden) return;
           if (state.route.name !== 'me' || B.pollCount >= 60) {
             stopMeBindTimers();
             if (state.route.name === 'me') renderMeContent();
@@ -4569,7 +4802,7 @@
           }
           B.pollCount++;
           verifyMeBind(true);
-        }, 3000);
+        }, ME_BIND_POLL_MS);
         renderMeContent();
       })
       .catch(function (err) {
@@ -4583,6 +4816,7 @@
     var B = state.me.bind;
     if (B.verifying) return;
     B.verifying = true;
+    B.lastVerifyAt = Date.now();
     if (!silent) { B.msg = '正在核验弹幕…'; B.msgTone = 'info'; renderMeContent(); }
     fetch('/api/member/huya/bind/verify', {
       method: 'POST',
@@ -4593,6 +4827,15 @@
       .then(function (res) {
         B.verifying = false;
         var j = res.body || {};
+        if (res.status === 429) {
+          stopMeBindTimers();
+          B.msg = (j && j.error)
+            ? (j.error + '（已暂停自动轮询，请稍候手动点击验证）')
+            : '核验过于频繁，已暂停自动轮询，请稍候片刻再手动点击验证。';
+          B.msgTone = 'warn';
+          if (state.route.name === 'me') renderMeContent();
+          return;
+        }
         if (res.status === 409) {
           stopMeBindTimers();
           B.msg = j.error || '该虎牙账号已被其他水友绑定。';
@@ -4662,7 +4905,10 @@
           window.alert((res.body && res.body.error) || '解绑失败，请确认密码是否正确。');
           return;
         }
-        state.me.data = null; state.me.key = '';
+        resetMeBind();
+        state.me.privacy.msg = '';
+        state.me.privacy.msgTone = '';
+        invalidateAuthDependentCaches();
         if (window.NNMemberUI && window.NNMemberUI.refresh) window.NNMemberUI.refresh();
         else renderMeContent();
       })
@@ -4687,14 +4933,35 @@
           renderMeContent();
           return;
         }
-        if (state.memberAuth && state.memberAuth.member) {
-          state.memberAuth.member.leaderboard_visibility = nextVis;
-          state.memberAuth.member.profile_public = nextProfPub ? 1 : 0;
-        }
         P.msg = '隐私设置已实时生效！';
         P.msgTone = 'ok';
-        renderMeContent();
-        if (window.NNMemberUI && window.NNMemberUI.refresh) window.NNMemberUI.refresh();
+        invalidateAuthDependentCaches();
+        function applyFallbackMember() {
+          if (state.memberAuth && state.memberAuth.member) {
+            var cloned = Object.assign({}, state.memberAuth.member, {
+              leaderboard_visibility: nextVis,
+              profile_public: nextProfPub ? 1 : 0
+            });
+            handleMemberAuthChange(Object.assign({}, state.memberAuth, { member: cloned }));
+          } else {
+            renderMeContent();
+          }
+        }
+        if (window.NNMemberUI && typeof window.NNMemberUI.refresh === 'function') {
+          Promise.resolve(window.NNMemberUI.refresh()).then(function () {
+            if (state.memberAuth && state.memberAuth.member &&
+                (state.memberAuth.member.leaderboard_visibility !== nextVis ||
+                 !!num(state.memberAuth.member.profile_public) !== !!nextProfPub)) {
+              applyFallbackMember();
+            } else {
+              renderMeContent();
+            }
+          }).catch(function () {
+            applyFallbackMember();
+          });
+        } else {
+          applyFallbackMember();
+        }
       })
       .catch(function () {
         P.saving = false;
@@ -4810,7 +5077,7 @@
           '</div>' +
         '</div>' +
         '<div class="me-hero-acts">' +
-          '<button type="button" class="btn btn-ink btn-sm" data-action="view-user" data-uid="' + esc(member.huya_uid) + '" data-nick="' + esc(member.huya_nick || member.username) + '" data-avatar="' + esc(safeAvatar(member.huya_avatar)) + '">搜我的全部弹幕 &amp; 明细</button>' +
+          '<button type="button" class="btn btn-ink btn-sm" data-action="view-user" data-uid="' + esc(member.huya_uid) + '" data-nick="' + esc(member.huya_nick || member.username) + '" data-avatar="' + esc(safeAvatar(member.huya_avatar)) + '" data-range="' + esc(state.me.range || '30d') + '">搜我的全部弹幕 &amp; 明细</button>' +
           '<button type="button" class="btn btn-ghost btn-sm" data-action="reload-me">刷新账本</button>' +
           '<button type="button" class="btn btn-ghost btn-sm" data-action="me-unbind">解绑虎牙</button>' +
           '<button type="button" class="btn btn-ghost btn-sm" data-action="open-member-delete">注销账号</button>' +
@@ -4869,7 +5136,7 @@
             '<div class="card cs-kpi"><span class="cs-kpi-k">开出总产出</span><span class="cs-kpi-v" style="color:var(--accent-text)">¥' + money(cst.output != null ? cst.output : ust.amount) + '</span><span class="cs-kpi-s">含盲盒开出 ¥' + money(cst.prize_output) + '</span></div>' +
             '<div class="card cs-kpi"><span class="cs-kpi-k">净盈亏 / 回报率</span><span class="cs-kpi-v">' + fmtPnlHTML(cst.pnl) + '</span><span class="cs-kpi-s">盲盒回报率 ' + (cst.roi_pct != null ? (num(cst.roi_pct).toFixed(1) + '%') : '—') + '</span></div>' +
           '</div>';
-        var dnaHTML = userDnaCardHTML(ud);
+        var dnaHTML = userDnaCardHTML(ud, { uid: member.huya_uid, nick: member.huya_nick || member.username, avatar: member.huya_avatar || '', range: M.range || '30d' });
         var tab = M.tab || 'rooms';
         if (tab === 'rooms' && !rooms.length && chats.length > 0 && !M._tabChosen) {
           tab = 'chats';
@@ -4897,8 +5164,9 @@
           tabBody = rois.length
             ? ('<div class="table-scroll"><table class="tbl tbl-rank"><thead><tr><th>活动门票</th><th class="ta-r">次数</th><th class="ta-r">投入</th><th class="ta-r">开出</th><th class="ta-r">回报率</th></tr></thead><tbody>' +
                rois.map(function (rt) {
+                 var cnt = rt.ticket_count != null ? rt.ticket_count : rt.count;
                  return '<tr><td>' + esc(rt.name || rt.activity || '盲盒') + '</td>' +
-                   '<td class="ta-r mono">' + fmtInt(rt.count) + '</td>' +
+                   '<td class="ta-r mono">' + fmtInt(cnt) + '</td>' +
                    '<td class="ta-r mono">¥' + money(rt.spend) + '</td>' +
                    '<td class="ta-r mono">¥' + money(rt.output) + '</td>' +
                    '<td class="ta-r mono">' + (rt.roi_pct != null ? (num(rt.roi_pct).toFixed(1) + '%') : '—') + '</td></tr>';
@@ -4913,7 +5181,7 @@
             : panelEmpty(IC.gift, '暂无送礼明细', '当前时间范围内暂无送礼记录');
         } else {
           var chatFooter = (ud.has_more_chats || num(ust.chat_count) > chats.length)
-            ? ('<div style="padding:10px 14px;text-align:center;border-top:1px solid var(--line-soft)"><button type="button" class="btn btn-ghost btn-sm" data-action="view-user" data-uid="' + esc(member.huya_uid) + '" data-nick="' + esc(member.huya_nick || member.username) + '" data-avatar="' + esc(safeAvatar(member.huya_avatar)) + '">共 ' + fmtInt(ust.chat_count) + ' 条弹幕 · 点击搜索关键词与翻页查看全部</button></div>')
+            ? ('<div style="padding:10px 14px;text-align:center;border-top:1px solid var(--line-soft)"><button type="button" class="btn btn-ghost btn-sm" data-action="view-user" data-uid="' + esc(member.huya_uid) + '" data-nick="' + esc(member.huya_nick || member.username) + '" data-avatar="' + esc(safeAvatar(member.huya_avatar)) + '" data-range="' + esc(M.range || '30d') + '">共 ' + fmtInt(ust.chat_count) + ' 条弹幕 · 点击搜索关键词与翻页查看全部</button></div>')
             : '';
           tabBody = chats.length
             ? ('<ul class="um-list">' + chats.map(function (c) {
@@ -4931,6 +5199,33 @@
       '<div class="sec-head" style="margin-top:18px"><div class="sec-left"><span class="sec-idx mono">[ME]</span><h2>我的近 30 天个人账本</h2><span class="sec-en mono">PERSONAL LEDGER</span></div><div class="seg">' + rangeBtns + '</div></div>' +
       ledgerBody;
   }
+  function refreshCurrentView() {
+    var name = state.route && state.route.name;
+    if (name === 'me') {
+      var mUser = state.memberAuth && state.memberAuth.member;
+      if (state.memberAuth && state.memberAuth.logged_in && mUser && mUser.huya_uid) {
+        loadMeLedger(true);
+      } else {
+        renderMeContent();
+      }
+    } else if (name === 'highlights') {
+      loadHighlights(true);
+    } else if (name === 'arena') {
+      loadArenaPk(true);
+      loadArenaAttendance(true);
+    } else if (name === 'gifters') {
+      loadConsumers(true);
+    } else if (name === 'gifter') {
+      loadConsumerDetail(state.route.uid, true);
+    } else if (name === 'digest') {
+      loadDigest(state.digest.date || fmtShYMD(Date.now()), true);
+    } else {
+      loadData({ force: true, reason: 'manual' });
+      if (name === 'overview' && state.overviewTab === 'gifters') {
+        loadUniverseGifters(true);
+      }
+    }
+  }
   function onRouteChange() {
     var r = parseHash();
     if (r.name === state.route.name && (r.name !== 'room' || r.id === state.route.id) && (r.name !== 'gifter' || r.uid === state.route.uid)) return;
@@ -4939,7 +5234,7 @@
     closeUserModal(true);
     closeChatModal(true);
     closeReplayModal(true);
-    state.roomSearch.q = ''; state.roomSearch.items = []; state.roomSearch.users = []; state.roomSearch.rangeOverride = '';
+    resetRoomSearch();
     hideChartTip();
     mountRoute();
     window.scrollTo(0, 0);
@@ -5021,19 +5316,17 @@
       case 'pk-preset': {
         var pre = actEl.dataset.preset;
         if (pre === 'boss') {
+          state.arena.top2Seq++;
           state.arena.a = '10188';
           state.arena.b = '116864';
+          loadArenaPk(true);
         } else if (pre === 'top2') {
-          var rlist = (state.roomsIndex && state.roomsIndex.length >= 2) ? state.roomsIndex : [];
-          if (rlist.length >= 2) {
-            state.arena.a = String(rlist[0].room_id);
-            state.arena.b = String(rlist[1].room_id);
-          }
+          applyArenaTop2Preset();
         }
-        loadArenaPk(true);
         break;
       }
       case 'pk-swap': {
+        state.arena.top2Seq++;
         var tmp = state.arena.a;
         state.arena.a = state.arena.b;
         state.arena.b = tmp;
@@ -5051,16 +5344,16 @@
       }
       case 'reload-pk': loadArenaPk(true); break;
       case 'reload-att': loadArenaAttendance(true); break;
-      case 'digest-prev': loadDigest(shiftYmd(state.digest.date || fmtYMD(new Date()), -1), true); break;
+      case 'digest-prev': loadDigest(shiftYmd(state.digest.date || fmtShYMD(Date.now()), -1), true); break;
       case 'digest-next': {
-        var todayD = fmtYMD(new Date());
+        var todayD = fmtShYMD(Date.now());
         var nxt = shiftYmd(state.digest.date || todayD, 1);
         if (nxt <= todayD) loadDigest(nxt, true);
         break;
       }
-      case 'digest-today': loadDigest(fmtYMD(new Date()), true); break;
-      case 'digest-yesterday': loadDigest(shiftYmd(fmtYMD(new Date()), -1), true); break;
-      case 'reload-digest': loadDigest(state.digest.date || fmtYMD(new Date()), true); break;
+      case 'digest-today': loadDigest(fmtShYMD(Date.now()), true); break;
+      case 'digest-yesterday': loadDigest(shiftYmd(fmtShYMD(Date.now()), -1), true); break;
+      case 'reload-digest': loadDigest(state.digest.date || fmtShYMD(Date.now()), true); break;
       case 'export-digest-png': exportDigestPng(); break;
       case 'cs-group': {
         var cg = actEl.dataset.val || 'all';
@@ -5209,13 +5502,16 @@
       case 'me-bind-verify': verifyMeBind(false); break;
       case 'me-bind-copy': {
         var txt = state.me.bind.codeText || '';
-        if (txt && navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt).then(function () {
-            state.me.bind.msg = '已复制口令：' + txt;
-            state.me.bind.msgTone = 'ok';
-            renderMeContent();
-          }).catch(function () {});
-        }
+        if (!txt) break;
+        copyTextWithFallback(txt, function () {
+          state.me.bind.msg = '已复制口令：' + txt;
+          state.me.bind.msgTone = 'ok';
+          if (state.route.name === 'me') renderMeContent();
+        }, function () {
+          state.me.bind.msg = '自动复制失败，请手动长按或选中上方口令复制：' + txt;
+          state.me.bind.msgTone = 'warn';
+          if (state.route.name === 'me') renderMeContent();
+        });
         break;
       }
       case 'me-unbind': unbindMeHuya(); break;
@@ -5252,6 +5548,7 @@
         if (state.replayModal.open && state.replayModal.windowSec !== wsec) {
           state.replayModal.windowSec = wsec;
           state.replayModal.loading = true;
+          state.replayModal.error = '';
           var rseq = ++state.replayModal.seq;
           renderReplayModal(false);
           loadReplayModal(rseq);
@@ -5301,7 +5598,34 @@
       }
       case 'close-modal': closeUserModal(); break;
       case 'modal-retry': retryModal(); break;
-      case 'modal-scope': setModalScope(actEl.dataset.room || null); break;
+      case 'modal-scope': {
+        var targetRoom = actEl.dataset.room || null;
+        if (state.modal.open) {
+          setModalScope(targetRoom);
+        } else {
+          var scopeUid = actEl.dataset.uid || '';
+          var scopeNick = actEl.dataset.nick || '';
+          var scopeAvatar = actEl.dataset.avatar || '';
+          var scopeRange = actEl.dataset.range || null;
+          if (!scopeUid) {
+            if (state.route.name === 'gifter' && state.consumerDetail.data) {
+              scopeUid = state.consumerDetail.data.uid || state.consumerDetail.uid || '';
+              scopeNick = scopeNick || state.consumerDetail.data.nick || '';
+              scopeAvatar = scopeAvatar || state.consumerDetail.data.avatar || '';
+              scopeRange = scopeRange || state.range || 'today';
+            } else if (state.route.name === 'me' && state.memberAuth && state.memberAuth.member) {
+              scopeUid = state.memberAuth.member.huya_uid || '';
+              scopeNick = scopeNick || state.memberAuth.member.huya_nick || state.memberAuth.member.username || '';
+              scopeAvatar = scopeAvatar || state.memberAuth.member.huya_avatar || '';
+              scopeRange = scopeRange || state.me.range || '30d';
+            }
+          }
+          if (scopeUid) {
+            openUserModal(scopeUid, { nick: scopeNick, avatar: scopeAvatar }, targetRoom, scopeRange);
+          }
+        }
+        break;
+      }
       case 'modal-range': setModalRange(actEl.dataset.range || 'today'); break;
       case 'modal-more-chats': loadMoreModal('chats'); break;
       case 'modal-more-gifts': loadMoreModal('gifts'); break;
@@ -5314,12 +5638,7 @@
         break;
       case 'cm-more': runChatModalSearch(true); break;
       case 'refresh':
-        if (state.route.name === 'highlights') loadHighlights(true);
-        else if (state.route.name === 'arena') { loadArenaPk(true); loadArenaAttendance(true); }
-        else if (state.route.name === 'gifters') loadConsumers(true);
-        else if (state.route.name === 'gifter') loadConsumerDetail(state.route.uid, true);
-        else if (state.route.name === 'digest') loadDigest(state.digest.date || fmtYMD(new Date()), true);
-        else loadData({ force: true, reason: 'manual' });
+        refreshCurrentView();
         break;
       case 'retry-all': loadData({ force: true, reason: 'retry' }); break;
       case 'pal-opt': activatePaletteOption(Number(actEl.dataset.opt)); break;
@@ -5620,11 +5939,13 @@
         loadHighlights(true);
       } else if (t.id === 'pkSelectA') {
         if (t.value && t.value !== state.arena.b) {
+          state.arena.top2Seq++;
           state.arena.a = t.value;
           loadArenaPk(true);
         }
       } else if (t.id === 'pkSelectB') {
         if (t.value && t.value !== state.arena.a) {
+          state.arena.top2Seq++;
           state.arena.b = t.value;
           loadArenaPk(true);
         }
@@ -5646,15 +5967,11 @@
     window.addEventListener('resize', onResize);
     document.addEventListener('visibilitychange', onVisibility);
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible' && state.route.name === 'me' && state.me.bind.polling && state.me.bind.codeText && !state.me.bind.verifying) {
-        verifyMeBind(true);
+      if (document.visibilityState === 'visible') {
+        maybeVerifyMeBindOnFocus();
       }
     });
-    window.addEventListener('focus', function () {
-      if (state.route.name === 'me' && state.me.bind.polling && state.me.bind.codeText && !state.me.bind.verifying) {
-        verifyMeBind(true);
-      }
-    });
+    window.addEventListener('focus', maybeVerifyMeBindOnFocus);
 
     setInterval(pollIfDue, 3000);
 
