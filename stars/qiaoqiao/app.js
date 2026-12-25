@@ -244,6 +244,7 @@
     const name = on ? '直播中' : off ? '打盹中' : '状态待确认';
     const roomBtn = `<a class="btn ${on ? 'primary' : ''}" href="${room}" ${external}>${on ? '进虎牙直播间' : '虎牙直播间'} ↗</a>`;
     const contentClass = on ? '' : 'primary';
+    const storyBtn = `<button type="button" class="btn duel" data-duel>新宿决战：守护一群vs侦察力量幻影 <span>→</span></button>`;
     const clipBtn = `<a class="btn ${contentClass}" href="#/clips">看切片 <span>→</span></a>`;
     const galleryBtn = `<a class="btn ${contentClass}" href="#/gallery">看相册 <span>→</span></a>`;
     const riderBtn = `<a class="btn" href="#/rider">看下棋记录 <span>→</span></a>`;
@@ -251,7 +252,7 @@
       $('status').closest('.hero').classList.toggle('is-live', on);
       $('status').classList.toggle('on', on);
       $('status').textContent = name;
-      $('actions').innerHTML = clipBtn + galleryBtn + riderBtn + roomBtn;
+      $('actions').innerHTML = storyBtn + clipBtn + galleryBtn + riderBtn + roomBtn;
       $('roomInfo').textContent = on ? '已播 ' + duration(live.live_seconds) : '虎牙 31442620';
     }
     if ($('numbers'))
@@ -495,7 +496,36 @@
         <div class="acts" id="actions"></div>
         <div class="meta">${social()}</div>
       </div>${portrait()}
-    </section>`;
+    </section>
+    <dialog id="duelStory" class="duel-story" aria-labelledby="duelStoryTitle">
+      <div class="row"><h2 id="duelStoryTitle"><span class="duel-tag duel-blue">五条悟</span>新宿决战：守护一群vs侦察力量幻影<span class="duel-tag duel-red">宿傩</span></h2><button id="closeDuel" aria-label="关闭新宿决战">×</button></div>
+      <div class="duel-body">
+        <p class="duel-note duel-disclaimer">注：此内容为娱乐向内容，仅供娱乐，请勿较真。</p>
+        <p>时间很快来到 12 月 24 日。</p>
+        <p>这一天，乔乔乔大王看到日历上写着圣诞节，决定去延庆路星星灯处拍照。</p>
+        <p>傍晚 5 点 41 分，乔乔乔大王开启了户外直播。理由很简单：今天是圣诞节，延庆路的星星灯一定好看，去那儿拍几张照片，仅此而已。至于危险，她一点也没有察觉。</p>
+        <p>而这个夜晚的走向，因为守护群的一条消息，彻底偏了航。晚上 7 点22 分，守护群的 TngZK 低头看了一眼定位，确认了一个近乎荒唐的事实：自己离乔乔乔大王，近得离谱。没人蹲守，也没人提前布置——是他看到位置那么近，才萌生了那个大胆的念头。消息传到守护 1 群，ihu 们瞬间沸腾。在兄弟们的鼓励下，TngZK 做出了决定：线下真实主播。</p>
+        <p>没过多久，乔乔乔大王的直播间里突然传来“守护群兄弟要抓你了”，紧接着，满弹幕都是“抓乔乔！抓乔乔！”。乔乔乔大王这才明白：自己被发现了。她迅速切换到“侦察力量幻影”的账号，悄然潜入守护群，偷窥消息。确认守护群真的组织起逮捕行动后，她二话不说，拔腿就跑，并时不时回头看看有没有可疑人物。</p>
+        <p>在接下来的时间里，乔乔乔大王完成了数次几乎可以编入教科书的随机应变：她多次偷窥守护群的消息，从中获取情报；又多次遮挡摄像头、晃动手机，干扰方向信息……靠着一连串反侦察操作，硬是从围堵中抢出了喘息的机会。</p>
+        <p>然而，意图线下的 TngZK 也明白，正面对抗很难阻止“侦察力量幻影”继续在群里收集情报。于是，在她以为自己即将拿下这场猫鼠游戏胜利的时候，TngZK 报出假点，又摆出一副假装放弃的姿态，用假情报干扰了“侦察力量幻影”的判断。谁能想到，他的“放弃”，只是为了让对方误判形势的即兴表演。</p>
+        <p>晚上 7 点 48 分，胜负已无悬念。TngZK 出现在乔乔乔大王面前，成功将其当场逮捕。面对“审讯”，乔乔乔大王只得承认，自己就是守护一群所有 ihu 的 JL 子。直播间里的观众呆呆地看着屏幕，仍不可置信。</p>
+        <div class="duel-lines">
+          <p>“也就是说……”</p>
+          <p>“没错，是 TngZK 赢了！”</p>
+          <p>“是守护一群全体 ihu 赢了！”</p>
+        </div>
+        <p class="duel-cheer">“全场欢呼-----------”</p>
+        <p class="duel-note">注：守护群所有 ihu 和乔乔关系非常好，不存在开玩笑过头等方面，照片内容已做打码处理，所有 ihu 发言均在开玩笑，不存在辱骂主播，主播不尊重 ihu 等场景，请勿过度解读，如你反感，请退出此界面。</p>
+        <div class="duel-shots">
+          <figure class="duel-shot" title="点击查看完整长图">
+            <img src="/stars/qiaoqiao/assets/duel-chat-111.webp" width="640" height="1678" alt="守护群刷屏：TngZK 永远是一群的老师" loading="lazy" decoding="async" draggable="false" />
+          </figure>
+          <figure class="duel-shot" title="点击查看完整长图">
+            <img src="/stars/qiaoqiao/assets/duel-chat-222.webp" width="640" height="1559" alt="守护群刷屏：括弧 猛虎王是一群的 JL 子" loading="lazy" decoding="async" draggable="false" />
+          </figure>
+        </div>
+      </div>
+    </dialog>`;
   }
 
   function starButton(key) {
@@ -1274,6 +1304,11 @@
       fetch('/api/cosmos/gallery/' + Number(e.target.dataset.smDl) + '/download', { method: 'POST' }).catch(
         () => {},
       );
+  });
+  document.addEventListener('click', (e) => {
+    if (e.target instanceof HTMLDialogElement && e.target.classList.contains('duel-story')) e.target.close();
+    const shot = e.target instanceof Element ? e.target.closest('.duel-shot') : null;
+    if (shot && shot.closest('#duelStory')) shot.classList.toggle('open');
   });
   function announcementText(text) {
     // 原仓库的固定欢迎语随主题切换，其他公告原文保留。
@@ -2057,7 +2092,10 @@
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
-    if (d.hall) {
+    if ('duel' in d) {
+      const story = $('duelStory');
+      if (story && !story.open) story.showModal();
+    } else if (d.hall) {
       const roles = d.hall === 'roles';
       $('roles').hidden = !roles;
       $('snaps').hidden = roles;
@@ -2082,7 +2120,8 @@
       ui.topic = d.topic;
       view.querySelectorAll('[data-topic]').forEach((n) => n.setAttribute('aria-pressed', String(n === b)));
       updateList();
-    } else if (b.id === 'resetClips') {
+    } else if (b.id === 'closeDuel') $('duelStory').close();
+    else if (b.id === 'resetClips') {
       readFilters(new URLSearchParams());
       history.replaceState(history.state, '', '#/clips');
       render();
