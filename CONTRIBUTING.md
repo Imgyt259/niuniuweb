@@ -124,7 +124,7 @@ node dev-preview.mjs
 > - 当前代码中的分站专属后端接口：
 >   - **乔乔站**：宠物云存档与足迹 `GET/POST /api/member/qiaoqiao-pet`、每周选角 `GET/POST /api/member/qiaoqiao-week`、私有题库每日一考 `GET /api/member/quiz-question` / `POST /api/member/quiz-question/answer` / `GET /api/member/quiz-leaderboard`；
 >   - **了了站**：小课堂攻略草稿与审核 `GET/POST /api/liaoliao/guides`；
->   - **凯文站**：`GET /api/cosmos/star/kevin` 返回 `interactions`（仅当对应 `writable: true` 时调用 `/api/cosmos/star/kevin/{checkin,clip-like,vote}`；注：后端当前尚未实现 `contributors` 账号级汇总字段）；
+>   - **凯文站**：`GET /api/cosmos/star/kevin` 返回 `interactions`、`contributors`（`boards` 脱敏水友榜与登录本人 `me` 汇总）及登录态 `notes[].liked`；仅当对应 `writable: true` 时调用 `/api/cosmos/star/kevin/{checkin,clip-like,vote}`，普通留言点赞 `POST /api/cosmos/wall/<id>/like` 已支持登录会员跨设备去重；
 >   - **鲤鱼炫站**：每日一曲 `GET /api/cosmos/star/liyuxuan/songs` 及管理员维护接口 `/api/admin/star/liyuxuan/songs`。
 
 ### 首页直达子路由与保底模块约定
