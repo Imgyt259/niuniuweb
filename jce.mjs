@@ -112,7 +112,9 @@ export class R {
     }
   }
   readIntVal() {
-    const { type } = this.hdr();
+    const t = this.u8();
+    const type = t & 15;
+    if ((t >> 4) === 15) this.u8();
     switch (type) {
       case 12: return 0;
       case 0: return this.u8();
@@ -120,6 +122,120 @@ export class R {
       case 2: return this.i32();
       case 3: return Number(this.i64());
       default: throw new RangeError(`JCE expected int length type ${type} at ${this.p}`);
+    }
+  }
+  skipOne() {
+    if (this.p >= this.b.length) throw new RangeError(`JCE EOF at ${this.p}`);
+    const t = this.b[this.p++];
+    const type = t & 15;
+    if ((t >> 4) === 15) {
+      if (this.p >= this.b.length) throw new RangeError(`JCE EOF at ${this.p}`);
+      this.p++;
+    }
+    this.skip(type);
+  }
+  skip(type) {
+    switch (type) {
+      case 0: this.ensure(1); this.p += 1; return;
+      case 1: this.ensure(2); this.p += 2; return;
+      case 2: this.ensure(4); this.p += 4; return;
+      case 3: this.ensure(8); this.p += 8; return;
+      case 4: this.ensure(4); this.p += 4; return;
+      case 5: this.ensure(8); this.p += 8; return;
+      case 6: {
+        const n = this.u8();
+        this.ensure(n);
+        this.p += n;
+        return;
+      }
+      case 7: {
+        const n = this.i32();
+        if (n < 0 || n > MAX_BYTES) throw new RangeError(`JCE string4 length ${n} at ${this.p}`);
+        this.ensure(n);
+        this.p += n;
+        return;
+      }
+      case 8: {
+        const n = this.readCount(MAX_COLLECTION, 2);
+        this.enter();
+        try {
+          for (let i = 0; i < n; i++) {
+            this.skipOne();
+            this.skipOne();
+          }
+        } finally {
+          this.depth--;
+        }
+        return;
+      }
+      case 9: {
+        const n = this.readCount(MAX_COLLECTION, 1);
+        this.enter();
+        try {
+          for (let i = 0; i < n; i++) this.skipOne();
+        } finally {
+          this.depth--;
+        }
+        return;
+      }
+      case 10: {
+        this.enter();
+        try {
+          while (this.p < this.b.length) {
+            const t = this.b[this.p++];
+            const ty = t & 15;
+            if ((t >> 4) === 15) {
+              if (this.p >= this.b.length) throw new RangeError(`JCE EOF at ${this.p}`);
+              this.p++;
+            }
+            if (ty === 11) return;
+            this.skip(ty);
+          }
+          throw new RangeError(`JCE unterminated struct at ${this.p}`);
+        } finally {
+          this.depth--;
+        }
+      }
+      case 11: return;
+      case 12: return;
+      case 13: {
+        this.u8();
+        const n = this.readCount(MAX_BYTES, 1);
+        this.p += n;
+        return;
+      }
+      default: throw new Error('type? ' + type + ' at ' + this.p);
+    }
+  }
+  #pickStruct(wantedTags) {
+    this.enter();
+    try {
+      const o = {};
+      const isNum = typeof wantedTags === 'number';
+      const isBig = typeof wantedTags === 'bigint';
+      const isSet = wantedTags instanceof Set;
+      while (this.p < this.b.length) {
+        const b = this.b[this.p++];
+        let tag = b >> 4;
+        const ty = b & 15;
+        if (tag === 15) {
+          if (this.p >= this.b.length) throw new RangeError(`JCE EOF at ${this.p}`);
+          tag = this.b[this.p++];
+        }
+        if (ty === 11) return o;
+        const want = isNum
+          ? (tag < 32 && ((wantedTags & (1 << tag)) !== 0))
+          : isBig
+            ? (((wantedTags >> BigInt(tag)) & 1n) !== 0n)
+            : isSet
+              ? wantedTags.has(tag)
+              : false;
+        if (want) o[tag] = this.val(ty, tag);
+        else this.skip(ty);
+      }
+      throw new RangeError(`JCE unterminated struct at ${this.p}`);
+    } finally {
+      this.depth--;
     }
   }
   one() { const { tag, type } = this.hdr(); return this.val(type, tag); }
@@ -132,4 +248,43 @@ export class R {
     }
     return out;
   }
+  pick(wantedTags, nested = null) {
+    if (wantedTags == null) return this.all();
+    const out = {};
+    const isNum = typeof wantedTags === 'number';
+    const isBig = typeof wantedTags === 'bigint';
+    const set = isNum || isBig
+      ? null
+      : (wantedTags instanceof Set ? wantedTags : new Set(wantedTags));
+    const len = this.b.length;
+    while (this.p < len) {
+      const b = this.b[this.p++];
+      let tag = b >> 4;
+      const type = b & 15;
+      if (tag === 15) {
+        if (this.p >= len) throw new RangeError(`JCE EOF at ${this.p}`);
+        tag = this.b[this.p++];
+      }
+      if (type === 11) continue;
+      const want = isNum
+        ? (tag < 32 && ((wantedTags & (1 << tag)) !== 0))
+        : isBig
+          ? (((wantedTags >> BigInt(tag)) & 1n) !== 0n)
+          : set.has(tag);
+      if (want) {
+        if (type === 10 && nested && nested[tag] != null) {
+          out[tag] = this.#pickStruct(nested[tag]);
+        } else {
+          out[tag] = this.val(type, tag);
+        }
+      } else {
+        this.skip(type);
+      }
+    }
+    return out;
+  }
+}
+
+export function decodeFields(buf, wantedTags, nested = null) {
+  return new R(buf).pick(wantedTags, nested);
 }

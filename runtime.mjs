@@ -250,20 +250,73 @@ export function queueMonitor(log) {
   };
 }
 
+function nextDayStartMs(persisted, dayMs) {
+  if (typeof persisted === 'number' && Number.isFinite(persisted)) {
+    return (persisted + 1) * dayMs;
+  }
+  const str = String(persisted ?? '').trim();
+  if (!str) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+  if (m) {
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + 1, 12, 0, 0, 0).getTime();
+  }
+  if (/^\d+$/.test(str)) {
+    return (Number(str) + 1) * dayMs;
+  }
+  return null;
+}
+
 // One pending entry per kind, in trigger order. A late timer cannot overlap
 // maintenance already in progress, or permanently suppress the other kind.
-export function maintenanceQueue({ cleanup, rollup, formatDay, log, running }) {
+export function maintenanceQueue({
+  cleanup,
+  rollup,
+  formatDay,
+  log,
+  running,
+  getFinalizedDay,
+  setFinalizedDay,
+  paceMs = 0,
+}) {
   const waiting = new Set();
   let active = null;
   const day = 86400000;
   let nextFinal = Date.now() - day;
+  let initialized = typeof getFinalizedDay !== 'function';
+  const pauseMs = Number.isFinite(paceMs) && paceMs > 0 ? paceMs : 0;
+
+  async function ensureInitialized() {
+    if (initialized) return;
+    const persisted = await getFinalizedDay();
+    const resumed = nextDayStartMs(persisted, day);
+    nextFinal = resumed != null ? resumed : (Date.now() - day);
+    initialized = true;
+  }
+
   async function updateDays() {
+    if (!initialized) await ensureInitialized();
     const today = formatDay(Date.now());
+    let finalizedInCycle = 0;
     while (running() && formatDay(nextFinal) < today) {
-      await rollup(formatDay(nextFinal));
+      if (finalizedInCycle > 0 && pauseMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, pauseMs));
+        if (!running()) return;
+      }
+      const targetDay = formatDay(nextFinal);
+      await rollup(targetDay);
+      if (typeof setFinalizedDay === 'function') {
+        await setFinalizedDay(targetDay);
+      }
       nextFinal += day;
+      finalizedInCycle++;
     }
-    if (running()) await rollup(today);
+    if (running()) {
+      if (finalizedInCycle > 0 && pauseMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, pauseMs));
+        if (!running()) return;
+      }
+      await rollup(today);
+    }
     if (formatDay(Date.now()) !== today) waiting.add('rollup');
   }
   async function drain() {
