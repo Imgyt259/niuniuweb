@@ -18,6 +18,7 @@ import { readPet, actOnPet, insertSubmission, grantDailyQuizReward } from './qia
 import { readXiaoweiSave, actOnXiaoweiSave } from './xiaowei-save.mjs';
 import { weeklyBallot } from './qiaoqiao-week.mjs';
 import { createGuideHandler, postgresGuides } from './liaoliao-guides.mjs';
+import { createKevinContributorsService } from './kevin-contributors.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1300,12 +1301,15 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
   }
 
+  const kevinContributors = createKevinContributorsService({ db, beijingDayStr });
+
   function invalidatePrivacyState(opts = {}) {
     // ihu考试排行榜缓存：匿名榜、禁用会员、hidden_uids 等隐私状态变化时同步失效，
     // 清除在途 single-flight 并递增 epoch，避免旧昵称/记录回填缓存
     globalThis.__nnQuizTestLbCache?.clear();
     globalThis.__nnQuizTestLbEpoch = (globalThis.__nnQuizTestLbEpoch || 0) + 1;
     globalThis.__nnQuizTestLbFlight = null;
+    kevinContributors.invalidate();
     if (opts.cosmeticsOnly) {
       privacyCache.delete('members');
       globalThis.__nnCoinLbCache?.clear();
@@ -1995,6 +1999,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   function invalidateInteractionsCache(slug) {
     if (slug) interactionsTotalsCache.delete(String(slug).toLowerCase());
     else interactionsTotalsCache.clear();
+    kevinContributors.invalidate(slug);
   }
 
   function getStaticInteractionKeys(slug) {
@@ -2028,20 +2033,21 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     return out;
   }
 
-  async function resolveVoter(req, mintIfMissing = false) {
-    const member = await getMemberFromReq(req);
+  async function resolveVoter(req, mintIfMissing = false, resolvedMember = undefined) {
+    const member = resolvedMember !== undefined ? resolvedMember : await getMemberFromReq(req);
     if (member && member.id) {
-      return { voterKey: `m:${member.id}`, setCookie: null };
+      return { voterKey: `m:${member.id}`, member, setCookie: null };
     }
     const cookies = parseCookies(req);
     const existing = String(cookies[VISITOR_COOKIE_NAME] || '').trim();
     if (/^[a-f0-9]{32}$/.test(existing)) {
-      return { voterKey: `v:${existing}`, setCookie: null };
+      return { voterKey: `v:${existing}`, member: null, setCookie: null };
     }
-    if (!mintIfMissing) return { voterKey: '', setCookie: null };
+    if (!mintIfMissing) return { voterKey: '', member: null, setCookie: null };
     const token = crypto.randomBytes(16).toString('hex');
     return {
       voterKey: `v:${token}`,
+      member: null,
       setCookie: buildCookie(VISITOR_COOKIE_NAME, token, 365 * 24 * 3600, req),
     };
   }
@@ -2056,7 +2062,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     const [checkinRows, clipRows, voteRows] = await Promise.all([
       db.qAll('SELECT side, COUNT(*)::int AS c FROM star_checkins WHERE star_slug = ? AND day_key = ? GROUP BY side', clean, dayKey),
       db.qAll('SELECT clip_key, COUNT(*)::int AS c FROM star_clip_likes WHERE star_slug = ? GROUP BY clip_key', clean),
-      db.qAll('SELECT target_key, vote, COUNT(*)::int AS c FROM star_votes WHERE star_slug = ? GROUP BY target_key, vote', clean),
+      db.qAll("SELECT target_key, vote, COUNT(*)::int AS c FROM star_votes WHERE star_slug = ? AND target_key NOT LIKE 'wall:%' GROUP BY target_key, vote", clean),
     ]);
     const checkin = { love: 0, devil: 0 };
     for (const r of checkinRows) {
@@ -2076,16 +2082,17 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     return entry;
   }
 
-  async function buildStarInteractions(slug, detail, req) {
+  async function buildStarInteractions(slug, detail, req, preResolvedMember = undefined, preDayKey = '') {
     const clean = String(slug || '').toLowerCase();
-    const dayKey = beijingDayStr(Date.now());
-    const [{ voterKey }, totals] = await Promise.all([
-      resolveVoter(req, false),
+    const dayKey = preDayKey || beijingDayStr(Date.now());
+    const [{ voterKey, member }, totals] = await Promise.all([
+      resolveVoter(req, false, preResolvedMember),
       getInteractionTotals(clean, dayKey),
     ]);
     let mySide = null;
     const myClips = new Set();
     const myVotes = Object.create(null);
+    const myWallLikes = new Set();
     if (voterKey) {
       const [cRow, lRows, vRows] = await Promise.all([
         db.qGet('SELECT side FROM star_checkins WHERE star_slug = ? AND day_key = ? AND voter_key = ?', clean, dayKey, voterKey),
@@ -2095,7 +2102,16 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       if (cRow && (cRow.side === 'love' || cRow.side === 'devil')) mySide = cRow.side;
       for (const r of lRows) myClips.add(r.clip_key);
       for (const r of vRows) {
-        if (r.vote === 'up' || r.vote === 'down') myVotes[r.target_key] = r.vote;
+        if (r.vote === 'up' || r.vote === 'down') {
+          if (voterKey.startsWith('m:') && r.vote === 'up') {
+            const wm = /^wall:([1-9]\d{0,9})$/.exec(String(r.target_key || ''));
+            if (wm) {
+              myWallLikes.add(Number(wm[1]));
+              continue;
+            }
+          }
+          myVotes[r.target_key] = r.vote;
+        }
       }
     }
     const staticKeys = getStaticInteractionKeys(clean);
@@ -2137,18 +2153,22 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     return {
-      checkin: {
-        date: dayKey,
-        love: totals.checkin.love,
-        devil: totals.checkin.devil,
-        side: mySide,
-        writable: true,
+      interactions: {
+        checkin: {
+          date: dayKey,
+          love: totals.checkin.love,
+          devil: totals.checkin.devil,
+          side: mySide,
+          writable: true,
+        },
+        clips,
+        clipLikesWritable: true,
+        votes,
+        memeVotesWritable: true,
+        wishVotesWritable: true,
       },
-      clips,
-      clipLikesWritable: true,
-      votes,
-      memeVotesWritable: true,
-      wishVotesWritable: true,
+      member,
+      myWallLikes,
     };
   }
 
@@ -2747,6 +2767,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     homeCache.clear();
     starCache.clear(); // sibling navigation also uses the roster
     siteNoticeCache.clear();
+    kevinContributors.invalidate();
   }
 
   // 小课堂首次访问时建表并种子初始化。并发请求共享同一次初始化，失败后可重试。
@@ -4988,8 +5009,16 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const detail = entry?.detail;
       if (!detail) { sendJson(res, 404, { error: 'star not found' }); return true; }
       if (INTERACTION_STARS.has(slug)) {
-        const interactions = await buildStarInteractions(slug, detail, req);
-        sendJson(res, 200, { ...detail, interactions }, { 'Cache-Control': 'private, no-store' });
+        const dayKey = beijingDayStr(Date.now());
+        const member = await getMemberFromReq(req);
+        const [{ interactions, myWallLikes }, contributors] = await Promise.all([
+          buildStarInteractions(slug, detail, req, member, dayKey),
+          kevinContributors.buildResponse({ slug, dayKey, member }),
+        ]);
+        const notes = member && member.id > 0
+          ? detail.notes.map((n) => ({ ...n, liked: myWallLikes.has(Number(n.id)) }))
+          : detail.notes;
+        sendJson(res, 200, { ...detail, notes, interactions, contributors }, { 'Cache-Control': 'private, no-store' });
         return true;
       }
       sendJson(res, 200, detail);
@@ -5223,15 +5252,80 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
 
     const ml = pathname.match(/^\/api\/cosmos\/wall\/(\d+)\/like$/);
     if (ml && req.method === 'POST') {
+      res.setHeader('Cache-Control', 'private, no-store');
       if (!checkRateLimit(ip, 'cosmos_like', 40, 60 * 1000)) {
-        sendJson(res, 429, { error: 'too many likes' });
+        sendJson(res, 429, { error: 'too many likes' }, { 'Cache-Control': 'private, no-store' });
+        return true;
+      }
+      if (!verifySameOriginPost(req, res, sendJson)) return true;
+      const { ban } = await checkIpBanned(ip);
+      if (ban) {
+        sendJson(res, 403, { error: '当前网络已被临时限制操作' }, { 'Cache-Control': 'private, no-store' });
         return true;
       }
       const id = Number(ml[1]);
-      await db.qRun("UPDATE wall_notes SET likes = likes + 1 WHERE id = ? AND status = 'approved'", id);
-      const r = await db.qGet('SELECT likes FROM wall_notes WHERE id = ?', id);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        sendJson(res, 404, { error: '留言不存在' }, { 'Cache-Control': 'private, no-store' });
+        return true;
+      }
+      const [note, member] = await Promise.all([
+        db.qGet("SELECT id, star_slug, likes FROM wall_notes WHERE id = ? AND status = 'approved'", id),
+        getMemberFromReq(req),
+      ]);
+      if (!note) {
+        sendJson(res, 404, { error: '留言不存在' }, { 'Cache-Control': 'private, no-store' });
+        return true;
+      }
+      if (member && member.id > 0) {
+        const nowMs = Date.now();
+        const result = await db.withTx(async (tx) => {
+          const ins = await tx.qGet(
+            `INSERT INTO star_votes (star_slug, target_key, voter_key, vote, updated_at)
+             VALUES (?, ?, ?, 'up', ?)
+             ON CONFLICT (star_slug, target_key, voter_key) DO NOTHING
+             RETURNING 1 AS inserted`,
+            note.star_slug, `wall:${id}`, `m:${member.id}`, nowMs
+          );
+          if (!ins) {
+            const cur = await tx.qGet("SELECT likes FROM wall_notes WHERE id = ? AND status = 'approved'", id);
+            if (!cur) return { missing: true };
+            return { missing: false, already: true, likes: Math.max(0, Number(cur.likes) || 0) };
+          }
+          const upd = await tx.qGet(
+            "UPDATE wall_notes SET likes = likes + 1 WHERE id = ? AND status = 'approved' RETURNING likes",
+            id
+          );
+          if (!upd) {
+            await tx.qRun(
+              'DELETE FROM star_votes WHERE star_slug = ? AND target_key = ? AND voter_key = ?',
+              note.star_slug, `wall:${id}`, `m:${member.id}`
+            );
+            return { missing: true };
+          }
+          return { missing: false, already: false, likes: Math.max(0, Number(upd.likes) || 0) };
+        });
+        if (result.missing) {
+          sendJson(res, 404, { error: '留言不存在' }, { 'Cache-Control': 'private, no-store' });
+          return true;
+        }
+        if (!result.already) {
+          invalidateHomeCache();
+          invalidateInteractionsCache(note.star_slug);
+        }
+        sendJson(res, 200, { ok: true, likes: result.likes, liked: true, already: result.already }, { 'Cache-Control': 'private, no-store' });
+        return true;
+      }
+      const upd = await db.qGet(
+        "UPDATE wall_notes SET likes = likes + 1 WHERE id = ? AND status = 'approved' RETURNING likes",
+        id
+      );
+      if (!upd) {
+        sendJson(res, 404, { error: '留言不存在' }, { 'Cache-Control': 'private, no-store' });
+        return true;
+      }
       invalidateHomeCache();
-      sendJson(res, 200, { ok: true, likes: Number(r && r.likes) || 0 });
+      invalidateInteractionsCache(note.star_slug);
+      sendJson(res, 200, { ok: true, likes: Math.max(0, Number(upd.likes) || 0), liked: true, already: false }, { 'Cache-Control': 'private, no-store' });
       return true;
     }
 

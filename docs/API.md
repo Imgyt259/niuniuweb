@@ -36,7 +36,7 @@ window.addEventListener('nn-member-change', event => {
 | `POST /api/cosmos/submit/meme` | `star_slug`、`term`、`meaning`，可附 `category`、`example`、`author_nick` |
 | `POST /api/cosmos/submit/clip` | `star_slug`、`title`、`url`，可附时长、标签、作者与封面。同主播重复 BV/链接返回 `409`（不扣限流）；B 站 BV 链接未传封面时自动尝试补全封面与时长 |
 | `POST /api/cosmos/submit/gallery` | `star_slug`、`title`、`image_data` 或合规的 `image_url`，`kind` 可选 `wallpaper`、`sticker`、`fanart` |
-| `POST /api/cosmos/wall/<id>/like`、`POST /api/cosmos/gallery/<id>/{like,download}` | 给留言/图库点赞或记录下载计数。已有互动走原路由，不能改成再次投稿 |
+| `POST /api/cosmos/wall/<id>/like`、`POST /api/cosmos/gallery/<id>/{like,download}` | 给留言/图库点赞或记录下载计数。普通留言点赞校验同源（`403`）、IP 封禁（`403`）、每 IP 每分钟 40 次限流（`429`）与已通过状态（`404`），响应均为 `Cache-Control: private, no-store`；登录会员在事务内按 `star_votes`（`wall:<id>` / `m:<member_id>`）去重返回 `{ ok, likes, liked: true, already }`，游客沿用累加计数 |
 | `GET`/`POST /api/cosmos/family-stamp` | 全家福画卷每日打卡。`GET` 返回 `{ ok, date, stamped, bound }`（无会员与访客 Cookie 时直接返回未打卡，不查库、不种 Cookie）；`POST` 传 `{}` / `{ stamped: true }` 打卡、`{ stamped: false }` 取消打卡，并校验同源（跨站 `403`）、IP 封禁（`403`）、JSON 对象及布尔类型（`400`）与 `<= 1024B` 体积上限（`413`）；非 `GET`/`POST` 返回 `405`（`Allow: GET, POST`）。限流按 IP（读 120 次/分、写 60 次/分）与登录会员（写 60 次/分）分级返回 `429`。写入 `star_checkins` 的 `star_slug='family'` 维度：登录为 `m:<member_id>`（跨设备保留），未登录为 `v:<cookie>`。全部响应一律 `Cache-Control: private, no-store`；账号状态不进 `/api/cosmos/home` 公共快照。见[变更记录](changes/2026-12-25-family-stamp-checkin.md) |
 | `GET /api/admin/content`、`POST /api/admin/content/batch` | 后台全站统一检索分页（单页上限 50、页码上限 200）与批量操作（单批上限 100）。分站管理员自动限定在授权站点；物理删除与封 IP 仅总站长可用 |
 | `GET /api/admin/pending`、`POST /api/admin/moderate` | 管理员巡检及单条处理，按 `type`、`id`、`action` 识别操作；`delete` 与 `ban_ip_24h` 仅总站长可执行（分站管理员返回 `403`）。详见[后台与定点采集说明](ADMIN-GUIDE.md) |
@@ -69,10 +69,22 @@ window.addEventListener('nn-member-change', event => {
 | 乔乔每日一考 | `GET /api/member/quiz-question`、`POST /api/member/quiz-question/answer`、`GET /api/member/quiz-leaderboard`，详见下节。不要混用已废弃的 `/api/member/daily-quiz/*` |
 | 乔乔 ihu考试 | `POST /api/member/quiz-test/start`、`POST /api/member/quiz-test/answer`、`POST /api/member/quiz-test/end`、`GET /api/member/quiz-test/leaderboard`，仅登录会员可答、服务端私有题库出题与判题，详见下节 |
 | 了了小课堂 | `GET/POST /api/liaoliao/guides`，见 [liaoliao-guides.mjs](../liaoliao-guides.mjs)。支持草稿、送审与审核发布流 |
-| 凯文互动 | `POST /api/cosmos/star/kevin/checkin`、`POST /api/cosmos/star/kevin/clip-like`、`POST /api/cosmos/star/kevin/vote`。按详情中的 `interactions` 和可写标识启用（注：后端当前尚未实现 `contributors` 账号级汇总字段） |
+| 凯文互动与贡献榜 | `GET /api/cosmos/star/kevin` 返回 `interactions`、`contributors`（`boards` 与登录本人 `me`）及登录态 `notes[].liked`；写接口为 `POST /api/cosmos/star/kevin/{checkin,clip-like,vote}` 与 `POST /api/cosmos/wall/<id>/like`，见[凯文站水友贡献与留言去重](#凯文站水友贡献与留言去重) |
 | 鲤鱼炫每日一曲 | `GET /api/cosmos/star/liyuxuan/songs` 与管理员接口 `/api/admin/star/liyuxuan/songs` |
 | 数据中心 | `GET /api/health`、`GET /api/overview`、`GET /api/room/<id>`。遵守现有时间范围、查询预算、匿名和屏蔽规则，见 [server.mjs](../server.mjs) |
 | 全站顶部公告（管理） | `GET/POST /api/admin/site-notice`（仅 `super_admin` 总站长，同源校验 + `private, no-store` + 写 `audit_logs`），存储复用 `meta` 表 `site_notice` 键，保存后立即清理首页与公告缓存；链接经 `sanitizeNoticeLink` 白名单校验，样式枚举 `info`/`warn`/`alert` |
+
+### 凯文站水友贡献与留言去重
+
+供 `/star/kevin` 的「我的扎啤档案」「扎啤帮风云榜」与普通留言跨设备去重使用。领域与缓存逻辑在 [kevin-contributors.mjs](../kevin-contributors.mjs)，路由在 [cosmos.mjs](../cosmos.mjs)，契约细则见 [stars/kevin/INTERACTIONS.md](../stars/kevin/INTERACTIONS.md)。零新增表或 DDL，复用现有投稿表、`star_checkins`、`star_votes`、`member_users` 与 `hidden_uids`。
+
+- `GET /api/cosmos/star/kevin`：响应一律 `Cache-Control: private, no-store`，单次请求仅查一次会员会话。
+  - `contributors.boards`：公开脱敏水友榜（15 秒 single-flight 缓存，带单调 `cacheEpoch`；隐私变更、打卡、投票、下载、投稿与审核立即失效）。仅收录 `score > 0` 且未禁用、未命中 `hidden_uids`、`leaderboard_visibility` 为 `public` 或 `masked` 的登录账号；`public` 昵称依次取 `huya_nick` → `display_name` → `'水友'`（绝不回退 `username`），`masked` 固定为 `'匿名水友'`；不下发 `member_id`、`username`、`huya_uid` 或 `ip_hash`。仅 `visibility === 'public' && profile_public === true` 且作品榜（`wish`/`sticker`/`meme`）附带 `profile_public: true` 与 `work_ids`。
+  - 时间周期：`boards.all` 包含 `wish`、`sticker`、`meme`、`love`、`devil`；`boards.week`（北京时间周一起）与 `boards.month`（北京时间月初起）仅包含具备真实事件时间的 `love`、`devil`、`meme`，不包含 `wish` 与 `sticker`。
+  - `contributors.me`：仅已登录会员逐请求计算并返回（绝不进共享缓存；游客响应完全省略 `me`），含 `member_id`、覆盖全部已通过归属作品的 `stats` / `counts`、累计榜并列第 1 的 `titles` 及按时间倒序上限 500 条的 `posts`（`meme:` / `sticker:` / `wish:` / `wall:` / `gallery:` / `clip:`，无投稿时为 `[]`）。不按昵称追溯认领游客旧稿。
+  - `notes[].liked`：已登录会员按自身 `star_votes` 中 `wall:<id>` 有效赞在响应副本上附加布尔 `liked`（不修改 `starCache` 内原对象）；游客响应不包含 `liked` 字段。`interactions.votes` 自动过滤 `wall:*`，保持原结构不变。
+- `POST /api/cosmos/wall/<id>/like`：全路径返回 `Cache-Control: private, no-store`。查库前依次校验每 IP 每分钟 40 次限流（`429`）与同源来源（`403`），再校验 IP 封禁（`403`）与留言已通过存在（`404`）。登录会员在 `db.withTx` 内向 `star_votes` 插入 `(star_slug, 'wall:<id>', 'm:<member_id>', 'up') ON CONFLICT DO NOTHING`，仅首次插入时递增 `wall_notes.likes` 并失效缓存，重复或并发请求返回 `{ ok: true, likes, liked: true, already: true }` 且不重复计数；游客保持累加计数返回 `{ ok: true, likes, liked: true, already: false }`。
+- 回归见 `tests/kevin-contributors.test.mjs`。
 
 ### 鲤鱼炫鱼塘天气授权
 

@@ -35,7 +35,7 @@
 | **高** | `stars/kevin/assets/moves.gif`、`moves.webp`、`blue-shirt.png` | `moves.gif`（4.97 MB）、`moves.webp`（762 KB）、`blue-shirt.png`（582 KB）超过仓库单图 ≤500 KB 上限 | 压缩或替换为 ≤500 KB（建议 ≤250 KB）的合规素材 |
 | **中** | `stars/kevin/index.html`（L24, 28, 36–52）、`modules/member.js` | 使用 `?rev=__V_JS__` 无法命中 Caddy `query v=*`（1 年 immutable 强缓存）；`importmap` 漏掉 `modules/sources.js`；`member.js` 未带 `__V_MEMBER_UI_JS__` | 统一改用 `?v=__V_CSS__` / `?v=__V_JS__`（主站已支持递归扫描 `modules/`），补全 `importmap` |
 | **低** | `stars/kevin/app.js`（L383–386）、`modules/member.js`、`ranks.js` | 60s 定时器中的 `refreshDay(d)` 在 `document.hidden` 守卫外执行；直接拼外链 `huya_avatar` 而非 `/api/avatar` 代理 | `refreshDay` 移入 `document.hidden` 判断之后；头像优先复用站内代理 |
-| **说明** | `stars/kevin/INTERACTIONS.md`、`ranks.js` | 后端 `GET /api/cosmos/star/kevin` 当前仅提供 `interactions`，尚未实现账号级 `contributors.{boards,me}` | 保持前端降级兼容，待主站专项排期后再接入 |
+| **已接入** | `stars/kevin/INTERACTIONS.md`、`ranks.js`、`community.js`、`app.js` | 后端 `GET /api/cosmos/star/kevin` 已接入账号级 `contributors.{boards,me}` 与登录态 `notes[].liked`，`POST /api/cosmos/wall/<id>/like` 已支持登录去重（`kevin-contributors.mjs` + `cosmos.mjs`），前端已同步渲染服务端 `n.liked` 并在切换账号时清理 | 详见 `docs/API.md` 与 `tests/kevin-contributors.test.mjs` |
 
 ---
 
