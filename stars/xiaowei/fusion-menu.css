@@ -438,6 +438,14 @@ body:not(.home) .triangle{
 body:not(.home) .media:hover .triangle{transform:translate(-50%,-50%) scale(1.06);background:rgba(184,74,114,.76)}
 body:not(.home) .video h2,
 body:not(.home) #record h2{color:var(--xwt-text)}
+/* Fixed-height video title & meta slot so switching clips never bounces the page */
+.video-title{width:min(100%,820px);height:calc(18px * 1.6 * 2);margin:18px auto 10px;display:flex;align-items:center;justify-content:center}
+.video-title h2{width:100%;margin:0;font-size:18px;line-height:1.6;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.video-meta{display:block;width:min(100%,820px);margin:0 auto;line-height:1.5;min-height:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:800px){
+  .video-title{height:calc(16px * 1.5 * 3);margin:14px auto 8px}
+  .video-title h2{font-size:16px;line-height:1.5;-webkit-line-clamp:3}
+}
 body:not(.home) .strip{margin-top:26px}
 body:not(.home) .strip button{
   padding:8px 8px 10px;border-radius:var(--xwt-r-md);
@@ -487,8 +495,9 @@ html[data-theme="dark"] #viewer img{box-shadow:0 24px 64px rgba(0,0,0,.62)}
 }
 #viewer button:hover{opacity:1;background:var(--xwt-accent-soft-2);border-color:var(--xwt-accent);color:var(--xwt-accent)}
 #viewer a{
+  position:fixed;left:50%;transform:translateX(-50%);bottom:max(20px,env(safe-area-inset-bottom));
   display:flex;width:fit-content;align-items:center;justify-content:center;gap:6px;
-  margin:14px auto 0;padding:10px 22px;border-radius:var(--xwt-r-pill);
+  margin:0;padding:10px 22px;border-radius:var(--xwt-r-pill);
   background:var(--xwt-glass-strong);backdrop-filter:blur(14px) saturate(150%);
   -webkit-backdrop-filter:blur(14px) saturate(150%);
   border:1px solid var(--xwt-border-strong);color:var(--xwt-text);font-size:13px;font-weight:600;
