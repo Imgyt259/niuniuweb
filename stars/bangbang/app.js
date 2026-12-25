@@ -168,7 +168,7 @@
     syncDay();
   }));
   syncDay();
-  setInterval(syncDay, 10000);
+  setInterval(() => { if (document.hidden) return; syncDay(); }, 10000);
   window.addEventListener('pageshow', syncDay);
   document.addEventListener('visibilitychange', syncDay);
   async function load() {
@@ -221,7 +221,8 @@
   // 首页每分钟刷新；别的页面三分钟看一次开播了没，不重画
   let ticks = 0;
   setInterval(() => {
-    if (!document.hidden && (state.route === 'home' || ++ticks % 3 === 0)) load();
+    if (document.hidden) return;
+    if (state.route === 'home' || ++ticks % 3 === 0) load();
   }, 60000);
   const hero = home.querySelector('figure');
   let pastAt = hero.offsetHeight * .82 - 64;

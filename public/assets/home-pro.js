@@ -218,12 +218,28 @@
 
   var mainEl = document.getElementById('mainStart') || document.body;
   if ('MutationObserver' in window) {
+    var moScheduled = false;
     var mo = new MutationObserver(function (muts) {
       var added = false;
-      for (var i = 0; i < muts.length; i++) {
-        if (muts[i].addedNodes && muts[i].addedNodes.length) { added = true; break; }
+      for (var i = 0; i < muts.length && !added; i++) {
+        var nodes = muts[i].addedNodes;
+        if (!nodes || !nodes.length) continue;
+        for (var j = 0; j < nodes.length; j++) {
+          var n = nodes[j];
+          if (n.nodeType === 1 && n.classList && n.classList.contains('hp-mini-spark')) continue;
+          added = true;
+          break;
+        }
       }
-      if (added) requestAnimationFrame(function () { enhance(document); ensureScrollMembers(); applyWallFilter(); });
+      if (added && !moScheduled) {
+        moScheduled = true;
+        requestAnimationFrame(function () {
+          moScheduled = false;
+          enhance(document);
+          ensureScrollMembers();
+          applyWallFilter();
+        });
+      }
     });
     mo.observe(mainEl, { childList: true, subtree: true });
   }
@@ -261,15 +277,26 @@
 
   /* ================= 读数更新时轻微跳动 ================= */
   if ('MutationObserver' in window && !reduceMotion) {
+    var bumpQueue = [];
+    var bumpRaf = 0;
     var bumpMo = new MutationObserver(function (muts) {
       muts.forEach(function (m) {
         var el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
         if (!el || !el.classList) return;
         if (!el.classList.contains('pb-v') && !el.classList.contains('pb-big')) return;
         el.classList.remove('is-bump');
-        void el.offsetWidth;
-        el.classList.add('is-bump');
+        if (bumpQueue.indexOf(el) < 0) bumpQueue.push(el);
       });
+      if (bumpQueue.length && !bumpRaf) {
+        bumpRaf = requestAnimationFrame(function () {
+          bumpRaf = requestAnimationFrame(function () {
+            bumpRaf = 0;
+            var batch = bumpQueue;
+            bumpQueue = [];
+            for (var i = 0; i < batch.length; i++) batch[i].classList.add('is-bump');
+          });
+        });
+      }
     });
     $$('.pb-v, .pb-big').forEach(function (el) { bumpMo.observe(el, { childList: true, characterData: true, subtree: true }); });
   }
@@ -331,20 +358,30 @@
       renderWallConstellation(window.__COSMOS_LAST_DATA);
     }
   }
+  var homeFallbackStarted = false;
+  function needsHomeData() {
+    return (scrollMembers && scrollMembers.getAttribute('data-ready') !== '1') ||
+      (wallConst && wallConst.getAttribute('data-ready') !== '1');
+  }
+  function fallbackHomeFetch() {
+    if (homeFallbackStarted || !needsHomeData()) return;
+    if (window.__COSMOS_LAST_DATA) { ensureScrollMembers(); return; }
+    if (window.__COSMOS_HOME_STATE === 'loading' || window.__COSMOS_HOME_STATE === 'loaded') return;
+    homeFallbackStarted = true;
+    var req = window.__COSMOS_PREFETCH__ || fetch('/api/cosmos/home', { cache: 'no-store' });
+    window.__COSMOS_PREFETCH__ = null;
+    req
+      .then(function (r) { return r.json(); })
+      .then(function (d) { renderScrollMembers(d); renderWallConstellation(d); })
+      .catch(function () {});
+  }
   window.addEventListener('cosmos:data', function (e) {
     renderScrollMembers(e.detail);
     renderWallConstellation(e.detail);
     applyWallFilter();
   });
   if (window.__COSMOS_LAST_DATA) ensureScrollMembers();
-  setTimeout(function () {
-    if ((scrollMembers && scrollMembers.getAttribute('data-ready') !== '1') || (wallConst && wallConst.getAttribute('data-ready') !== '1')) {
-      fetch('/api/cosmos/home', { cache: 'no-store' })
-        .then(function (r) { return r.json(); })
-        .then(function (d) { renderScrollMembers(d); renderWallConstellation(d); })
-        .catch(function () {});
-    }
-  }, 1500);
+  window.addEventListener('load', fallbackHomeFetch);
 
   /* ================= 全家福画卷：鼠标横向拖拽 ================= */
   var dragBound = false;

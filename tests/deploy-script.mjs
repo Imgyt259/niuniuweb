@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 
 const bash=process.env.BASH_PATH || (process.platform==='win32'?'C:/Program Files/Git/bin/bash.exe':'bash');
 const fixture=`
-sleep(){ if [[ $SCENARIO == *timeout ]]; then SECONDS=160; fi; }
+sleep(){ if [[ $SCENARIO == *timeout ]]; then SECONDS=$((SECONDS+160)); fi; }
 docker(){
   echo "$*" >> calls
   case "$*" in
@@ -20,7 +20,8 @@ docker(){
     'inspect -f {{.State.StartedAt}} '*) echo 2026-12-20T01:00:00Z ;;
     'inspect -f {{.State.Status}} '*) echo running ;;
     'inspect -f '*)
-      if [[ $SCENARIO == api-timeout && $4 == api ]]; then echo 'sha256:test running 0 starting'
+      if [[ $SCENARIO == collector-timeout && $4 == collector ]]; then echo 'sha256:test running 0 starting'
+      elif [[ $SCENARIO == api-timeout && $4 == api ]]; then echo 'sha256:test running 0 starting'
       elif [[ $SCENARIO == restart && $4 == collector ]]; then echo 'sha256:test running 1 healthy'
       elif [[ $SCENARIO == mismatch ]]; then echo 'sha256:old running 0 healthy'
       else echo 'sha256:test running 0 healthy'; fi ;;
@@ -34,7 +35,7 @@ docker(){
 }
 source ./deploy.sh "$@"
 `;
-for (const scenario of ['new','data-dir-config','rollback','missing','collision','missing-config','example-config','restart','timeout','mismatch','api-timeout']) {
+for (const scenario of ['new','data-dir-config','rollback','missing','collision','missing-config','example-config','restart','timeout','mismatch','collector-timeout','api-timeout']) {
   test('deployment script: '+scenario,t=>{
     const root=mkdtempSync(join(tmpdir(),'nncm-release-'));
     t.after(()=>rmSync(root,{recursive:true,force:true}));
@@ -69,13 +70,24 @@ for (const scenario of ['new','data-dir-config','rollback','missing','collision'
     else assert.doesNotMatch(calls,/compose (build|pull)|image (tag|pull)/);
     if(!success) assert.equal(settings,original);
     if(['collision','missing','missing-config','example-config'].includes(scenario)) assert.doesNotMatch(calls,/compose up/);
-    if(['mismatch','api-timeout'].includes(scenario)) assert.doesNotMatch(calls,/--force-recreate collector/);
+    if(['mismatch','restart','collector-timeout'].includes(scenario)){
+      assert.doesNotMatch(calls,/--force-recreate api/);
+      assert.doesNotMatch(calls,/--no-build --pull never caddy/);
+    }
+    if(scenario==='api-timeout') assert.doesNotMatch(calls,/--no-build --pull never caddy/);
     if(success){
       assert.match(settings,/KEY=preserve/);
       assert.match(settings,/TAG=test\nNNCM_STATIC_ROOT=.*releases/);
-      assert.match(calls,/--no-build --pull never --force-recreate api\n[\s\S]+--no-build --pull never --force-recreate collector/);
+      assert.match(calls,/--no-build --pull never --force-recreate collector\n[\s\S]+--no-build --pull never --force-recreate api/);
       assert.match(calls,/--no-build --pull never caddy/);
       assert.match(calls,/exec .* 123/);
+      // Verify caddy cutover occurs immediately after api becomes healthy, before check-release.mjs exec loop and without waiting on collector.
+      const collectorIdx=calls.indexOf('compose up -d --no-deps --no-build --pull never --force-recreate collector');
+      const apiIdx=calls.indexOf('compose up -d --no-deps --no-build --pull never --force-recreate api');
+      const caddyIdx=calls.indexOf('compose up -d --no-deps --no-build --pull never caddy');
+      const execIdx=calls.indexOf('exec -i api');
+      assert.ok(collectorIdx>=0 && apiIdx>collectorIdx && caddyIdx>apiIdx && execIdx>caddyIdx,calls);
+      assert.doesNotMatch(calls.slice(apiIdx,caddyIdx),/collector|exec /);
     }
   });
 }

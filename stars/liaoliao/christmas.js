@@ -49,7 +49,7 @@
 
   const lake = document.createElement("canvas");
   const water = lake.getContext("2d");
-  let frame, deadline, start, width, height, particles;
+  let frame = 0, deadline, start, pausedAt = 0, width, height, particles;
   function resize() {
     width = innerWidth;
     height = innerHeight;
@@ -63,6 +63,8 @@
   }
   function finish() {
     cancelAnimationFrame(frame);
+    frame = 0;
+    pausedAt = 0;
     clearTimeout(deadline);
     removeEventListener('resize',resize);
     if (intro.open) intro.close();
@@ -84,7 +86,7 @@
     pin.textContent = '持续播放';
     exit.textContent = value ? '退出 ×' : '跳过 ›';
     clearTimeout(deadline);
-    if (!value) deadline=setTimeout(finish,duration*1000+200);
+    if (!value && !document.hidden) deadline=setTimeout(finish,duration*1000+200);
   }
   const bursts = [
     [1.28,.19,.32,.135], [2.05,.82,.26,.16],
@@ -332,7 +334,8 @@
     ctx.restore();
   }
   function draw(now) {
-    if (!intro.open) return;
+    frame = 0;
+    if (!intro.open || document.hidden) return;
     const t = (now-start)/1000;
     if (!pinned && t >= duration) return finish();
     if (pinned && now-lastFrame<1000/45) {
@@ -397,8 +400,25 @@
     intro.showModal();
     wishAt=-100;aim=tilt=0;canvas.style.cursor='default';
     start=performance.now();
-    frame=requestAnimationFrame(draw);
+    pausedAt=document.hidden?start:0;
+    if (!document.hidden) frame=requestAnimationFrame(draw);
   }
+  document.addEventListener('visibilitychange', () => {
+    if (!intro.open) return;
+    if (document.hidden) {
+      if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      if (!pausedAt) pausedAt = performance.now();
+      clearTimeout(deadline);
+    } else {
+      if (pausedAt) { start += performance.now() - pausedAt; pausedAt = 0; }
+      if (!pinned) {
+        clearTimeout(deadline);
+        deadline = setTimeout(finish, Math.max(0, duration * 1000 + 200 - (performance.now() - start)));
+      }
+      lastFrame = -Infinity;
+      if (!frame) frame = requestAnimationFrame(draw);
+    }
+  });
   replay.onclick = () => play('random', true);
   menu.addEventListener('click', event => {
     const option = event.target.closest('[data-tree]');

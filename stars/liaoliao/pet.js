@@ -173,7 +173,7 @@
   }
   addEventListener('hashchange', () => setTimeout(chat, 900));
   setTimeout(chat, 2600);
-  setInterval(chat, 30000);
+  setInterval(() => { if (document.hidden) return; chat(); }, 30000);
 
   function live(on) {
     if (on && !isLive && live.known) delete store.said.live; // 亲眼看到开播，马上说

@@ -22,8 +22,8 @@ if [ -n "$PREFIX" ]; then
 else
   BASE="niuniu-${STAMP}"
 fi
-TMP_GZ="$BACKUP_DIR/.${BASE}.sql.gz.tmp"
-OUT_GZ="$BACKUP_DIR/${BASE}.sql.gz"
+TMP_DUMP="$BACKUP_DIR/.${BASE}.dump.tmp"
+OUT_DUMP="$BACKUP_DIR/${BASE}.dump"
 
 mkdir -p "$BACKUP_DIR"
 
@@ -35,17 +35,26 @@ if [ -n "$FREE_MB" ] && [ "$FREE_MB" -lt "$MIN_FREE_MB" ]; then
 fi
 
 cleanup_tmp() {
-  rm -f "$TMP_GZ"
+  rm -f "$TMP_DUMP"
 }
 trap cleanup_tmp EXIT
 
-# 使用 pg_dump 在线逻辑热备 PostgreSQL 16，并通过 gzip -t 校验完整性
-docker exec "$PG_CONTAINER" pg_dump -U "$PG_USER" -d "$PG_DB" --no-owner --no-acl | gzip -6 > "$TMP_GZ"
-gzip -t "$TMP_GZ"
-mv "$TMP_GZ" "$OUT_GZ"
+# 在容器内以低 CPU/IO 优先级执行 PostgreSQL 16 自定义格式在线热备（-Fc -Z 1），并设置锁等待超时
+docker exec "$PG_CONTAINER" sh -eu -c '
+  if command -v ionice >/dev/null 2>&1 && ionice -c 3 true 2>/dev/null; then
+    exec nice -n 19 ionice -c 3 pg_dump -U "$1" -d "$2" -Fc -Z 1 --no-owner --no-acl --lock-wait-timeout=10000
+  else
+    exec nice -n 19 pg_dump -U "$1" -d "$2" -Fc -Z 1 --no-owner --no-acl --lock-wait-timeout=10000
+  fi
+' sh "$PG_USER" "$PG_DB" > "$TMP_DUMP"
 
-# 清理超期备份（兼容历史 .db/.db.gz 和新 .sql.gz）
-find "$BACKUP_DIR" -maxdepth 1 \( -name 'niuniu-*.db' -o -name 'niuniu-*.db.gz' -o -name 'niuniu-*.sql.gz' \) -type f -mtime +"$KEEP_DAYS" -delete
+# 通过容器内 pg_restore -Fc -l 校验自定义归档 TOC 完整性，避免写盘损坏文件
+[ -s "$TMP_DUMP" ]
+docker exec -i "$PG_CONTAINER" pg_restore -Fc -l < "$TMP_DUMP" >/dev/null
+mv "$TMP_DUMP" "$OUT_DUMP"
 
-SIZE_H="$(ls -lh "$OUT_GZ" | awk '{print $5}')"
-echo "[backup] $(date '+%F %T') ok: $OUT_GZ ($SIZE_H, free=${FREE_MB}MB)"
+# 清理超期备份（兼容历史 .db/.db.gz/.sql.gz 和新 .dump）
+find "$BACKUP_DIR" -maxdepth 1 \( -name 'niuniu-*.db' -o -name 'niuniu-*.db.gz' -o -name 'niuniu-*.sql.gz' -o -name 'niuniu-*.dump' \) -type f -mtime +"$KEEP_DAYS" -delete
+
+SIZE_H="$(ls -lh "$OUT_DUMP" | awk '{print $5}')"
+echo "[backup] $(date '+%F %T') ok: $OUT_DUMP ($SIZE_H, free=${FREE_MB}MB)"

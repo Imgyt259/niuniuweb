@@ -57,7 +57,7 @@ function advance(s, now) {
   }
 }
 function result(id, s, revision, earned = 0) {
-  const { started, capsule, footprints, ...state } = s;
+  const { started, capsule, footprints, quizSeedOnly, imported, ...state } = s;
   // 只在到期后把正文交给当前会员；所有读写响应都经这一处投影。
   if (capsule) state.capsule = capsule.opens <= Date.now() ? capsule : { opens: capsule.opens };
   return {
@@ -199,6 +199,7 @@ export async function grantDailyQuizReward(tx, id) {
   const row = await tx.qGet('SELECT state,revision FROM qiaoqiao_pets WHERE member_id=? FOR UPDATE', id);
   const now = Date.now();
   const s = row.state ?? fresh(now);
+  if (!row.revision) s.quizSeedOnly = true;
   advance(s, now); // 跨天会清空 done，因此 done.quiz 天然每天只能领一次
   s.done ||= {};
   if (s.done.quiz) return { granted: 0, already: true, food: s.food };
@@ -284,18 +285,24 @@ async function mutate(tx, id, body, submission) {
       case 'create':
       case 'import': {
         const onlyQuizSeed = action === 'import' && row.revision > 0
+          && Boolean(s.quizSeedOnly || s.done?.quiz)
+          && !s.imported
           && !s.xp && !s.began && !s.days && !(s.counts?.feed) && !(s.counts?.pat) && !(s.counts?.play)
-          && !(s.owned?.length) && !(s.favorites?.length) && !s.letter;
+          && !(s.room?.version) && !(s.owned?.length) && !(s.favorites?.length) && !s.letter && !s.capsule
+          && Object.values(s.outfit || {}).every((v) => !v);
         requirePet(!row.revision || onlyQuizSeed, '已有云端存档，已保留云端进度。', 409);
         if (action === 'import') {
           const quizBonus = onlyQuizSeed && s.done?.quiz ? Math.max(0, (s.food || 0) - 6) : 0;
           const hadQuiz = Boolean(onlyQuizSeed && s.done?.quiz);
           s = importLegacy(body.legacy, now);
+          s.imported = true;
           if (hadQuiz) {
             s.done ||= {};
             s.done.quiz = true;
             s.food = Math.min(999, (s.food || 0) + quizBonus);
           }
+        } else {
+          delete s.quizSeedOnly;
         }
         break;
       }

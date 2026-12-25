@@ -11,7 +11,11 @@
   const KEY = 'bangbang.music';
   const root = document.documentElement, hall = document.querySelector('#overture');
   const buttons = document.querySelectorAll('#music,#hall-music');
-  let on = false, refused = false, entering = false, context, master, whisper, current, loading = '', rest;
+  let on = false, refused = false, entering = false, unlocked = false;
+  let current = null, pending = null, loading = '', rest = 0, fadeRaf = 0;
+  const leaving = [];
+  const master = {val: 0, from: 0, to: 0, t0: 0, dur: 0};
+  const duck = {val: 1, from: 1, to: 1, t0: 0, dur: 0};
   try {
     const saved = localStorage.getItem(KEY);
     on = saved === '1';
@@ -25,70 +29,131 @@
     const title = (on ? '关闭' : '开启') + '背景音乐';
     for (const b of buttons) { b.title = title; b.setAttribute('aria-label', title); b.setAttribute('aria-pressed', on); }
   }
-  function ramp(gain, to, seconds) {
-    const t = context.currentTime, from = gain.value;
-    gain.cancelScheduledValues(t);
-    gain.setValueAtTime(from, t);
-    gain.linearRampToValueAtTime(to, t + seconds);
+  function releaseAudio(el) {
+    if (!el) return;
+    try { el.pause(); } catch {}
+    el.removeAttribute('src');
   }
-  // 自己取文件再解码，不依赖服务器给的文件类型。按 32kHz 解码，省手机内存，这几首听不出差别
-  async function load(key) {
-    const answer = await fetch('/stars/bangbang/assets/bgm/bgm-' + key + '.m4a?v=1');
-    if (!answer.ok) throw Error(answer.status);
-    const bytes = await answer.arrayBuffer();
-    let decoder = context;
-    try { decoder = new OfflineAudioContext(2, 1, 32000); } catch {}
-    return new Promise((done, fail) => decoder.decodeAudioData(bytes, done, fail));
+  function setRamp(env, to, seconds) {
+    env.from = env.val;
+    env.to = to;
+    env.t0 = performance.now();
+    env.dur = Math.max(0, seconds * 1000);
+    if (!env.dur) env.val = to;
+    scheduleFade();
+  }
+  function stepEnv(env, now) {
+    if (!env.dur) { env.val = env.to; return false; }
+    const p = Math.min(1, Math.max(0, (now - env.t0) / env.dur));
+    env.val = env.from + (env.to - env.from) * p;
+    if (p >= 1) { env.dur = 0; env.val = env.to; return false; }
+    return true;
+  }
+  function applyVolumes(now) {
+    let active = false;
+    active = stepEnv(master, now) || active;
+    active = stepEnv(duck, now) || active;
+    if (current) {
+      active = stepEnv(current.env, now) || active;
+      try { current.el.volume = Math.max(0, Math.min(1, current.env.val * master.val * duck.val)); } catch {}
+    }
+    for (let i = leaving.length - 1; i >= 0; i--) {
+      const tr = leaving[i];
+      const moving = stepEnv(tr.env, now);
+      try { tr.el.volume = Math.max(0, Math.min(1, tr.env.val * master.val * duck.val)); } catch {}
+      if (!moving && tr.env.val <= 0.001) {
+        releaseAudio(tr.el);
+        leaving.splice(i, 1);
+      } else {
+        active = true;
+      }
+    }
+    return active;
+  }
+  function tickFade(now) {
+    fadeRaf = 0;
+    if (document.hidden) return;
+    if (applyVolumes(now)) fadeRaf = requestAnimationFrame(tickFade);
+  }
+  function scheduleFade() {
+    if (document.hidden) return;
+    if (applyVolumes(performance.now()) && !fadeRaf) fadeRaf = requestAnimationFrame(tickFade);
+  }
+  function stopFade() {
+    if (fadeRaf) { cancelAnimationFrame(fadeRaf); fadeRaf = 0; }
+  }
+  function abortPending() {
+    loading = '';
+    if (pending) {
+      releaseAudio(pending);
+      pending = null;
+    }
   }
   function leave(track, seconds) {
-    ramp(track.gain.gain, 0, seconds);
-    track.source.stop(context.currentTime + seconds + .1);
-    track.source.onended = () => { track.gain.disconnect(); track.source.buffer = null; };
+    leaving.push(track);
+    setRamp(track.env, 0, seconds);
   }
-  // 同一首就接着放；要换时旧的先放着，新的准备好了再交叉淡入
+  function showLoadError() {
+    set(false, false);
+    const toast = document.getElementById('bbToast');
+    if (!toast) return;
+    toast.textContent = '背景音乐暂时放不出来';
+    toast.hidden = false;
+    setTimeout(() => toast.hidden = true, 3000);
+  }
+  // 流式 <audio preload="none"> 播放，避免整首解码成几十 MB PCM 内存；同一首就接着放，换曲交叉淡入
   async function tune() {
     const key = wanted();
-    if (!on || !context || !key || current?.key === key || loading === key) return;
+    if (!on || !unlocked || document.hidden || !key || current?.key === key || loading === key) return;
+    abortPending();
     loading = key;
+    const el = new Audio();
+    el.preload = 'none';
+    el.loop = true;
+    el.volume = 0;
+    el.src = '/stars/bangbang/assets/bgm/bgm-' + key + '.m4a?v=1';
+    pending = el;
     try {
-      const buffer = await load(key);
-      if (loading !== key) return;
+      await el.play();
+      if (loading !== key || pending !== el) { releaseAudio(el); return; }
       loading = '';
-      if (!on || wanted() !== key) return tune();
-      const source = context.createBufferSource(), gain = context.createGain();
-      source.buffer = buffer;
-      source.loop = true;
-      gain.gain.value = 0;
-      source.connect(gain).connect(whisper);
-      source.start();
-      if (current) leave(current, FADE);
-      ramp(gain.gain, 1, entering ? RISE : FADE);
+      pending = null;
+      if (!on || document.hidden || wanted() !== key) {
+        releaseAudio(el);
+        if (on && !document.hidden) tune();
+        return;
+      }
+      if (current) {
+        if (current.el.paused) releaseAudio(current.el);
+        else leave(current, FADE);
+      }
+      const env = {val: 0, from: 0, to: 0, t0: 0, dur: 0};
+      current = {key, el, env};
+      setRamp(env, 1, entering ? RISE : FADE);
       entering = false;
-      current = {key, source, gain};
-    } catch {
+    } catch (err) {
+      if (pending === el) pending = null;
+      releaseAudio(el);
       if (loading !== key) return;
       loading = '';
+      if (err && err.name === 'NotAllowedError') { unlocked = false; return; }
+      if (err && err.name === 'AbortError') return;
       if (current) return;
-      set(false, false);
-      const toast = document.getElementById('bbToast');
-      toast.textContent = '背景音乐暂时放不出来';
-      toast.hidden = false;
-      setTimeout(() => toast.hidden = true, 3000);
+      showLoadError();
     }
   }
   // 浏览器要求先有一次点击才能出声，所以只在点击里调用
   function wake() {
     if (!on || document.hidden) return;
-    if (!context) {
-      context = new AudioContext();
-      master = context.createGain();
-      whisper = context.createGain();
-      master.gain.value = 0;
-      whisper.connect(master).connect(context.destination);
-      ramp(master.gain, LEVEL, .1);
+    unlocked = true;
+    setRamp(master, LEVEL, master.val ? .6 : .1);
+    if (current && current.key === wanted()) {
+      current.el.play().catch(err => {
+        if (err && err.name === 'NotAllowedError') unlocked = false;
+      });
+    } else {
+      tune();
     }
-    if (context.state !== 'running') context.resume().catch(() => {});
-    tune();
   }
   // 只有访客自己点的开关才记下来
   function set(value, remember = true) {
@@ -102,12 +167,17 @@
     clearTimeout(rest);
     if (on) {
       wake();
-      ramp(master.gain, LEVEL, .6);
-    } else if (context) {
-      loading = '';
-      ramp(master.gain, 0, .5);
+      setRamp(master, LEVEL, .6);
+    } else {
+      abortPending();
+      setRamp(master, 0, .5);
       // 停在原处，再打开时接着放
-      rest = setTimeout(() => { if (!on) context.suspend(); }, 650);
+      rest = setTimeout(() => {
+        if (on) return;
+        stopFade();
+        if (current) { try { current.el.pause(); } catch {} }
+        while (leaving.length) releaseAudio(leaving.pop().el);
+      }, 650);
     }
   }
   for (const b of buttons) b.addEventListener('click', () => {
@@ -121,15 +191,28 @@
   });
   // 上次开着的人：这次第一下点击后再下载、出声
   for (const type of ['pointerup', 'keydown']) document.addEventListener(type, event => {
-    if (on && !event.target.closest?.('#music,#hall-music') && context?.state !== 'running') wake();
+    if (on && !event.target.closest?.('#music,#hall-music') && (!unlocked || current?.el.paused)) wake();
   }, {passive: true});
   document.addEventListener('bangbang:voice', event => {
-    whisper?.gain.setTargetAtTime(event.detail ? WHISPER : 1, context.currentTime, event.detail ? .08 : .4);
+    setRamp(duck, event.detail ? WHISPER : 1, event.detail ? .08 : .4);
   });
   // 切到别的标签页或锁屏就停住，回来继续
   document.addEventListener('visibilitychange', () => {
-    if (!context) return;
-    if (document.hidden) context.suspend(); else if (on) { context.resume().catch(() => {}); tune(); }
+    if (document.hidden) {
+      stopFade();
+      abortPending();
+      if (current) { try { current.el.pause(); } catch {} }
+      while (leaving.length) releaseAudio(leaving.pop().el);
+    } else if (on && unlocked) {
+      if (current && current.key === wanted()) {
+        current.el.play().catch(err => {
+          if (err && err.name === 'NotAllowedError') unlocked = false;
+        });
+        scheduleFade();
+      } else {
+        tune();
+      }
+    }
   });
   const watch = new MutationObserver(tune);
   watch.observe(root, {attributes: true, attributeFilter: ['data-theme']});

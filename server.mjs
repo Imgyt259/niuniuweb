@@ -2081,12 +2081,12 @@ async function buildAttendance(roomFilter, daysRaw) {
 async function computeSharedUsers(roomA, roomB, from, to) {
   const row = await qGet(
     `WITH u_a AS (
-       SELECT uid FROM chats WHERE room_id = ? AND ts >= ? AND ts < ? AND uid IS NOT NULL AND uid <> ''
+       SELECT uid FROM chats WHERE room_id = ? AND ts >= ? AND ts < ? AND uid IS NOT NULL AND uid <> '' AND is_verify = 0
        UNION
        SELECT uid FROM gifts WHERE room_id = ? AND ts >= ? AND ts < ? AND uid IS NOT NULL AND uid <> ''
      ),
      u_b AS (
-       SELECT uid FROM chats WHERE room_id = ? AND ts >= ? AND ts < ? AND uid IS NOT NULL AND uid <> ''
+       SELECT uid FROM chats WHERE room_id = ? AND ts >= ? AND ts < ? AND uid IS NOT NULL AND uid <> '' AND is_verify = 0
        UNION
        SELECT uid FROM gifts WHERE room_id = ? AND ts >= ? AND ts < ? AND uid IS NOT NULL AND uid <> ''
      )
@@ -2928,11 +2928,32 @@ const ASSET_MIME = {
   '.woff2': 'font/woff2',
   '.ico': 'image/x-icon',
 };
+const ASSET_FILE_CACHE_MAX_BYTES = 24 * 1024 * 1024;
+const ASSET_FILE_CACHE_MAX_ITEM_BYTES = 256 * 1024;
 const assetFileCache = new Map();
+let assetFileCacheBytes = 0;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const STARS_DIR = fs.existsSync(path.join(__dirname, 'stars'))
   ? path.join(__dirname, 'stars')
   : path.join(PUBLIC_DIR, 'stars');
+function deleteAssetFileCacheKey(key) {
+  const prev = assetFileCache.get(key);
+  if (!prev) return;
+  assetFileCache.delete(key);
+  if (prev.buf) assetFileCacheBytes = Math.max(0, assetFileCacheBytes - prev.buf.length);
+}
+function setAssetFileCacheEntry(key, entry) {
+  deleteAssetFileCacheKey(key);
+  const size = entry && entry.buf ? entry.buf.length : 0;
+  if (!size || size > ASSET_FILE_CACHE_MAX_ITEM_BYTES || size > ASSET_FILE_CACHE_MAX_BYTES) return;
+  while (assetFileCacheBytes + size > ASSET_FILE_CACHE_MAX_BYTES && assetFileCache.size > 0) {
+    const oldestKey = assetFileCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    deleteAssetFileCacheKey(oldestKey);
+  }
+  assetFileCache.set(key, entry);
+  assetFileCacheBytes += size;
+}
 function getPublicFileEntry(baseDir, relPath) {
   const clean = String(relPath || '').replace(/^\/+/, '');
   if (!clean || clean.includes('..') || clean.includes('\\')) return null;
@@ -2942,20 +2963,91 @@ function getPublicFileEntry(baseDir, relPath) {
   let st;
   try { st = fs.statSync(full); } catch { return null; }
   if (!st.isFile()) return null;
+  const ext = path.extname(full).toLowerCase();
+  const ct = ASSET_MIME[ext] || 'application/octet-stream';
+  if (st.size > ASSET_FILE_CACHE_MAX_ITEM_BYTES) {
+    deleteAssetFileCacheKey(full);
+    const hash = crypto.createHash('sha1').update(`${st.size}:${Math.trunc(st.mtimeMs)}`).digest('hex').slice(0, 10);
+    return {
+      full,
+      size: st.size,
+      mtimeMs: st.mtimeMs,
+      buf: null,
+      hash,
+      etag: `"${hash}"`,
+      ct,
+    };
+  }
   const cached = assetFileCache.get(full);
-  if (cached && cached.mtimeMs === st.mtimeMs) return cached;
+  if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) {
+    assetFileCache.delete(full);
+    assetFileCache.set(full, cached);
+    return cached;
+  }
   const buf = fs.readFileSync(full);
   const hash = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 10);
-  const ext = path.extname(full).toLowerCase();
   const entry = {
+    full,
+    size: buf.length,
     mtimeMs: st.mtimeMs,
     buf,
     hash,
     etag: `"${hash}"`,
-    ct: ASSET_MIME[ext] || 'application/octet-stream',
+    ct,
   };
-  assetFileCache.set(full, entry);
+  if (buf.length <= ASSET_FILE_CACHE_MAX_ITEM_BYTES) {
+    setAssetFileCacheEntry(full, entry);
+  } else {
+    deleteAssetFileCacheKey(full);
+  }
   return entry;
+}
+function sendPublicFileEntry(req, res, entry, hasVer, checkInm = false) {
+  const baseHeaders = {
+    'Content-Type': entry.ct,
+    'Cache-Control': hasVer ? 'public, max-age=31536000, immutable' : 'public, max-age=300, must-revalidate',
+    'ETag': entry.etag,
+  };
+  if (checkInm) {
+    const rawHash = entry.etag.slice(1, -1);
+    const inm = String(req.headers['if-none-match'] || '').trim();
+    if (inm && inm.split(',').some((t) => {
+      const clean = t.trim().replace(/^W\//, '').replace(/^"|"$/g, '').replace(/-(?:zstd|gzip|br|deflate)$/i, '');
+      return clean === rawHash;
+    })) {
+      res.writeHead(304, baseHeaders);
+      res.end();
+      return;
+    }
+  }
+  const headers = { ...baseHeaders, 'Content-Length': entry.size };
+  if (req.method === 'HEAD') {
+    res.writeHead(200, headers);
+    res.end();
+    return;
+  }
+  if (entry.buf) {
+    res.writeHead(200, headers);
+    res.end(entry.buf);
+    return;
+  }
+  const stream = fs.createReadStream(entry.full);
+  stream.on('open', () => {
+    if (res.destroyed || res.writableEnded) { stream.destroy(); return; }
+    res.writeHead(200, headers);
+    stream.pipe(res);
+  });
+  stream.on('error', (err) => {
+    if (!res.headersSent) {
+      res.writeHead(err && err.code === 'ENOENT' ? 404 : 500, { 'Cache-Control': 'no-store' });
+      res.end();
+    } else {
+      res.destroy();
+    }
+  });
+  res.on?.('close', () => {
+    if (!res.writableEnded) stream.destroy();
+  });
 }
 function getAssetEntry(relPath) {
   return getPublicFileEntry(ASSETS_DIR, relPath);
@@ -3749,6 +3841,14 @@ async function projectDigest(raw, vctx) {
   };
 }
 
+function safeDecodePathParam(raw) {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
 // Check at the last synchronous boundary, including responses projected across
 // multiple awaits (search, digest, replay, ledger and the public home pulse).
 function sendJson(res, status, body, extraHeaders = null) {
@@ -3758,14 +3858,15 @@ function sendJson(res, status, body, extraHeaders = null) {
     extraHeaders = { 'Retry-After':'1' };
     observe('privacy.changed');
   }
-  const payload = typeof body === 'string' ? body : JSON.stringify(body);
+  const payload = typeof body === 'string' ? body : (JSON.stringify(body) ?? '');
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(payload, 'utf8'),
     'Cache-Control': res.getHeader('Cache-Control') === 'private, no-store' ? 'private, no-store' : 'no-store',
     'X-Robots-Tag': 'noindex, nofollow',
     ...(extraHeaders || {}),
   });
-  res.end(payload);
+  res.end(res.req?.method === 'HEAD' ? undefined : payload);
 }
 
 startMetrics('api', log);
@@ -3944,14 +4045,7 @@ const server = http.createServer(async (req, res) => {
         res.end();
         return;
       }
-      const hasVer = Boolean(url.searchParams.get('v'));
-      const headers = {
-        'Content-Type': entry.ct,
-        'Cache-Control': hasVer ? 'public, max-age=31536000, immutable' : 'public, max-age=300, must-revalidate',
-        'ETag': entry.etag,
-      };
-      res.writeHead(200, headers);
-      res.end(req.method === 'HEAD' ? undefined : entry.buf);
+      sendPublicFileEntry(req, res, entry, Boolean(url.searchParams.get('v')), false);
       return;
     }
 
@@ -3971,24 +4065,7 @@ const server = http.createServer(async (req, res) => {
         res.end();
         return;
       }
-      const hasVer = Boolean(url.searchParams.get('v'));
-      const headers = {
-        'Content-Type': entry.ct,
-        'Cache-Control': hasVer ? 'public, max-age=31536000, immutable' : 'public, max-age=300, must-revalidate',
-        'ETag': entry.etag,
-      };
-      const rawHash = entry.etag.slice(1, -1);
-      const inm = String(req.headers['if-none-match'] || '').trim();
-      if (inm && inm.split(',').some((t) => {
-        const clean = t.trim().replace(/^W\//, '').replace(/^"|"$/g, '').replace(/-(?:zstd|gzip|br|deflate)$/i, '');
-        return clean === rawHash;
-      })) {
-        res.writeHead(304, headers);
-        res.end();
-        return;
-      }
-      res.writeHead(200, headers);
-      res.end(req.method === 'HEAD' ? undefined : entry.buf);
+      sendPublicFileEntry(req, res, entry, Boolean(url.searchParams.get('v')), true);
       return;
     }
 
@@ -4024,7 +4101,11 @@ const server = http.createServer(async (req, res) => {
 
     const ma = pathname.match(/^\/api\/room-avatar\/([^/]+)$/);
     if (ma) {
-      const roomId = decodeURIComponent(ma[1]);
+      const roomId = safeDecodePathParam(ma[1]);
+      if (roomId === null) {
+        sendJson(res, 400, { error: 'invalid room id' });
+        return;
+      }
       fetchRoomAvatar(roomId).then((e) => sendAvatarEntry(req, res, e)).catch(() => sendAvatarEntry(req, res, null));
       return;
     }
@@ -4259,8 +4340,11 @@ const server = http.createServer(async (req, res) => {
 
     const mc = pathname.match(/^\/api\/consumer\/([^/]+)$/);
     if (mc) {
-      let uid;
-      try { uid = decodeURIComponent(mc[1]); } catch { uid = mc[1]; }
+      const uid = safeDecodePathParam(mc[1]);
+      if (uid === null) {
+        sendJson(res, 400, { error: 'invalid user id' });
+        return;
+      }
       const vctx = await resolveViewerContext(req);
       if (!canViewUserProfile(uid, vctx)) {
         sendJson(res, 403, { error: '该水友未开启个人档案公开展示', code: 'PRIVACY_PROTECTED' });
@@ -4311,8 +4395,11 @@ const server = http.createServer(async (req, res) => {
 
     const mu = pathname.match(/^\/api\/user\/([^/]+)$/);
     if (mu) {
-      let uid;
-      try { uid = decodeURIComponent(mu[1]); } catch { uid = mu[1]; }
+      const uid = safeDecodePathParam(mu[1]);
+      if (uid === null) {
+        sendJson(res, 400, { error: 'invalid user id' });
+        return;
+      }
       const vctx = await resolveViewerContext(req);
       if (!canViewUserProfile(uid, vctx)) {
         sendJson(res, 403, { error: '该水友未开启个人档案公开展示', code: 'PRIVACY_PROTECTED' });
@@ -4339,7 +4426,11 @@ const server = http.createServer(async (req, res) => {
 
     const m = pathname.match(/^\/api\/room\/([^/]+)$/);
     if (m) {
-      const roomId = decodeURIComponent(m[1]);
+      const roomId = safeDecodePathParam(m[1]);
+      if (roomId === null) {
+        sendJson(res, 400, { error: 'invalid room id' });
+        return;
+      }
       const range = rangeFromSearchParams(url.searchParams);
       const compare = wantCompare(url.searchParams);
       const ttl = range.closed ? 300000 : 45000;
@@ -4358,17 +4449,25 @@ const server = http.createServer(async (req, res) => {
     sendJson(res, 404, { error: 'not found' });
   } catch (e) {
     if (e instanceof AnalysisBusy) {
-      sendJson(res, 503, { error: '统计服务繁忙，请稍后重试' }, { 'Retry-After':'3' });
+      if (!res.headersSent) {
+        sendJson(res, 503, { error: '统计服务繁忙，请稍后重试' }, { 'Retry-After':'3' });
+      } else {
+        res.destroy();
+      }
       return;
     }
     log('[http] request failed ' + JSON.stringify({route,code:errorCode(e)}));
-    sendJson(res, 500, { error: 'internal error' });
+    if (!res.headersSent) {
+      sendJson(res, 500, { error: 'internal error' });
+    } else {
+      res.destroy();
+    }
   }
 });
 
-server.requestTimeout = 15000;
-server.headersTimeout = 10000;
-server.keepAliveTimeout = 65000;
+server.requestTimeout = 35000;
+server.headersTimeout = 76000;
+server.keepAliveTimeout = 75000;
 
 let shuttingDown = false;
 function shutdown(sig) {
@@ -4381,6 +4480,7 @@ function shutdown(sig) {
     try { await db.pool.end(); } catch {}
     process.exit(0);
   });
+  server.closeIdleConnections?.();
   setTimeout(async () => {
     try { cosmos.close(); } catch {}
     try { await db.pool.end(); } catch {}

@@ -12,7 +12,7 @@
       // 大厅的图只在大厅要打开时预载
       const now = new Date();
       const middle = now.getMonth() === 11 && [24, 25].includes(now.getDate()) ? 'hero-christmas-640.webp' : 'hero-summer-640.webp';
-      for (const name of navigator.connection?.saveData ? [middle] : [middle,'wings.webp','thorax.webp','prism.webp','darkroom.png','wash.webp']) {
+      for (const name of navigator.connection?.saveData ? [middle] : [middle,'darkroom.png','wash.webp']) {
         const link = document.createElement('link');
         link.rel = 'preload'; link.as = 'image'; link.href = '/stars/bangbang/assets/' + name;
         if (name.startsWith('hero')) link.fetchPriority = 'high';

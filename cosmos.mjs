@@ -280,7 +280,7 @@ const HUYA_RESET_COOLDOWN_MS = 60 * 1000;
 const PRIVACY_CACHE_TTL_MS = 15 * 1000;
 const CAPTCHA_MAX = 5000;
 const CAPTCHA_TTL_MS = 5 * 60 * 1000;
-const MAX_SCRYPT_CONCURRENCY = 4;
+const MAX_SCRYPT_CONCURRENCY = 2;
 const MAX_SCRYPT_QUEUE = 16;
 const scryptAsync = promisify(crypto.scrypt);
 let scryptActive = 0;
@@ -1304,11 +1304,13 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   const kevinContributors = createKevinContributorsService({ db, beijingDayStr });
 
   function invalidatePrivacyState(opts = {}) {
-    // ihu考试排行榜缓存：匿名榜、禁用会员、hidden_uids 等隐私状态变化时同步失效，
+    // ihu考试与每日一考排行榜缓存：匿名榜、禁用会员、hidden_uids 等隐私状态变化时同步失效，
     // 清除在途 single-flight 并递增 epoch，避免旧昵称/记录回填缓存
     globalThis.__nnQuizTestLbCache?.clear();
     globalThis.__nnQuizTestLbEpoch = (globalThis.__nnQuizTestLbEpoch || 0) + 1;
     globalThis.__nnQuizTestLbFlight = null;
+    globalThis.__nnQuizScoreLbCache?.clear();
+    globalThis.__nnQuizScoreLbEpoch = (globalThis.__nnQuizScoreLbEpoch || 0) + 1;
     kevinContributors.invalidate();
     if (opts.cosmeticsOnly) {
       privacyCache.delete('members');
@@ -2205,6 +2207,30 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     };
     const ct = ctMap[ext] || 'application/octet-stream';
     const total = st.size;
+    function pipeFile(status, headers, streamOpts) {
+      if (req.method === 'HEAD') {
+        res.writeHead(status, headers);
+        res.end();
+        return;
+      }
+      const stream = streamOpts ? fs.createReadStream(full, streamOpts) : fs.createReadStream(full);
+      stream.on('open', () => {
+        if (res.destroyed || res.writableEnded) { stream.destroy(); return; }
+        res.writeHead(status, headers);
+        stream.pipe(res);
+      });
+      stream.on('error', (err) => {
+        if (!res.headersSent) {
+          res.writeHead(err && err.code === 'ENOENT' ? 404 : 500, { 'Cache-Control': 'no-store' });
+          res.end();
+        } else {
+          res.destroy();
+        }
+      });
+      res.on?.('close', () => {
+        if (!res.writableEnded) stream.destroy();
+      });
+    }
     const rangeHdr = req.headers.range;
     if (rangeHdr && (ext === '.mp3' || ext === '.mp4' || ext === '.webm')) {
       const m = String(rangeHdr).match(/^bytes=(\d*)-(\d*)$/);
@@ -2212,27 +2238,23 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         const start = m[1] ? parseInt(m[1], 10) : 0;
         const end = m[2] ? Math.min(parseInt(m[2], 10), total - 1) : total - 1;
         if (start >= 0 && start <= end && end < total) {
-          res.writeHead(206, {
+          pipeFile(206, {
             'Content-Type': ct,
             'Content-Range': `bytes ${start}-${end}/${total}`,
             'Accept-Ranges': 'bytes',
             'Content-Length': end - start + 1,
             'Cache-Control': 'public, max-age=31536000, immutable',
-          });
-          if (req.method === 'HEAD') { res.end(); return; }
-          fs.createReadStream(full, { start, end }).pipe(res);
+          }, { start, end });
           return;
         }
       }
     }
-    res.writeHead(200, {
+    pipeFile(200, {
       'Content-Type': ct,
       'Accept-Ranges': 'bytes',
       'Cache-Control': 'public, max-age=31536000, immutable',
       'Content-Length': total,
     });
-    if (req.method === 'HEAD') { res.end(); return; }
-    fs.createReadStream(full).pipe(res);
   }
 
   // ---------- B站切片定点 UP 主同步引擎 + SSRF 安全封面代理 ----------
@@ -3282,7 +3304,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 409, { error: '今日题目已刷新，请刷新页面后再答' });
         return true;
       }
-      if (!result.alreadyScored) globalThis.__nnQuizScoreLbCache?.clear();
+      if (!result.alreadyScored) {
+        globalThis.__nnQuizScoreLbCache?.clear();
+        globalThis.__nnQuizScoreLbEpoch = (globalThis.__nnQuizScoreLbEpoch || 0) + 1;
+      }
       sendJson(res, 200, {
         ok: true,
         correct: result.correct,
@@ -3313,6 +3338,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const cache = globalThis.__nnQuizScoreLbCache || (globalThis.__nnQuizScoreLbCache = new Map());
       let items = cache.get(limit);
       if (!items || !items.exp || items.exp <= nowMs) {
+        const scoreLbEpoch = globalThis.__nnQuizScoreLbEpoch || 0;
         const rows = await db.qAll(`
           SELECT s.actor_key, s.score, u.username, u.display_name, u.leaderboard_visibility
           FROM member_quiz_scores s
@@ -3341,7 +3367,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
             };
           }),
         };
-        cache.set(limit, items);
+        if ((globalThis.__nnQuizScoreLbEpoch || 0) === scoreLbEpoch) {
+          cache.set(limit, items);
+        }
       }
       const payload = {
         items: items.list.map(({ _actorKey, ...pub }) => ({
@@ -4904,6 +4932,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 404, { error: 'interactions not enabled' });
         return true;
       }
+      if (!verifySameOriginPost(req, res, sendJson)) return true;
       const { ban } = await checkIpBanned(ip);
       if (ban) { sendJson(res, 403, { error: '当前网络已被临时限制操作' }); return true; }
       if (!checkRateLimit(ip, `star_${action}`, 60, 10 * 60 * 1000)) {
@@ -5027,6 +5056,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
 
     // 轻量免注册水友投稿（先发后审：内容防线 + IP 封禁校验 + 自动通过上架 + 管理员可随时下架）
     if (pathname === '/api/cosmos/submit/wall' && req.method === 'POST') {
+      if (!verifySameOriginPost(req, res, sendJson)) return true;
       const { ipHash, ban } = await checkIpBanned(ip);
       if (ban) {
         sendJson(res, 403, { error: '当前网络已被管理员临时限制投稿（24小时内），请文明发言' });
@@ -5095,6 +5125,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     if (pathname === '/api/cosmos/submit/meme' && req.method === 'POST') {
+      if (!verifySameOriginPost(req, res, sendJson)) return true;
       const { ipHash, ban } = await checkIpBanned(ip);
       if (ban) {
         sendJson(res, 403, { error: '当前网络已被管理员临时限制投稿（24小时内），请文明发言' });
@@ -5130,6 +5161,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     if (pathname === '/api/cosmos/submit/clip' && req.method === 'POST') {
+      if (!verifySameOriginPost(req, res, sendJson)) return true;
       const { ipHash, ban } = await checkIpBanned(ip);
       if (ban) {
         sendJson(res, 403, { error: '当前网络已被管理员临时限制投稿（24小时内），请文明发言' });
@@ -5204,6 +5236,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     if (pathname === '/api/cosmos/submit/gallery' && req.method === 'POST') {
+      if (!verifySameOriginPost(req, res, sendJson)) return true;
       const { ipHash, ban } = await checkIpBanned(ip);
       if (ban) {
         sendJson(res, 403, { error: '当前网络已被管理员临时限制投稿（24小时内），请文明发言' });
@@ -5335,6 +5368,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 429, { error: 'too many requests' });
         return true;
       }
+      if (!verifySameOriginPost(req, res, sendJson)) return true;
       const id = Number(md[1]);
       const col = md[2] === 'download' ? 'downloads' : 'likes';
       await db.qRun(`UPDATE gallery_items SET ${col} = ${col} + 1 WHERE id = ? AND status = 'approved'`, id);
