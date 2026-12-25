@@ -21,27 +21,22 @@ import {
 } from '../kevin-contributors.mjs';
 
 test('getPeriodBoundaries computes Beijing Monday and month-start boundaries across month/year edges', () => {
-  // Friday 2026-12-25 -> Monday 2026-12-21, month start 2026-12-01
   const fri = getPeriodBoundaries('2026-12-25');
   assert.equal(fri.weekStartDay, '2026-12-21');
   assert.equal(fri.monthStartDay, '2026-12-01');
   assert.equal(fri.weekStartMs, Date.parse('2026-12-21T00:00:00+08:00'));
   assert.equal(fri.monthStartMs, Date.parse('2026-12-01T00:00:00+08:00'));
 
-  // Sunday 2026-12-27 -> still Monday 2026-12-21
   const sun = getPeriodBoundaries('2026-12-27');
   assert.equal(sun.weekStartDay, '2026-12-21');
 
-  // Monday 2026-12-28 -> Monday 2026-12-28
   const mon = getPeriodBoundaries('2026-12-28');
   assert.equal(mon.weekStartDay, '2026-12-28');
 
-  // Tuesday 2026-12-01 -> Monday 2026-11-30 (crosses month boundary)
   const crossMonth = getPeriodBoundaries('2026-12-01');
   assert.equal(crossMonth.weekStartDay, '2026-11-30');
   assert.equal(crossMonth.monthStartDay, '2026-12-01');
 
-  // Friday 2027-01-01 -> Monday 2026-12-28 (crosses year boundary)
   const crossYear = getPeriodBoundaries('2027-01-01');
   assert.equal(crossYear.weekStartDay, '2026-12-28');
   assert.equal(crossYear.monthStartDay, '2027-01-01');
@@ -61,7 +56,6 @@ test('projectMemberVisibility enforces public, masked, anonymous, disabled, hidd
     { visibility: 'public', name: '虎牙小明', profile_public: true }
   );
 
-  // Falls back to display_name when huya_nick is blank, and to '水友' when both are blank — NEVER username
   assert.deepEqual(
     projectMemberVisibility({
       disabled: 0,
@@ -151,17 +145,17 @@ test('buildBoardsSnapshot enforces period kinds, scores, privacy stripping, work
       { id: 11, member_id: 1, base_likes: 0 },
       { id: 12, member_id: 2, base_likes: 5 },
       { id: 13, member_id: 3, base_likes: 5 },
-      { id: 14, member_id: 4, base_likes: 99 }, // anonymous -> excluded
-      { id: 15, member_id: 0, base_likes: 50 }, // guest -> excluded
+      { id: 14, member_id: 4, base_likes: 99 },
+      { id: 15, member_id: 0, base_likes: 50 },
     ],
     wishVotes: [
-      { target_key: 'wish:10', up_count: 2 }, // member 1 total wish = 3 + 2 = 5 (3-way tie with 2 & 3!)
+      { target_key: 'wish:10', up_count: 2 },
     ],
     stickers: [
       { id: 20, member_id: 1, downloads: 12 },
       { id: 21, member_id: 2, downloads: 8 },
-      { id: 22, member_id: 5, downloads: 999 }, // disabled -> excluded
-      { id: 23, member_id: 6, downloads: 888 }, // hidden -> excluded
+      { id: 22, member_id: 5, downloads: 999 },
+      { id: 23, member_id: 6, downloads: 888 },
     ],
     memes: [
       { id: 30, member_id: 1 },
@@ -179,12 +173,11 @@ test('buildBoardsSnapshot enforces period kinds, scores, privacy stripping, work
       { voter_key: 'm:1', side: 'love', all_days: 15, week_days: 3, month_days: 10 },
       { voter_key: 'm:2', side: 'love', all_days: 15, week_days: 5, month_days: 8 },
       { voter_key: 'm:3', side: 'devil', all_days: 4, week_days: 1, month_days: 2 },
-      { voter_key: 'v:guest123', side: 'love', all_days: 99, week_days: 7, month_days: 30 }, // guest ignored
+      { voter_key: 'v:guest123', side: 'love', all_days: 99, week_days: 7, month_days: 30 },
     ],
     membersById,
   });
 
-  // Domain registries: wish & sticker MUST NOT appear in week or month
   assert.deepEqual(Object.keys(boards.all), [...PERIOD_KINDS.all]);
   assert.deepEqual(Object.keys(boards.week), [...PERIOD_KINDS.week]);
   assert.deepEqual(Object.keys(boards.month), [...PERIOD_KINDS.month]);
@@ -193,7 +186,6 @@ test('buildBoardsSnapshot enforces period kinds, scores, privacy stripping, work
   assert.equal(Object.hasOwn(boards.month, 'wish'), false);
   assert.equal(Object.hasOwn(boards.month, 'sticker'), false);
 
-  // Wish board: 3-way tie at 5, sorted by memberId ASC -> [1, 2, 3], only member 1 has profile_public + work_ids
   assert.deepEqual(boards.all.wish, [
     { name: '一号公开', visibility: 'public', score: 5, profile_public: true, work_ids: [11, 10] },
     { name: '二号不公开作品', visibility: 'public', score: 5 },
@@ -201,14 +193,12 @@ test('buildBoardsSnapshot enforces period kinds, scores, privacy stripping, work
   ]);
   assert.deepEqual([...leadersByKind.get('wish')], [1, 2, 3]);
 
-  // Sticker board: disabled & hidden filtered out
   assert.deepEqual(boards.all.sticker, [
     { name: '一号公开', visibility: 'public', score: 12, profile_public: true, work_ids: [20] },
     { name: '二号不公开作品', visibility: 'public', score: 8 },
   ]);
   assert.deepEqual([...leadersByKind.get('sticker')], [1]);
 
-  // Meme boards across all / week / month
   assert.deepEqual(boards.all.meme, [
     { name: '一号公开', visibility: 'public', score: 10, profile_public: true, work_ids: [31, 30] },
     { name: '匿名水友', visibility: 'masked', score: 7 },
@@ -224,7 +214,6 @@ test('buildBoardsSnapshot enforces period kinds, scores, privacy stripping, work
     { name: '匿名水友', visibility: 'masked', score: 3 },
   ]);
 
-  // Love & devil boards NEVER emit profile_public or work_ids
   assert.deepEqual(boards.all.love, [
     { name: '一号公开', visibility: 'public', score: 15 },
     { name: '二号不公开作品', visibility: 'public', score: 15 },
@@ -239,7 +228,6 @@ test('buildBoardsSnapshot enforces period kinds, scores, privacy stripping, work
   assert.deepEqual([...leadersByKind.get('love')], [1, 2]);
   assert.deepEqual([...leadersByKind.get('devil')], [3]);
 
-  // Ensure no private fields leak into any board row
   for (const period of Object.keys(boards)) {
     for (const kind of Object.keys(boards[period])) {
       for (const row of boards[period][kind]) {
@@ -300,7 +288,6 @@ test('buildMemberSummary aggregates all 6 post kinds, stats, counts, titles, and
     posts: ['clip:401', 'meme:301', 'sticker:201', 'wall:102', 'wish:101', 'gallery:202', 'gallery:203', 'meme:302'],
   });
 
-  // Authenticated member with zero posts gets posts: [] and zero stats/counts
   const empty = buildMemberSummary({ memberId: 88, leadersByKind });
   assert.deepEqual(empty, {
     member_id: 88,
@@ -310,7 +297,6 @@ test('buildMemberSummary aggregates all 6 post kinds, stats, counts, titles, and
     posts: [],
   });
 
-  // Verify constants
   assert.equal(POST_LIMIT, 500);
   assert.equal(BOARD_LIMIT, 100);
   assert.deepEqual([...BOARD_KINDS], ['wish', 'sticker', 'meme', 'love', 'devil']);
@@ -347,33 +333,27 @@ test('createKevinContributorsService coalesces concurrent board loads and guards
     ttlMs: 15000,
   });
 
-  // Two concurrent reads share the same single-flight load
   const p1 = svc.buildResponse({ slug: 'kevin', dayKey: '2026-12-25' });
   const p2 = svc.buildResponse({ slug: 'kevin', dayKey: '2026-12-25' });
   assert.equal(loadCount, 1);
 
-  // Invalidate while p1/p2 are still in flight and mutate underlying data
   stickerDownloads = 99;
   svc.invalidate('kevin');
 
-  // New request after invalidation starts a fresh epoch load immediately
   const fresh = await svc.buildResponse({ slug: 'kevin', dayKey: '2026-12-25' });
   assert.equal(fresh.boards.all.sticker[0].score, 99);
   assert.equal(Object.hasOwn(fresh, 'me'), false);
   assert.equal(loadCount, 2);
 
-  // Release the stale in-flight load (score 5): it must NOT overwrite the fresher cached snapshot (score 99)
   releaseFirst();
   const [r1, r2] = await Promise.all([p1, p2]);
   assert.equal(r1.boards.all.sticker[0].score, 5);
   assert.equal(r2.boards.all.sticker[0].score, 5);
 
-  // Subsequent call within TTL still serves the fresh epoch (99) without querying DB again
   const cached = await svc.buildResponse({ slug: 'kevin', dayKey: '2026-12-25' });
   assert.equal(cached.boards.all.sticker[0].score, 99);
   assert.equal(loadCount, 2);
 
-  // After TTL expires, it reloads
   clock += 16000;
   stickerDownloads = 120;
   const reloaded = await svc.buildResponse({ slug: 'kevin', dayKey: '2026-12-25' });
@@ -476,7 +456,6 @@ function createCosmosMemoryDb() {
     wall_notes: [
       { id: 1, star_slug: 'kevin', nick: '虎牙阿丽丝', content: `${WISH_PREFIX}想看打排骨`, pinned: 0, likes: 4, status: 'approved', member_id: 101, member_verified: 1, created_at: now - 50000, cosmetics: [] },
       { id: 2, star_slug: 'kevin', nick: '虎牙阿丽丝', content: '凯文加油普通留言', pinned: 0, likes: 3, status: 'approved', member_id: 101, member_verified: 1, created_at: now - 40000, cosmetics: [] },
-      // Old guest post sharing Member A's exact nickname -> must NOT be claimed by Member A
       { id: 3, star_slug: 'kevin', nick: '虎牙阿丽丝', content: `${WISH_PREFIX}游客同名旧许愿`, pinned: 0, likes: 99, status: 'approved', member_id: 0, member_verified: 0, created_at: now - 30000, cosmetics: [] },
       { id: 4, star_slug: 'kevin', nick: '未审核路人', content: '被下架留言', pinned: 0, likes: 0, status: 'rejected', member_id: 0, member_verified: 0, created_at: now - 20000, cosmetics: [] },
     ],
@@ -666,7 +645,6 @@ function createCosmosMemoryDb() {
         }
         return [...counts.entries()].map(([vote, c]) => ({ vote, c }));
       }
-      // Kevin contributors boards SQL loaders
       if (s.startsWith("SELECT id, member_id, GREATEST(0, likes)::int AS base_likes FROM wall_notes WHERE star_slug = ? AND status = 'approved' AND member_id > 0 AND content LIKE ?")) {
         const prefix = String(params[1] || '').replace(/%$/, '');
         return state.wall_notes
@@ -725,7 +703,6 @@ function createCosmosMemoryDb() {
             is_hidden: Boolean(u.huya_uid && state.hidden_uids.has(u.huya_uid)),
           }));
       }
-      // Kevin contributors personal summary SQL loaders
       if (s.startsWith("SELECT id, content, GREATEST(0, likes)::int AS base_likes, created_at FROM wall_notes WHERE star_slug = ? AND member_id = ? AND status = 'approved'")) {
         return state.wall_notes
           .filter((n) => n.star_slug === params[0] && n.member_id === params[1] && n.status === 'approved')
@@ -886,7 +863,6 @@ test('GET /api/cosmos/star/kevin enforces guest omission, per-member isolation, 
   const aliceCookie = 'nn_member_sid=mem_tok_alice_00000000000000000001';
   const bobCookie = 'nn_member_sid=mem_tok_bob_0000000000000000000002';
 
-  // 1. Guest response omits contributors.me and omits liked on notes
   const g1 = await request({ path: '/api/cosmos/star/kevin' });
   assert.equal(g1.status, 200);
   assert.equal(g1.headers.get('cache-control'), 'private, no-store');
@@ -900,7 +876,6 @@ test('GET /api/cosmos/star/kevin enforces guest omission, per-member isolation, 
   assert.equal(Object.hasOwn(g1.json.contributors.boards.week, 'wish'), false);
   assert.equal(Object.hasOwn(g1.json.contributors.boards.week, 'sticker'), false);
 
-  // 2. Member A (Alice): single member_sessions lookup, gets only her own posts & stats (NOT guest post #3 with same nick!)
   db.resetStats();
   const a1 = await request({ path: '/api/cosmos/star/kevin', headers: { Cookie: aliceCookie } });
   assert.equal(a1.status, 200);
@@ -918,7 +893,6 @@ test('GET /api/cosmos/star/kevin enforces guest omission, per-member isolation, 
     assert.equal(n.liked, false);
   }
 
-  // 3. Member B (Bob): isolated summary, masked visibility on boards
   const b1 = await request({ path: '/api/cosmos/star/kevin', headers: { Cookie: bobCookie } });
   assert.equal(b1.status, 200);
   assert.deepEqual(b1.json.contributors.me, {
@@ -929,7 +903,6 @@ test('GET /api/cosmos/star/kevin enforces guest omission, per-member isolation, 
     posts: ['meme:22', 'sticker:13'],
   });
 
-  // 4. Subsequent guest GET must still NOT see liked on notes (proving starCache was never mutated)
   const g2 = await request({ path: '/api/cosmos/star/kevin' });
   assert.equal(g2.status, 200);
   assert.equal(Object.hasOwn(g2.json.contributors, 'me'), false);
@@ -944,19 +917,16 @@ test('Kevin boards cache invalidates immediately on privacy change, checkin, vot
   const bobCookie = 'nn_member_sid=mem_tok_bob_0000000000000000000002';
   const adminCookie = 'nn_admin_sid=adm_tok_0000000000000000000000000001';
 
-  // Prime cache
   const initial = await request({ path: '/api/cosmos/star/kevin' });
   assert.equal(initial.json.contributors.boards.all.sticker[0].score, 10);
   assert.equal(initial.json.contributors.boards.all.sticker[0].name, '虎牙阿丽丝');
 
-  // 1. Sticker download invalidates boards immediately
   const dl = await request({ method: 'POST', path: '/api/cosmos/gallery/11/download' });
   assert.equal(dl.status, 200);
   assert.equal(dl.json.value, 11);
   const afterDl = await request({ path: '/api/cosmos/star/kevin' });
   assert.equal(afterDl.json.contributors.boards.all.sticker[0].score, 11);
 
-  // 2. New vote invalidates boards immediately
   const vote = await request({
     method: 'POST',
     path: '/api/cosmos/star/kevin/vote',
@@ -967,7 +937,6 @@ test('Kevin boards cache invalidates immediately on privacy change, checkin, vot
   const afterVote = await request({ path: '/api/cosmos/star/kevin' });
   assert.equal(afterVote.json.contributors.boards.week.meme.length, 2);
 
-  // 3. New check-in invalidates boards immediately
   const today = beijingDay(Date.now());
   const checkin = await request({
     method: 'POST',
@@ -980,7 +949,6 @@ test('Kevin boards cache invalidates immediately on privacy change, checkin, vot
   assert.equal(afterCheckin.json.contributors.boards.all.love[0].score, 2);
   assert.equal(afterCheckin.json.contributors.boards.week.love[0].score, 1);
 
-  // 4. Privacy change (Alice switches to anonymous) invalidates boards immediately
   const priv = await request({
     method: 'POST',
     path: '/api/member/privacy',
@@ -994,7 +962,6 @@ test('Kevin boards cache invalidates immediately on privacy change, checkin, vot
     { name: '匿名水友', visibility: 'masked', score: 6 },
   ]);
 
-  // 5. Admin moderation (takedown Bob's sticker #13) invalidates boards immediately
   const mod = await request({
     method: 'POST',
     path: '/api/admin/moderate',
@@ -1012,7 +979,6 @@ test('POST /api/cosmos/wall/:id/like deduplicates per logged-in member, syncs ac
   const aliceCookie = 'nn_member_sid=mem_tok_alice_00000000000000000001';
   const bobCookie = 'nn_member_sid=mem_tok_bob_0000000000000000000002';
 
-  // 1. Cross-origin rejected with 403 BEFORE DB
   db.resetStats();
   const csrf = await request({
     method: 'POST',
@@ -1023,7 +989,6 @@ test('POST /api/cosmos/wall/:id/like deduplicates per logged-in member, syncs ac
   assert.equal(csrf.headers.get('cache-control'), 'private, no-store');
   assert.equal(db.state.stats.qGet + db.state.stats.qAll + db.state.stats.qRun, 0);
 
-  // 2. Banned IP gets 403
   db.state.banned_ips.set(hashIp('10.1.0.99'), { ip_hash: hashIp('10.1.0.99'), reason: 'spam', expires_at: Date.now() + 60_000 });
   const banned = await request({
     method: 'POST',
@@ -1033,14 +998,12 @@ test('POST /api/cosmos/wall/:id/like deduplicates per logged-in member, syncs ac
   assert.equal(banned.status, 403);
   assert.equal(banned.headers.get('cache-control'), 'private, no-store');
 
-  // 3. Missing or unapproved note gets 404
   const missing = await request({ method: 'POST', path: '/api/cosmos/wall/9999/like', headers: { 'x-test-ip': '10.1.0.2' } });
   assert.equal(missing.status, 404);
   assert.equal(missing.headers.get('cache-control'), 'private, no-store');
   const rejected = await request({ method: 'POST', path: '/api/cosmos/wall/4/like', headers: { 'x-test-ip': '10.1.0.2' } });
   assert.equal(rejected.status, 404);
 
-  // 4. Logged-in Member A first like increments 3 -> 4 (already: false, liked: true)
   const aFirst = await request({
     method: 'POST',
     path: '/api/cosmos/wall/2/like',
@@ -1050,7 +1013,6 @@ test('POST /api/cosmos/wall/:id/like deduplicates per logged-in member, syncs ac
   assert.equal(aFirst.headers.get('cache-control'), 'private, no-store');
   assert.deepEqual(aFirst.json, { ok: true, likes: 4, liked: true, already: false });
 
-  // 5. Repeat & concurrent likes by Member A do NOT increment (already: true, liked: true)
   const [aDup1, aDup2] = await Promise.all([
     request({ method: 'POST', path: '/api/cosmos/wall/2/like', headers: { Cookie: aliceCookie, 'x-test-ip': '10.1.0.3' } }),
     request({ method: 'POST', path: '/api/cosmos/wall/2/like', headers: { Cookie: aliceCookie, 'x-test-ip': '10.1.0.3' } }),
@@ -1058,7 +1020,6 @@ test('POST /api/cosmos/wall/:id/like deduplicates per logged-in member, syncs ac
   assert.deepEqual(aDup1.json, { ok: true, likes: 4, liked: true, already: true });
   assert.deepEqual(aDup2.json, { ok: true, likes: 4, liked: true, already: true });
 
-  // 6. Second device GET /api/cosmos/star/kevin as Alice sees note #2 liked === true, note #1 liked === false, and interactions.votes stays clean
   const deviceB = await request({ path: '/api/cosmos/star/kevin', headers: { Cookie: aliceCookie, 'x-test-ip': '10.1.0.4' } });
   assert.equal(deviceB.status, 200);
   const note2 = deviceB.json.notes.find((n) => n.id === 2);
@@ -1068,7 +1029,6 @@ test('POST /api/cosmos/wall/:id/like deduplicates per logged-in member, syncs ac
   assert.equal(note1.liked, false);
   assert.equal(Object.hasOwn(deviceB.json.interactions.votes, 'wall:2'), false, 'wall:* must never leak into interactions.votes');
 
-  // 7. Member B concurrent first-time likes on note #2: only one increments (4 -> 5), the other sees already: true
   const [b1, b2] = await Promise.all([
     request({ method: 'POST', path: '/api/cosmos/wall/2/like', headers: { Cookie: bobCookie, 'x-test-ip': '10.1.0.5' } }),
     request({ method: 'POST', path: '/api/cosmos/wall/2/like', headers: { Cookie: bobCookie, 'x-test-ip': '10.1.0.5' } }),
@@ -1081,7 +1041,6 @@ test('POST /api/cosmos/wall/:id/like deduplicates per logged-in member, syncs ac
   assert.equal(Math.max(b1.json.likes, b2.json.likes), 5);
   assert.equal(db.state.wall_notes.find((n) => n.id === 2).likes, 5);
 
-  // 8. Guest can still like note #2 and increment 5 -> 6
   const guestLike = await request({
     method: 'POST',
     path: '/api/cosmos/wall/2/like',
@@ -1090,7 +1049,6 @@ test('POST /api/cosmos/wall/:id/like deduplicates per logged-in member, syncs ac
   assert.equal(guestLike.status, 200);
   assert.deepEqual(guestLike.json, { ok: true, likes: 6, liked: true, already: false });
 
-  // 9. Rate limit returns 429 BEFORE DB
   rl.reset();
   for (let i = 0; i < 40; i++) {
     rl.checkRateLimit('10.1.0.77', 'cosmos_like', 40, 60 * 1000);
@@ -1144,7 +1102,6 @@ test('Kevin frontend community.js, ranks.js, and app.js honor server n.liked, co
   const community = await import('../stars/kevin/modules/community.js');
   const ranksMod = await import('../stars/kevin/modules/ranks.js');
 
-  // 1. Device B with empty localStorage renders server-provided n.liked === true as disabled ♥
   community.reloadLikes({ id: 101 });
   const d = {
     epoch: 1,
@@ -1191,13 +1148,11 @@ test('Kevin frontend community.js, ranks.js, and app.js honor server n.liked, co
   assert.match(html, /data-note="501" disabled[\s\S]*?aria-pressed="true">♥ 4<\/button>/);
   assert.match(html, /data-note="502" [\s\S]*?aria-pressed="false">♡ 10<\/button>/);
 
-  // 2. Clicking like on note 501 (server liked === true) short-circuits without calling fetch
   fetchCalls = [];
   const btn501 = { dataset: { note: '501' }, disabled: false, closest: () => null };
   await community.like(btn501, d);
   assert.equal(fetchCalls.length, 0, 'like() must not POST when target.liked === true');
 
-  // 3. Clicking like on note 502 calls POST and sets n.liked = true & updated likes
   const btn502 = { dataset: { note: '502' }, disabled: false, closest: () => null };
   await community.like(btn502, d);
   assert.equal(fetchCalls.length, 1);
@@ -1206,7 +1161,6 @@ test('Kevin frontend community.js, ranks.js, and app.js honor server n.liked, co
   assert.equal(d.notes[1].liked, true);
   assert.match(notesContainer.innerHTML, /data-note="502" disabled[\s\S]*?aria-pressed="true">♥ 11<\/button>/);
 
-  // 4. ranks.js renders contributors.boards (all-only for sticker, week/month/all for love) and passport renders me without [?]
   const stickerBoardHtml = ranksMod.ranks(d);
   assert.match(stickerBoardHtml, /虎牙阿丽丝 · 看作品/);
   assert.doesNotMatch(stickerBoardHtml, /data-period="week"/, 'sticker people board must only expose all period');
@@ -1220,7 +1174,6 @@ test('Kevin frontend community.js, ranks.js, and app.js honor server n.liked, co
   assert.match(passHtml, /斗图之王/);
   assert.doesNotMatch(passHtml, /\[\?\]/, 'passport with complete contributors.me should not show [?]');
 
-  // 5. app.js accountChanged deletes note.liked before reloadLikes & replace('notes', notes)
   const appSrc = readFileSync(new URL('../stars/kevin/app.js', import.meta.url), 'utf8');
   const fnMatch = appSrc.match(/function accountChanged\(switched\)\s*\{([\s\S]*?)\n\}/);
   assert.ok(fnMatch, 'accountChanged function must exist in stars/kevin/app.js');

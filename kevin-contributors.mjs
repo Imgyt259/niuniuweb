@@ -1,5 +1,3 @@
-// 凯文站水友贡献汇总与隐私脱敏榜单（纯领域投影 + SQL 加载 + 单飞/代际缓存）
-
 export const WISH_PREFIX = '【直播许愿】';
 export const BOARD_KINDS = Object.freeze(['wish', 'sticker', 'meme', 'love', 'devil']);
 export const WORK_BOARD_KINDS = Object.freeze(['wish', 'sticker', 'meme']);
