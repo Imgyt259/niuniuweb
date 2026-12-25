@@ -11,7 +11,7 @@
 | 会员 | `member_users`、`member_sessions`、`member_huya_codes` | 服务端会话决定身份，绑定码、会话和密码资料不公开 |
 | 管理与审计 | `admin_users`、`admin_sessions`、`audit_logs`、`banned_ips`、`hidden_uids` | 与会员权限分离，检查站点授权、封禁及隐私策略 |
 | 主播与投稿 | `star_profiles`、`wall_notes`、`memes`、`clips`、`gallery_items`、`bili_blocked`、`bili_watch_ups`、`daily_songs` | 使用站点标识和已有状态机制，公共查询必须遵守审核结果；`bili_watch_ups` 仅由总站长配置定点 B 站 UP 主白名单，`clips.up_mid` 标记定点采集来源 |
-| 社区互动 | `star_checkins`、`star_clip_likes`、`star_votes`、`qiaoqiao_pets`、`qiaoqiao_ballots` | 分清会员、站点、周期及重复提交的业务键 |
+| 社区互动 | `star_checkins`、`star_clip_likes`、`star_votes`、`qiaoqiao_pets`、`qiaoqiao_ballots`、`xiaowei_saves` | 分清会员、站点、周期及重复提交的业务键 |
 | 鲤鱼炫鱼塘天气 | `liyuxuan_weather_consents` | 仅记录开启同步的会员编号，关闭时删除，注销会员时级联删除 |
 | 了了小课堂 | `liaoliao_guides`、`liaoliao_guide_editors` | 既有例外，建表与权限逻辑见 [liaoliao-guides.mjs](../liaoliao-guides.mjs)，新功能不要照搬请求期建表 |
 | 钱包与考试 | `member_wallets`、`member_wallet_transactions`、`member_cosmetics`、`member_exam_attempts` | 余额、流水与奖励需要一致的事务和防重语义 |
@@ -40,3 +40,4 @@
 | [2026-12-22 定点 UP 主采集与后台 V2](changes/2026-12-22-bili-watch-ups-and-admin-v2.md) | 新增 `bili_watch_ups` 表、`clips.up_mid` 列与 3 个轻量索引；已执行幂等回填 `backfill-clip-bvid.mjs` | 已执行（`main` `55fad22` / 镜像 `v20261222-admin-bili-55fad22`） |
 | [2026-12-22 乔乔 ihu考试轮次表](changes/2026-12-22-qiaoqiao-ihu-exam.md) | 新增 `member_quiz_test_rounds` 表与 3 个索引 | 拟议（`fix/qiaoqiao-ihu-exam`） |
 | [2026-12-23 鲤鱼炫鱼塘天气授权](changes/2026-12-23-liyuxuan-weather.md) | 新增 `liyuxuan_weather_consents` 表，按会员编号保存开关 | 拟议（[PR #91](https://github.com/Soonkeira/niuniuweb/pull/91)） |
+| [2026-12-25 小唯站会员云存档](changes/2026-12-25-xiaowei-cloud-save.md) | 新增 `xiaowei_saves` 表，按会员编号保存签到护照、69 款小卡、豆奶便利店与秘密发现册进度 | 拟议（`feat/xiaowei-cloud-save-api`） |

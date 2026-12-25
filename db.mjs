@@ -586,6 +586,13 @@ export async function initPgSchema(db, opts = {}) {
       updated_at BIGINT NOT NULL DEFAULT 0
     );
 
+    CREATE TABLE IF NOT EXISTS xiaowei_saves (
+      member_id BIGINT PRIMARY KEY REFERENCES member_users(id) ON DELETE CASCADE,
+      state JSONB,
+      revision BIGINT NOT NULL DEFAULT 0,
+      updated_at BIGINT NOT NULL DEFAULT 0
+    );
+
     CREATE TABLE IF NOT EXISTS qiaoqiao_ballots (
       week_start DATE NOT NULL,
       member_id BIGINT NOT NULL REFERENCES member_users(id) ON DELETE CASCADE,

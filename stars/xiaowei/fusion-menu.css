@@ -203,6 +203,22 @@ body:not(.home) header .brand img{height:42px;width:auto;max-width:86px;object-f
   display:grid;gap:7px;margin:6px 2px 0;padding-top:9px;
   border-top:1px solid rgba(255,255,255,.22);font-size:10px;
 }
+#menu .menu-account{display:flex;align-items:center;gap:5px}
+#menu #memberBtn{
+  flex:1;min-width:0;height:28px;padding:0 9px;border-radius:var(--xwt-r-pill,999px);
+  border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.12);color:inherit;
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  font-size:11px;font-weight:500;letter-spacing:.02em;cursor:pointer;
+  transition:background .18s,border-color .18s,color .18s;
+}
+#menu #memberBtn svg{width:13px;height:13px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#menu #memberBtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#menu #memberLogout{
+  flex:none;height:28px;padding:0 8px;border-radius:var(--xwt-r-pill,999px);
+  border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:inherit;
+  font-size:10px;cursor:pointer;white-space:nowrap;transition:background .18s,border-color .18s,color .18s;
+}
+#menu #memberBtn:hover,#menu #memberLogout:hover{background:rgba(255,255,255,.22)}
 #menu .menu-links{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-inline:4px}
 #menu .menu-links a{white-space:nowrap;opacity:.88}
 #menu .menu-controls{
@@ -290,13 +306,22 @@ html[data-theme="dark"] body:not(.home):not(.fusion-cheer) .liquid-bubble::after
 }
 body:not(.home):not(.fusion-cheer) #menu footer{border-top-color:var(--xwt-border)}
 body:not(.home):not(.fusion-cheer) #menu #themeToggle,
-body:not(.home):not(.fusion-cheer) #menu #sound{
+body:not(.home):not(.fusion-cheer) #menu #sound,
+body:not(.home):not(.fusion-cheer) #menu #memberBtn,
+body:not(.home):not(.fusion-cheer) #menu #memberLogout{
   border-color:var(--xwt-border);
   background:var(--xwt-surface-2);
 }
 body:not(.home):not(.fusion-cheer) #menu #themeToggle:hover,
-body:not(.home):not(.fusion-cheer) #menu #sound:hover{
+body:not(.home):not(.fusion-cheer) #menu #sound:hover,
+body:not(.home):not(.fusion-cheer) #menu #memberBtn:hover,
+body:not(.home):not(.fusion-cheer) #menu #memberLogout:hover{
   border-color:var(--xwt-accent);
+  color:var(--xwt-accent);
+}
+body:not(.home):not(.fusion-cheer) #menu #memberBtn.is-logged{
+  background:var(--xwt-accent-soft);
+  border-color:transparent;
   color:var(--xwt-accent);
 }
 body:not(.home):not(.fusion-cheer) #menu #sound[aria-pressed="true"]{

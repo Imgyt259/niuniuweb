@@ -3,25 +3,159 @@
 
   const slug = 'huashengmi';
   const FALLBACK_CONFIG = {
+    huyaRoomId: '31456621',
     danceVideoUrl: 'https://www.bilibili.com/video/BV1fWU3zKE16/',
-    danceVideoTitle: '牛牛传媒花生米舞蹈合集 · 宇宙可观测最强 3500！',
-    danceVideoSubtitle: '牛牛传媒的流口水大王翻跳合集 · 练舞室高甜舞台名场面',
+    danceVideoTitle: '牛牛传媒花生米舞蹈合集 · 宇宙可观测最强 3500',
+    danceVideoSubtitle: '练舞室 4 支代表翻跳收录合集',
     scenes: [
       { id: 'dance', label: '阳光练舞室', greeting: '米崽们，准备好了吗？', image: '/stars/huashengmi/assets/dance.webp', smallImage: '/stars/huashengmi/assets/dance-small.webp', position: '64% center', mobilePosition: '82% center', hasDisco: true },
       { id: 'music', label: '蓝墙听唱片', greeting: '戴上耳机，听花生米唱歌吧 ♪', image: '/stars/huashengmi/assets/music.webp', position: '62% center', mobilePosition: '78% center', hasDisco: true },
-      { id: 'cinema', label: '干饭放映厅', greeting: '爆米花备好，整活开场啦 🍿', image: '/stars/huashengmi/assets/cinema.webp', position: '62% center', mobilePosition: '76% center', hasDisco: false }
+      { id: 'cinema', label: '干饭放映厅', greeting: '爆米花备好，整活开场啦', image: '/stars/huashengmi/assets/cinema.webp', position: '62% center', mobilePosition: '76% center', hasDisco: false }
+    ],
+    works: [
+      {
+        id: 'love',
+        title: '恋爱的条件',
+        originalTitle: '연애의 조건',
+        aliases: ['恋爱的条件', '연애의 조건'],
+        type: 'dance',
+        typeLabel: '翻跳舞台',
+        mood: '元气明快',
+        sourceLabel: '翻跳合集 · B站 BV1fWU3zKE16',
+        actionLabel: '看舞蹈合集',
+        url: 'https://www.bilibili.com/video/BV1fWU3zKE16/',
+        cover: '/stars/huashengmi/assets/dance-small.webp',
+        icon: '/stars/huashengmi/assets/pet-peanut.webp',
+        curatorNote: '练舞室里最具代表性的元气翻跳之一，动作舒展轻快。',
+        letterPrompt: '你会把哪一个动作倒回去再看一遍？',
+        arrivalOrder: 1
+      },
+      {
+        id: 'magnetic',
+        title: 'Magnetic',
+        originalTitle: 'Magnetic',
+        aliases: ['Magnetic'],
+        type: 'dance',
+        typeLabel: '翻跳舞台',
+        mood: '甜酷灵动',
+        sourceLabel: '翻跳合集 · B站 BV1fWU3zKE16',
+        actionLabel: '看舞蹈合集',
+        url: 'https://www.bilibili.com/video/BV1fWU3zKE16/',
+        cover: '/stars/huashengmi/assets/dance.webp',
+        icon: '/stars/huashengmi/assets/pet-idol.webp',
+        curatorNote: '手指舞与节奏卡点都很利落，甜酷切换自然。',
+        letterPrompt: '如果给朋友安利这支舞，你会选哪个片段？'
+      },
+      {
+        id: 'alcohol-free',
+        title: 'Alcohol-Free',
+        originalTitle: 'Alcohol-Free',
+        aliases: ['Alcohol-Free', 'Alcohol Free'],
+        type: 'dance',
+        typeLabel: '翻跳舞台',
+        mood: '清爽夏日',
+        sourceLabel: '翻跳合集 · B站 BV1fWU3zKE16',
+        actionLabel: '看舞蹈合集',
+        url: 'https://www.bilibili.com/video/BV1fWU3zKE16/',
+        cover: '/stars/huashengmi/assets/dance-small.webp',
+        icon: '/stars/huashengmi/assets/pet-pajama.webp',
+        curatorNote: '带着微风感的松弛律动，像一段明朗的午后休息时光。',
+        letterPrompt: '看完这支舞，你想到了怎样的夏天？'
+      },
+      {
+        id: 'short-hair',
+        title: '短发',
+        originalTitle: '단발머리',
+        aliases: ['短发', '단발머리'],
+        type: 'dance',
+        typeLabel: '翻跳舞台',
+        mood: '俏皮复古',
+        sourceLabel: '翻跳合集 · B站 BV1fWU3zKE16',
+        actionLabel: '看舞蹈合集',
+        url: 'https://www.bilibili.com/video/BV1fWU3zKE16/',
+        cover: '/stars/huashengmi/assets/cinema.webp',
+        icon: '/stars/huashengmi/assets/pet-cool.webp',
+        curatorNote: '俏皮复古的女团编舞，节奏鲜明、表情灵动。',
+        letterPrompt: '有没有一个瞬间，让你也想跟着跳起来？'
+      },
+      {
+        id: '200-percent',
+        title: '200%',
+        originalTitle: '200%',
+        aliases: ['200%'],
+        type: 'vocal',
+        typeLabel: '花生米亲唱',
+        mood: '轻快清甜',
+        sourceLabel: '亲唱原片 P1 · B站 BV1iUUHzfEu4',
+        actionLabel: '听这首亲唱',
+        url: 'https://www.bilibili.com/video/BV1iUUHzfEu4/?p=1',
+        cover: '/stars/huashengmi/assets/music.webp',
+        icon: '/stars/huashengmi/assets/pet-3500.webp',
+        curatorNote: '轻盈明亮的亲唱版本，把松弛柔软的日常情绪留在旋律里。',
+        letterPrompt: '你会在什么时候把这首歌分享给朋友？',
+        arrivalOrder: 2
+      },
+      {
+        id: 'best-part',
+        title: 'Best Part',
+        originalTitle: 'Best Part',
+        aliases: ['Best Part'],
+        type: 'vocal',
+        typeLabel: '花生米亲唱',
+        mood: '深夜温柔',
+        sourceLabel: '亲唱原片 P2 · B站 BV1iUUHzfEu4',
+        actionLabel: '听这首亲唱',
+        url: 'https://www.bilibili.com/video/BV1iUUHzfEu4/?p=2',
+        cover: '/stars/huashengmi/assets/music.webp',
+        icon: '/stars/huashengmi/assets/pet-puppy.webp',
+        curatorNote: '放慢呼吸后的一首安静亲唱，很适合戴上耳机听完。',
+        letterPrompt: '在哪一个平常的日子里，你又想起了这首歌？',
+        arrivalOrder: 3
+      }
+    ],
+    storyChapters: [
+      {
+        id: 'ch-dance',
+        kicker: 'CHAPTER 01 · 舞台篇',
+        dateLabel: '翻跳合集收录',
+        title: '从第一支舞认识她',
+        desc: '在 B 站翻跳合集 BV1fWU3zKE16 中，收录了《恋爱的条件》《Magnetic》《Alcohol-Free》《短发》4 支代表翻跳。',
+        source: '来源：B站翻跳合集 BV1fWU3zKE16',
+        link: '#/clips?work=love',
+        linkText: '翻开作品档案 →'
+      },
+      {
+        id: 'ch-vocal',
+        kicker: 'CHAPTER 02 · 亲唱篇',
+        dateLabel: '亲唱分 P 收录',
+        title: '从练舞室走到麦克风前',
+        desc: '热闹的整活与起舞之外，她在亲唱视频 BV1iUUHzfEu4 中留下了《200%》（P1）与《Best Part》（P2）两首作品。',
+        source: '来源：B站亲唱 BV1iUUHzfEu4（P1 / P2）',
+        link: '#/clips?work=best-part',
+        linkText: '去听《Best Part》 →'
+      },
+      {
+        id: 'ch-live',
+        kicker: 'CHAPTER 03 · 陪伴篇',
+        dateLabel: '2026-12-15 起',
+        title: '虎牙 31456621 的日常与回响',
+        desc: '开播记录、弹幕高光与水友投稿切片都在不断更新，慢慢拼出更完整的花生米。',
+        source: '来源：虎牙 31456621 实时采集数据',
+        link: '#/archive?part=live',
+        linkText: '查看近 30 天直播日志 →'
+      }
     ],
     performedSongs: [
+      { name: '연애의 조건 (恋爱的条件)', tag: '已跳舞台 · 元气明快' },
       { name: 'Magnetic', tag: '已跳舞台 · 甜酷灵动' },
       { name: 'Alcohol-Free', tag: '已跳舞台 · 清爽夏日' },
-      { name: '단발머리 (短发)', tag: '已跳舞台 · 俏皮复古' },
-      { name: '연애의 조건 (恋爱的条件)', tag: '已跳舞台 · 元气可爱' }
+      { name: '단발머리 (短发)', tag: '已跳舞台 · 俏皮复古' }
     ],
     defaultProfile: {
-      role: '最强 3500 · 练舞干饭人',
-      category: 'K-Pop 跳舞 / 抽象整活 / 干饭聊天',
-      bio: '宇宙可观测最强 3500！喜欢 KISS OF LIFE 和跳 K-Pop 舞，爱吃东西，观众老调侃她说话流口水。欢迎米崽们来练舞室听亲唱、抽镭射小卡、DIY 拍立得、留下真实应援信～',
-      tags: ['✨ 最强 3500', '💃 K-Pop 练舞', '🍿 爱吃东西', '💧 流口水大王', '🐾 米崽集合']
+      role: '最强 3500 · 练舞室与亲唱日常',
+      category: 'K-Pop 翻跳 / 亲唱 / 干饭聊天',
+      bio: '喜欢 KISS OF LIFE 与 K-Pop 翻跳，也会安静唱完一首《Best Part》，聊起美食眼睛发亮、直播间满是反差感与烟火气。这里收录她的舞台、亲唱、直播日常与米崽们的真实来信。',
+      tags: ['最强 3500', 'K-Pop 翻跳', '花生米亲唱', '干饭日常', '米崽大家庭']
     },
     defaultPersona: [],
     defaultMemes: []
@@ -62,15 +196,24 @@
   })();
 
   const ui = {
+    arrivalIdx: 0,
     clipPlat: 'all',
     clipCat: 'all',
     clipSort: 'latest',
     clipLimit: 12,
     tvChannel: 0,
+    archivePart: 'card',
     galFilter: 'all',
     galSort: 'hot',
     stickerSort: 'hot',
     wallSort: 'hot',
+    wallView: 'list',
+    wallReadIdx: 0,
+    wallHideSign: false,
+    wallComposeWork: '',
+    wallPreviewing: false,
+    wallJustSentId: '',
+    wallRefreshFailed: false,
     memeQ: '',
     memeCat: 'all',
     submitKind: 'clip',
@@ -143,6 +286,8 @@
     });
   }
 
+  let resetEntryCardForAccount = () => {};
+
   profile?.onChange?.((snap, reason) => {
     if (reason === 'identity' || reason === 'import' || reason === 'checkin') {
       loadLikesFromProfile();
@@ -150,6 +295,14 @@
       updateCheckinAndStatsUI();
       play?.updateDexBar?.();
       studio?.syncArcadeCounters?.();
+    }
+    if (reason === 'identity') {
+      resetEntryCardForAccount();
+      if (route === 'wall' && data) {
+        ui.wallPreviewing = false;
+        const ch = document.getElementById('hmWallComposeHost');
+        if (ch) ch.innerHTML = renderWallComposeHtml(data);
+      }
     }
   });
 
@@ -340,7 +493,8 @@
     updateCheckinAndStatsUI();
   }
 
-  let cfg = FALLBACK_CONFIG;
+  const cfg = Object.assign({}, FALLBACK_CONFIG);
+  let rawData = null;
   let data;
   let route;
   let loading = null;
@@ -357,6 +511,7 @@
   let lastPaperSize = '';
   let motifFallRaf = 0;
   let coverMotifNodes = [];
+  let liveJournalState = { status: 'idle', attendance: null, highlights: null, fetchedAt: 0 };
 
   const COVER_DRAWINGS = {
     daisy: '<g fill="currentColor">' + [0, 72, 144, 216, 288].map(x => '<ellipse transform="rotate(' + x + ')" cy="-3.4" rx="2.3" ry="3.5"/>').join('') + '</g><circle r="1.7" fill="#fff5db"/>',
@@ -844,25 +999,26 @@
     toastTimer = setTimeout(() => { box.hidden = true; }, 3200);
   }
 
-  // 上游默认简介使用本站文案，站长自定义内容优先。
-  function resolveData(raw) {
+  // 上游默认简介与默认 CS2 人设使用本站练舞室文案，管理员在后台修改后的内容始终优先。
+  function resolveData(raw, configOverride = cfg) {
     if (!raw || !raw.star) return raw;
+    const activeCfg = configOverride || FALLBACK_CONFIG;
     const s = raw.star;
     const rawBio = String(s.bio || '').trim();
     const isStockBio = !rawBio || rawBio === '牛牛传媒 CS2 主播，性格软萌又治愈。欢迎米崽们来翻看直播名场面、挑几张表情包，顺手留下一句应援便签。';
-    const effectiveBio = isStockBio ? (cfg.defaultProfile?.bio || rawBio) : rawBio;
+    const effectiveBio = isStockBio ? (activeCfg.defaultProfile?.bio || rawBio) : rawBio;
 
     const rawPersona = records(s.persona);
-    // 档案手账优先直接使用原站实时内容（管理员可在 /admin 直接编辑），仅在完全为空时回退默认手账
-    const effectivePersona = rawPersona.length ? rawPersona : (cfg.defaultPersona || []);
+    const isStockPersona = rawPersona.length === 3 && /CS2\s*实力担当/i.test(String(rawPersona[0]?.title || ''));
+    const effectivePersona = (rawPersona.length && !isStockPersona) ? rawPersona : (activeCfg.defaultPersona || rawPersona);
 
     const rawRole = String(s.role || '').trim();
-    const effectiveRole = (!rawRole || /^CS2\s*主播$/i.test(rawRole)) ? (cfg.defaultProfile?.role || '最强 3500 · 练舞干饭人') : rawRole;
+    const effectiveRole = (!rawRole || /^CS2\s*主播$/i.test(rawRole)) ? (activeCfg.defaultProfile?.role || '最强 3500 · 练舞室与亲唱日常') : rawRole;
     const rawCat = String(s.category || '').trim();
-    const effectiveCat = (!rawCat || /^CS2$/i.test(rawCat)) ? (cfg.defaultProfile?.category || 'K-Pop 跳舞 / 整活聊天') : rawCat;
+    const effectiveCat = (!rawCat || /^CS2$/i.test(rawCat)) ? (activeCfg.defaultProfile?.category || 'K-Pop 翻跳 / 亲唱 / 干饭聊天') : rawCat;
 
     const realMemes = records(raw.memes);
-    const memes = realMemes.length ? realMemes : (cfg.defaultMemes || []);
+    const memes = realMemes.length ? realMemes : (activeCfg.defaultMemes || []);
 
     return Object.assign({}, raw, {
       star: Object.assign({}, s, {
@@ -884,6 +1040,72 @@
       })).filter(c => c.url && !c.url.startsWith('#')),
       notes: records(raw.notes).filter(n => /^\d+$/.test(String(n.id)))
     });
+  }
+
+  // ---------- 统一作品索引 works[]（驱动首页导览、今晚返场与入坑档案卡） ----------
+  function getCuratedWorks(d) {
+    const base = (Array.isArray(cfg.works) && cfg.works.length ? cfg.works : FALLBACK_CONFIG.works).map(w => ({
+      ...w,
+      url: safeUrl(w.url) || FALLBACK_CONFIG.danceVideoUrl,
+      cover: safeImage(w.cover) || '/stars/huashengmi/assets/dance-small.webp',
+      icon: safeImage(w.icon) || '/stars/huashengmi/assets/pet-peanut.webp',
+      aliases: Array.isArray(w.aliases) && w.aliases.length ? w.aliases : [w.title]
+    }));
+    const rawClips = (d && Array.isArray(d.clips)) ? d.clips.filter(c => !isSpecialClip(c)) : [];
+    const enriched = clipsEngine ? clipsEngine.enrichAll(rawClips, cfg) : [];
+    const moments = enriched
+      .filter(c => c._cat === 'food' || c._cat === 'funny' || Number(c.featured) === 1)
+      .filter(c => c._cat !== 'dance' && c._cat !== 'sing')
+      .sort((a, b) => (Number(b.featured || 0) - Number(a.featured || 0)) || ((Number(b.play_count) || 0) - (Number(a.play_count) || 0)))
+      .slice(0, 4)
+      .map((c, idx) => ({
+        id: 'moment-' + (c.id != null ? String(c.id) : String(idx + 1)),
+        title: c._cleanTitle || c.title || '直播名场面',
+        originalTitle: c._dateLabel || '直播切片',
+        aliases: [c._cleanTitle || c.title].filter(Boolean),
+        type: 'moment',
+        typeLabel: '直播名场面',
+        mood: c._catMeta?.label || '直播日常',
+        sourceLabel: 'B站切片 · @' + (c.author_nick || '水友分享'),
+        actionLabel: '去看原片',
+        url: safeUrl(c.url),
+        cover: safeImage(c.cover_url) || '/stars/huashengmi/assets/cinema.webp',
+        icon: '/stars/huashengmi/assets/pet-eat.webp',
+        curatorNote: c.description || '来自虎牙 31456621 的真实直播片段，展现花生米舞台之外的日常与反差感。',
+        letterPrompt: '看到这个瞬间的时候，你最想在弹幕里发什么？',
+        isDynamicMoment: true
+      }))
+      .filter(m => m.url);
+    return base.concat(moments);
+  }
+
+  function renderArrivalCard() {
+    const host = document.getElementById('hmArrivalHost');
+    if (!host) return;
+    const works = getCuratedWorks(data).filter(w => !w.isDynamicMoment);
+    const candidates = works
+      .filter(w => w.arrivalOrder)
+      .sort((a, b) => (a.arrivalOrder || 99) - (b.arrivalOrder || 99));
+    const list = candidates.length ? candidates : works.slice(0, 3);
+    if (!list.length) { host.innerHTML = ''; return; }
+    const idx = ((ui.arrivalIdx % list.length) + list.length) % list.length;
+    const w = list[idx];
+    host.innerHTML =
+      '<article class="hm-arrival-card">' +
+        '<div class="hm-arrival-thumb">' +
+          '<img src="' + esc(w.cover) + '" alt="' + esc(w.title) + '" loading="lazy" decoding="async">' +
+          '<span class="hm-arrival-idx">' + String(idx + 1).padStart(2, '0') + ' / ' + String(list.length).padStart(2, '0') + '</span>' +
+        '</div>' +
+        '<div class="hm-arrival-body">' +
+          '<span class="hm-arrival-kicker">第一次来练舞室 · ' + esc(w.typeLabel) + '</span>' +
+          '<h2 class="hm-arrival-title">从这首作品认识她：《' + esc(w.title) + '》</h2>' +
+          '<p class="hm-arrival-prompt">' + esc(w.letterPrompt) + '</p>' +
+        '</div>' +
+        '<div class="hm-arrival-actions">' +
+          '<a class="pg-btn is-solid" href="' + esc(w.url) + '" target="_blank" rel="noopener noreferrer">' + esc(w.actionLabel || '去看原片') + ' ↗</a>' +
+          '<button type="button" class="hm-arrival-swap" id="hmArrivalSwap">换一首</button>' +
+        '</div>' +
+      '</article>';
   }
 
   // ---------- 全景固定背景 & 滚动压柔（仿 /star/liyuxuan） ----------
@@ -1035,8 +1257,9 @@
   // ---------- 真实粉丝留言飘屏（严格只展示真实留言，无假弹幕） ----------
   function spawnRealNoteBubble(note, isMine = false) {
     if (!driftLayer || !ui.driftEnabled || !note || !note.content) return;
+    if (route !== 'home' && !isMine) return;
     if (route === 'home' && coverVisible && !isMine) return;
-    if (driftLayer.childElementCount >= 5 && !isMine) return;
+    if (driftLayer.childElementCount >= 4 && !isMine) return;
     const el = document.createElement('div');
     el.className = 'drift-note' + (isMine ? ' is-mine' : '');
     const ico = document.createTextNode(note.pinned ? '📌 ' : '💌 ');
@@ -1057,11 +1280,11 @@
     clearInterval(driftTimer);
     driftTimer = setInterval(() => {
       const publicNotes = (data && Array.isArray(data.notes)) ? data.notes.filter(n => !isInternalNote(n)) : [];
-      if (document.hidden || !ui.driftEnabled || !publicNotes.length || (route === 'home' && coverVisible)) return;
+      if (document.hidden || route !== 'home' || !ui.driftEnabled || !publicNotes.length || coverVisible) return;
       const note = publicNotes[driftCursor % publicNotes.length];
       driftCursor += 1;
       spawnRealNoteBubble(note, false);
-    }, 3600);
+    }, 4200);
   }
 
   function setupQuickNoteBar() {
@@ -1102,13 +1325,15 @@
 
   function setupPlaylistSongs() {
     document.querySelectorAll('[data-playlist]').forEach(button => {
-      button.addEventListener('click', () => playlist.showModal());
+      button.addEventListener('click', () => {
+        if (!playlist.open) playlist.showModal();
+      });
     });
   }
 
-  // ==================== 5 个奶油毛玻璃独创页面 ====================
+  // ==================== 暖纸内页渲染 ====================
   function renderHomeLower(d) {
-    const notices = Array.isArray(d.star.notices) ? d.star.notices : [];
+    const notices = (Array.isArray(d.star.notices) ? d.star.notices : []).filter(n => n && String(n.text || '').trim());
     const pubClips = (Array.isArray(d.clips) ? d.clips : []).filter(c => !isSpecialClip(c));
     const pubNotes = (Array.isArray(d.notes) ? d.notes : []).filter(n => !isInternalNote(n));
     const topClip = pubClips[0];
@@ -1116,49 +1341,52 @@
     const topSticker = d.stickers && d.stickers[0];
     const topNote = pubNotes[0];
 
-    return '<div class="pg-wrap">' +
-      '<div class="home-desk-grid">' +
-        '<section class="desk-board">' +
+    const noticeHtml = notices.length
+      ? '<section class="desk-board">' +
           '<div class="pg-head">' +
-            '<div><span class="pg-kicker">NOTICE BOARD · 练舞室黑板报</span><h2 class="pg-title">练舞室公告 &amp; 请假条</h2></div>' +
+            '<div><span class="pg-kicker">NOTICE BOARD · 练舞室黑板报</span><h2 class="pg-title">练舞室公告与请假条</h2></div>' +
             '<span class="pg-meta">' + notices.length + ' 条记录</span>' +
           '</div>' +
           '<div class="desk-notices">' +
-            (notices.length ? notices.slice(0, 5).map(n => {
+            notices.slice(0, 5).map(n => {
               const cls = n.kind === '请假' ? ' is-leave' : (n.kind === '活动' ? ' is-act' : '');
               return '<div class="desk-notice-item">' +
                 '<span class="dn-date">' + esc(n.date || '最新') + '</span>' +
                 '<span class="dn-kind' + cls + '">' + esc(n.kind || '公告') + '</span>' +
                 '<div>' + esc(n.text) + (n.link ? ('<br><a class="dn-link" href="' + esc(n.link) + '">' + esc(n.link_text || '去看看 →') + '</a>') : '') + '</div>' +
               '</div>';
-            }).join('') : '<p class="pg-meta">暂无最新公告，先逛逛上面的拍立得咕卡工坊和 3D 镭射小卡机吧～</p>') +
+            }).join('') +
           '</div>' +
-        '</section>' +
-        '<section class="desk-welcome-card">' +
-          '<div>' +
-            '<span class="pg-kicker">FIRST VISIT · 新米崽报道</span>' +
-            '<div class="desk-welcome-row" style="margin-top:10px">' +
-              '<img src="/stars/huashengmi/assets/pet-3500.webp" width="76" height="76" alt="">' +
-              '<div><h3>3 分钟认识最强 3500</h3><p>翻看可 3D 翻转的花生米专属名片、人设手卡和直播间黑话词典，顺手看看右下角会跳《恋爱的条件》的毛绒桌宠！</p></div>' +
-            '</div>' +
-          '</div>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            '<a class="pg-btn is-solid" href="#/archive">进入 米米米米米 →</a>' +
-            '<button type="button" class="pg-btn" data-open-cards>✨ 抽 3D 镭射小卡</button>' +
-          '</div>' +
-        '</section>' +
-      '</div>' +
+        '</section>'
+      : '';
 
+    const introHtml =
+      '<section class="desk-welcome-card">' +
+        '<div>' +
+          '<span class="pg-kicker">MI MI MI · 关于花生米</span>' +
+          '<div class="desk-welcome-row" style="margin-top:10px">' +
+            '<img src="/stars/huashengmi/assets/pet-3500.webp" width="72" height="72" alt="">' +
+            '<div><h3>认识「米米米米米」</h3><p>翻看花生米的专属名片、近 30 天真实直播日志、成长手账与名梗出处，也可以为自己生成一张米崽入坑档案卡。</p></div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          '<a class="pg-btn is-solid" href="#/archive">进入米米米米米 →</a>' +
+          '<button type="button" class="pg-btn" data-open-entry-card>生成入坑档案卡</button>' +
+        '</div>' +
+      '</section>';
+
+    return '<div class="pg-wrap">' +
+      (noticeHtml ? '<div class="home-desk-grid">' + noticeHtml + introHtml + '</div>' : introHtml) +
       '<section>' +
         '<div class="pg-head pg-head-light" style="margin-bottom:14px">' +
-          '<div><span class="pg-kicker">ALL ROOMS</span><h2 class="pg-title">练舞室全部房间传送门</h2></div>' +
-          '<span class="pg-meta">真实数据实时同步</span>' +
+          '<div><span class="pg-kicker">ALL ROOMS</span><h2 class="pg-title">练舞室全部房间</h2></div>' +
+          '<span class="pg-meta">真实数据同步</span>' +
         '</div>' +
         '<div class="home-portals">' +
-          '<a class="hp-card" href="#/clips"><div class="hp-top"><span>📺</span><span class="hp-count">' + pubClips.length + ' 条</span></div><div><strong>复古电视放映室</strong><p>' + esc(topClip ? topClip.title : '去看花生米舞蹈合集与高能切片') + '</p></div></a>' +
-          '<a class="hp-card" href="#/gallery"><div class="hp-top"><span>📸</span><span class="hp-count">' + ((d.wallpapers ? d.wallpapers.length : 0) + (d.fanart ? d.fanart.length : 0)) + ' 张</span></div><div><strong>花生米星光拍立得馆</strong><p>' + esc(topPhoto ? topPhoto.title : '高清美图与粉丝二创展厅（同步接入小卡池）') + '</p></div></a>' +
-          '<a class="hp-card" href="#/stickers"><div class="hp-top"><span>😆</span><span class="hp-count">' + (d.stickers ? d.stickers.length : 0) + ' 张</span></div><div><strong>毛绒表情包贴纸袋</strong><p>' + esc(topSticker ? topSticker.title : '一键复制斗图表情包') + '</p></div></a>' +
-          '<a class="hp-card" href="#/wall"><div class="hp-top"><span>💌</span><span class="hp-count">' + pubNotes.length + ' 封</span></div><div><strong>米崽来信邮局</strong><p>' + esc(topNote ? ('@' + topNote.nick + '：' + topNote.content) : '给花生米寄出第一封信') + '</p></div></a>' +
+          '<a class="hp-card" href="#/clips"><div class="hp-top"><span class="pg-kicker" style="margin:0">CLIPS</span><span class="hp-count">' + pubClips.length + ' 条切片</span></div><div><strong>作品档案与放映室</strong><p>' + esc(topClip ? topClip.title : '查看花生米翻跳合集、亲唱与直播名场面') + '</p></div></a>' +
+          '<a class="hp-card" href="#/gallery"><div class="hp-top"><span class="pg-kicker" style="margin:0">GALLERY</span><span class="hp-count">' + ((d.wallpapers ? d.wallpapers.length : 0) + (d.fanart ? d.fanart.length : 0)) + ' 张</span></div><div><strong>星光拍立得馆</strong><p>' + esc(topPhoto ? topPhoto.title : '高清美图与粉丝二创展厅') + '</p></div></a>' +
+          '<a class="hp-card" href="#/stickers"><div class="hp-top"><span class="pg-kicker" style="margin:0">STICKERS</span><span class="hp-count">' + (d.stickers ? d.stickers.length : 0) + ' 张</span></div><div><strong>表情包贴纸袋</strong><p>' + esc(topSticker ? topSticker.title : '一键复制直播间常用表情包') + '</p></div></a>' +
+          '<a class="hp-card" href="#/wall"><div class="hp-top"><span class="pg-kicker" style="margin:0">LETTERS</span><span class="hp-count">' + pubNotes.length + ' 封</span></div><div><strong>米崽来信邮局</strong><p>' + esc(topNote ? ('@' + topNote.nick + '：' + topNote.content) : '给花生米寄出第一封信') + '</p></div></a>' +
         '</div>' +
       '</section>' +
     '</div>';
@@ -1171,19 +1399,143 @@
     const filtered = memes.filter(m => {
       if (cat !== 'all' && m.category !== cat) return false;
       if (!q) return true;
-      return (m.term + ' ' + m.meaning + ' ' + (m.example || '')).toLowerCase().includes(q);
+      return (m.term + ' ' + m.meaning + ' ' + (m.example || '') + ' ' + (m.origin || '')).toLowerCase().includes(q);
     });
     if (!filtered.length) {
-      return '<div class="plush-empty"><img src="/stars/huashengmi/assets/pet-cool.webp" alt=""><h3>没搜到这个黑话词条</h3><p>换个关键词试试，或者直接去投喂站补充新梗！</p><a class="pg-btn is-solid" href="#/submit?kind=meme">+ 补充直播间新梗</a></div>';
+      return '<div class="plush-empty"><img src="/stars/huashengmi/assets/pet-cool.webp" alt=""><h3>没搜到这个黑话词条</h3><p>换个关键词试试，或者直接去投喂站补充新梗。</p><a class="pg-btn is-solid" href="#/submit?kind=meme">+ 补充直播间新梗</a></div>';
     }
-    return '<div class="lex-grid">' + filtered.map(m =>
-      '<article class="lex-card">' +
+    return '<div class="lex-grid">' + filtered.map(m => {
+      const originText = String(m.origin || '').trim() || '最早起源待核实，欢迎米崽在投喂站补充出处线索。';
+      return '<article class="lex-card">' +
         '<div class="lex-card-head"><span class="lex-term">' + esc(m.term) + '</span><span class="lex-cat">' + esc(m.category || '弹幕黑话') + '</span></div>' +
         '<div class="lex-meaning">' + esc(m.meaning) + '</div>' +
-        (m.example ? '<div class="lex-ex">💬 弹幕例句：' + esc(m.example) + '</div>' : '') +
+        '<details class="lex-origin-details">' +
+          '<summary>用法与出处</summary>' +
+          '<p><strong>出处状态：</strong>' + esc(originText) + '</p>' +
+          (m.example ? '<p><strong>常见用法：</strong>' + esc(m.example) + '</p>' : '') +
+        '</details>' +
         '<div class="lex-foot">词条整理：@' + esc(m.author_nick || '水友分享') + verifiedBadge(m.member_verified) + '</div>' +
-      '</article>'
-    ).join('') + '</div>';
+      '</article>';
+    }).join('') + '</div>';
+  }
+
+  function formatHourLabel(tsMs) {
+    if (!Number.isFinite(tsMs) || tsMs <= 0) return '';
+    try {
+      const parts = new Intl.DateTimeFormat('zh-CN', {
+        timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
+      }).formatToParts(new Date(tsMs));
+      const get = t => parts.find(p => p.type === t)?.value || '';
+      return `${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
+    } catch {
+      return new Date(tsMs).toLocaleString('zh-CN');
+    }
+  }
+
+  async function ensureLiveJournalLoaded() {
+    if (liveJournalState.status === 'loading' || liveJournalState.status === 'ready') return;
+    liveJournalState.status = 'loading';
+    const roomId = cfg.huyaRoomId || '31456621';
+    try {
+      const att = await requestJson(`/api/attendance?room=${encodeURIComponent(roomId)}&days=30`, undefined, 8000);
+      liveJournalState = {
+        status: 'ready',
+        attendance: att,
+        highlights: null,
+        fetchedAt: Date.now()
+      };
+    } catch {
+      liveJournalState = {
+        status: 'error',
+        attendance: null,
+        highlights: null,
+        fetchedAt: Date.now()
+      };
+    }
+    if (route === 'archive' && ui.archivePart === 'live') {
+      const host = document.getElementById('hmLiveJournalHost');
+      if (host) host.innerHTML = renderLiveJournalHtml();
+    }
+  }
+
+  function renderLiveJournalHtml() {
+    const roomId = cfg.huyaRoomId || '31456621';
+    if (liveJournalState.status === 'loading' || liveJournalState.status === 'idle') {
+      return '<div class="live-journal-panel"><p class="pg-meta">正在读取虎牙 ' + esc(roomId) + ' 近 30 天公开开播记录…</p></div>';
+    }
+    if (liveJournalState.status === 'error' || !liveJournalState.attendance) {
+      return '<div class="live-journal-panel">' +
+        '<p class="pg-meta">直播日志数据暂时无法连接，你可以点击重试，或直接前往数据看板查看完整记录。</p>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button type="button" class="pg-btn is-solid" data-live-journal-retry>重试加载</button>' +
+          '<a class="pg-btn" href="/data#/room/' + esc(roomId) + '">前往虎牙 ' + esc(roomId) + ' 数据看板 ↗</a>' +
+        '</div>' +
+      '</div>';
+    }
+    const att = liveJournalState.attendance;
+    const roomRec = Array.isArray(att?.rooms)
+      ? (att.rooms.find(r => String(r.room_id) === String(roomId)) || att.rooms[0])
+      : null;
+    const dailyList = Array.isArray(roomRec?.daily) ? roomRec.daily : [];
+    const dayLabels = dailyList.length
+      ? dailyList.map(d => String(d.day || ''))
+      : (Array.isArray(att?.day_labels) ? att.day_labels : []);
+    const dayMap = new Map();
+    dailyList.forEach(cell => {
+      if (cell && cell.day) dayMap.set(String(cell.day), cell);
+    });
+
+    const activeDays = [];
+    let totalSec = 0;
+    const cellsHtml = dayLabels.map(dayStr => {
+      const cell = dayMap.get(dayStr);
+      const sec = Number(cell?.seconds ?? cell?.live_seconds ?? (cell?.hours ? cell.hours * 3600 : 0)) || 0;
+      const hours = sec > 0 ? sec / 3600 : 0;
+      if (sec > 0) { activeDays.push(dayStr); totalSec += sec; }
+      const lvl = hours >= 4 ? 'lvl-3' : (hours >= 2 ? 'lvl-2' : (hours > 0 ? 'lvl-1' : ''));
+      const label = hours > 0 ? (hours >= 1 ? hours.toFixed(1) + 'h' : Math.max(1, Math.round(sec / 60)) + 'm') : '休';
+      return '<div class="lj-day ' + lvl + '" title="' + esc(dayStr + ' · ' + (hours > 0 ? ('直播 ' + label) : '未开播或无记录')) + '">' +
+        '<strong>' + esc(dayStr.slice(5)) + '</strong><span>' + esc(label) + '</span>' +
+      '</div>';
+    }).join('');
+
+    const streamedCount = Number(roomRec?.live_days ?? activeDays.length) || activeDays.length;
+    const streakDays = Number(roomRec?.streak_days) || 0;
+    const peakHour = roomRec?.peak_hour;
+    const rhythmText = Number.isInteger(peakHour)
+      ? (`约 ${String(peakHour).padStart(2, '0')}:00 活跃` + (roomRec?.chronotype ? ` · ${roomRec.chronotype}` : ''))
+      : (roomRec?.total_hours ? `${Number(roomRec.total_hours).toFixed(1)} 小时` : '以当日记录为准');
+    const totalHoursText = totalSec > 0
+      ? (totalSec / 3600).toFixed(1) + ' 小时'
+      : (roomRec?.total_hours ? Number(roomRec.total_hours).toFixed(1) + ' 小时' : '—');
+    const startNote = att?.collection_started_at
+      ? formatHourLabel(Number(att.collection_started_at)).slice(0, 5)
+      : '12-15';
+
+    return '<div class="live-journal-panel">' +
+      '<div class="lj-summary-row is-two">' +
+        '<div class="lj-stat-box"><span>近 30 天有记录开播</span><strong>' + streamedCount + ' 天' + (streakDays >= 2 ? (' · 连播 ' + streakDays + ' 天') : '') + '</strong></div>' +
+        '<div class="lj-stat-box"><span>开播节律与时长</span><strong>' + esc(rhythmText) + '（' + esc(totalHoursText) + '）</strong></div>' +
+      '</div>' +
+      (cellsHtml
+        ? '<div class="lj-cal-wrap">' +
+            '<div class="lj-cal-head">' +
+              '<h3>近 30 天开播日历</h3>' +
+              '<span class="lj-cal-legend">' +
+                '<span><i style="background:#fff;border:1px solid rgba(196,162,124,.4)"></i> 休</span>' +
+                '<span><i style="background:#fff1c7"></i> &lt;2h</span>' +
+                '<span><i style="background:#ffe08a"></i> 2-4h</span>' +
+                '<span><i style="background:#f2be4b"></i> 4h+</span>' +
+              '</span>' +
+            '</div>' +
+            '<div class="lj-heatmap">' + cellsHtml + '</div>' +
+          '</div>'
+        : '') +
+      '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">' +
+        '<p class="pg-meta" style="margin:0">数据来自牛牛宇宙公开实时采集接口（虎牙 ' + esc(roomId) + '，自 ' + esc(startNote) + ' 起统计；按需读取，不后台轮询）。</p>' +
+        '<a class="pg-btn" href="/data#/room/' + esc(roomId) + '">前往完整数据看板 ↗</a>' +
+      '</div>' +
+    '</div>';
   }
 
   function renderArchivePage(d) {
@@ -1194,117 +1546,143 @@
       .filter(n => isArchiveNote(n) && Number(n.pinned) === 1)
       .map(parseArchiveNote);
     const persona = basePersona.concat(approvedUserCards);
-    const milestones = Array.isArray(s.milestones) ? s.milestones : [];
+    const chapters = Array.isArray(cfg.storyChapters) && cfg.storyChapters.length ? cfg.storyChapters : FALLBACK_CONFIG.storyChapters;
+    const rawMilestones = Array.isArray(s.milestones) ? s.milestones : [];
+    const customMilestones = rawMilestones.filter(ms => !/^(加入牛牛传媒|牛牛宇宙专属主页上线)$/.test(String(ms?.title || '').trim()) && !/粉丝牌成长$/.test(String(ms?.title || '').trim()));
     const memes = Array.isArray(d.memes) ? d.memes : [];
     const cats = ['all'];
     memes.forEach(m => { if (m.category && !cats.includes(m.category)) cats.push(m.category); });
+    const part = ['card', 'live', 'story', 'lex'].includes(ui.archivePart) ? ui.archivePart : 'card';
+
+    const tabsHtml =
+      '<div class="arch-tabs-bar">' +
+        '<div class="hm-seg-switch" role="tablist" aria-label="米米米米米档案分区">' +
+          '<button type="button" role="tab" class="' + (part === 'card' ? 'is-on' : '') + '" aria-selected="' + (part === 'card') + '" data-arch-part="card">名片与手账</button>' +
+          '<button type="button" role="tab" class="' + (part === 'live' ? 'is-on' : '') + '" aria-selected="' + (part === 'live') + '" data-arch-part="live">直播日志</button>' +
+          '<button type="button" role="tab" class="' + (part === 'story' ? 'is-on' : '') + '" aria-selected="' + (part === 'story') + '" data-arch-part="story">成长手账</button>' +
+          '<button type="button" role="tab" class="' + (part === 'lex' ? 'is-on' : '') + '" aria-selected="' + (part === 'lex') + '" data-arch-part="lex">名梗出处</button>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button type="button" class="pg-btn is-solid" data-open-entry-card>生成入坑档案卡</button>' +
+          (part === 'card' ? '<button type="button" class="pg-btn" id="hmToggleArchSub">+ 补充档案手账</button>' : '') +
+          (part === 'lex' ? '<a class="pg-btn" href="#/submit?kind=meme">+ 补充直播间新梗</a>' : '') +
+        '</div>' +
+      '</div>';
+
+    let bodyHtml = '';
+    if (part === 'card') {
+      bodyHtml =
+        '<form class="sub-panel" id="hmArchSubForm" method="post" hidden style="max-width:none;margin:0">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+            '<strong style="font-size:15px">补充档案手账（提交后将作为公开留言，经管理员精选后收入档案）</strong>' +
+            '<span class="pg-meta">请勿填写私人联系方式</span>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">' +
+            '<input class="post-inp" name="title" required maxlength="24" placeholder="手账标题（如：K-Pop 舞台瞬间）">' +
+            '<input class="post-inp" name="nick" required maxlength="20" placeholder="你的米崽昵称">' +
+            '<input class="post-inp" name="quote" maxlength="40" placeholder="出处或补充说明（选填）">' +
+          '</div>' +
+          '<textarea class="post-ta" name="desc" required maxlength="140" placeholder="写下你想补充进花生米档案手账的故事或名场面…"></textarea>' +
+          '<div style="display:flex;justify-content:flex-end;gap:8px">' +
+            '<button type="button" class="pg-btn" id="hmCancelArchSub">取消</button>' +
+            '<button type="submit" class="pg-btn is-solid" id="hmArchSubBtn">公开发布并申请收录</button>' +
+          '</div>' +
+        '</form>' +
+        '<div class="arch-hero">' +
+          '<div class="id-flip-scene" id="idFlipScene">' +
+            '<div class="id-flip-card">' +
+              '<div class="id-face id-front">' +
+                '<div>' +
+                  '<div class="id-lanyard"></div>' +
+                  '<div class="id-top-strip"><span>PEANUT CARD · NO.3500</span><span>ROOM ' + esc(s.room_id) + '</span></div>' +
+                  '<div class="id-main-person">' +
+                    '<img src="' + esc(s.avatar_proxy || '/stars/huashengmi/cover.jpg') + '" alt="' + esc(cleanName) + '">' +
+                    '<div><div class="id-name">' + esc(cleanName) + '</div><div class="id-role">' + esc(s.role) + '</div></div>' +
+                  '</div>' +
+                  '<div class="id-rows">' +
+                    '<div class="id-row"><span>粉丝牌与称呼</span><b>' + esc(s.badge_name || '米崽') + ' · 米崽大家庭</b></div>' +
+                    '<div class="id-row"><span>内容特色</span><b>' + esc(s.category) + '</b></div>' +
+                    '<div class="id-row"><span>喜欢的女团</span><b>KISS OF LIFE</b></div>' +
+                    '<div class="id-row"><span>常驻时段</span><b>' + esc(s.schedule_text || '晚间常驻开播') + '</b></div>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="id-flip-hint">点击名片翻面查看简介 ↻</div>' +
+              '</div>' +
+              '<div class="id-face id-back" aria-hidden="true">' +
+                '<div>' +
+                  '<div class="id-lanyard"></div>' +
+                  '<div class="id-top-strip"><span>BACK SIDE · 练舞室简介</span><span>ROOM ' + esc(s.room_id) + '</span></div>' +
+                  '<p style="margin:14px 0;font-size:13.8px;line-height:1.72">' + esc(s.bio) + '</p>' +
+                  '<div class="id-rows">' +
+                    '<div class="id-row"><span>已收录作品</span><b>翻跳合集 1 条（4 首）· 亲唱 2 首</b></div>' +
+                    '<div class="id-row"><span>来源说明</span><b>粉丝站整理 · 持续核实更新</b></div>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="id-flip-hint">点击翻回正面 ↻</div>' +
+              '</div>' +
+            '</div>' +
+            '<button type="button" class="id-flip-trigger" aria-label="翻转花生米专属名片" aria-pressed="false"></button>' +
+          '</div>' +
+          '<div class="dossier-grid">' +
+            persona.map((p, idx) =>
+              '<article class="dossier-card">' +
+                '<span class="dossier-tab">' + (p.fromUser ? ('粉丝补充 · @' + esc(p.author)) : esc(p.sourceLabel || ('站方整理 0' + (idx + 1)))) + '</span>' +
+                '<div><h3>' + esc(p.title) + '</h3><p style="margin-top:8px">' + esc(p.desc) + '</p></div>' +
+                (p.quote ? '<div class="dossier-quote">' + esc(p.quote) + '</div>' : '') +
+              '</article>'
+            ).join('') +
+          '</div>' +
+        '</div>';
+    } else if (part === 'live') {
+      bodyHtml = '<div id="hmLiveJournalHost">' + renderLiveJournalHtml() + '</div>';
+    } else if (part === 'story') {
+      bodyHtml =
+        '<div class="story-grid">' +
+          chapters.map(ch => {
+            const href = safeUrl(ch.link);
+            const isExt = /^https?:\/\//i.test(href);
+            return '<article class="story-card">' +
+              '<div class="story-top"><span>' + esc(ch.kicker || 'CHAPTER') + '</span><span>' + esc(ch.dateLabel || '已核实') + '</span></div>' +
+              '<h3>' + esc(ch.title) + '</h3>' +
+              '<p>' + esc(ch.desc) + '</p>' +
+              '<div class="story-foot">' +
+                '<span>' + esc(ch.source || '站内作品与公开记录整理') + '</span>' +
+                (href ? '<a href="' + esc(href) + '"' + (isExt ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + esc(ch.linkText || '去看看 →') + '</a>' : '') +
+              '</div>' +
+            '</article>';
+          }).join('') +
+          customMilestones.map(ms =>
+            '<article class="story-card">' +
+              '<div class="story-top"><span>' + esc(ms.year || 'MILESTONE') + '</span><span>' + esc(ms.date || '站长记录') + '</span></div>' +
+              '<h3>' + esc(ms.title) + '</h3>' +
+              '<p>' + esc(ms.desc) + '</p>' +
+              '<div class="story-foot"><span>来源：站长后台维护</span><span>' + esc(ms.stamp || 'MARK') + '</span></div>' +
+            '</article>'
+          ).join('') +
+        '</div>';
+    } else {
+      bodyHtml =
+        '<div class="lex-tools">' +
+          '<input class="lex-search" aria-label="检索直播间黑话" id="hmMemeSearch" type="search" value="' + esc(ui.memeQ) + '" placeholder="检索直播间黑话与出处：试试搜 3500 / 流口水 / 米崽…">' +
+          cats.map(c => '<button type="button" class="lex-pill' + (ui.memeCat === c ? ' is-on' : '') + '" data-hm-mcat="' + esc(c) + '">' + (c === 'all' ? '全部' : esc(c)) + '</button>').join('') +
+        '</div>' +
+        '<div id="lexGridHost">' + renderLexGridHtml(d) + '</div>';
+    }
 
     return '<div class="pg-wrap">' +
       '<div class="pg-head pg-head-light">' +
-        '<div><span class="pg-kicker">MI MI MI · 米米米米米</span><h2 class="pg-title">花生米专属名片 &amp; 档案手账</h2></div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-          '<button type="button" class="pg-btn is-solid" id="hmToggleArchSub">➕ 补充档案手账</button>' +
-          '<button type="button" class="pg-btn" data-open-cards>✨ 抽 3D 镭射小卡</button>' +
-        '</div>' +
+        '<div><span class="pg-kicker">MI MI MI · 米米米米米</span><h2 class="pg-title">花生米档案、直播日志与名梗出处</h2></div>' +
+        '<span class="pg-meta">标注出处 · 真实更新</span>' +
       '</div>' +
-
-      '<form class="sub-panel" id="hmArchSubForm" method="post" hidden style="max-width:none;margin:0">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-          '<strong style="font-size:15px">📒 补充档案手账（内容会作为公开留言发布）</strong>' +
-          '<span class="pg-meta">提交后经管理员审核精选即收录进分站档案，请勿填写隐私信息。</span>' +
-        '</div>' +
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">' +
-          '<input class="post-inp" name="title" required maxlength="24" placeholder="手账标题（如：K-Pop 舞台瞬间）">' +
-          '<input class="post-inp" name="nick" required maxlength="20" placeholder="你的米崽昵称">' +
-          '<input class="post-inp" name="quote" maxlength="40" placeholder="名台词 / 补充金句（选填）">' +
-        '</div>' +
-        '<textarea class="post-ta" name="desc" required maxlength="140" placeholder="写下你想补充进花生米档案手账的故事、人设或名场面…"></textarea>' +
-        '<div style="display:flex;justify-content:flex-end;gap:8px">' +
-          '<button type="button" class="pg-btn" id="hmCancelArchSub">取消</button>' +
-          '<button type="submit" class="pg-btn is-solid" id="hmArchSubBtn">📨 公开发布并申请收录</button>' +
-        '</div>' +
-      '</form>' +
-
-      '<div class="arch-hero">' +
-        '<div class="id-flip-scene" id="idFlipScene">' +
-          '<div class="id-flip-card">' +
-            '<div class="id-face id-front">' +
-              '<div>' +
-                '<div class="id-lanyard"></div>' +
-                '<div class="id-top-strip"><span>PEANUT CARD · NO.3500</span><span>ROOM ' + esc(s.room_id) + '</span></div>' +
-                '<div class="id-main-person">' +
-                  '<img src="' + esc(s.avatar_proxy || '/stars/huashengmi/cover.jpg') + '" alt="' + esc(cleanName) + '">' +
-                  '<div><div class="id-name">' + esc(cleanName) + '</div><div class="id-role">' + esc(s.role) + '</div></div>' +
-                '</div>' +
-                '<div class="id-rows">' +
-                  '<div class="id-row"><span>粉丝牌 / 粉丝称呼</span><b>' + esc(s.badge_name || '米崽') + ' · 米崽大家庭</b></div>' +
-                  '<div class="id-row"><span>主营特色</span><b>' + esc(s.category) + '</b></div>' +
-                  '<div class="id-row"><span>本命女团</span><b>KISS OF LIFE</b></div>' +
-                  '<div class="id-row"><span>开播规律</span><b>' + esc(s.schedule_text || '晚间常驻开播') + '</b></div>' +
-                '</div>' +
-              '</div>' +
-              '<div class="id-flip-hint">✨ 点一下名片，3D 翻面查看背面档案 ↻</div>' +
-            '</div>' +
-            '<div class="id-face id-back" aria-hidden="true">' +
-              '<div>' +
-                '<div class="id-lanyard"></div>' +
-                '<div class="id-top-strip"><span>BACK SIDE · 米米米简介</span><span>🥜 × 🐾</span></div>' +
-                '<p style="margin:14px 0;font-size:13.8px;line-height:1.72">' + esc(s.bio) + '</p>' +
-                '<div class="id-rows">' +
-                  '<div class="id-row"><span>合集曲目</span><b>' + ((Array.isArray(cfg.performedSongs) && cfg.performedSongs.length) ? (cfg.performedSongs.length + ' 首（BV1fWU3zKE16）') : '待同步') + '</b></div>' +
-                  '<div class="id-row"><span>隐藏技能</span><b>干饭 &amp; 嘴硬不认流口水</b></div>' +
-                '</div>' +
-              '</div>' +
-              '<div class="id-flip-hint">↻ 点击翻回正面</div>' +
-            '</div>' +
-          '</div>' +
-          '<button type="button" class="id-flip-trigger" aria-label="翻转花生米专属名片" aria-pressed="false"></button>' +
-        '</div>' +
-
-        '<div class="dossier-grid">' +
-          persona.map((p, idx) =>
-            '<article class="dossier-card">' +
-              '<span class="dossier-tab">' + (p.fromUser ? ('粉丝补充 · @' + esc(p.author)) : ('FILE 0' + (idx + 1))) + '</span>' +
-              '<div><h3>' + esc(p.title) + '</h3><p style="margin-top:8px">' + esc(p.desc) + '</p></div>' +
-              (p.quote ? '<div class="dossier-quote">' + esc(p.quote) + '</div>' : '') +
-            '</article>'
-          ).join('') +
-        '</div>' +
-      '</div>' +
-
-      '<section class="pg-wrap" style="gap:14px">' +
-        '<div class="pg-head pg-head-light">' +
-          '<div><span class="pg-kicker">LEXICON · 黑话词典</span><h2 class="pg-title">直播间名梗手卡</h2></div>' +
-          '<a class="pg-btn is-solid" href="#/submit?kind=meme">+ 补充直播间新梗</a>' +
-        '</div>' +
-        '<div class="lex-tools">' +
-          '<input class="lex-search" aria-label="检索直播间黑话" id="hmMemeSearch" type="search" value="' + esc(ui.memeQ) + '" placeholder="实时检索黑话：试试搜 3500 / 流口水 / 米崽…">' +
-          cats.map(c => '<button type="button" class="lex-pill' + (ui.memeCat === c ? ' is-on' : '') + '" data-hm-mcat="' + esc(c) + '">' + (c === 'all' ? '全部' : esc(c)) + '</button>').join('') +
-        '</div>' +
-        '<div id="lexGridHost">' + renderLexGridHtml(d) + '</div>' +
-      '</section>' +
-
-      '<section class="pg-wrap" style="gap:14px">' +
-        '<div class="pg-head pg-head-light">' +
-          '<div><span class="pg-kicker">MILESTONES</span><h2 class="pg-title">高光成长时间轴</h2></div>' +
-          '<span class="pg-meta">持续更新 · 实时同步</span>' +
-        '</div>' +
-        '<div class="mile-grid">' +
-          milestones.map(ms =>
-            '<article class="mile-card">' +
-              '<div class="mile-top"><span>' + esc([ms.year, ms.date].filter(Boolean).join(' · ') || 'CHAPTER') + '</span><span class="mile-stamp">' + esc(ms.stamp || 'MARK') + '</span></div>' +
-              '<h3>' + esc(ms.title) + '</h3><p>' + esc(ms.desc) + '</p>' +
-            '</article>'
-          ).join('') +
-        '</div>' +
-      '</section>' +
+      tabsHtml +
+      bodyHtml +
     '</div>';
   }
 
   function renderClipsPage(d) {
     const rawClips = (Array.isArray(d.clips) ? d.clips : []).filter(c => !isSpecialClip(c));
     const allClips = clipsEngine ? clipsEngine.enrichAll(rawClips, cfg) : rawClips.map(c => ({
-      ...c, _cat: 'other', _catMeta: { id: 'other', label: '其他切片', emoji: '🎬' }, _cleanTitle: c.title, _rawTitle: c.title, _dateLabel: ''
+      ...c, _cat: 'other', _catMeta: { id: 'other', label: '其他切片', emoji: '' }, _cleanTitle: c.title, _rawTitle: c.title, _dateLabel: ''
     }));
     const fallbackCover = d.star.cover_url || '/stars/huashengmi/cover.jpg';
     const featuredClips = allClips.filter(c => Number(c.featured) === 1).slice(0, 3);
@@ -1313,12 +1691,19 @@
     const platClips = plat === 'all' ? allClips : allClips.filter(c => c.platform === plat);
     const catCounts = clipsEngine ? clipsEngine.countByCategory(platClips) : { all: platClips.length };
     const danceTimeline = clipsEngine ? clipsEngine.getDancePool(allClips, cfg) : [];
+    const distinctDanceUrls = new Set(danceTimeline.map(x => x.url).filter(Boolean)).size;
     const performedSongs = Array.isArray(cfg.performedSongs) && cfg.performedSongs.length ? cfg.performedSongs : FALLBACK_CONFIG.performedSongs;
+
+    const headerHtml =
+      '<div class="pg-head pg-head-light">' +
+        '<div><span class="pg-kicker">RETRO SCREENING ROOM · 放映室</span><h2 class="pg-title">复古电视放映室与全部切片</h2></div>' +
+        '<a class="pg-btn is-solid" href="#/submit?kind=clip">+ 投稿名场面切片</a>' +
+      '</div>';
 
     const channels = [
       {
         label: 'CH 01 · 舞蹈合集 BV1fWU3zKE16',
-        tag: '💃 练舞室镇馆合集 · 共 ' + performedSongs.length + ' 首曲目',
+        tag: '练舞室舞蹈合集（1 条合集 · 收录 ' + performedSongs.length + ' 首曲目）',
         title: cfg.danceVideoTitle || FALLBACK_CONFIG.danceVideoTitle,
         desc: cfg.danceVideoSubtitle || FALLBACK_CONFIG.danceVideoSubtitle,
         url: safeUrl(cfg.danceVideoUrl) || FALLBACK_CONFIG.danceVideoUrl,
@@ -1326,9 +1711,9 @@
       }
     ].concat(featuredClips.map((c, idx) => ({
       label: `CH 0${idx + 2} · 管理员精选`,
-      tag: '⭐ 管理员置顶精选 · ' + (c.platform || 'B站'),
+      tag: '管理员置顶精选 · ' + (c.platform || 'B站'),
       title: c._cleanTitle || c.title,
-      desc: c.description || ('由 @' + (c.author_nick || 'UP主') + ' 分享的精选高光切片！'),
+      desc: c.description || ('由 @' + (c.author_nick || 'UP主') + ' 分享的精选高光切片。'),
       url: c.url,
       songs: []
     })));
@@ -1346,9 +1731,10 @@
     const visible = sorted.slice(0, ui.clipLimit);
     const remain = sorted.length - visible.length;
     const plats = [['all', '全平台'], ['bilibili', 'B站'], ['douyin', '抖音'], ['huya', '虎牙'], ['local', '站内直放']];
-    const cats = clipsEngine ? clipsEngine.CATEGORIES : [{ id: 'all', label: '全部切片', emoji: '📺' }];
+    const cats = clipsEngine ? clipsEngine.CATEGORIES : [{ id: 'all', label: '全部切片', emoji: '' }];
 
     return '<div class="pg-wrap">' +
+      headerHtml +
       '<section class="crt-tv-shell" aria-label="花生米复古粉色小电视放映机">' +
         '<div class="crt-screen">' +
           '<div>' +
@@ -1357,9 +1743,9 @@
             '<p style="margin-top:6px">' + esc(activeCh.desc) + '</p>' +
           '</div>' +
           '<div class="crt-acts">' +
-            '<a class="pg-btn is-solid" href="' + esc(activeCh.url) + '" target="_blank" rel="noopener noreferrer">▶ 立即播放 ↗</a>' +
-            '<button type="button" class="pg-btn" data-random-dance>🎲 随机看一支舞</button>' +
-            '<button type="button" class="pg-btn" data-open-tier>🏆 米的 Yes or Yes</button>' +
+            '<a class="pg-btn is-solid" href="' + esc(activeCh.url) + '" target="_blank" rel="noopener noreferrer">前往原片 ↗</a>' +
+            (distinctDanceUrls >= 3 ? '<button type="button" class="pg-btn" data-random-dance>随机看一支舞</button>' : '') +
+            '<button type="button" class="pg-btn" data-open-tier>今晚的返场与排榜</button>' +
           '</div>' +
         '</div>' +
         '<div class="crt-panel">' +
@@ -1367,17 +1753,14 @@
           '<div class="crt-ch-list">' +
             channels.map((ch, idx) => '<button type="button" class="crt-ch-btn' + (idx === chIdx ? ' is-on' : '') + '" data-tv-ch="' + idx + '">' + esc(ch.label) + '</button>').join('') +
           '</div>' +
-          '<div style="font-size:11.5px;text-align:center;opacity:.85">精选优质切片自动上电视 📺</div>' +
+          '<div style="font-size:11.5px;text-align:center;opacity:.85">精选切片频道切换</div>' +
         '</div>' +
       '</section>' +
 
-      '<section class="stage-timeline-sec" aria-label="花生米翻跳舞台编年史">' +
+      '<section class="stage-timeline-sec" aria-label="花生米翻跳舞台列表">' +
         '<div class="pg-head pg-head-light">' +
-          '<div><span class="pg-kicker">STAGE CHRONICLE · 舞台记忆</span><h2 class="pg-title">💃 花生米舞台编年史（' + danceTimeline.length + ' 支）</h2></div>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            '<button type="button" class="pg-btn" data-random-dance>🎲 随机看一支舞</button>' +
-            '<button type="button" class="pg-btn is-solid" data-open-tier>🏆 去排《米的 Yes or Yes》</button>' +
-          '</div>' +
+          '<div><span class="pg-kicker">STAGE CHRONICLE · 舞台记忆</span><h2 class="pg-title">翻跳舞台收录（' + danceTimeline.length + ' 条）</h2></div>' +
+          '<button type="button" class="pg-btn is-solid" data-open-tier>编排今晚的返场</button>' +
         '</div>' +
         '<div class="stage-timeline-track">' +
           danceTimeline.map((st, idx) =>
@@ -1389,7 +1772,7 @@
               '</div>' +
               '<div class="stage-card-body">' +
                 '<strong>' + esc(st.title) + '</strong>' +
-                '<span>' + esc(st.tag || (st.playCount ? fmtPlay(st.playCount) : '点击去 B 站看舞台 ↗')) + '</span>' +
+                '<span>' + esc(st.tag || (st.playCount ? fmtPlay(st.playCount) : '点击去 B 站观看 ↗')) + '</span>' +
               '</div>' +
             '</a>'
           ).join('') +
@@ -1398,11 +1781,11 @@
 
       '<section class="pg-wrap" style="gap:14px">' +
         '<div class="pg-head pg-head-light">' +
-          '<div><span class="pg-kicker">VHS ARCHIVE · 录像带切片库</span><h2 class="pg-title">名场面切片（' + filtered.length + ' / ' + allClips.length + ' 条）</h2></div>' +
+          '<div><span class="pg-kicker">VHS ARCHIVE · 切片库</span><h2 class="pg-title">全部切片（' + filtered.length + ' / ' + allClips.length + ' 条）</h2></div>' +
           '<a class="pg-btn is-solid" href="#/submit?kind=clip">+ 投稿名场面切片</a>' +
         '</div>' +
         '<div class="hm-cat-bar" role="group" aria-label="按内容主题筛选">' +
-          cats.map(ct => '<button type="button" class="lex-pill' + (cat === ct.id ? ' is-on' : '') + '" data-hm-ccat="' + esc(ct.id) + '">' + ct.emoji + ' ' + esc(ct.label) + ' <em>' + (catCounts[ct.id] || 0) + '</em></button>').join('') +
+          cats.map(ct => '<button type="button" class="lex-pill' + (cat === ct.id ? ' is-on' : '') + '" data-hm-ccat="' + esc(ct.id) + '">' + esc(ct.label) + ' <em>' + (catCounts[ct.id] || 0) + '</em></button>').join('') +
         '</div>' +
         '<div class="hm-clips-toolbar">' +
           '<div style="display:flex;gap:7px;flex-wrap:wrap">' +
@@ -1410,13 +1793,13 @@
           '</div>' +
           '<div class="hm-sort-group">' +
             '<button type="button" class="hm-sort-btn' + (ui.clipSort === 'latest' ? ' is-on' : '') + '" data-hm-csort="latest">最新上架</button>' +
-            '<button type="button" class="hm-sort-btn' + (ui.clipSort === 'hot' ? ' is-on' : '') + '" data-hm-csort="hot">最热播放 🔥</button>' +
+            '<button type="button" class="hm-sort-btn' + (ui.clipSort === 'hot' ? ' is-on' : '') + '" data-hm-csort="hot">最热播放</button>' +
           '</div>' +
         '</div>' +
 
         (visible.length ? '<div class="vhs-grid">' + visible.map(c => {
           const isLocal = safeUrl(c.url, true) && /\.(?:mp4|webm)(?:\?|$)/i.test(c.url || '');
-          const catBadge = '<span class="vhs-cat-tag">' + esc(c._catMeta?.emoji || '🎬') + ' ' + esc(c._catMeta?.label || '切片') + '</span>';
+          const catBadge = '<span class="vhs-cat-tag">' + esc(c._catMeta?.label || '切片') + '</span>';
           if (isLocal) {
             return '<article class="vhs-card"><div class="vhs-thumb"><video controls playsinline preload="metadata"' + (c.cover_url ? ' poster="' + esc(c.cover_url) + '"' : '') + ' src="' + esc(c.url) + '"></video>' + catBadge + '</div><div class="vhs-body"><div class="vhs-title" title="' + esc(c._rawTitle) + '">' + esc(c._cleanTitle) + '</div><div class="vhs-foot"><span>@' + esc(c.author_nick || '水友') + '</span><a href="' + esc(c.url) + '" download>下载</a></div></div></article>';
           }
@@ -1424,7 +1807,7 @@
             '<a class="vhs-thumb" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">' +
               '<img src="' + esc(c.cover_url || fallbackCover) + '" data-fallback="' + esc(fallbackCover) + '" alt="' + esc(c._cleanTitle) + '" loading="lazy">' +
               catBadge +
-              (Number(c.featured) === 1 ? '<span class="vhs-feat-ribbon">⭐ 精选</span>' : '') +
+              (Number(c.featured) === 1 ? '<span class="vhs-feat-ribbon">精选</span>' : '') +
               (c.duration ? '<span class="vhs-dur">' + esc(c.duration) + '</span>' : '') +
             '</a>' +
             '<div class="vhs-body">' +
@@ -1488,61 +1871,58 @@
 
     return '<div class="pg-wrap">' +
       '<div class="pg-head pg-head-light">' +
-        '<div><span class="pg-kicker">POLAROID GALLERY · 星光拍立得馆</span><h2 class="pg-title">花生米星光拍立得 &amp; 二创画廊</h2></div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="pg-btn is-solid" data-open-diy>📸 导入本地照片 DIY 拍立得</button><button type="button" class="pg-btn" data-open-cards>✨ 抽拍立得联动小卡</button></div>' +
+        '<div><span class="pg-kicker">POLAROID GALLERY · 星光拍立得馆</span><h2 class="pg-title">花生米拍立得与二创画廊</h2></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="pg-btn is-solid" data-open-diy>打开拍立得工坊</button><button type="button" class="pg-btn" data-open-cards>打开小卡收藏册</button></div>' +
       '</div>' +
-      '<div class="polaroid-rule-banner">✨ <b>拍立得点赞决定 3D 小卡稀有度</b>：给喜欢的照片点赞，点赞越多越稀有（≥10赞或人气榜首 ≥3赞 晋升 <b>🌟 UR 金光卡</b> · ≥3赞或人气前列晋升 <b>💜 SSR 紫光卡</b>），站内卡通毛绒卡为普通 R/SR 档！</div>' +
+      '<div class="polaroid-rule-banner">拍立得墙与表情包点赞会自动同步到星光小卡收藏册评级（UR / SSR / SR），所有收藏仅保存在当前浏览器。</div>' +
       '<div class="hm-clips-toolbar">' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
           tabs.map(t => '<button type="button" class="lex-pill' + (gf === t[0] ? ' is-on' : '') + '" data-sm-gfilt="' + t[0] + '">' + t[1] + '</button>').join('') +
         '</div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
           '<div class="hm-sort-group" role="group" aria-label="拍立得排序">' +
-            '<button type="button" class="hm-sort-btn' + (galSort === 'hot' ? ' is-on' : '') + '" data-hm-gsort="hot" aria-pressed="' + (galSort === 'hot') + '">最热点赞 🔥</button>' +
+            '<button type="button" class="hm-sort-btn' + (galSort === 'hot' ? ' is-on' : '') + '" data-hm-gsort="hot" aria-pressed="' + (galSort === 'hot') + '">最热点赞</button>' +
             '<button type="button" class="hm-sort-btn' + (galSort === 'latest' ? ' is-on' : '') + '" data-hm-gsort="latest" aria-pressed="' + (galSort === 'latest') + '">最新上架</button>' +
           '</div>' +
-          '<a class="pg-btn is-cta" href="#/submit?kind=gallery">📤 投稿美图 / 二创 ✨</a>' +
+          '<a class="pg-btn is-cta" href="#/submit?kind=gallery">+ 投稿美图与二创</a>' +
         '</div>' +
       '</div>' +
       '<div class="corkboard">' +
         (list.length ? '<div class="polaroid-grid">' + list.map((g, idx) => {
           const rTag = rarityMap.get(String(g.id)) || 'SR';
-          const rIco = rTag === 'UR' ? '🌟' : (rTag === 'SSR' ? '💜' : '🩵');
           const imgSrc = g.preview_url || g.thumb_url || g.image_url;
           const fbChain = [...new Set([g.thumb_url, g.image_url, '/stars/huashengmi/assets/pet-peanut.webp'].filter(u => u && u !== imgSrc))];
           return '<article class="polaroid-card" style="--rot:' + rots[idx % rots.length] + '">' +
-            '<span class="polaroid-rarity-tag r-' + esc(rTag) + '">' + rIco + ' 小卡 ' + esc(rTag) + '</span>' +
+            '<span class="polaroid-rarity-tag r-' + esc(rTag) + '">小卡 ' + esc(rTag) + '</span>' +
             '<img src="' + esc(imgSrc) + '" data-fallbacks="' + esc(fbChain.join('|')) + '" alt="' + esc(g.title) + '" data-sm-lb="' + esc(g.id) + '" loading="lazy" decoding="async">' +
             '<div class="polaroid-cap"><div><strong>' + esc(g.title) + '</strong><span>@' + esc(g.author_nick || '水友分享') + verifiedBadge(g.member_verified) + '</span></div></div>' +
             '<div class="polaroid-acts">' +
-              '<button type="button" class="polaroid-like-btn' + (visitLikedPhotos.has(String(g.id)) ? ' is-liked' : '') + '" data-hm-glike="' + esc(g.id) + '" title="' + (visitLikedPhotos.has(String(g.id)) ? '本次访问已给这张照片点过赞' : '给这张照片点赞（提升 3D 小卡稀有度）') + '">♥ ' + g.likes + (visitLikedPhotos.has(String(g.id)) ? ' 已赞' : ' 赞') + '</button>' +
+              '<button type="button" class="polaroid-like-btn' + (visitLikedPhotos.has(String(g.id)) ? ' is-liked' : '') + '" data-hm-glike="' + esc(g.id) + '" title="' + (visitLikedPhotos.has(String(g.id)) ? '本次访问已给这张照片点过赞' : '给这张照片点赞') + '">♥ ' + g.likes + (visitLikedPhotos.has(String(g.id)) ? ' 已赞' : ' 赞') + '</button>' +
               '<a class="polaroid-dl" href="' + esc(g.image_url) + '" download data-sm-dl="' + esc(g.id) + '">原图 ↓</a>' +
             '</div>' +
           '</article>';
-        }).join('') + '</div>' : '<div class="plush-empty"><img src="/stars/huashengmi/assets/pet-puppy.webp" alt=""><h3>星光拍立得馆正在等第一张作品</h3><p>点上方「📸 导入本地照片 DIY 拍立得」立刻做一张，或者投稿美图（上传后会自动加入 3D 镭射小卡池哦！）</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pg-btn is-solid" data-open-diy>📸 打开咕卡工坊</button><a class="pg-btn" href="#/submit?kind=gallery">+ 上传作品</a></div></div>') +
+        }).join('') + '</div>' : '<div class="plush-empty"><img src="/stars/huashengmi/assets/pet-puppy.webp" alt=""><h3>星光拍立得馆正在等第一张作品</h3><p>打开拍立得工坊制作纪念卡，或投稿美图分享给更多米崽。</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pg-btn is-solid" data-open-diy>打开拍立得工坊</button><a class="pg-btn" href="#/submit?kind=gallery">+ 上传作品</a></div></div>') +
       '</div>' +
 
       '<section class="sticker-pouch" id="smStickersSec">' +
         '<div class="pg-head" style="margin-bottom:10px">' +
-          '<div><span class="pg-kicker">STICKER POUCH</span><h2 class="pg-title">毛绒表情包贴纸袋</h2></div>' +
+          '<div><span class="pg-kicker">STICKER POUCH</span><h2 class="pg-title">表情包贴纸袋</h2></div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
             '<div class="hm-sort-group" role="group" aria-label="表情包排序">' +
-              '<button type="button" class="hm-sort-btn' + (stickerSort === 'hot' ? ' is-on' : '') + '" data-hm-ssort="hot" aria-pressed="' + (stickerSort === 'hot') + '">最热点赞 🔥</button>' +
+              '<button type="button" class="hm-sort-btn' + (stickerSort === 'hot' ? ' is-on' : '') + '" data-hm-ssort="hot" aria-pressed="' + (stickerSort === 'hot') + '">最热点赞</button>' +
               '<button type="button" class="hm-sort-btn' + (stickerSort === 'latest' ? ' is-on' : '') + '" data-hm-ssort="latest" aria-pressed="' + (stickerSort === 'latest') + '">最新上架</button>' +
             '</div>' +
-            '<button type="button" class="pg-btn" data-open-diy>🎨 去咕卡工坊贴图</button>' +
+            '<button type="button" class="pg-btn" data-open-diy>去工坊贴图</button>' +
             '<a class="pg-btn is-solid" href="#/submit?kind=sticker">+ 投递表情包</a>' +
           '</div>' +
         '</div>' +
-        '<div class="polaroid-rule-banner" style="margin-bottom:14px">✨ <b>表情包点赞同样决定 3D 小卡稀有度</b>：给喜欢的表情包点赞，点赞越高越稀有，自动联动小卡祈愿池！</div>' +
         (stickers.length ? '<div class="sticker-grid">' + stickers.map(g => {
           const srTag = stickerRarityMap.get(String(g.id)) || 'SR';
-          const srIco = srTag === 'UR' ? '🌟' : (srTag === 'SSR' ? '💜' : '🩵');
           const liked = visitLikedPhotos.has(String(g.id));
           const stkSrc = g.thumb_url || g.preview_url || g.image_url;
           const stkFbChain = [...new Set([g.preview_url, g.image_url, '/stars/huashengmi/assets/pet-peanut.webp'].filter(u => u && u !== stkSrc))];
           return '<article class="sticker-item">' +
-            '<span class="sticker-rarity-tag r-' + esc(srTag) + '">' + srIco + ' 小卡 ' + esc(srTag) + '</span>' +
+            '<span class="sticker-rarity-tag r-' + esc(srTag) + '">小卡 ' + esc(srTag) + '</span>' +
             '<img src="' + esc(stkSrc) + '" data-fallbacks="' + esc(stkFbChain.join('|')) + '" alt="' + esc(g.title) + '" data-sm-lb="' + esc(g.id) + '" loading="lazy" decoding="async">' +
             '<div class="sticker-name">' + esc(g.title) + '</div>' +
             '<div class="sticker-btns">' +
@@ -1563,36 +1943,194 @@
     return 3;
   }
 
-  function renderLetterCard(n, idx) {
-    return '<article class="letter-card letter-tint-' + (idx % 3) + '">' +
-      (n.pinned ? '<div class="letter-pin">📌 邮局置顶来信</div>' : '') +
+  function readWallDraft() {
+    try {
+      const saved = profile ? profile.read('wall_draft', null) : JSON.parse(sessionStorage.getItem('hm_wall_draft_v1') || 'null');
+      if (saved && typeof saved === 'object') {
+        return {
+          nick: String(saved.nick || ''),
+          content: String(saved.content || ''),
+          workId: String(saved.workId || '')
+        };
+      }
+    } catch {}
+    return { nick: '', content: '', workId: '' };
+  }
+
+  function writeWallDraft(draft) {
+    const clean = {
+      nick: String(draft?.nick || '').slice(0, 24),
+      content: String(draft?.content || '').slice(0, 240),
+      workId: String(draft?.workId || '')
+    };
+    try {
+      if (profile) profile.write('wall_draft', clean);
+      else sessionStorage.setItem('hm_wall_draft_v1', JSON.stringify(clean));
+    } catch {}
+  }
+
+  function clearWallDraft() {
+    writeWallDraft({ nick: '', content: '', workId: '' });
+  }
+
+  function formatLetterDate(n) {
+    const ms = itemTime(n);
+    if (!ms) return '';
+    try {
+      const parts = new Intl.DateTimeFormat('zh-CN', {
+        timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
+      }).formatToParts(new Date(ms));
+      const get = t => parts.find(p => p.type === t)?.value || '';
+      return `${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
+    } catch { return ''; }
+  }
+
+  function letterWeekLabel(n) {
+    const ms = itemTime(n);
+    if (!ms) return '近期来信';
+    const diffDays = Math.floor((Date.now() - ms) / 86400000);
+    if (diffDays <= 7) return '近 7 天来信';
+    if (diffDays <= 14) return '上一周来信';
+    return '更早的近期来信';
+  }
+
+  function renderLetterCard(n, idx, { readMode = false } = {}) {
+    const noteId = String(n.id);
+    const displayNick = ui.wallHideSign ? '一位米崽' : ('@' + String(n.nick || '米崽'));
+    const dateStr = formatLetterDate(n);
+    const isSent = ui.wallJustSentId && noteId === String(ui.wallJustSentId);
+    const cls = readMode
+      ? ('wall-read-card' + (isSent ? ' is-just-sent' : ''))
+      : ('letter-card letter-tint-' + (idx % 3) + (isSent ? ' is-just-sent' : ''));
+    return '<article class="' + cls + '" data-note-id="' + esc(noteId) + '">' +
+      (n.pinned ? '<div class="letter-pin">置顶来信</div>' : '') +
       '<div class="letter-txt">' + esc(n.content) + '</div>' +
       '<div class="letter-foot">' +
-        '<span>@' + esc(n.nick) + verifiedBadge(n.member_verified, '✓ 虎牙认证') + '</span>' +
-        '<button type="button" class="paw-like" data-hm-wlike="' + esc(n.id) + '"' + (visitLikedNotes.has(String(n.id)) ? ' disabled' : '') + '>🐾 ' + Number(n.likes || 0).toLocaleString('zh-CN') + '</button>' +
+        '<span>' + esc(displayNick) + (ui.wallHideSign ? '' : verifiedBadge(n.member_verified, '✓ 虎牙认证')) + (dateStr ? (' · ' + esc(dateStr)) : '') + '</span>' +
+        '<button type="button" class="paw-like" data-hm-wlike="' + esc(noteId) + '"' + (visitLikedNotes.has(noteId) ? ' disabled' : '') + '>♥ ' + Number(n.likes || 0).toLocaleString('zh-CN') + '</button>' +
       '</div>' +
     '</article>';
   }
 
   function renderWallLettersSection(d) {
     const wallSort = ui.wallSort === 'latest' ? 'latest' : 'hot';
-    const notes = (Array.isArray(d.notes) ? d.notes : []).filter(n => !isInternalNote(n)).slice();
-    if (wallSort === 'latest') {
-      notes.sort((a, b) => ((Number(b.pinned) || 0) - (Number(a.pinned) || 0)) || (itemTime(b) - itemTime(a)) || (itemIdNum(b) - itemIdNum(a)));
-    } else {
-      notes.sort((a, b) => ((Number(b.pinned) || 0) - (Number(a.pinned) || 0)) || ((Number(b.likes) || 0) - (Number(a.likes) || 0)) || (itemTime(b) - itemTime(a)) || (itemIdNum(b) - itemIdNum(a)));
+    const rawNotes = Array.isArray(d.notes) ? d.notes : [];
+    const allPub = rawNotes.filter(n => !isInternalNote(n));
+
+    const refreshWarn = ui.wallRefreshFailed
+      ? '<div class="wall-notice-tip" style="display:flex;justify-content:space-between;align-items:center;gap:10px">' +
+          '<span>你的来信已成功寄出，但刷新列表时遇到网络波动，请点击刷新查看（无需重复寄信）。</span>' +
+          '<button type="button" class="pg-btn is-solid" data-wall-refresh>刷新列表</button>' +
+        '</div>'
+      : '';
+
+    if (ui.wallView === 'read') {
+      // 安静读信：一封一封读，严格按点赞数从高到低排序
+      const ordered = allPub.slice().sort((a, b) =>
+        ((Number(b.likes) || 0) - (Number(a.likes) || 0)) ||
+        ((Number(b.pinned) || 0) - (Number(a.pinned) || 0)) ||
+        (itemTime(b) - itemTime(a)) ||
+        (itemIdNum(b) - itemIdNum(a))
+      );
+      const total = ordered.length;
+      if (!total) {
+        return refreshWarn + '<div class="plush-empty"><h3>暂时还没有来信可读</h3><button type="button" class="pg-btn is-solid" data-wall-toggle-read>返回米崽来信</button></div>';
+      }
+      const curIdx = Math.max(0, Math.min(total - 1, Number(ui.wallReadIdx) || 0));
+      ui.wallReadIdx = curIdx;
+      const curNote = ordered[curIdx];
+
+      return refreshWarn +
+        '<div class="wall-read-stage">' +
+          '<div class="wall-read-meta">' +
+            '<span>安静读信 · 按点赞数由高到低逐封阅读</span>' +
+            '<label class="wall-hide-sign" style="color:#fff8ee"><input type="checkbox" id="hmWallHideSign"' + (ui.wallHideSign ? ' checked' : '') + '> 隐藏署名</label>' +
+          '</div>' +
+          renderLetterCard(curNote, 0, { readMode: true }) +
+          '<div class="wall-read-nav">' +
+            '<button type="button" class="pg-btn" data-wall-read-prev' + (curIdx <= 0 ? ' disabled' : '') + '>← 上一封</button>' +
+            '<span class="wall-read-progress">第 ' + (curIdx + 1) + ' / ' + total + ' 封</span>' +
+            '<button type="button" class="pg-btn is-solid" data-wall-read-next' + (curIdx >= total - 1 ? ' disabled' : '') + '>下一封 →</button>' +
+          '</div>' +
+        '</div>';
     }
+
+    const sorted = allPub.slice();
+    if (wallSort === 'latest') {
+      sorted.sort((a, b) => ((Number(b.pinned) || 0) - (Number(a.pinned) || 0)) || (itemTime(b) - itemTime(a)) || (itemIdNum(b) - itemIdNum(a)));
+    } else {
+      sorted.sort((a, b) => ((Number(b.pinned) || 0) - (Number(a.pinned) || 0)) || ((Number(b.likes) || 0) - (Number(a.likes) || 0)) || (itemTime(b) - itemTime(a)) || (itemIdNum(b) - itemIdNum(a)));
+    }
+
+    const toolbarHtml =
+      '<div class="wall-bar">' +
+        '<div class="wall-bar-left">' +
+          '<div class="hm-sort-group" role="group" aria-label="来信排序">' +
+            '<button type="button" class="hm-sort-btn' + (wallSort === 'hot' ? ' is-on' : '') + '" data-hm-wsort="hot" aria-pressed="' + (wallSort === 'hot') + '">热门来信</button>' +
+            '<button type="button" class="hm-sort-btn' + (wallSort === 'latest' ? ' is-on' : '') + '" data-hm-wsort="latest" aria-pressed="' + (wallSort === 'latest') + '">最新来信</button>' +
+          '</div>' +
+          '<label class="wall-hide-sign"><input type="checkbox" id="hmWallHideSign"' + (ui.wallHideSign ? ' checked' : '') + '> 隐藏署名</label>' +
+        '</div>' +
+        '<div class="wall-bar-right">' +
+          '<span class="pg-meta">共 ' + sorted.length + ' 封米崽来信 · ' + (wallSort === 'hot' ? '按点赞数由高到低' : '按寄出时间由新到旧') + '</span>' +
+          '<button type="button" class="pg-btn" data-wall-toggle-read>安静读信</button>' +
+        '</div>' +
+      '</div>';
+
     const colCount = wallColCount();
     const cols = Array.from({ length: colCount }, () => []);
-    notes.forEach((n, idx) => cols[idx % colCount].push(renderLetterCard(n, idx)));
-    return '<div class="hm-clips-toolbar hm-wall-toolbar">' +
-        '<span class="pg-meta">共 ' + notes.length + ' 封米崽来信 · ' + (wallSort === 'hot' ? '按点赞数由高到低排列' : '按寄出时间由新到旧排列') + '</span>' +
-        '<div class="hm-sort-group" role="group" aria-label="来信排序">' +
-          '<button type="button" class="hm-sort-btn' + (wallSort === 'hot' ? ' is-on' : '') + '" data-hm-wsort="hot" aria-pressed="' + (wallSort === 'hot') + '">最热点赞 🔥</button>' +
-          '<button type="button" class="hm-sort-btn' + (wallSort === 'latest' ? ' is-on' : '') + '" data-hm-wsort="latest" aria-pressed="' + (wallSort === 'latest') + '">最新来信</button>' +
+    sorted.forEach((n, idx) => cols[idx % colCount].push(renderLetterCard(n, idx)));
+
+    return refreshWarn + toolbarHtml +
+      (sorted.length
+        ? '<div class="post-letters" data-cols="' + colCount + '">' + cols.map(items => '<div class="post-letters-col">' + items.join('') + '</div>').join('') + '</div>'
+        : '<div class="plush-empty"><img src="/stars/huashengmi/assets/pet-puppy.webp" alt=""><h3>米崽来信邮局等你寄出第一封信</h3></div>');
+  }
+
+  function renderWallComposeHtml(d) {
+    if (ui.wallView === 'read') return '';
+    const worksList = getCuratedWorks(d);
+    const workObj = ui.wallComposeWork ? worksList.find(w => w.id === ui.wallComposeWork) : null;
+    const draft = readWallDraft();
+    const defaultNick = draft.nick || (profile?.getState?.().loggedIn ? profile.getState().shortLabel : '');
+    const contentVal = draft.content;
+
+    const previewHtml = ui.wallPreviewing
+      ? '<div class="wall-preview-card">' +
+          '<h4>发前预览（确认无误再寄出）</h4>' +
+          '<div class="letter-txt">' + esc(contentVal || '（正文为空）') + '</div>' +
+          '<div class="letter-foot"><span>@' + esc(defaultNick || '未填署名') + '</span><span>公开展示</span></div>' +
+          '<div class="wall-notice-tip">署名和正文会公开展示，也可能在首页飘过。请勿填写私人联系方式。</div>' +
+          '<div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">' +
+            '<button type="button" class="pg-btn" data-wall-edit-back>返回修改</button>' +
+            '<button type="submit" class="pg-btn is-solid">确认寄出这封信</button>' +
+          '</div>' +
+        '</div>'
+      : '';
+
+    return '<form class="post-envelope" id="hmWallForm" method="post">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+        '<strong style="font-size:15px">写给花生米的一封公开来信</strong>' +
+        '<span class="pg-meta">署名和正文会公开展示，请勿填写私人联系方式</span>' +
+      '</div>' +
+      (workObj
+        ? '<div class="wall-prompt-banner" style="margin-top:10px">' +
+            '<div><strong>关于《' + esc(workObj.title) + '》：</strong>' + esc(workObj.letterPrompt) + '</div>' +
+          '</div>'
+        : '') +
+      '<div class="post-form-grid"' + (ui.wallPreviewing ? ' hidden' : '') + '>' +
+        '<input class="post-inp" aria-label="米崽昵称" name="nick" required maxlength="24" value="' + esc(defaultNick) + '" placeholder="寄信米崽的昵称（必填，已登录虎牙认证账号将自动附带认证标识）">' +
+        '<textarea class="post-ta" aria-label="应援信内容" name="content" required minlength="2" maxlength="240" placeholder="写下想对花生米说的话（2–240 字，寄出后同步贴上米崽来信墙）…">' + esc(contentVal) + '</textarea>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<span class="pg-meta" id="hmWallCharCount">' + Array.from(contentVal).length + ' / 240 字</span>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button type="button" class="pg-btn" data-wall-preview>预览来信</button>' +
+            '<button type="submit" class="pg-btn is-solid">寄出应援信</button>' +
+          '</div>' +
         '</div>' +
       '</div>' +
-      (notes.length ? '<div class="post-letters" data-cols="' + colCount + '">' + cols.map(items => '<div class="post-letters-col">' + items.join('') + '</div>').join('') + '</div>' : '<div class="plush-empty"><img src="/stars/huashengmi/assets/pet-puppy.webp" alt=""><h3>米崽来信邮局等你寄出第一封信</h3></div>');
+      previewHtml +
+    '</form>';
   }
 
   function renderWallPage(d) {
@@ -1600,18 +2138,11 @@
     return '<div class="pg-wrap">' +
       '<div class="pg-head pg-head-light">' +
         '<div><span class="pg-kicker">MIZAI POST OFFICE · 米崽来信邮局</span><h2 class="pg-title">给花生米寄一封真实应援信（' + notes.length + ' 封）</h2></div>' +
-        '<span class="pg-meta">真实留言同步飘过全景背景 · 管理员可置顶</span>' +
-      '</div>' +
-
-      '<form class="post-envelope" id="hmWallForm" method="post">' +
-        '<div style="font-size:14px;font-weight:850">💌 航空毛绒信封 · 写下你想对宇宙可观测最强 3500 说的话</div>' +
-        '<div class="post-form-grid">' +
-          '<input class="post-inp" aria-label="米崽昵称" name="nick" required maxlength="24" placeholder="寄信米崽的昵称（必填）">' +
-          '<textarea class="post-ta" aria-label="应援信内容" name="content" required minlength="2" maxlength="240" placeholder="给花生米夸夸、安利宵夜、或者递张纸巾擦口水吧…（寄出即刻贴上米崽来信墙）"></textarea>' +
-          '<div style="display:flex;justify-content:flex-end"><button type="submit" class="pg-btn is-solid">💌 盖上米崽邮戳寄出！</button></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button type="button" class="pg-btn' + (ui.wallView === 'read' ? ' is-solid' : '') + '" data-wall-toggle-read>' + (ui.wallView === 'read' ? '返回来信墙' : '安静读信') + '</button>' +
         '</div>' +
-      '</form>' +
-
+      '</div>' +
+      '<div id="hmWallComposeHost">' + renderWallComposeHtml(d) + '</div>' +
       '<div id="hmWallLettersHost" class="hm-wall-letters-host">' + renderWallLettersSection(d) + '</div>' +
     '</div>';
   }
@@ -1667,75 +2198,105 @@
     '</div>';
   }
 
+  const ARCADE_ICONS = {
+    encore: '<span class="ac-ico-svg" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><rect x="4" y="10" width="32" height="20" rx="5" fill="#fff5d6" stroke="#b3741c" stroke-width="2"/><path d="M13 10v20" stroke="#d99b26" stroke-width="1.6" stroke-dasharray="2.5 2.5"/><circle cx="4" cy="20" r="3" fill="#fffbf5" stroke="#b3741c" stroke-width="1.8"/><circle cx="36" cy="20" r="3" fill="#fffbf5" stroke="#b3741c" stroke-width="1.8"/><path d="M22 25V15.5l8-2V23" stroke="#6b3714" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19.5" cy="25" r="2.5" fill="#d99b26"/><circle cx="27.5" cy="23" r="2.5" fill="#d99b26"/></svg></span>',
+    entry: '<span class="ac-ico-svg" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><rect x="5" y="8" width="30" height="24" rx="5" fill="#fff9ea" stroke="#b3741c" stroke-width="2"/><circle cx="14.5" cy="18.5" r="4.5" fill="#ffde79" stroke="#9b6809" stroke-width="1.6"/><path d="M10.5 27c1.2-2.2 2.6-3.2 4-3.2s2.8 1 4 3.2" stroke="#9b6809" stroke-width="1.6" stroke-linecap="round"/><path d="M22.5 15h8M22.5 20h8M22.5 25h5.5" stroke="#6b3714" stroke-width="1.9" stroke-linecap="round"/><circle cx="30" cy="25" r="1.6" fill="#d99b26"/></svg></span>',
+    danmu: '<span class="ac-ico-svg" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M7 11a4 4 0 0 1 4-4h18a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H17l-6 4.5V29h0a4 4 0 0 1-4-4V11Z" fill="#fff4d4" stroke="#b3741c" stroke-width="2" stroke-linejoin="round"/><rect x="13" y="19" width="3.5" height="6" rx="1.5" fill="#d99b26"/><rect x="18.5" y="13" width="3.5" height="12" rx="1.5" fill="#8b4219"/><rect x="24" y="16" width="3.5" height="9" rx="1.5" fill="#d99b26"/></svg></span>',
+    random: '<span class="ac-ico-svg" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="13" fill="#fff5d6" stroke="#b3741c" stroke-width="2"/><circle cx="20" cy="20" r="4.2" fill="#ffde79" stroke="#8b4219" stroke-width="1.8"/><circle cx="20" cy="11.5" r="2" fill="#8b4219"/><circle cx="20" cy="28.5" r="2" fill="#8b4219"/><circle cx="11.5" cy="20" r="2" fill="#8b4219"/><circle cx="28.5" cy="20" r="2" fill="#8b4219"/></svg></span>',
+    pvz: '<span class="ac-ico-svg" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M20 34V23" stroke="#4f8233" stroke-width="2.4" stroke-linecap="round"/><path d="M20 30c-4.2-.2-6.8-2.3-7.5-5.2 3.4-.3 6 1.4 7.5 5.2Z" fill="#7ab54d" stroke="#45732b" stroke-width="1.5" stroke-linejoin="round"/><path d="M20 29c4-.3 6.5-2.1 7.2-4.8-3.2-.2-5.7 1.3-7.2 4.8Z" fill="#92c962" stroke="#45732b" stroke-width="1.5" stroke-linejoin="round"/><circle cx="20" cy="15.5" r="9.2" fill="#ffde79" stroke="#b87618" stroke-width="1.8"/><circle cx="20" cy="15.5" r="6.2" fill="#fff2c2" stroke="#c78826" stroke-width="1.4"/><circle cx="17.8" cy="15" r="1.15" fill="#4a2611"/><circle cx="22.2" cy="15" r="1.15" fill="#4a2611"/><path d="M18.3 17.6c.9.9 2.5.9 3.4 0" stroke="#4a2611" stroke-width="1.35" stroke-linecap="round"/></svg></span>'
+  };
+
   function renderArcadePage(d) {
     const pubClips = (Array.isArray(d?.clips) ? d.clips : []).filter(c => !isSpecialClip(c));
-    const danceCnt = clipsEngine ? clipsEngine.getDancePool(clipsEngine.enrichAll(pubClips, cfg), cfg).length : 0;
+    const dancePool = clipsEngine ? clipsEngine.getDancePool(clipsEngine.enrichAll(pubClips, cfg), cfg) : [];
+    const distinctDanceUrls = new Set(dancePool.map(x => x.url).filter(Boolean)).size;
+    const totalVoices = (Array.isArray(cfg.voiceClips) ? cfg.voiceClips.length : 0) +
+      (Array.isArray(d?.clips) ? d.clips.filter(c => Number(c.featured) === 1 && isVoiceClip(c)).length : 0);
+
     return '<div class="pg-wrap">' +
       '<div class="pg-head pg-head-light">' +
-        '<div><span class="pg-kicker">PEANUT ARCADE · 练舞室游乐厅</span><h2 class="pg-title">🎮 练舞室游乐厅 · 全部小游戏、榜单与工坊</h2></div>' +
+        '<div><span class="pg-kicker">PEANUT ARCADE · 练舞室游乐厅</span><h2 class="pg-title">节目单、纪念工坊与游乐厅</h2></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-          '<button type="button" class="club-pill is-blue" data-open-dance-pet>💃 桌宠跳舞台</button>' +
-          '<button type="button" class="club-pill is-yellow" data-open-dex>🐾 桌宠衣橱 <em id="dexBarCount">Lv.--</em></button>' +
+          '<button type="button" class="club-pill is-blue" data-open-dance-pet>桌宠跳舞台</button>' +
+          '<button type="button" class="club-pill is-yellow" data-open-dex>桌宠衣橱 <em id="dexBarCount">Lv.--</em></button>' +
         '</div>' +
       '</div>' +
 
-      '<section class="arcade-hub" style="margin-top:0" aria-label="小游戏与互动榜单">' +
+      '<section class="arcade-hub" style="margin-top:0" aria-label="情感纪念与互动">' +
         '<div class="arcade-hub-head">' +
-          '<div><span class="wow-kicker">GAMES &amp; RANKINGS</span><h3>🎮 小游戏 &amp; 互动榜单</h3></div>' +
-          '<span class="arcade-stats">已收录 ' + danceCnt + ' 支翻跳舞台 · 随时开玩</span>' +
+          '<div><span class="wow-kicker">CURATED INTERACTIONS</span><h3>纪念票根、节目单与实时弹幕榜</h3></div>' +
+          '<span class="arcade-stats">纯前端保存 · 不涉及付费</span>' +
         '</div>' +
         '<div class="arcade-grid">' +
-          '<button type="button" class="arcade-card is-pvz" data-open-pvz>' +
-            '<span class="ac-ico">🌻</span>' +
-            '<span class="ac-body"><strong>花生米大战僵尸 · 练舞院守卫记</strong><span>经典庭院塔防 · 3 关演进 · 8 种花生米守卫，支持点选与拖动种植！</span></span>' +
-            '<span class="ac-go">立即开玩 →</span>' +
+          '<button type="button" class="arcade-card is-tier" data-open-encore="">' +
+            ARCADE_ICONS.encore +
+            '<span class="ac-body"><strong>今晚的返场节目单 &amp; 舞台排榜</strong><span>挑选开场、中场、返场三首作品，生成暖纸演出票根或一键转成米崽来信；内置《米的 Yes or Yes》排榜。</span></span>' +
+            '<span class="ac-go">编排节目单 →</span>' +
           '</button>' +
-          '<button type="button" class="arcade-card is-tier" data-open-tier>' +
-            '<span class="ac-ico">🏆</span>' +
-            '<span class="ac-body"><strong>米的 Yes or Yes</strong><span>翻跳舞台夯拉榜，左右分栏边看边排，一键导出高清战报图！</span></span>' +
-            '<span class="ac-go">去排榜 →</span>' +
+          '<button type="button" class="arcade-card is-rand" data-open-entry-card>' +
+            ARCADE_ICONS.entry +
+            '<span class="ac-body"><strong>我的米崽入坑档案卡</strong><span>自定义头像与专属编号，记录认识她的第一支作品与一句话，生成奶油暖纸纪念卡保存或分享。</span></span>' +
+            '<span class="ac-go">生成档案卡 →</span>' +
           '</button>' +
           '<button type="button" class="arcade-card is-danmu" data-open-danmu>' +
-            '<span class="ac-ico">🔥</span>' +
-            '<span class="ac-body"><strong>虎牙弹幕榜单</strong><span>31456621 话痨榜 TOP 5 与弹幕热词榜，支持今日 / 昨日 / 近 7 天 / 近 30 天！</span></span>' +
+            ARCADE_ICONS.danmu +
+            '<span class="ac-body"><strong>虎牙弹幕榜单</strong><span>31456621 话痨榜 TOP 5 与弹幕热词榜，支持今日 / 昨日 / 近 7 天 / 近 30 天。</span></span>' +
             '<span class="ac-go">看榜单 →</span>' +
           '</button>' +
-          '<button type="button" class="arcade-card is-rand" data-random-dance>' +
-            '<span class="ac-ico">🎲</span>' +
-            '<span class="ac-body"><strong>随机看一支舞</strong><span>不知道看哪支？一键随机抽取花生米翻跳舞台去 B 站考古！</span></span>' +
-            '<span class="ac-go">抽一支 →</span>' +
-          '</button>' +
+          (distinctDanceUrls >= 3
+            ? '<button type="button" class="arcade-card is-rand" data-random-dance>' +
+                ARCADE_ICONS.random +
+                '<span class="ac-body"><strong>随机看一支舞</strong><span>不知道看哪支？随机抽取一支花生米翻跳舞台去 B 站回看。</span></span>' +
+                '<span class="ac-go">抽一支 →</span>' +
+              '</button>'
+            : '') +
         '</div>' +
       '</section>' +
 
-      '<section class="arcade-hub" style="margin-top:0" aria-label="互动工坊与收藏">' +
+      '<section class="arcade-hub" style="margin-top:0" aria-label="纪念工坊与收藏">' +
         '<div class="arcade-hub-head">' +
-          '<div><span class="wow-kicker">WORKSHOP &amp; COLLECTION</span><h3>✨ 拍立得工坊、3D 镭射小卡 &amp; 语音盒</h3></div>' +
+          '<div><span class="wow-kicker">WORKSHOP &amp; COLLECTION</span><h3>拍立得工坊与星光小卡收藏册</h3></div>' +
         '</div>' +
         '<div class="wow-grid">' +
           '<button type="button" class="wow-card is-diy" data-open-diy>' +
-            '<span class="wow-card-badge">📸 本地导入 · 自由贴贴</span>' +
+            '<span class="wow-card-badge">本地导入 · 自由排版</span>' +
             '<span class="wow-card-body">' +
-              '<img src="/stars/huashengmi/assets/pet-puppy.webp" width="82" height="82" alt="">' +
-              '<span><strong>超级咕卡 &amp; 拍立得工坊</strong><span class="wow-desc">支持导入本地照片、本地背景与自定义贴纸！10+ 可爱背景、K-Pop 透明咕卡套、30+ 贴纸自由拖拽缩放旋转，一键存高清图！</span></span>' +
+              '<img src="/stars/huashengmi/assets/pet-puppy.webp" width="76" height="76" alt="">' +
+              '<span><strong>拍立得与咕卡工坊</strong><span class="wow-desc">内置复古胶片、明信片、演出票根等典雅相框，也支持导入本地照片与贴纸，一键存高清纪念图。</span></span>' +
             '</span>' +
-            '<span class="wow-cta">✨ 开始制作我的纪念卡 →</span>' +
+            '<span class="wow-cta">打开拍立得工坊 →</span>' +
           '</button>' +
           '<button type="button" class="wow-card is-holo" data-open-cards>' +
-            '<span class="wow-card-badge">✨ 3D 全息镭射 · 保底抽卡</span>' +
+            '<span class="wow-card-badge">本机收藏 · 拍立得联动</span>' +
             '<span class="wow-card-body">' +
-              '<img src="/stars/huashengmi/assets/pet-3500.webp" width="82" height="82" alt="">' +
-              '<span><strong>K-Pop 镭射小卡祈愿机</strong><span class="wow-desc">真实 3D 彩虹镭射反光 + 透明爆率 &amp; 10连/30抽金光大保底！支持星辉定轨兑换，并自动联动拍立得墙美图入池！</span></span>' +
+              '<img src="/stars/huashengmi/assets/pet-3500.webp" width="76" height="76" alt="">' +
+              '<span><strong>星光小卡收藏册</strong><span class="wow-desc">收录练舞室精选纪念卡与拍立得墙粉丝投稿美图；进阶玩法折叠在「更多玩法」内，既有存档全部保留。</span></span>' +
             '</span>' +
-            '<span class="wow-cta">🌟 立即祈愿抽卡 &amp; 看卡册 (<em id="cardDockCount">--/--</em>) →</span>' +
+            '<span class="wow-cta">打开收藏册 (<em id="cardDockCount">--/--</em>) →</span>' +
           '</button>' +
-          '<button type="button" class="wow-card is-voice" data-open-voice>' +
-            '<span class="wow-card-badge">🔊 鬼畜叠音 · 拼句连播</span>' +
-            '<span class="wow-card-body">' +
-              '<img src="/stars/huashengmi/assets/pet-cool.webp" width="82" height="82" alt="">' +
-              '<span><strong>花生米原声语音盒</strong><span class="wow-desc">点一下听米崽应援，也可以导入自己的语音，叠音播放或拼成一段专属应援。</span></span>' +
-            '</span>' +
-            '<span class="wow-cta">🎙️ 打开原声语音板 →</span>' +
+          (totalVoices >= 3
+            ? '<button type="button" class="wow-card is-voice" data-open-voice>' +
+                '<span class="wow-card-badge">原声与切片投稿</span>' +
+                '<span class="wow-card-body">' +
+                  '<img src="/stars/huashengmi/assets/pet-cool.webp" width="76" height="76" alt="">' +
+                  '<span><strong>花生米原声语音盒</strong><span class="wow-desc">收录多条原声与精选 B 站语音切片，支持拼句连播。</span></span>' +
+                '</span>' +
+                '<span class="wow-cta">打开语音盒 →</span>' +
+              '</button>'
+            : '') +
+        '</div>' +
+      '</section>' +
+
+      '<section class="arcade-hub" style="margin-top:0" aria-label="休闲小游戏">' +
+        '<div class="arcade-hub-head">' +
+          '<div><span class="wow-kicker">MINI GAME</span><h3>休闲小游戏</h3></div>' +
+          '<span class="arcade-stats">本机按账号保存关卡进度</span>' +
+        '</div>' +
+        '<div class="arcade-grid">' +
+          '<button type="button" class="arcade-card is-pvz" data-open-pvz>' +
+            ARCADE_ICONS.pvz +
+            '<span class="ac-body"><strong>花生米大战僵尸 · 练舞院守卫记</strong><span>经典庭院塔防 · 3 关演进 · 8 种花生米守卫，支持点选与拖动种植。</span></span>' +
+            '<span class="ac-go">开始游戏 →</span>' +
           '</button>' +
         '</div>' +
       '</section>' +
@@ -1866,13 +2427,24 @@
     retry.hidden = !failed;
   }
 
+  function syncReadingQuiet() {
+    const isReading = route === 'archive' || route === 'wall';
+    play?.setReadingQuiet?.(isReading);
+    if (route !== 'home' && driftLayer) {
+      driftLayer.textContent = '';
+    }
+  }
+
   function render() {
     home.hidden = route !== 'home';
     document.body.classList.toggle('is-inner', route !== 'home');
     live.hidden = !data || home.hidden;
     renderMessage();
+    if (route === 'home') renderArrivalCard();
     if (!data) return;
     renderLive(data.star);
+    syncReadingQuiet();
+    if (route === 'archive' && ui.archivePart === 'live') ensureLiveJournalLoaded();
     const html = pages[route](data, ui);
     if (route === 'home' && lastHomeHtml === html) return;
     lastHomeHtml = route === 'home' ? html : null;
@@ -1954,6 +2526,69 @@
       if (f) f.hidden = true;
       return;
     }
+    const archPartBtn = event.target.closest('[data-arch-part]');
+    if (archPartBtn) {
+      const nextPart = archPartBtn.dataset.archPart || 'card';
+      if (nextPart !== ui.archivePart) {
+        ui.archivePart = nextPart;
+        history.replaceState(null, '', nextPart === 'card' ? '#/archive' : '#/archive?part=' + nextPart);
+        render();
+      }
+      return;
+    }
+    if (event.target.closest('[data-live-journal-retry]')) {
+      liveJournalState.status = 'idle';
+      const host = document.getElementById('hmLiveJournalHost');
+      if (host) host.innerHTML = renderLiveJournalHtml();
+      ensureLiveJournalLoaded();
+      return;
+    }
+    if (event.target.closest('[data-wall-preview]')) {
+      const form = document.getElementById('hmWallForm');
+      if (form) {
+        const nick = String(form.elements.nick?.value || '').trim();
+        const content = String(form.elements.content?.value || '').trim();
+        if (!nick) { toast('请先填写署名再预览'); form.elements.nick?.focus(); return; }
+        if (content.length < 2) { toast('正文至少写 2 个字哦'); form.elements.content?.focus(); return; }
+        writeWallDraft({ nick, content, workId: ui.wallComposeWork });
+        ui.wallPreviewing = true;
+        const host = document.getElementById('hmWallComposeHost');
+        if (host && data) host.innerHTML = renderWallComposeHtml(data);
+      }
+      return;
+    }
+    if (event.target.closest('[data-wall-edit-back]')) {
+      ui.wallPreviewing = false;
+      const host = document.getElementById('hmWallComposeHost');
+      if (host && data) host.innerHTML = renderWallComposeHtml(data);
+      return;
+    }
+    if (event.target.closest('[data-wall-toggle-read]')) {
+      ui.wallView = ui.wallView === 'read' ? 'list' : 'read';
+      if (ui.wallView === 'read') ui.wallReadIdx = 0;
+      history.replaceState(null, '', ui.wallView === 'read' ? '#/wall?view=read' : '#/wall');
+      render();
+      return;
+    }
+    if (event.target.closest('[data-wall-read-prev]')) {
+      ui.wallReadIdx = Math.max(0, (Number(ui.wallReadIdx) || 0) - 1);
+      const host = document.getElementById('hmWallLettersHost');
+      if (host && data) host.innerHTML = renderWallLettersSection(data);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (event.target.closest('[data-wall-read-next]')) {
+      ui.wallReadIdx = (Number(ui.wallReadIdx) || 0) + 1;
+      const host = document.getElementById('hmWallLettersHost');
+      if (host && data) host.innerHTML = renderWallLettersSection(data);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (event.target.closest('[data-wall-refresh]')) {
+      ui.wallRefreshFailed = false;
+      load({ afterWrite: true });
+      return;
+    }
     const flip = event.target.closest('#idFlipScene');
     if (flip) {
       const flipped = flip.classList.toggle('is-flipped');
@@ -1981,7 +2616,7 @@
     if (stickerSortBtn) { ui.stickerSort = stickerSortBtn.dataset.hmSsort === 'latest' ? 'latest' : 'hot'; render(); return; }
     const wallSortBtn = event.target.closest('[data-hm-wsort]');
     if (wallSortBtn) {
-      ui.wallSort = wallSortBtn.dataset.hmWsort === 'latest' ? 'latest' : 'hot';
+      ui.wallSort = wallSortBtn.dataset.hmWsort === 'hot' ? 'hot' : 'latest';
       const host = document.getElementById('hmWallLettersHost');
       if (host && data) host.innerHTML = renderWallLettersSection(data);
       else render();
@@ -2184,6 +2819,12 @@
       }
       const result = await requestJson('/api/cosmos/submit/' + type, payload, 30000);
       form.reset();
+      if (wall) {
+        clearWallDraft();
+        ui.wallPreviewing = false;
+        ui.wallJustSentId = result?.id != null ? String(result.id) : '';
+        ui.wallRefreshFailed = false;
+      }
       if (form.id === 'hmSubmitForm') {
         const submitKind = form.dataset.hmKind || ui.submitKind || 'clip';
         delete submitDrafts[submitKind];
@@ -2195,12 +2836,24 @@
       if (preview) { preview.hidden = true; preview.removeAttribute('src'); }
       if (archive) form.hidden = true;
       if (form.querySelector('#aspectField')) updateAspect(form);
-      toast(archive ? '手账已提交，经管理员审核精选后收录到档案。' : result.message || '已发布！');
+      toast(archive ? '手账已提交，经管理员审核精选后收录到档案。' : (result.message || (result.status === 'approved' ? '已公开寄出！' : '已提交！')));
       if (quick || wall) play?.addXp?.(8);
-      await load({ afterWrite: true });
+      if (wall) {
+        const ch = document.getElementById('hmWallComposeHost');
+        if (ch && data) ch.innerHTML = renderWallComposeHtml(data);
+      }
+      const okRefresh = await load({ afterWrite: true });
+      if (wall && !okRefresh) {
+        ui.wallRefreshFailed = true;
+        const lh = document.getElementById('hmWallLettersHost');
+        if (lh && data) lh.innerHTML = renderWallLettersSection(data);
+      }
       if (quick || wall) {
         const note = data?.notes.find(n => String(n.id) === String(result.id));
         if (note && !isInternalNote(note)) spawnRealNoteBubble(note, true);
+        if (wall && ui.wallJustSentId) {
+          document.querySelector(`[data-note-id="${CSS.escape(ui.wallJustSentId)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
       }
     } catch (error) {
       toast(error.message);
@@ -2231,6 +2884,16 @@
       const host = document.getElementById('lexGridHost');
       if (host) host.innerHTML = renderLexGridHtml(data);
     }
+    if (event.target?.closest?.('#hmWallForm')) {
+      const f = document.getElementById('hmWallForm');
+      if (f) {
+        const nick = String(f.elements.nick?.value || '');
+        const content = String(f.elements.content?.value || '');
+        writeWallDraft({ nick, content, workId: ui.wallComposeWork });
+        const cntEl = document.getElementById('hmWallCharCount');
+        if (cntEl) cntEl.textContent = Array.from(content).length + ' / 240 字';
+      }
+    }
     if (event.target?.closest?.('#hmSubmitForm')) saveCurrentSubmitDraft();
   });
 
@@ -2240,6 +2903,12 @@
 
   view.addEventListener('change', async event => {
     const input = event.target;
+    if (input.id === 'hmWallHideSign') {
+      ui.wallHideSign = Boolean(input.checked);
+      const host = document.getElementById('hmWallLettersHost');
+      if (host && data) host.innerHTML = renderWallLettersSection(data);
+      return;
+    }
     if (input.matches('select[name="kind"]')) updateAspect(input.form);
     if (input.closest?.('#hmSubmitForm') && input.type !== 'file') saveCurrentSubmitDraft();
     if (!input.matches('[data-hm-file-preview]')) return;
@@ -2279,33 +2948,46 @@
     if (location.hash === '#/memes') document.getElementById('hmMemeSearch')?.scrollIntoView();
   }
 
-  async function load({ afterWrite = false } = {}) {
+  async function load({ afterWrite = false, isPoll = false } = {}) {
     if (loading) {
       if (!afterWrite) return loading;
-      // 已在途的 GET 可能早于本次写入，需要再读一次。
       await loading;
       return load({ afterWrite: true });
     }
     const initial = !data;
-    failed = false;
-    renderMessage();
+    if (!isPoll) {
+      failed = false;
+      renderMessage();
+    }
+    let ok = false;
     loading = requestJson('/api/cosmos/star/' + slug).then(fresh => {
       if (!fresh.star || fresh.star.slug !== slug) throw new Error('缺少主播档案');
+      rawData = fresh;
       data = resolveData(fresh);
+      failed = false;
+      ok = true;
       syncDerivedModules(data);
     }).catch(() => {
-      failed = true;
+      if (!isPoll || !data) failed = true;
+      ok = false;
     }).finally(() => {
       loading = null;
       renderMessage();
-      if (failed || !data) return;
-      // 从首页切到表单时，迟到的响应不能清空用户输入；留言墙提交后只局部刷新来信区。
+      if (!ok || !data) return;
+      if (isPoll) {
+        // 定时轮询只做局部状态更新，绝不重绘表单、搜索框或清除用户焦点
+        renderLive(data.star);
+        updateCheckinAndStatsUI();
+        return;
+      }
       if (afterWrite && route === 'wall') {
+        ui.wallRefreshFailed = false;
         const host = document.getElementById('hmWallLettersHost');
         if (host) host.innerHTML = renderWallLettersSection(data);
       } else {
         const editing = view.querySelector('form:not([hidden])');
-        if (initial || !editing) render();
+        const activeSearching = document.activeElement && (document.activeElement.id === 'hmMemeSearch' || document.activeElement.id === 'hmWorkSearch');
+        if (initial || (!editing && !activeSearching)) render();
       }
       if (initial) {
         const first = data.notes.find(n => !isInternalNote(n));
@@ -2321,22 +3003,42 @@
         scrollToSection();
       }
     });
-    return loading;
+    await loading;
+    return ok;
   }
 
   function navigate() {
     cancelCoverEntrance();
-    const prevRoute = route;
     const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
     const name = path.toLowerCase();
+    const params = new URLSearchParams(query || '');
     route = Object.hasOwn(pages, name) ? name : 'home';
-    if (name === 'memes') route = 'archive';
+    if (name === 'memes') { route = 'archive'; ui.archivePart = 'lex'; }
     if (name === 'stickers') route = 'gallery';
+    if (route === 'archive' && name !== 'memes') {
+      const part = params.get('part');
+      if (['card', 'live', 'story', 'lex'].includes(part)) ui.archivePart = part;
+      else if (!query) ui.archivePart = 'card';
+    }
+    if (route === 'wall') {
+      const wWrite = params.get('write');
+      const vMode = params.get('view');
+      ui.wallView = vMode === 'read' ? 'read' : 'list';
+      if (ui.wallView === 'read') ui.wallReadIdx = 0;
+      if (wWrite) {
+        ui.wallComposeOpen = true;
+        ui.wallComposeWork = wWrite;
+        ui.wallPreviewing = false;
+      }
+    }
     if (route === 'submit') {
-      const kind = new URLSearchParams(query).get('kind');
+      const kind = params.get('kind');
       ui.submitKind = ['clip', 'gallery', 'sticker', 'meme'].includes(kind) ? kind : 'clip';
     }
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+    const navMoreMenu = document.getElementById('navMoreMenu');
+    if (navMoreMenu) navMoreMenu.hidden = true;
+    document.getElementById('navMoreBtn')?.setAttribute('aria-expanded', 'false');
     document.querySelectorAll('.masthead nav a').forEach(link => {
       if (link.hash === '#/' + route) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
@@ -2346,6 +3048,7 @@
     window.scrollTo(0, 0);
     coverVisible = route === 'home' && !coverDismissed;
     syncCoverQuietState();
+    syncReadingQuiet();
     if (route === 'home' && !coverDismissed && isFirstNav) {
       playCoverEntrance(true);
     }
@@ -2523,17 +3226,431 @@
     });
   }
 
+  function openWallWithDraft({ nick = '', content = '', workId = '' } = {}) {
+    const existing = readWallDraft();
+    writeWallDraft({
+      nick: nick || existing.nick,
+      content: content || existing.content,
+      workId: workId || existing.workId
+    });
+    ui.wallComposeOpen = true;
+    ui.wallComposeWork = workId || '';
+    ui.wallPreviewing = false;
+    ui.wallView = 'list';
+    location.hash = workId ? ('#/wall?write=' + encodeURIComponent(workId)) : '#/wall';
+    if (route === 'wall') render();
+  }
+
+  function setupNavMoreAndMember() {
+    const moreBtn = document.getElementById('navMoreBtn');
+    const moreMenu = document.getElementById('navMoreMenu');
+    const setOpen = open => {
+      if (!moreMenu) return;
+      moreMenu.hidden = !open;
+      moreBtn?.setAttribute('aria-expanded', String(open));
+    };
+    moreBtn?.addEventListener('click', e => {
+      e.stopPropagation();
+      setOpen(moreMenu?.hidden);
+    });
+    moreMenu?.addEventListener('click', e => {
+      if (e.target.closest('a')) setOpen(false);
+    });
+    document.addEventListener('click', e => {
+      if (moreMenu && !moreMenu.hidden && !e.target.closest('#navMoreMenu, #navMoreBtn')) {
+        setOpen(false);
+      }
+      const loginTrigger = e.target.closest('[data-hm-login-trigger]');
+      if (loginTrigger && window.NNMemberUI) {
+        e.preventDefault();
+        try {
+          window.NNMemberUI.openModal('login');
+        } catch {}
+      }
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && moreMenu && !moreMenu.hidden) setOpen(false);
+      if (route === 'wall' && ui.wallView === 'read' && !document.querySelector('dialog[open]') && !e.target?.closest?.('input, textarea, select')) {
+        if (e.key === 'ArrowLeft') {
+          const prev = document.querySelector('[data-wall-read-prev]');
+          if (prev && !prev.disabled) prev.click();
+        } else if (e.key === 'ArrowRight') {
+          const next = document.querySelector('[data-wall-read-next]');
+          if (next && !next.disabled) next.click();
+        }
+      }
+    });
+
+    // 原生接入主站统一水友登录组件（server.mjs 自动注入 __V_MEMBER_UI_JS__）
+    const members = window.NNMemberUI;
+    if (members) {
+      try { members.init({ mount: '#memberNavSlot' }); } catch {}
+      window.addEventListener('nn-member-change', () => {
+        profile?.refreshIdentity?.();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) members.refresh?.();
+      });
+      window.addEventListener('pageshow', e => {
+        if (e.persisted) members.refresh?.();
+      });
+    }
+  }
+
+  function setupArrivalCardEvents() {
+    document.getElementById('hmArrivalHost')?.addEventListener('click', e => {
+      if (e.target.closest('#hmArrivalSwap')) {
+        ui.arrivalIdx += 1;
+        renderArrivalCard();
+      }
+    });
+  }
+
+  function setupEntryCardDialog() {
+    const dlg = document.getElementById('entryCardDialog');
+    const canvas = document.getElementById('ecCanvas');
+    const nickEl = document.getElementById('ecNick');
+    const dateEl = document.getElementById('ecDate');
+    const workEl = document.getElementById('ecFirstWork');
+    const customWorkEl = document.getElementById('ecCustomWork');
+    const quoteEl = document.getElementById('ecQuote');
+    const avatarInput = document.getElementById('ecAvatarFile');
+    const avatarResetBtn = document.getElementById('ecAvatarResetBtn');
+    const serialPreview = document.getElementById('ecSerialPreview');
+    if (!dlg || !canvas || !workEl) return;
+
+    const ctx = canvas.getContext('2d');
+    let emblemImg = null;
+    let customAvatarImg = null;
+
+    function formatSerialNo(num) {
+      const n = Math.max(0, Math.floor(Number(num) || 0));
+      return 'NO.' + String(n).padStart(4, '0');
+    }
+
+    function readSerialNum() {
+      try {
+        const saved = profile ? profile.read('entry_card_seq_v2', null) : JSON.parse(localStorage.getItem('hm_entry_card_seq_v2') || 'null');
+        if (typeof saved === 'number' && Number.isInteger(saved) && saved >= 0) return saved;
+      } catch {}
+      saveSerialNum(0);
+      return 0;
+    }
+
+    function saveSerialNum(num) {
+      const clean = Math.max(0, Math.floor(Number(num) || 0));
+      try {
+        if (profile) profile.write('entry_card_seq_v2', clean);
+        else localStorage.setItem('hm_entry_card_seq_v2', JSON.stringify(clean));
+      } catch {}
+    }
+
+    let currentSerialNum = readSerialNum();
+    let currentSerial = formatSerialNo(currentSerialNum);
+
+    const loadEmblem = () => {
+      if (emblemImg) return Promise.resolve(emblemImg);
+      return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => { emblemImg = img; resolve(img); };
+        img.onerror = () => resolve(null);
+        img.src = '/stars/huashengmi/assets/pet-peanut.webp';
+      });
+    };
+
+    function drawCoverCircle(c, img, cx, cy, r) {
+      const iw = img.naturalWidth || img.width || 1;
+      const ih = img.naturalHeight || img.height || 1;
+      const d = r * 2;
+      const scale = Math.max(d / iw, d / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
+      c.save();
+      c.beginPath();
+      c.arc(cx, cy, r, 0, Math.PI * 2);
+      c.clip();
+      c.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+      c.restore();
+    }
+
+    function wrapLines(c, text, maxW, maxLines) {
+      const chars = Array.from(String(text || ''));
+      const lines = [];
+      let line = '';
+      for (const ch of chars) {
+        if (ch === '\n') {
+          lines.push(line);
+          line = '';
+          if (lines.length >= maxLines) break;
+          continue;
+        }
+        const test = line + ch;
+        if (c.measureText(test).width > maxW && line) {
+          lines.push(line);
+          line = ch;
+          if (lines.length >= maxLines) break;
+        } else {
+          line = test;
+        }
+      }
+      if (line && lines.length < maxLines) lines.push(line);
+      return lines;
+    }
+
+    function getEntryWorkOptions() {
+      const base = getCuratedWorks(data).filter(x => !x.isDynamicMoment).map(w => ({
+        id: w.id,
+        title: w.title,
+        label: `《${w.title}》 · ${w.typeLabel || '舞台'}`
+      }));
+      const seenTitles = new Set(base.map(x => String(x.title || '').trim().toLowerCase()));
+      const rawClips = (data && Array.isArray(data.clips)) ? data.clips.filter(c => !isSpecialClip(c)) : [];
+      const dancePool = clipsEngine ? clipsEngine.getDancePool(clipsEngine.enrichAll(rawClips, cfg), cfg) : [];
+      for (const st of dancePool) {
+        const t = String(st?.title || '').trim();
+        if (!t || seenTitles.has(t.toLowerCase())) continue;
+        seenTitles.add(t.toLowerCase());
+        base.push({ id: 'stage:' + t, title: t, label: `《${t}》 · 收录舞台` });
+      }
+      return base;
+    }
+
+    function resolveSelectedWorkTitle() {
+      if (workEl.value === '__custom__') {
+        return String(customWorkEl?.value || '').trim() || '练舞室舞台';
+      }
+      const opts = getEntryWorkOptions();
+      const hit = opts.find(x => x.id === workEl.value) || opts[0];
+      return hit ? hit.title : '恋爱的条件';
+    }
+
+    function syncCustomWorkVisibility() {
+      if (!customWorkEl) return;
+      const isCustom = workEl.value === '__custom__';
+      customWorkEl.hidden = !isCustom;
+    }
+
+    async function drawCard() {
+      if (!ctx) return;
+      const w = canvas.width;
+      const h = canvas.height;
+      const selectedTitle = resolveSelectedWorkTitle();
+      const nick = String(nickEl?.value || '').trim() || (profile?.getState?.().loggedIn ? profile.getState().shortLabel : '一位米崽');
+      const metDate = String(dateEl?.value || '').trim() || '在练舞室相遇的那一天';
+      const quote = String(quoteEl?.value || '').trim() || '把热爱练成习惯，每一次起跳都有回响。';
+
+      if (serialPreview) serialPreview.textContent = '专属编号：' + currentSerial;
+
+      // 暖纸底色
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#fffdf8');
+      grad.addColorStop(1, '#f9eed9');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // 外框与细内框
+      ctx.strokeStyle = 'rgba(180, 140, 88, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(20, 20, w - 40, h - 40);
+      ctx.strokeStyle = 'rgba(180, 140, 88, 0.25)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(28, 28, w - 56, h - 56);
+
+      // 顶部栏：右上角为专属编号
+      ctx.fillStyle = '#9b6809';
+      ctx.font = '700 13px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText("PEANUT'S DANCE CLUB · MIZAI ARCHIVE CARD", 52, 66);
+      ctx.textAlign = 'right';
+      ctx.fillText(currentSerial, w - 52, 66);
+      ctx.textAlign = 'left';
+
+      ctx.strokeStyle = 'rgba(196, 156, 98, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(52, 82);
+      ctx.lineTo(w - 52, 82);
+      ctx.stroke();
+
+      // 左侧头像圆章（支持自定义头像居中裁切）
+      const img = customAvatarImg || (await loadEmblem());
+      ctx.save();
+      ctx.fillStyle = '#fff5dc';
+      ctx.beginPath();
+      ctx.arc(114, 166, 52, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#e5bc67';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.restore();
+      if (img) drawCoverCircle(ctx, img, 114, 166, 48);
+
+      // 主信息
+      ctx.fillStyle = '#3f210e';
+      ctx.font = '800 28px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(nick, 190, 152);
+      ctx.fillStyle = '#8b5a2b';
+      ctx.font = '600 15px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('初见时间 · ' + metDate, 190, 184);
+      ctx.fillStyle = '#5c3718';
+      ctx.font = '700 16px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('入坑作品 · 《' + selectedTitle + '》', 190, 214);
+
+      // 引言盒
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.fillRect(52, 252, w - 104, 128);
+      ctx.fillStyle = '#d99b26';
+      ctx.fillRect(52, 252, 4, 128);
+
+      ctx.fillStyle = '#4a2611';
+      ctx.font = '500 19px "PingFang SC", "Microsoft YaHei", serif';
+      const lines = wrapLines(ctx, '“' + quote + '”', w - 148, 3);
+      lines.forEach((ln, idx) => {
+        ctx.fillText(ln, 76, 294 + idx * 34);
+      });
+
+      // 底部落款（不含内部路径字样）
+      ctx.strokeStyle = 'rgba(196, 156, 98, 0.35)';
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(52, h - 72);
+      ctx.lineTo(w - 52, h - 72);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#7c5e4a';
+      ctx.font = '600 13px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('花生米的练舞室 · 粉丝站纪念档案卡', 52, h - 44);
+      ctx.textAlign = 'right';
+      ctx.fillText('虎牙 31456621 · 米崽留念', w - 52, h - 44);
+      ctx.textAlign = 'left';
+    }
+
+    avatarInput?.addEventListener('change', async () => {
+      const file = avatarInput.files?.[0];
+      if (!file) return;
+      try {
+        if (!/^image\/(jpeg|png|webp|gif)$/i.test(file.type)) {
+          throw new Error('请使用 JPG、PNG、WebP 或 GIF 图片作为头像');
+        }
+        if (file.size > MAX_STATIC_SOURCE_BYTES) {
+          throw new Error('自定义头像图片不能超过 8 MB，请压缩后再试');
+        }
+        const url = await media.imageData(file);
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        customAvatarImg = img;
+        if (avatarResetBtn) avatarResetBtn.hidden = false;
+        drawCard();
+      } catch (err) {
+        toast(err?.message || '无法读取该头像图片，请换一张 JPG / PNG / WebP');
+      } finally {
+        avatarInput.value = '';
+      }
+    });
+
+    avatarResetBtn?.addEventListener('click', () => {
+      customAvatarImg = null;
+      avatarResetBtn.hidden = true;
+      drawCard();
+    });
+
+    resetEntryCardForAccount = () => {
+      customAvatarImg = null;
+      if (avatarResetBtn) avatarResetBtn.hidden = true;
+      if (nickEl) nickEl.value = profile?.getState?.().loggedIn ? profile.getState().shortLabel : '';
+      if (dateEl) dateEl.value = '';
+      if (quoteEl) quoteEl.value = '';
+      if (customWorkEl) { customWorkEl.value = ''; customWorkEl.hidden = true; }
+      currentSerialNum = readSerialNum();
+      currentSerial = formatSerialNo(currentSerialNum);
+      if (dlg.open) drawCard();
+    };
+
+    function openEntryCard() {
+      currentSerialNum = readSerialNum();
+      currentSerial = formatSerialNo(currentSerialNum);
+      const opts = getEntryWorkOptions();
+      const prevVal = workEl.value;
+      workEl.innerHTML =
+        opts.map(o => '<option value="' + esc(o.id) + '">' + esc(o.label) + '</option>').join('') +
+        '<option value="__custom__">自定义填写其他舞台 / 作品…</option>';
+      if (prevVal && (prevVal === '__custom__' || opts.some(o => o.id === prevVal))) {
+        workEl.value = prevVal;
+      }
+      syncCustomWorkVisibility();
+      if (nickEl && !nickEl.value && profile?.getState?.().loggedIn) {
+        nickEl.value = profile.getState().shortLabel;
+      }
+      if (!dlg.open) dlg.showModal();
+      drawCard();
+    }
+
+    document.addEventListener('click', e => {
+      if (e.target.closest('[data-open-entry-card]')) openEntryCard();
+    });
+    [nickEl, dateEl, customWorkEl, quoteEl].forEach(el => el?.addEventListener('input', drawCard));
+    workEl.addEventListener('change', () => {
+      syncCustomWorkVisibility();
+      if (workEl.value === '__custom__') customWorkEl?.focus();
+      drawCard();
+    });
+
+    document.getElementById('ecDownloadBtn')?.addEventListener('click', async () => {
+      await drawCard();
+      const issuedSerial = currentSerial;
+      try {
+        const dataUrl = canvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.download = `mizai-archive-card-${issuedSerial}.png`;
+        a.href = dataUrl;
+        a.click();
+        currentSerialNum += 1;
+        currentSerial = formatSerialNo(currentSerialNum);
+        saveSerialNum(currentSerialNum);
+        drawCard();
+        toast(`已保存米崽入坑档案卡 ${issuedSerial} PNG`);
+      } catch {
+        toast('导出纪念卡图片失败，请尝试换一张本地头像或直接截图保存');
+      }
+    });
+
+    document.getElementById('ecToWallBtn')?.addEventListener('click', () => {
+      const selectedTitle = resolveSelectedWorkTitle();
+      const nick = String(nickEl?.value || '').trim();
+      const quote = String(quoteEl?.value || '').trim();
+      const text = selectedTitle
+        ? (`《${selectedTitle}》` + (quote ? (' ' + quote) : ' 这是让我认识花生米的第一支作品。'))
+        : quote;
+      dlg.close();
+      openWallWithDraft({ nick, content: text, workId: '' });
+    });
+
+    dlg.addEventListener('click', e => {
+      if (e.target !== dlg) return;
+      const r = dlg.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
+    });
+  }
+
   function boot() {
     setupPanoramicBackdrop();
     setupCover();
+    setupNavMoreAndMember();
+    setupArrivalCardEvents();
     setupPlaylistSongs();
     setupQuickNoteBar();
     setupCheckinAndStats();
     setupRandomDance();
+    setupEntryCardDialog();
     play?.init?.({ toast, config: cfg });
     studio?.init?.({ toast, play, config: cfg });
     danmuBoard?.init?.({ toast });
-    tierList?.init?.({ toast, profile });
+    tierList?.init?.({
+      toast,
+      profile,
+      getWorks: () => getCuratedWorks(data).filter(w => !w.isDynamicMoment),
+      onSendToWall: ({ nick, content, workId }) => openWallWithDraft({ nick, content, workId })
+    });
     const pvzDlg = document.getElementById('pvzGameDialog');
     const pvzHost = document.getElementById('pvzHost');
     const pvzCloseBtn = document.getElementById('pvzCloseBtn');
@@ -2671,22 +3788,40 @@
     window.addEventListener('hashchange', navigate);
     navigate();
     startRealNotesDrift();
-    setInterval(() => { if (route === 'home' && !document.hidden) load(); }, 60000);
+    setInterval(() => { if (route === 'home' && !document.hidden) load({ isPoll: true }); }, 60000);
     window.addEventListener('online', () => { if (failed) load(); });
 
-    // 异步补充站点配置，不阻塞封面交互与首屏入口
+    // 异步补充站点配置：原地更新共享 cfg 并同步通知 pet / studio 子模块，同时重算 rawData 修复竞态
     requestJson('/stars/huashengmi/site-config.json', undefined, 4500).then(local => {
-      cfg = { ...FALLBACK_CONFIG, ...local };
-      setupPlaylistSongs();
+      if (local && typeof local === 'object') Object.assign(cfg, local);
+      play?.updateConfig?.(cfg);
+      studio?.updateConfig?.(cfg);
       updateCoverMetrics();
-      if (data) syncDerivedModules(data);
-      else if (tierList && clipsEngine) tierList.setDancePool(clipsEngine.getDancePool([], cfg));
+      if (route === 'home') renderArrivalCard();
+      if (rawData) {
+        data = resolveData(rawData, cfg);
+        syncDerivedModules(data);
+      } else if (data) {
+        syncDerivedModules(data);
+      } else if (tierList && clipsEngine) {
+        tierList.setDancePool(clipsEngine.getDancePool([], cfg));
+      }
       const editing = view.querySelector('form:not([hidden])');
-      if (data && !editing) render();
+      const activeSearching = document.activeElement && document.activeElement.id === 'hmMemeSearch';
+      if (data && !editing && !activeSearching) {
+        render();
+      } else if (data && route === 'archive' && ui.archivePart === 'lex') {
+        const host = document.getElementById('lexGridHost');
+        if (host) host.innerHTML = renderLexGridHtml(data);
+      }
     }).catch(() => {
       toast('部分互动配置未加载，已使用默认配置运行。');
     });
   }
+
+  window.HuashengmiAppCore = {
+    resolveData
+  };
 
   document.addEventListener('error', event => {
     const img = event.target;

@@ -268,9 +268,11 @@ window.HuashengmiStudio = (() => {
       const prof = window.HuashengmiProfile;
       const saved = prof?.read ? prof.read('wish', null) : JSON.parse(localStorage.getItem(WISH_KEY) || 'null');
       const ownedArr = Array.isArray(saved?.owned) ? saved.owned : [];
-      const baseList = Array.isArray(cfg.holoCards) && cfg.holoCards.length ? cfg.holoCards : [];
+      const baseList = (Array.isArray(cfg.photocards) && cfg.photocards.length)
+        ? cfg.photocards
+        : (Array.isArray(cfg.holoCards) && cfg.holoCards.length ? cfg.holoCards : []);
       const poolIds = new Set(baseList.map(c => c && c.id).filter(Boolean));
-      const baseFallbackCount = poolIds.size || 14;
+      const baseFallbackCount = poolIds.size || 12;
       if (Array.isArray(lastGalleryItems)) {
         lastGalleryItems.forEach(g => { if (g && g.id != null) poolIds.add('gal-' + g.id); });
       }
@@ -323,6 +325,13 @@ window.HuashengmiStudio = (() => {
 
   return {
     init,
+    updateConfig(nextCfg) {
+      if (nextCfg && typeof nextCfg === 'object') cfg = nextCfg;
+      instances.cards?.updateConfig?.(cfg);
+      instances.voice?.updateConfig?.(cfg);
+      instances.diy?.updateConfig?.(cfg);
+      updateInitialCardDockCount();
+    },
     syncArcadeCounters: updateInitialCardDockCount,
     _register(name, factory) {
       factories[name] = factory;

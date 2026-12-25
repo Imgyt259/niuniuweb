@@ -3,6 +3,7 @@ window.HuashengmiStudio?._register('voice', ctx => {
   'use strict';
   const { notifyToast, playApi, cfg, media } = ctx;
   let syncApprovedVoicesFn = () => {};
+  let updateConfigFn = () => {};
 
   function setupSoundboard() {
     const dlg = document.getElementById('voiceDialog');
@@ -11,8 +12,8 @@ window.HuashengmiStudio?._register('voice', ctx => {
     const queueItemsEl = document.getElementById('vcQueueItems');
     if (!dlg || !grid || !catsEl) return;
 
-    const baseClips = Array.isArray(cfg.voiceClips) ? cfg.voiceClips.slice() : [];
-    const baseBiliClips = Array.isArray(cfg.voiceBiliClips) ? cfg.voiceBiliClips.slice() : [];
+    let baseClips = Array.isArray(cfg.voiceClips) ? cfg.voiceClips.slice() : [];
+    let baseBiliClips = Array.isArray(cfg.voiceBiliClips) ? cfg.voiceBiliClips.slice() : [];
     let approvedVoiceClips = [];
     let approvedVoiceBili = [];
     let localVoices = [];
@@ -439,6 +440,16 @@ window.HuashengmiStudio?._register('voice', ctx => {
       }
     });
 
+    updateConfigFn = nextCfg => {
+      if (nextCfg && typeof nextCfg === 'object') {
+        baseClips = Array.isArray(nextCfg.voiceClips) ? nextCfg.voiceClips.slice() : [];
+        baseBiliClips = Array.isArray(nextCfg.voiceBiliClips) ? nextCfg.voiceBiliClips.slice() : [];
+        renderCats();
+        renderGrid();
+        renderBiliGrid();
+      }
+    };
+
     renderCats();
     renderGrid();
     renderBiliGrid();
@@ -454,6 +465,7 @@ window.HuashengmiStudio?._register('voice', ctx => {
   const handle = setupSoundboard() || {};
   return {
     open: handle.open || (() => {}),
+    updateConfig: nextCfg => updateConfigFn(nextCfg),
     syncApprovedVoices: list => syncApprovedVoicesFn(list)
   };
 });
