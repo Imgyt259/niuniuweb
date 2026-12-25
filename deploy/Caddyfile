@@ -55,12 +55,15 @@
     handle_path /stars/* {
         @private_quiz path /qiaoqiao/quiz-bank.json
         respond @private_quiz 404
-        @blocked_star_files path *.py *build-*.mjs *.md *.sh *.test.mjs *.php /.git* */.git*
+        @blocked_star_files path *.py *.md *.sh *.test.mjs *.php /.git* */.git*
         respond @blocked_star_files 404
+        @blocked_star_build path_regexp (?i)(^|[/_.-])build-[^/]+\.mjs$
+        respond @blocked_star_build 404
         root * /srv/releases/current/stars
         @static_ok {
             file
-            not path /qiaoqiao/quiz-bank.json *.py *build-*.mjs *.md *.sh *.test.mjs *.php /.git* */.git*
+            not path /qiaoqiao/quiz-bank.json *.py *.md *.sh *.test.mjs *.php /.git* */.git*
+            not path_regexp (?i)(^|[/_.-])build-[^/]+\.mjs$
         }
         log_skip @static_ok
         @star_assets_unversioned {

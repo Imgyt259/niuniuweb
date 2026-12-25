@@ -270,4 +270,10 @@ test('package.json, .gitignore, and deploy/Dockerfile satisfy Phase 3 multi-stag
   assert.match(dockerfile, /COPY --from=builder \/app\/dist\/stars \.\/stars/);
   assert.match(dockerfile, /LABEL org\.nncm\.collector-hash=/);
   assert.match(dockerfile, /\/run\/nncm-edge-cache/);
+
+  const caddyfile = fs.readFileSync(path.join(REPO_ROOT, 'deploy', 'Caddyfile'), 'utf8');
+  assert.doesNotMatch(caddyfile, /\*build-\*\.mjs/, 'Caddy path matcher must not use dual-wildcard *build-*.mjs');
+  assert.match(caddyfile, /@blocked_star_build\s+path_regexp\s+\(\?i\)\(\^\|\[\/_\.-\]\)build-\[\^\/\]\+\\\.mjs\$/);
+  assert.match(caddyfile, /respond @blocked_star_build 404/);
+  assert.match(caddyfile, /not path_regexp\s+\(\?i\)\(\^\|\[\/_\.-\]\)build-\[\^\/\]\+\\\.mjs\$/);
 });
