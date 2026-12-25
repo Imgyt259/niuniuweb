@@ -38,14 +38,14 @@
 
 ### 媒体缩略图派生与回填（`media-pipeline.mjs` / `media-backfill.mjs`）
 
-- 站内新上传图片会由 `media-pipeline.mjs` 异步生成 WebP 预览图（`uploads/previews/<stem>.webp`）与缩略图（`uploads/thumbs/<stem>.webp`），原图保持无损。
+- 站内新上传图片由 `media-pipeline.mjs` 异步生成 WebP 预览图（`uploads/previews/<stem>.webp`，静态单次解码级联缩放 `effort: 2`）与缩略图（`uploads/thumbs/<stem>.webp`），原图保持无损；动图上限收紧为 `16_000_000` 像素（64 MiB RGBA，`effort: 1`）。生产环境默认 `NNCM_MEDIA_MODE=worker`，上传后写入 PG `media_jobs` 并经 `NOTIFY nncm_media_job` 由独立 `192m` `jobs` 容器（`jobs-worker.mjs`）隔离消费，防止动图转码 OOM 影响主站 `api`。
 - 为历史上传图片幂等补齐派生图（不改动原图）：
   ```bash
   docker compose exec api node media-backfill.mjs --data-dir /data --dry-run
   docker compose exec api node media-backfill.mjs --data-dir /data
   ```
 - **B 站定点 UP 主采集与历史 BV 号回填（`bili-sync.mjs` / `backfill-clip-bvid.mjs`）**：
-  - 全站关键词盲搜已停用，仅同步总站长在后台配置的 `bili_watch_ups` 白名单 UP 主。若云服务器匿名 WBI 触发 `-352/-401` 风控，可在 `deploy/.env` 填入只读 `NNCM_BILI_COOKIE` 并重启 `api`（严禁把真实 Cookie 提交进仓库或写入数据库/日志）。
+  - 全站关键词盲搜已停用，仅同步总站长在后台配置的 `bili_watch_ups` 白名单 UP 主；生产默认由独立 `jobs` 容器调度（`NNCM_BILI_SYNC_IN_API=0`、`NNCM_BILI_SYNC_INTERVAL_MS` 默认 2 小时），遇 `-352/-401/-412/-799` 风控码立即清空 WBI 缓存并熔断本轮后续 UP 请求。若云服务器匿名 WBI 触发风控，可在 `deploy/.env` 填入只读 `NNCM_BILI_COOKIE` 并重建 `jobs` 与 `api`（严禁把真实 Cookie 提交进仓库或写入数据库/日志）。
   - 定期孤儿清理（及后台「清理孤儿图片与失效封面」按钮）会同步回收 `uploads/bili_cache/` 中数据库已无引用的过期封面文件。
   - 为历史上手动投稿的 B 站链接幂等回填 `clips.bvid`（防止与 UP 主采集重复入库）：
     ```bash
@@ -57,7 +57,9 @@
 
 - 鲤鱼炫天气同步仅在 `/star/liyuxuan` 和 `/star/liyuxuan/` 的 CSP `connect-src` 增加 `https://get.geojs.io` 和 `https://api.open-meteo.com`。其他页面保留 `'self'`。先核对服务配额和使用条款，按[授权表变更记录](../docs/changes/2026-12-23-liyuxuan-weather.md)确认 API 和表已就绪，再加载配置并检查目标页与其他页的响应头，最后发布站内页面。回退时先撤回页面，单独恢复旧 Caddyfile 并重新加载，保留专表。
 - `/assets/*`、`/stars/*`：带 `?v=*` 返回 `public, max-age=31536000, immutable`；未带版本参数的 `/stars/*/assets/*` 返回 `max-age=86400`，其余返回 `max-age=300, must-revalidate`。
-- 全局请求与传输加固：全站启用 `request_body { max_size 12MB }` 与 `Strict-Transport-Security "max-age=31536000; includeSubDomains"`；`reverse_proxy api:3210` 配置 `transport http`（`keepalive 55s`、`keepalive_idle_conns_per_host 64`、`dial_timeout 2s`、`response_header_timeout 35s`），与 Node 侧 `keepAliveTimeout=75s`、`headersTimeout=76s`、`requestTimeout=35s` 对齐。
+- 静态预压缩与路径映射：镜像构建期由 [precompress-static.mjs](precompress-static.mjs) 预生成 `.br`/`.gz` 伴随文件；Caddy 挂载 `${NNCM_RELEASES_DIR:-/opt/niuniu/releases}:/srv/releases:ro`，经 `/srv/releases/current` 软链指向当前发布目录，对 `/assets/*`、`/stars/*` 启用 `file_server { precompressed br gzip }` 与 `log_skip @static_ok`（仅跳过正常静态命中，保留 404/探针日志）。
+- 匿名公共 GET 边缘微缓存：Caddy 以只读方式挂载 32 MiB `nncm_edge_cache` RAM `tmpfs`（`/run/nncm-edge-cache`），仅当请求为 `GET` 且**无 `Cookie` 与 `Authorization` 头**且对应快照存在时，直接以 `Cache-Control: public, max-age=0, must-revalidate`、`Vary: Accept-Encoding`、`precompressed br gzip` 返回预序列化快照（覆盖 `/api/cosmos/home`、`/api/cosmos/site-notice`、`/api/cosmos/star/<slug>`、`/api/overview?range=today`、`/api/digest`、`/api/consumers?range=7d`）；未命中或失效 `unlink` 后无缝回落至 `api:3210`。
+- 全局请求与传输加固：全站启用 `request_body { max_size 12MB }` 与 `Strict-Transport-Security "max-age=31536000; includeSubDomains"`；`/api/internal/*` 在 Caddy 层直接返回 `404`（仅本机环回可读 `/api/internal/metrics`）；`reverse_proxy api:3210` 配置 `transport http`（`keepalive 55s`、`keepalive_idle_conns_per_host 64`、`dial_timeout 2s`、`response_header_timeout 35s`），与 Node 侧 `keepAliveTimeout=75s`、`headersTimeout=76s`、`requestTimeout=35s` 对齐。
 - `/stars/qiaoqiao/quiz-bank.json` 与 `/stars/*` 下的非运行文件（`*.py`、`*build-*.mjs`、`*.md`、`*.sh`、`*.test.mjs`、`*.php`、`/.git*`、`*/.git*`）：Caddy 层直接返回 `404`。
 - `/stars/xiaowei/legacy/index.html`：特例反代至 `api:3210`，由 `server.mjs` 按固定白名单参数渲染 `public/xiaowei-frame.html`。
 - `/uploads/*`：Caddy 直接从 `/srv/uploads` 提供不可变静态直出（含 `bili_cache/`、`previews/`、`thumbs/`）。
@@ -70,12 +72,13 @@
 ```bash
 docker compose up -d --no-build --pull never  # 仅用本地已有镜像启动已配置的服务
 docker compose ps                # 查看状态与健康检查
-docker compose logs -f api collector caddy
+docker compose logs -f api jobs collector caddy
 docker compose restart api
+docker compose restart jobs
 docker compose restart collector
 ```
 
-服务说明：`api` 只监听宿主机 `127.0.0.1:3210`，`caddy` 对外提供 80/443，`collector` 无端口。
+服务说明：`api` 只监听宿主机 `127.0.0.1:3210`，`caddy` 对外提供 80/443，`jobs`（媒体转码与 B 站同步）和 `collector`（虎牙采集与日汇总）均无对外端口。
 
 ## 更新发版
 
@@ -88,8 +91,8 @@ docker compose restart collector
 
 1. 使用通过回归的干净提交，同步到服务器 src，保留 deploy/.env、数据和 src 外的 releases。核对部署磁盘空间，保存旧提交、运行镜像 ID、旧标签、Caddyfile、Compose 和 .env。确认旧标签指向正在运行的应用镜像，且镜像含 /app/public/assets 和 /app/stars。若只有 latest，先给运行中的镜像另加一个未占用的恢复标签。不要清理恢复镜像。
 2. 在 deploy 目录执行 `bash backup.sh pre-deploy`，确认成功。使用未占用的新标签执行 `bash deploy.sh <新标签>`。已有标签即拒绝，不能用相同命令覆盖旧镜像。新版本只构建一次 api 镜像，采集器共用该镜像。
-3. 脚本从目标镜像提取静态目录到 releases，先单独重建采集器并等待 Docker 健康（最长约 150 秒；失败时保留原 API 与 Caddy 不动）。随后重建 API 并等待健康（最长约 90 秒；失败时保留原 Caddy 不动）。
-4. API 健康后立即切换 Caddy 静态挂载并确认代理运行（避免新版 HTML 与旧版静态文件在 `immutable` 缓存下产生长窗口错配），再执行 `check-release.mjs` 验收采集器启动后的两个递增健康心跳及新房间元数据写入（有直播时核验弹幕/礼物/在线样本，休播仅核验房间元数据，最长约 150 秒）。全部通过后原子写回 `.env` 的 `TAG` 与 `NNCM_STATIC_ROOT`。复核域名下的页面、静态资源、接口、采集队列和实际直播数据。持续异常时停止后续操作并回退。
+3. 脚本计算采集器运行时文件（`collector.mjs`、`db.mjs`、`jce.mjs`、`rollup.mjs`、`runtime.mjs`、`config-loader.mjs`、`package-lock.json`）的确定性 SHA-256 哈希写入镜像标签 `org.nncm.collector-hash`。从目标镜像提取预压缩静态快照到 `releases/` 后，若当前 `collector` 已处于 `running healthy` 且哈希一致则直接跳过重启（零采集断流；需强制重启可设 `NNCM_FORCE_COLLECTOR_RESTART=1`）；仅在哈希变化或未就绪时先重建 `collector` 并等待健康（最长约 150 秒；失败时保留原 API、Jobs 与 Caddy 不动）。随后重建 `api` 与 `jobs` 并等待 `api` 健康（最长约 90 秒）。
+4. API 健康后立即原子切换 `/opt/niuniu/releases/current` 软链；若 `caddy` 已运行且挂载了 `/srv/releases` 与 `/run/nncm-edge-cache`，则原地执行 `caddy reload`（零 H2/H3 断连；首次从旧版升级或需强制重建时可由 `NNCM_FORCE_CADDY_RECREATE=1` 触发重建）。随后执行 `check-release.mjs` 验收采集器心跳与写库证据（最长约 150 秒），通过后原子写回 `.env` 的 `TAG`、`NNCM_STATIC_ROOT` 与 `NNCM_RELEASES_DIR`。注：PostgreSQL 参数更新需按维护窗口单独重建 `postgres`，`deploy.sh` 永不重启数据库。
 
 ## 回滚
 
@@ -159,9 +162,9 @@ curl -fsS http://127.0.0.1:3210/api/health
   - `work_mem=8MB`：`external merge Disk: 13MB`，总耗时 `580.28 ms`（扫描 `67.56 ms`）
   - `work_mem=24MB`：`external merge Disk: 13MB`，总耗时 `617.16 ms`（扫描 `57.01 ms`）
   - `work_mem=48MB`：`quicksort Memory: 31MB`，总耗时 `579.09 ms`（扫描 `54.54 ms`）
-- **当前生效配置**（以 [docker-compose.yml](docker-compose.yml) 为准）：
-  - PostgreSQL：`shared_buffers=256MB`、`effective_cache_size=1280MB`、`work_mem=6MB`、`maintenance_work_mem=64MB`、`max_connections=60`、全局 `synchronous_commit=on`（采集器批写事务内显式 `SET LOCAL synchronous_commit=off`）、`lock_timeout=3s`、`idle_in_transaction_session_timeout=15s`、`shm_size: 512m`、`stop_grace_period: 60s`、`mem_limit: 1536m`；
-  - 其余容器限额：`api` `512m`（`NODE_OPTIONS=--max-old-space-size=320`、`UV_THREADPOOL_SIZE=6`、`VIPS_CONCURRENCY=1`、`MALLOC_ARENA_MAX=2`、`stop_grace_period: 15s`）、`collector` `384m`（`NODE_OPTIONS=--max-old-space-size=224`、`MALLOC_ARENA_MAX=2`、`stop_grace_period: 15s`）、`caddy` `512m`（`GOMEMLIMIT=400MiB`）。
+- **当前生效配置（总上限 2,912 MiB，含 32 MiB `tmpfs`，以 [docker-compose.yml](docker-compose.yml) 为准）**：
+  - PostgreSQL：`1536m`（`shm_size: 512m`、`stop_grace_period: 60s`），`shared_buffers=384MB`、`effective_cache_size=1152MB`、`work_mem=6MB`、`maintenance_work_mem=64MB`、`max_connections=50`、`random_page_cost=1.1`、`effective_io_concurrency=200`、`max_wal_size=2GB`、`autovacuum_vacuum_scale_factor=0.02`、`autovacuum_vacuum_insert_scale_factor=0.02`、全局 `synchronous_commit=on`（采集器批写事务内显式 `SET LOCAL synchronous_commit=off`）、`lock_timeout=3s`、`idle_in_transaction_session_timeout=15s`；
+  - 其余容器限额：`api` `512m`（`PG_POOL_MAX=14`、`NNCM_EDGE_CACHE_DIR=/run/nncm-edge-cache`、`NNCM_MEDIA_MODE=worker`、`NNCM_BILI_SYNC_IN_API=0`、`NNCM_PRECOMPRESS=1`、`NNCM_SESSION_CACHE_MS=5000`、`NODE_OPTIONS=--max-old-space-size=320`、`UV_THREADPOOL_SIZE=6`、`MALLOC_ARENA_MAX=2`、`stop_grace_period: 15s`）、`jobs` `192m`（`PG_POOL_MAX=2`、`NODE_OPTIONS=--max-old-space-size=128`、`UV_THREADPOOL_SIZE=2`、`VIPS_CONCURRENCY=1`、`MALLOC_ARENA_MAX=2`、`/tmp/jobs.hb` 轻健康检查、`stop_grace_period: 15s`）、`collector` `256m`（`PG_POOL_MAX=4`、`NODE_OPTIONS=--max-old-space-size=160`、`MALLOC_ARENA_MAX=2`、`stop_grace_period: 15s`）、`caddy` `384m`（`GOMEMLIMIT=300MiB`）、`nncm_edge_cache` `32m`（RAM `tmpfs`）。
   - 保持低 `work_mem`（`6MB`）的原因：临时排序文件已在 Linux 页缓存中，耗时主要在大量 `text` UID 的 CPU 排序本身；调大全局 `work_mem` 几乎无提速，反而在并发查询时增加 OOM 风险。
 - **以后并发再上来时的正确改法**（不要盲目调大全局 `work_mem`）：
   1. 用 `GROUP BY` / 哈希去重替代单查询内的 `COUNT(DISTINCT CASE WHEN ...)` 全量排序；

@@ -12,15 +12,15 @@ services:
     command:
       - postgres
       - -c
-      - shared_buffers=256MB
+      - shared_buffers=384MB
       - -c
-      - effective_cache_size=1280MB
+      - effective_cache_size=1152MB
       - -c
       - work_mem=6MB
       - -c
       - maintenance_work_mem=64MB
       - -c
-      - max_connections=60
+      - max_connections=50
       - -c
       - max_parallel_workers_per_gather=0
       - -c
@@ -33,6 +33,16 @@ services:
       - wal_compression=on
       - -c
       - checkpoint_completion_target=0.9
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - max_wal_size=2GB
+      - -c
+      - autovacuum_vacuum_scale_factor=0.02
+      - -c
+      - autovacuum_vacuum_insert_scale_factor=0.02
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       POSTGRES_DB: niuniu
@@ -56,6 +66,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
+      args:
+        COLLECTOR_HASH: ${COLLECTOR_HASH:-unknown}
     image: niuniu-data-board:${TAG:-latest}
     command: ["node", "server.mjs"]
     depends_on:
@@ -73,7 +85,12 @@ services:
       NNCM_GRAD_EXAM_BANK_PATH: /data/exam-private/graduate-bank.json
       NIUNIU_DB: /data/niuniu.db
       DATABASE_URL: postgres://niuniu:${PG_PASSWORD}@postgres:5432/niuniu
-      PG_POOL_MAX: 20
+      PG_POOL_MAX: 14
+      NNCM_EDGE_CACHE_DIR: /run/nncm-edge-cache
+      NNCM_MEDIA_MODE: worker
+      NNCM_BILI_SYNC_IN_API: "0"
+      NNCM_PRECOMPRESS: "1"
+      NNCM_SESSION_CACHE_MS: "5000"
       NNCM_ANALYSIS_CONCURRENCY: ${NNCM_ANALYSIS_CONCURRENCY:-2}
       NNCM_ANALYSIS_CAPACITY: ${NNCM_ANALYSIS_CAPACITY:-8}
       NNCM_ANALYSIS_QUEUE_MS: ${NNCM_ANALYSIS_QUEUE_MS:-5000}
@@ -84,6 +101,7 @@ services:
       MALLOC_ARENA_MAX: "2"
     volumes:
       - ${DATA_DIR}:/data
+      - nncm_edge_cache:/run/nncm-edge-cache
     ports:
       - "127.0.0.1:3210:3210"
     restart: unless-stopped
@@ -97,10 +115,48 @@ services:
       retries: 3
       start_period: 20s
 
+  jobs:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        COLLECTOR_HASH: ${COLLECTOR_HASH:-unknown}
+    image: niuniu-data-board:${TAG:-latest}
+    command: ["node", "jobs-worker.mjs"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      DATA_DIR: /data
+      DATABASE_URL: postgres://niuniu:${PG_PASSWORD}@postgres:5432/niuniu
+      PG_POOL_MAX: 2
+      NNCM_BILI_COOKIE: ${NNCM_BILI_COOKIE:-}
+      NNCM_EDGE_CACHE_DIR: /run/nncm-edge-cache
+      NODE_OPTIONS: "--max-old-space-size=128"
+      UV_THREADPOOL_SIZE: "2"
+      VIPS_CONCURRENCY: "1"
+      MALLOC_ARENA_MAX: "2"
+    volumes:
+      - ${DATA_DIR}:/data
+      - nncm_edge_cache:/run/nncm-edge-cache
+    restart: unless-stopped
+    stop_grace_period: 15s
+    mem_limit: 192m
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/jobs.hb && [ $$(( $$(date +%s) - $$(stat -c %Y /tmp/jobs.hb) )) -lt 180 ]"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
   collector:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
+      args:
+        COLLECTOR_HASH: ${COLLECTOR_HASH:-unknown}
     image: niuniu-data-board:${TAG:-latest}
     command: ["node", "collector.mjs"]
     depends_on:
@@ -110,15 +166,15 @@ services:
       TZ: ${TZ:-Asia/Shanghai}
       DATA_DIR: /data
       DATABASE_URL: postgres://niuniu:${PG_PASSWORD}@postgres:5432/niuniu
-      PG_POOL_MAX: 6
+      PG_POOL_MAX: 4
       KEEP_CHAT_DAYS: ${KEEP_CHAT_DAYS:-30}
-      NODE_OPTIONS: "--max-old-space-size=224"
+      NODE_OPTIONS: "--max-old-space-size=160"
       MALLOC_ARENA_MAX: "2"
     volumes:
       - ${DATA_DIR}:/data
     restart: unless-stopped
     stop_grace_period: 15s
-    mem_limit: 384m
+    mem_limit: 256m
     logging: *default-logging
     healthcheck:
       test: ["CMD", "node", "-e", "import('./db.mjs').then(async ({createDbPool})=>{const db=createDbPool({max:1});const r=await db.qGet(\"SELECT value FROM meta WHERE key='collector_heartbeat'\");await db.pool.end();const v=Number(r&&r.value);process.exit(Date.now()-v<180000?0:1)}).catch(()=>process.exit(1))"]
@@ -138,14 +194,22 @@ services:
       - "443:443/udp"
     environment:
       DOMAIN: ${DOMAIN}
-      GOMEMLIMIT: 400MiB
+      GOMEMLIMIT: 300MiB
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ${CADDY_DATA_DIR}:/data
       - ${CADDY_CONFIG_DIR}:/config
-      - ${NNCM_STATIC_ROOT:-..}/public/assets:/srv/assets:ro
-      - ${NNCM_STATIC_ROOT:-..}/stars:/srv/stars:ro
+      - ${NNCM_RELEASES_DIR:-/opt/niuniu/releases}:/srv/releases:ro
       - ${DATA_DIR}/uploads:/srv/uploads:ro
+      - nncm_edge_cache:/run/nncm-edge-cache:ro
     restart: unless-stopped
-    mem_limit: 512m
+    mem_limit: 384m
     logging: *default-logging
+
+volumes:
+  nncm_edge_cache:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=32m,uid=1000,gid=1000,mode=0755"
