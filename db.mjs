@@ -726,6 +726,17 @@ export async function initPgSchema(db, opts = {}) {
     CREATE INDEX IF NOT EXISTS idx_quiz_test_rounds_best ON member_quiz_test_rounds(member_id, right_count DESC, duration_ms ASC, finished_at ASC, id ASC) WHERE status = 'completed' AND member_id IS NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_quiz_test_rounds_cleanup ON member_quiz_test_rounds(created_at) WHERE status <> 'completed' OR member_id IS NULL;
 
+    CREATE TABLE IF NOT EXISTS media_jobs (
+      id BIGSERIAL PRIMARY KEY,
+      filename TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'pending',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT NOT NULL DEFAULT '',
+      created_at BIGINT NOT NULL DEFAULT 0,
+      updated_at BIGINT NOT NULL DEFAULT 0,
+      locked_until BIGINT NOT NULL DEFAULT 0
+    );
+
     DO $$
     DECLARE
       c RECORD;
@@ -794,6 +805,7 @@ export async function initPgSchema(db, opts = {}) {
     CREATE INDEX IF NOT EXISTS idx_clips_star_member ON clips(star_slug, member_id, created_at DESC) WHERE member_id > 0;
     CREATE INDEX IF NOT EXISTS idx_gallery_star_member ON gallery_items(star_slug, member_id, created_at DESC) WHERE member_id > 0;
     CREATE INDEX IF NOT EXISTS idx_memes_star_member ON memes(star_slug, member_id, created_at DESC) WHERE member_id > 0;
+    CREATE INDEX IF NOT EXISTS idx_media_jobs_pending ON media_jobs (created_at) WHERE status IN ('pending', 'retry');
   `);
 
   if (!skipHeavyIndexes) {

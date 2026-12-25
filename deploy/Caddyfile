@@ -8,6 +8,16 @@
         ~^/star/liyuxuan/?$ "'self' https://get.geojs.io https://api.open-meteo.com"
         default "'self'"
     }
+    # Anonymous GET edge micro-cache filenames written by api into /run/nncm-edge-cache.
+    map {uri} {edge_cache_file} {
+        /api/cosmos/home                  /cosmos-home.json
+        /api/cosmos/site-notice           /cosmos-site-notice.json
+        ~^/api/cosmos/star/([a-z0-9_-]+)$ /cosmos-star-${1}.json
+        /api/overview?range=today         /overview-today.json
+        /api/digest                       /digest.json
+        /api/consumers?range=7d           /consumers-7d.json
+        default                           ""
+    }
     header {
         Strict-Transport-Security "max-age=31536000; includeSubDomains"
         X-Content-Type-Options nosniff
@@ -20,11 +30,15 @@
 
     @versioned query v=*
     handle_path /assets/* {
-        root * /srv/assets
+        root * /srv/releases/current/public/assets
+        @static_ok file
+        log_skip @static_ok
         header @versioned Cache-Control "public, max-age=31536000, immutable"
         @unversioned_assets not query v=*
         header @unversioned_assets Cache-Control "public, max-age=300, must-revalidate"
-        file_server
+        file_server {
+            precompressed br gzip
+        }
     }
     # Only this document uses the API. All other star assets stay on Caddy.
     handle /stars/xiaowei/legacy/index.html {
@@ -43,7 +57,12 @@
         respond @private_quiz 404
         @blocked_star_files path *.py *build-*.mjs *.md *.sh *.test.mjs *.php /.git* */.git*
         respond @blocked_star_files 404
-        root * /srv/stars
+        root * /srv/releases/current/stars
+        @static_ok {
+            file
+            not path /qiaoqiao/quiz-bank.json *.py *build-*.mjs *.md *.sh *.test.mjs *.php /.git* */.git*
+        }
+        log_skip @static_ok
         @star_assets_unversioned {
             path_regexp ^/[^/]+/assets/.+
             not query v=*
@@ -55,12 +74,41 @@
         header @versioned Cache-Control "public, max-age=31536000, immutable"
         header @star_assets_unversioned Cache-Control "public, max-age=86400"
         header @star_other_unversioned Cache-Control "public, max-age=300, must-revalidate"
-        file_server
+        file_server {
+            precompressed br gzip
+        }
     }
     handle_path /uploads/* {
         root * /srv/uploads
+        @static_ok file
+        log_skip @static_ok
         header Cache-Control "public, max-age=31536000, immutable"
         file_server
+    }
+    # Loopback-only internal endpoints (e.g. /api/internal/metrics) are never exposed externally.
+    handle /api/internal/* {
+        respond 404
+    }
+    # Zero-copy tmpfs edge micro-cache for anonymous read endpoints; misses fall through to api.
+    @edge_hit {
+        method GET
+        not header Cookie *
+        not header Authorization *
+        expression `{edge_cache_file} != ""`
+        file {
+            root /run/nncm-edge-cache
+            try_files {edge_cache_file}
+        }
+    }
+    handle @edge_hit {
+        root * /run/nncm-edge-cache
+        rewrite * {edge_cache_file}
+        header Content-Type "application/json; charset=utf-8"
+        header Cache-Control "public, max-age=0, must-revalidate"
+        header >Vary "Accept-Encoding"
+        file_server {
+            precompressed br gzip
+        }
     }
     handle {
         reverse_proxy api:3210 {

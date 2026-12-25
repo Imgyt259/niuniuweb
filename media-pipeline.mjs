@@ -4,9 +4,9 @@
  * Design principles:
  * - Original files under /uploads/<stem>.<ext> are NEVER modified or overwritten.
  * - Generates WebP derivatives under /uploads/thumbs/<stem>.webp and /uploads/previews/<stem>.webp.
- * - Supports static images (PNG/JPG/WebP) and animated GIFs (converted to animated WebP).
+ * - Supports static images (PNG/JPG/WebP) via single-decode cascade and animated GIFs (animated WebP only).
  * - Strict memory & CPU guardrails: sharp.concurrency(1), sharp.cache(false), serial async queue,
- *   pixel/frame bounds, atomic writes, and silent fallback to original on any error.
+ *   pixel/frame bounds, atomic async writes, durable PG media_jobs helpers, and silent fallback on error.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,18 +31,18 @@ async function getSharp() {
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
 const SAFE_UPLOAD_FILE_RE = /^\/uploads\/([a-z0-9_-]+)\.(png|jpg|jpeg|webp|gif)(?:\?.*)?$/i;
 
-const STATIC_MAX_FRAME_PIXELS = 25_000_000;   // 25 MP single-frame cap
-const STATIC_MAX_DIM = 8192;
-const ANIM_MAX_TOTAL_PIXELS = 32_000_000;     // ~128 MB RGBA cap to protect 512m API container from OOM
-const ANIM_MAX_FRAMES = 120;
-const MIN_SAVINGS_RATIO = 0.88;               // only keep derivative if <= 88% of original size
+export const STATIC_MAX_FRAME_PIXELS = 25_000_000;
+export const STATIC_MAX_DIM = 8192;
+export const ANIM_MAX_TOTAL_PIXELS = 16_000_000;
+export const ANIM_MAX_FRAMES = 120;
+const MIN_SAVINGS_RATIO = 0.88;
 
 const THUMB_STATIC_MAX_W = 480;
 const THUMB_STATIC_QUALITY = 78;
 const THUMB_STATIC_MIN_BYTES = 60 * 1024;
 
 const PREVIEW_STATIC_MAX_W = 1280;
-const PREVIEW_STATIC_QUALITY = 82;
+const PREVIEW_STATIC_QUALITY = 80;
 const PREVIEW_STATIC_MIN_BYTES = 120 * 1024;
 
 const THUMB_GIF_MAX_W = 360;
@@ -53,11 +53,25 @@ const PREVIEW_GIF_MAX_W = 640;
 const PREVIEW_GIF_QUALITY = 75;
 const PREVIEW_GIF_MIN_BYTES = 150 * 1024;
 
-function writeAtomic(filePath, buf) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+async function writeAtomic(filePath, buf) {
+  await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}.tmp`;
-  fs.writeFileSync(tmp, buf);
-  fs.renameSync(tmp, filePath);
+  try {
+    await fs.promises.writeFile(tmp, buf);
+    await fs.promises.rename(tmp, filePath);
+  } catch (err) {
+    try { await fs.promises.unlink(tmp); } catch {}
+    throw err;
+  }
+}
+
+async function statFileSize(filePath) {
+  try {
+    const st = await fs.promises.stat(filePath);
+    return st.isFile() ? st.size : null;
+  } catch {
+    return null;
+  }
 }
 
 export function extractUploadStem(urlOrFilename) {
@@ -69,6 +83,108 @@ export function extractUploadStem(urlOrFilename) {
   if (!IMAGE_EXTS.has(ext)) return null;
   const stem = base.slice(0, -ext.length);
   return /^[a-z0-9_-]+$/i.test(stem) ? stem : null;
+}
+
+export async function enqueueMediaJob(db, filename) {
+  if (!db || typeof db.qRun !== 'function') throw new Error('db with qRun is required');
+  const safeName = path.basename(String(filename || ''));
+  if (!safeName || safeName !== filename || !extractUploadStem(safeName)) {
+    return null;
+  }
+  const now = Date.now();
+  const res = await db.qRun(`
+    INSERT INTO media_jobs (filename, status, attempts, last_error, created_at, updated_at, locked_until)
+    VALUES (?, 'pending', 0, '', ?, ?, 0)
+    ON CONFLICT (filename) DO UPDATE
+    SET status = CASE WHEN media_jobs.status = 'processing' THEN media_jobs.status ELSE 'pending' END,
+        attempts = CASE WHEN media_jobs.status = 'processing' THEN media_jobs.attempts ELSE 0 END,
+        last_error = CASE WHEN media_jobs.status = 'processing' THEN media_jobs.last_error ELSE '' END,
+        updated_at = EXCLUDED.updated_at,
+        locked_until = CASE WHEN media_jobs.status = 'processing' THEN media_jobs.locked_until ELSE 0 END
+    RETURNING *
+  `, safeName, now, now);
+  try {
+    await db.qRun("SELECT pg_notify('nncm_media_job', ?)", safeName);
+  } catch {}
+  return (res && res.rows && res.rows[0]) || { filename: safeName, status: 'pending', attempts: 0 };
+}
+
+export async function claimNextMediaJob(db, { leaseMs = 60000, maxAttempts = 2 } = {}) {
+  if (!db || typeof db.qRun !== 'function') throw new Error('db with qRun is required');
+  const now = Date.now();
+  const cleanLease = Math.max(1000, Number(leaseMs) || 60000);
+  const cleanMaxAttempts = Math.max(1, Math.trunc(Number(maxAttempts) || 2));
+  const lockedUntil = now + cleanLease;
+  const res = await db.qRun(`
+    UPDATE media_jobs
+    SET status = 'processing',
+        attempts = attempts + 1,
+        locked_until = ?,
+        updated_at = ?
+    WHERE id = (
+      SELECT id
+      FROM media_jobs
+      WHERE (status IN ('pending', 'retry') AND locked_until <= ?)
+         OR (status = 'processing' AND locked_until <= ? AND attempts < ?)
+      ORDER BY created_at ASC, id ASC
+      LIMIT 1
+      FOR UPDATE SKIP LOCKED
+    )
+    RETURNING *
+  `, lockedUntil, now, now, now, cleanMaxAttempts);
+  return (res && res.rows && res.rows[0]) || null;
+}
+
+export async function completeMediaJob(db, id) {
+  if (!db || typeof db.qRun !== 'function') throw new Error('db with qRun is required');
+  const now = Date.now();
+  const res = await db.qRun(`
+    UPDATE media_jobs
+    SET status = 'done',
+        last_error = '',
+        locked_until = 0,
+        updated_at = ?
+    WHERE id = ?
+    RETURNING *
+  `, now, Number(id));
+  return (res && res.rows && res.rows[0]) || null;
+}
+
+export async function failMediaJob(db, id, err, { maxAttempts = 2, backoffMs = 5000 } = {}) {
+  if (!db || typeof db.qRun !== 'function') throw new Error('db with qRun is required');
+  const now = Date.now();
+  const cleanMaxAttempts = Math.max(1, Math.trunc(Number(maxAttempts) || 2));
+  const cleanBackoff = Math.max(0, Number(backoffMs) || 0);
+  const msg = String((err && err.message) || err || 'unknown_error').slice(0, 300);
+  const retryAt = now + cleanBackoff;
+  const res = await db.qRun(`
+    UPDATE media_jobs
+    SET status = CASE WHEN attempts >= ? THEN 'failed' ELSE 'retry' END,
+        last_error = ?,
+        locked_until = CASE WHEN attempts >= ? THEN 0 ELSE ? END,
+        updated_at = ?
+    WHERE id = ?
+    RETURNING *
+  `, cleanMaxAttempts, msg, cleanMaxAttempts, retryAt, now, Number(id));
+  return (res && res.rows && res.rows[0]) || null;
+}
+
+export async function reapExpiredMediaJobs(db, { maxAttempts = 2 } = {}) {
+  if (!db || typeof db.qRun !== 'function') throw new Error('db with qRun is required');
+  const now = Date.now();
+  const cleanMaxAttempts = Math.max(1, Math.trunc(Number(maxAttempts) || 2));
+  const res = await db.qRun(`
+    UPDATE media_jobs
+    SET status = 'failed',
+        last_error = CASE WHEN last_error = '' THEN 'worker_lease_expired' ELSE last_error END,
+        locked_until = 0,
+        updated_at = ?
+    WHERE status = 'processing'
+      AND locked_until <= ?
+      AND attempts >= ?
+    RETURNING id
+  `, now, now, cleanMaxAttempts);
+  return (res && res.rowCount) || (res && res.rows ? res.rows.length : 0);
 }
 
 export function createMediaPipeline({ uploadsDir, log = () => {}, onDerivativeReady = () => {}, refreshIntervalMs = 30_000 } = {}) {
@@ -83,34 +199,62 @@ export function createMediaPipeline({ uploadsDir, log = () => {}, onDerivativeRe
   const thumbStems = new Set();
   const previewStems = new Set();
   let lastIndexSync = 0;
+  let refreshPromise = null;
 
-  function syncIndex(force = false) {
-    const now = Date.now();
-    if (!force && now - lastIndexSync < refreshIntervalMs) return;
-    lastIndexSync = now;
+  function loadInitialIndex() {
+    lastIndexSync = Date.now();
     try {
-      const nextThumbs = new Set();
-      if (fs.existsSync(thumbsDir)) {
-        for (const f of fs.readdirSync(thumbsDir)) {
-          if (f.endsWith('.webp')) nextThumbs.add(f.slice(0, -5));
-        }
+      for (const f of fs.readdirSync(thumbsDir)) {
+        if (f.endsWith('.webp')) thumbStems.add(f.slice(0, -5));
       }
-      thumbStems.clear();
-      for (const s of nextThumbs) thumbStems.add(s);
     } catch {}
     try {
-      const nextPreviews = new Set();
-      if (fs.existsSync(previewsDir)) {
-        for (const f of fs.readdirSync(previewsDir)) {
-          if (f.endsWith('.webp')) nextPreviews.add(f.slice(0, -5));
-        }
+      for (const f of fs.readdirSync(previewsDir)) {
+        if (f.endsWith('.webp')) previewStems.add(f.slice(0, -5));
       }
-      previewStems.clear();
-      for (const s of nextPreviews) previewStems.add(s);
     } catch {}
   }
 
-  syncIndex(true);
+  async function refreshIndexAsync() {
+    if (refreshPromise) return refreshPromise;
+    lastIndexSync = Date.now();
+    refreshPromise = (async () => {
+      const [thumbEntries, previewEntries] = await Promise.all([
+        fs.promises.readdir(thumbsDir).catch(() => null),
+        fs.promises.readdir(previewsDir).catch(() => null),
+      ]);
+      if (Array.isArray(thumbEntries)) {
+        const nextThumbs = new Set();
+        for (const f of thumbEntries) {
+          if (f.endsWith('.webp')) nextThumbs.add(f.slice(0, -5));
+        }
+        thumbStems.clear();
+        for (const s of nextThumbs) thumbStems.add(s);
+      }
+      if (Array.isArray(previewEntries)) {
+        const nextPreviews = new Set();
+        for (const f of previewEntries) {
+          if (f.endsWith('.webp')) nextPreviews.add(f.slice(0, -5));
+        }
+        previewStems.clear();
+        for (const s of nextPreviews) previewStems.add(s);
+      }
+      lastIndexSync = Date.now();
+    })().finally(() => {
+      refreshPromise = null;
+    });
+    return refreshPromise;
+  }
+
+  function syncIndex(force = false) {
+    const now = Date.now();
+    if (!force && now - lastIndexSync < refreshIntervalMs) return null;
+    const p = refreshIndexAsync();
+    p.catch(() => {});
+    return p;
+  }
+
+  loadInitialIndex();
 
   async function processFileBuffer(filename, buf, { force = false } = {}) {
     const ext = path.extname(filename).toLowerCase();
@@ -120,7 +264,11 @@ export function createMediaPipeline({ uploadsDir, log = () => {}, onDerivativeRe
 
     const thumbPath = path.join(thumbsDir, `${stem}.webp`);
     const previewPath = path.join(previewsDir, `${stem}.webp`);
-    if (!force && fs.existsSync(thumbPath) && fs.existsSync(previewPath)) {
+    const [existingThumbSize, existingPreviewSize] = force
+      ? [null, null]
+      : await Promise.all([statFileSize(thumbPath), statFileSize(previewPath)]);
+
+    if (!force && existingThumbSize !== null && existingPreviewSize !== null) {
       thumbStems.add(stem);
       previewStems.add(stem);
       return { skipped: true, reason: 'already_exists' };
@@ -134,7 +282,7 @@ export function createMediaPipeline({ uploadsDir, log = () => {}, onDerivativeRe
 
     let meta;
     try {
-      meta = await sharp(buf, { limitInputPixels: ANIM_MAX_TOTAL_PIXELS }).metadata();
+      meta = await sharp(buf, { limitInputPixels: STATIC_MAX_FRAME_PIXELS }).metadata();
     } catch (err) {
       log(`[media] metadata failed for ${filename}: ${err?.message || err}`);
       return { skipped: true, reason: 'metadata_error' };
@@ -149,8 +297,9 @@ export function createMediaPipeline({ uploadsDir, log = () => {}, onDerivativeRe
       log(`[media] skipped oversized dimensions for ${filename}: ${width}x${frameHeight}`);
       return { skipped: true, reason: 'oversized_dimensions' };
     }
-    if (isAnimated && width * frameHeight * Math.min(pages, ANIM_MAX_FRAMES) > ANIM_MAX_TOTAL_PIXELS) {
-      log(`[media] skipped huge animated strip ${filename} (${width}x${frameHeight}x${Math.min(pages, ANIM_MAX_FRAMES)})`);
+    const cappedPages = Math.min(pages, ANIM_MAX_FRAMES);
+    if (isAnimated && width * frameHeight * cappedPages > ANIM_MAX_TOTAL_PIXELS) {
+      log(`[media] skipped huge animated strip ${filename} (${width}x${frameHeight}x${cappedPages})`);
       return { skipped: true, reason: 'oversized_animated' };
     }
 
@@ -164,25 +313,19 @@ export function createMediaPipeline({ uploadsDir, log = () => {}, onDerivativeRe
       previewBytes: null,
     };
 
-    const generateVariant = async ({ targetPath, stemSet, maxWidth, quality, effort, minBytes }) => {
-      if (!force && fs.existsSync(targetPath)) {
-        stemSet.add(stem);
-        return fs.statSync(targetPath).size;
-      }
-      const needsResize = width > maxWidth;
-      const needsFormatConv = ext !== '.webp';
-      if (!needsResize && origBytes < minBytes && !needsFormatConv) return null;
-      if (!needsResize && origBytes < minBytes && !isAnimated) return null;
+    const maxBytesToKeep = Math.floor(origBytes * MIN_SAVINGS_RATIO);
+    const needsFormatConv = ext !== '.webp';
 
-      try {
-        let pipeline;
-        if (isAnimated) {
-          const cappedPages = Math.min(pages, ANIM_MAX_FRAMES);
-          if (width * frameHeight * cappedPages > ANIM_MAX_TOTAL_PIXELS) {
-            log(`[media] skipped huge animated strip ${filename} (${width}x${frameHeight}x${cappedPages})`);
-            return null;
-          }
-          pipeline = sharp(buf, {
+    if (isAnimated) {
+      const generateAnimatedVariant = async ({ targetPath, existingSize, stemSet, maxWidth, quality, minBytes }) => {
+        if (!force && existingSize !== null) {
+          stemSet.add(stem);
+          return existingSize;
+        }
+        const needsResize = width > maxWidth;
+        if (!needsResize && origBytes < minBytes && !needsFormatConv) return null;
+        try {
+          let pipeline = sharp(buf, {
             animated: true,
             pages: cappedPages,
             limitInputPixels: ANIM_MAX_TOTAL_PIXELS,
@@ -190,52 +333,135 @@ export function createMediaPipeline({ uploadsDir, log = () => {}, onDerivativeRe
           if (needsResize) {
             pipeline = pipeline.resize({ width: maxWidth, withoutEnlargement: true });
           }
-          pipeline = pipeline.webp({
-            quality,
-            effort,
-            loop: Number.isFinite(meta.loop) ? meta.loop : 0,
-            ...(Array.isArray(meta.delay) && meta.delay.length ? { delay: meta.delay.slice(0, cappedPages) } : {}),
-          });
-        } else {
-          pipeline = sharp(buf, { animated: false, limitInputPixels: STATIC_MAX_FRAME_PIXELS }).rotate();
-          if (needsResize) {
-            pipeline = pipeline.resize({ width: maxWidth, withoutEnlargement: true });
-          }
-          pipeline = pipeline.webp({ quality, effort });
-        }
-
-        const outBuf = await pipeline.toBuffer();
-        if (!outBuf.length) return null;
-        // Keep derivative only if meaningfully smaller than original (prevents bloat)
-        if (outBuf.length >= Math.floor(origBytes * MIN_SAVINGS_RATIO)) {
+          const outBuf = await pipeline
+            .webp({
+              quality,
+              effort: 1,
+              loop: Number.isFinite(meta.loop) ? meta.loop : 0,
+              ...(Array.isArray(meta.delay) && meta.delay.length ? { delay: meta.delay.slice(0, cappedPages) } : {}),
+            })
+            .toBuffer();
+          if (!outBuf.length || outBuf.length >= maxBytesToKeep) return null;
+          await writeAtomic(targetPath, outBuf);
+          stemSet.add(stem);
+          return outBuf.length;
+        } catch (err) {
+          log(`[media] derivative failed for ${filename} (${path.basename(path.dirname(targetPath))}): ${err?.message || err}`);
           return null;
         }
-        writeAtomic(targetPath, outBuf);
-        stemSet.add(stem);
-        return outBuf.length;
-      } catch (err) {
-        log(`[media] derivative failed for ${filename} (${path.basename(path.dirname(targetPath))}): ${err?.message || err}`);
-        return null;
+      };
+
+      result.previewBytes = await generateAnimatedVariant({
+        targetPath: previewPath,
+        existingSize: existingPreviewSize,
+        stemSet: previewStems,
+        maxWidth: PREVIEW_GIF_MAX_W,
+        quality: PREVIEW_GIF_QUALITY,
+        minBytes: PREVIEW_GIF_MIN_BYTES,
+      });
+
+      result.thumbBytes = await generateAnimatedVariant({
+        targetPath: thumbPath,
+        existingSize: existingThumbSize,
+        stemSet: thumbStems,
+        maxWidth: THUMB_GIF_MAX_W,
+        quality: THUMB_GIF_QUALITY,
+        minBytes: THUMB_GIF_MIN_BYTES,
+      });
+
+      return result;
+    }
+
+    // Static image single-decode cascade: decode source ONCE to <= 1280px raw buffer
+    let needPreview = false;
+    if (!force && existingPreviewSize !== null) {
+      previewStems.add(stem);
+      result.previewBytes = existingPreviewSize;
+    } else {
+      const previewNeedsResize = width > PREVIEW_STATIC_MAX_W || frameHeight > PREVIEW_STATIC_MAX_W;
+      if (previewNeedsResize || origBytes >= PREVIEW_STATIC_MIN_BYTES) {
+        needPreview = true;
       }
+    }
+
+    let needThumb = false;
+    if (!force && existingThumbSize !== null) {
+      thumbStems.add(stem);
+      result.thumbBytes = existingThumbSize;
+    } else {
+      const thumbNeedsResize = width > THUMB_STATIC_MAX_W || frameHeight > THUMB_STATIC_MAX_W;
+      if (thumbNeedsResize || origBytes >= THUMB_STATIC_MIN_BYTES) {
+        needThumb = true;
+      }
+    }
+
+    if (!needPreview && !needThumb) {
+      return result;
+    }
+
+    let baseRaw;
+    let baseInfo;
+    try {
+      const cascadeMax = needPreview ? PREVIEW_STATIC_MAX_W : THUMB_STATIC_MAX_W;
+      const decoded = await sharp(buf, {
+        animated: false,
+        limitInputPixels: STATIC_MAX_FRAME_PIXELS,
+      })
+        .rotate()
+        .resize(cascadeMax, cascadeMax, {
+          fit: 'inside',
+          withoutEnlargement: true,
+        })
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      baseRaw = decoded.data;
+      baseInfo = decoded.info;
+    } catch (err) {
+      log(`[media] static decode failed for ${filename}: ${err?.message || err}`);
+      return result;
+    }
+
+    const rawOpts = {
+      raw: {
+        width: baseInfo.width,
+        height: baseInfo.height,
+        channels: baseInfo.channels,
+      },
     };
 
-    result.previewBytes = await generateVariant({
-      targetPath: previewPath,
-      stemSet: previewStems,
-      maxWidth: isAnimated ? PREVIEW_GIF_MAX_W : PREVIEW_STATIC_MAX_W,
-      quality: isAnimated ? PREVIEW_GIF_QUALITY : PREVIEW_STATIC_QUALITY,
-      effort: isAnimated ? 3 : 4,
-      minBytes: isAnimated ? PREVIEW_GIF_MIN_BYTES : PREVIEW_STATIC_MIN_BYTES,
-    });
+    if (needPreview) {
+      try {
+        const outBuf = await sharp(baseRaw, rawOpts)
+          .webp({ quality: PREVIEW_STATIC_QUALITY, effort: 2 })
+          .toBuffer();
+        if (outBuf.length && outBuf.length < maxBytesToKeep) {
+          await writeAtomic(previewPath, outBuf);
+          previewStems.add(stem);
+          result.previewBytes = outBuf.length;
+        }
+      } catch (err) {
+        log(`[media] derivative failed for ${filename} (previews): ${err?.message || err}`);
+      }
+    }
 
-    result.thumbBytes = await generateVariant({
-      targetPath: thumbPath,
-      stemSet: thumbStems,
-      maxWidth: isAnimated ? THUMB_GIF_MAX_W : THUMB_STATIC_MAX_W,
-      quality: isAnimated ? THUMB_GIF_QUALITY : THUMB_STATIC_QUALITY,
-      effort: isAnimated ? 3 : 4,
-      minBytes: isAnimated ? THUMB_GIF_MIN_BYTES : THUMB_STATIC_MIN_BYTES,
-    });
+    if (needThumb) {
+      try {
+        let thumbPipe = sharp(baseRaw, rawOpts);
+        if (baseInfo.width > THUMB_STATIC_MAX_W) {
+          thumbPipe = thumbPipe.resize({ width: THUMB_STATIC_MAX_W, withoutEnlargement: true });
+        }
+        const outBuf = await thumbPipe
+          .webp({ quality: THUMB_STATIC_QUALITY, effort: 2 })
+          .toBuffer();
+        if (outBuf.length && outBuf.length < maxBytesToKeep) {
+          await writeAtomic(thumbPath, outBuf);
+          thumbStems.add(stem);
+          result.thumbBytes = outBuf.length;
+        }
+      } catch (err) {
+        log(`[media] derivative failed for ${filename} (thumbs): ${err?.message || err}`);
+      }
+    }
 
     return result;
   }
@@ -310,6 +536,36 @@ export function createMediaPipeline({ uploadsDir, log = () => {}, onDerivativeRe
     };
   }
 
+  async function cleanupOrphanDerivativesAsync(usedFilenames, minAgeMs = 3600 * 1000) {
+    const usedStems = new Set();
+    for (const f of usedFilenames) {
+      const stem = extractUploadStem(f);
+      if (stem) usedStems.add(stem);
+    }
+    const nowMs = Date.now();
+    let removed = 0;
+    let freedBytes = 0;
+    for (const [dir, stemSet] of [[thumbsDir, thumbStems], [previewsDir, previewStems]]) {
+      let entries = [];
+      try { entries = await fs.promises.readdir(dir); } catch { continue; }
+      for (const name of entries) {
+        if (!name || name.startsWith('.') || !name.endsWith('.webp')) continue;
+        const stem = name.slice(0, -5);
+        if (usedStems.has(stem)) continue;
+        const fp = path.join(dir, name);
+        try {
+          const st = await fs.promises.stat(fp);
+          if (!st.isFile() || nowMs - st.mtimeMs < minAgeMs) continue;
+          await fs.promises.unlink(fp);
+          stemSet.delete(stem);
+          removed++;
+          freedBytes += st.size;
+        } catch {}
+      }
+    }
+    return { removed, freed_bytes: freedBytes };
+  }
+
   function cleanupOrphanDerivatives(usedFilenames, minAgeMs = 3600 * 1000) {
     const usedStems = new Set();
     for (const f of usedFilenames) {
@@ -344,11 +600,13 @@ export function createMediaPipeline({ uploadsDir, log = () => {}, onDerivativeRe
     thumbsDir,
     previewsDir,
     syncIndex,
+    refreshIndex: refreshIndexAsync,
     processFileBuffer,
     enqueue,
     resolveVariants,
     attachGalleryVariants,
     cleanupOrphanDerivatives,
+    cleanupOrphanDerivativesAsync,
     stats() {
       syncIndex(false);
       return { thumbs: thumbStems.size, previews: previewStems.size, queued: queue.length, running };

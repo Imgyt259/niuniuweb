@@ -65,18 +65,21 @@ export function analysisOptionsFromEnv(env) {
 }
 
 export function analysisGate(options = {}) {
-  const { concurrency, capacity, queueMs } = { ...defaults, ...options };
-  const tasks = new Slots(concurrency);
-  return async function run(build, { long=false, optional=false,
-    statementMs=long ? 15000 : 5000, totalMs=long ? 30000 : 10000 } = {}) {
+  const { concurrency, capacity, queueMs, dualLane = false } = { ...defaults, ...options };
+  const heavyTasks = new Slots(concurrency);
+  const fastTasks = dualLane ? new Slots(Math.min(4, Math.max(2, concurrency * 2))) : heavyTasks;
+  return async function run(build, { long = false, optional = false,
+    statementMs = long ? 15000 : (dualLane ? 3000 : 5000),
+    totalMs = long ? 30000 : 10000 } = {}) {
     if (context.getStore()) return build();
+    const tasks = dualLane && !long ? fastTasks : heavyTasks;
     const start = performance.now();
-    await tasks.enter(optional ? 0 : capacity, Math.min(queueMs,totalMs));
-    const scope = { deadline:start + totalMs, statementMs, sql:new Slots(2), pending:new Set(), resources:new Map(), closed:false };
+    await tasks.enter(optional ? 0 : capacity, Math.min(queueMs, totalMs));
+    const scope = { deadline: start + totalMs, statementMs, sql: new Slots(2), pending: new Set(), resources: new Map(), closed: false };
     try {
-      observe('analysis.wait',performance.now()-start,tasks.waiting.length);
+      observe('analysis.wait', performance.now() - start, tasks.waiting.length);
       remaining(scope);
-      const result = await context.run(scope,build);
+      const result = await context.run(scope, build);
       remaining(scope);
       return result;
     } finally {
@@ -85,7 +88,7 @@ export function analysisGate(options = {}) {
       await Promise.allSettled([...scope.pending]);
       try { await Promise.all([...scope.resources.values()].map(resource => resource.close())); }
       finally { tasks.leave(); }
-      observe('analysis.task',performance.now()-start);
+      observe('analysis.task', performance.now() - start);
     }
   };
 }
@@ -107,4 +110,4 @@ export function withReadBudget(read, maxConnections = 2) {
   return job.finally(() => scope.pending.delete(job));
 }
 
-export const runAnalysis = analysisGate(analysisOptionsFromEnv(process.env));
+export const runAnalysis = analysisGate({ ...analysisOptionsFromEnv(process.env), dualLane: true });
