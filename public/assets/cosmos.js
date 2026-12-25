@@ -25,6 +25,7 @@
 
   var worldFilter = 'all';
   var worldQuery = '';
+  var worldMode = 'ring';   // 'ring' 星际探索（默认） | 'grid' 海报
 
   var WORLD_ACCENT = {
     liaoliao: '#9F2B3F',
@@ -199,6 +200,8 @@
       item.px = x; item.py = y;
       item.el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) translate(-50%,-50%)';
     }
+    /* 有焦点时每帧重算景深：星体在公转，离焦程度会随之变化 */
+    if (focusSlug) applyDepth();
   }
 
   function highlightOrbit(tier) {
@@ -207,12 +210,66 @@
     });
   }
 
+  /* ---------- 景深（Focus Pull） ----------
+     每个星体到焦点的屏幕距离 d 决定三层变化：缩放、压暗、轻微模糊。
+     全部由 CSS 变量驱动，transform/opacity 仍是合成层属性，不新增每帧 JS 计算。
+     blur 只给离焦的少数星体用，且是静态值（不是逐帧插值），避免滤镜重绘。 */
+  var focusSlug = '';
+  var FOCUS_SPAN = 0.36;   // 归一化距离（占舞台宽）达到此值时完全离焦
+  var BLUR_MAX = 2;        // 同时最多给几个星体加模糊滤镜（filter 在合成层上代价高）
+  function setFocusSlug(slug) {
+    if (focusSlug === slug) return;
+    focusSlug = slug;
+    if (orreryWrap) orreryWrap.classList.toggle('has-focus', !!slug);
+    applyDepth();
+  }
+  function applyDepth() {
+    if (!nodeEls.length) return;
+    var span = Math.max(ow, 1) * FOCUS_SPAN;
+    var focus = null;
+    if (focusSlug) {
+      for (var j = 0; j < nodeEls.length; j++) if (nodeEls[j].star.slug === focusSlug) { focus = nodeEls[j]; break; }
+    }
+    var ranked = [];
+    for (var i = 0; i < nodeEls.length; i++) {
+      var it = nodeEls[i], u;
+      if (!focus || it === focus) u = 0;
+      else {
+        var dx = (it.px - focus.px) / span, dy = (it.py - focus.py) / span;
+        u = Math.min(1, Math.sqrt(dx * dx + dy * dy));
+      }
+      var e = u * u * (3 - 2 * u);              // smoothstep
+      it.depth = e;
+      /* 焦点星放大到 1.18，其余按距离退到 0.82 */
+      var sc = focus ? (it === focus ? 1.18 : 1 - 0.18 * e) : 1;
+      it.el.style.setProperty('--fd-scale', sc.toFixed(3));
+      it.el.style.setProperty('--fd-dim', (0.55 * e).toFixed(3));
+      it.el.classList.toggle('is-focus', !!focus && it === focus);
+      if (focus && it !== focus && e > 0.5) ranked.push({ it: it, e: e });
+    }
+    /* 无焦点时 ranked 为空，之前带模糊的星体不会经过下面的循环，必须先清掉 */
+    for (var c = 0; c < nodeEls.length; c++) {
+      if (nodeEls[c].blurred) { nodeEls[c].blurred = false; nodeEls[c].el.classList.remove('is-blur'); }
+    }
+    /* 只给离焦最远的 BLUR_MAX 个星体加模糊，其余只用缩放+压暗表达景深。
+       filter: blur 会让该合成层逐帧重绘，10 个星体全挂会明显掉帧。 */
+    ranked.sort(function (a, b) { return b.e - a.e; });
+    for (var r = 0; r < ranked.length; r++) {
+      var q = ranked[r], on = r < BLUR_MAX;
+      if (on) {
+        q.it.blurred = true; q.it.el.classList.add('is-blur');
+        q.it.el.style.setProperty('--fd-blur', ((q.e - 0.5) * 4).toFixed(2) + 'px');
+      }
+    }
+  }
+
   function showStarPopover(item) {
     if (!starPopover || !orreryWrap) return;
     if (popoverHideTimer) { clearTimeout(popoverHideTimer); popoverHideTimer = null; }
     var s = item.star;
     hoverSlowdown = true;
     highlightOrbit(s.orbit_tier);
+    setFocusSlug(s.slug);
     nodeEls.forEach(function (n) { n.el.classList.toggle('is-active', n.star.slug === s.slug); });
 
     var liveOn = s.live && s.live.live_status === 'ON';
@@ -262,6 +319,7 @@
     if (starPopover) starPopover.hidden = true;
     hoverSlowdown = false;
     highlightOrbit(-1);
+    setFocusSlug('');
     nodeEls.forEach(function (n) { n.el.classList.remove('is-active'); });
   }
 
@@ -280,6 +338,58 @@
       hoverSlowdown = true;
     });
     starPopover.addEventListener('pointerleave', scheduleHidePopover);
+  }
+
+  /* ---------- 景深转场（Zoom Into） ----------
+     独立 ghost 元素承载放大动画：星体自身的 transform 每帧被 positionNodes 改写，
+     直接在它上面加动画会打架。ghost 是 fixed 定位的独立合成层。
+     核心星（is_core）是 target=_blank 跳虎牙，不拦截，保持原生行为。 */
+  var WARP_MS = 620;
+  var warpEl = null, warpTimer = null;
+  function clearWarp() {
+    if (warpTimer) { clearTimeout(warpTimer); warpTimer = null; }
+    if (warpEl && warpEl.parentNode) warpEl.parentNode.removeChild(warpEl);
+    warpEl = null;
+    if (stage) stage.classList.remove('is-warping');
+  }
+  function zoomInto(item, href) {
+    /* 减少动态效果或站内动效已暂停：直接跳转，不做转场 */
+    if (prefersReduced || motionPaused || !stage || !item.el) {
+      window.location.href = href;
+      return;
+    }
+    var r = item.el.getBoundingClientRect();
+    var sr = stage.getBoundingClientRect();
+    if (!r.width || !sr.width) { window.location.href = href; return; }
+
+    hidePopoverNow();
+    clearWarp();
+    var g = document.createElement('div');
+    g.className = 'star-warp';
+    g.setAttribute('aria-hidden', 'true');
+    g.style.left = (r.left + r.width / 2).toFixed(1) + 'px';
+    g.style.top = (r.top + r.height / 2).toFixed(1) + 'px';
+    var size = Math.min(r.width, r.height);
+    g.style.width = size.toFixed(1) + 'px';
+    g.style.height = size.toFixed(1) + 'px';
+    g.style.setProperty('--warp-col', item.star.accent_color || '#FF6A1A');
+    var img = item.el.querySelector('img');
+    if (img && img.currentSrc) {
+      var gi = document.createElement('img');
+      gi.src = img.currentSrc; gi.alt = '';
+      g.appendChild(gi);
+    }
+    document.body.appendChild(g);
+    warpEl = g;
+    /* 下一帧再加 class，让初始态先落地，transition 才会触发 */
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        if (!warpEl) return;
+        stage.classList.add('is-warping');
+        warpEl.classList.add('is-on');
+      });
+    });
+    warpTimer = setTimeout(function () { window.location.href = href; }, WARP_MS);
   }
 
   function buildOrrery(stars) {
@@ -306,7 +416,14 @@
         if (isMobView()) {
           ev.preventDefault();
           showStarPopover(item);
+          return;
         }
+        /* 桌面：非核心星走景深转场。新标签页/新窗口/下载一律不拦截，保持原生行为。 */
+        if (item.isCore) return;
+        if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+        if (ev.defaultPrevented) return;
+        ev.preventDefault();
+        zoomInto(item, a.href);
       });
       a.addEventListener('focus', function () { if (!isMobView()) showStarPopover(item); });
       a.addEventListener('pointerleave', scheduleHidePopover);
@@ -314,6 +431,7 @@
       orreryNodes.appendChild(a); nodeEls.push(item);
     });
     positionNodes(0);
+    applyDepth();
   }
 
   function buildMobileCosmos(stars) {
@@ -405,6 +523,371 @@
     '</article>';
   }
 
+  /* ---------- 星际探索模式（环形轮播） ----------
+     唯一状态量是连续角度 theta，卡片位置/朝向/缩放/压暗/序号全部由 theta 纯函数推导，
+     代码里不存在「当前第几张」这种可跳变的离散索引。
+     theta 与物理状态存在模块级变量里，与 DOM 生命周期解耦：
+     renderWorlds() 每 30 秒轮询、筛选切换、搜索输入都会整体重建 #worldsShowcase，
+     重建后从当前 theta 重新推导全部卡片，不重置浏览位置。 */
+  var ring = {
+    N: 8, TAU: Math.PI * 2, STEP: Math.PI / 4, DEG: Math.PI / 180,
+    KY: 0.5,                 // 朝向系数：ry = KY·a，不 1:1，保住侧卡可点面积
+    TILT_DEG: -18,            // 环的俯视倾角：8 张卡在纯水平线上不可能全部错开，必须靠纵向分离
+    FRICTION_TAU: 0.30,       // 惯性衰减时间常数（秒）
+    INERTIA_STOP: 0.03,       // 低于此角速度交棒给弹簧
+    FLICK_MIN: 1.1,           // 高于此角速度保证至少前进一张
+    SPRING_WN: 13,            // 弹簧固有频率（rad/s）
+    SPRING_ZETA: 0.9,         // 阻尼比，近似临界，无明显回弹
+    SPRING_POS_EPS: 0.0003, SPRING_VEL_EPS: 0.02,
+    DRAG_SLOP: 6,             // 超过此位移才算拖动（此后禁用 hover 与 click）
+    VEL_WINDOW: 100, VEL_FRESH: 80, TWEEN_MS: 180,
+    HOVER_OMEGA: 0.15,
+    HIT_LIMIT: 100 * Math.PI / 180,   // 超过此角度的卡不接收点击，防误触背景卡
+    VIS_START: 120 * Math.PI / 180, VIS_END: Math.PI, VIS_MIN: 0.4,
+    DIM_SPAN: 110 * Math.PI / 180, GLOW_SPAN: 30 * Math.PI / 180,
+    theta: 0, omega: 0, mode: 'idle',
+    spring: null, tween: null, pending: null, drag: null,
+    frontIdx: -1, hoverEl: null,
+    raf: 0, last: 0,
+    W: 200, H: 282, R: 380, P: 1300, Y0: 0, sFront: 1, gain: 0,
+    cards: [], stage: null, box: null, readout: null, caption: null,
+    reduce: false, built: false
+  };
+
+  function ringNorm(a) { a = (a + Math.PI) % ring.TAU; if (a < 0) a += ring.TAU; return a - Math.PI; }
+  function ringClamp01(u) { return u < 0 ? 0 : u > 1 ? 1 : u; }
+  function ringSmooth(u) { u = ringClamp01(u); return u * u * (3 - 2 * u); }
+  /* 卡 i 的角度是 theta + i·STEP，所以「卡 i 在正面」等价于 theta ≡ -i·STEP */
+  function ringThetaFor(i) { return -i * ring.STEP; }
+  function ringFrontIndex() { var i = Math.round(-ring.theta / ring.STEP) % ring.N; if (i < 0) i += ring.N; return i; }
+  function ringNearestTo(ang) { return ring.theta + ringNorm(ang - ring.theta); }
+  function ringGlowOf(a) { return ringClamp01(1 - Math.abs(a) / ring.GLOW_SPAN); }
+  function ringScaleOf(a) { return 1 + 0.06 * ringGlowOf(a) - 0.16 * (1 - Math.cos(a)) / 2; }
+  function ringDimOf(a) {
+    /* 压暗只作用于离焦的卡。焦点附近留出余量（STEP·0.35）不压，
+       否则正面卡会被压成灰白，封面与主题美术都看不清。 */
+    var u = Math.abs(a), start = ring.STEP * 0.35;
+    return u <= start ? 0 : 0.62 * ringSmooth((u - start) / (ring.DIM_SPAN - start));
+  }
+  function ringVisOf(a) {
+    var u = Math.abs(a);
+    return u <= ring.VIS_START ? 1 : u >= ring.VIS_END ? ring.VIS_MIN
+      : 1 - (1 - ring.VIS_MIN) * ringSmooth((u - ring.VIS_START) / (ring.VIS_END - ring.VIS_START));
+  }
+  function ringMetaOf(a) { return ringClamp01(1 - Math.abs(a) / (ring.STEP * 0.5)); }
+
+  function ringMeasure() {
+    var vw = window.innerWidth;
+    if (vw <= 560) { ring.W = 100; ring.H = 141; ring.R = 160; ring.P = 560; }
+    else if (vw <= 1000) { ring.W = 170; ring.H = 240; ring.R = 300; ring.P = 1000; }
+    else { ring.W = 200; ring.H = 282; ring.R = 380; ring.P = 1300; }
+    var tilt = ring.TILT_DEG * ring.DEG;
+    ring.Y0 = ring.R * Math.tan(tilt);
+    ring.sFront = ring.P / (ring.P - ring.R / Math.cos(tilt));
+    var rs = document.documentElement.style;
+    rs.setProperty('--ring-card-w', ring.W + 'px');
+    rs.setProperty('--ring-card-h', ring.H + 'px');
+    rs.setProperty('--ring-persp', ring.P + 'px');
+    var e = ringExtent(tilt);
+    rs.setProperty('--ring-stage-h', Math.round(2 * Math.max(Math.abs(e.minY), Math.abs(e.maxY)) + 48) + 'px');
+    /* 跟手增益 = 正面卡屏幕位移对 theta 的导数的倒数，抓住正面卡时它 1:1 跟指针 */
+    ring.gain = 1 / (ring.R * ring.sFront);
+  }
+
+  function ringExtent(tilt) {
+    var cosT = Math.cos(tilt), sinT = Math.sin(tilt), minY = Infinity, maxY = -Infinity;
+    for (var d = 0; d < 360; d += 5) {
+      var a = d * ring.DEG, z = ring.R * Math.cos(a);
+      var sc = ringScaleOf(a);
+      var y3 = ring.Y0 * cosT - z * sinT, z3 = ring.Y0 * sinT + z * cosT;
+      var s = ring.P / (ring.P - z3), hh = ring.H / 2 * sc * s, sy = y3 * s;
+      if (sy - hh < minY) minY = sy - hh;
+      if (sy + hh > maxY) maxY = sy + hh;
+    }
+    return { minY: minY, maxY: maxY };
+  }
+
+  function ringCardHtml(s, idx) {
+    var col = s.card_accent_color || WORLD_ACCENT[s.slug] || s.accent_color || '#18181B';
+    var live = s.live && s.live.live_status === 'ON';
+    var coverSrc = s.cover_preview_url || s.cover_url || ('/stars/' + encodeURIComponent(s.slug) + '/cover.jpg');
+    var coverPosStyle = s.cover_position ? (' style="object-position:' + esc(s.cover_position) + '"') : '';
+    var cleanName = s.name.replace(/【牛牛】/g, '');
+    var theme = s.theme_key || 'star';
+    var no = String(idx + 1).padStart(2, '0');
+    return '<button type="button" class="ring-card" data-theme="' + esc(theme) + '" data-slug="' + esc(s.slug) + '"' +
+      ' data-idx="' + idx + '" tabindex="-1" style="--th:' + esc(col) + '"' +
+      ' aria-label="' + esc(cleanName) + '，' + (live ? '直播中' : '休息中') + '，第 ' + no + ' 张">' +
+      '<span class="ring-lift"><span class="ring-glass">' +
+        '<span class="ring-art">' +
+          '<img class="ring-img" src="' + esc(coverSrc) + '" alt=""' + coverPosStyle + ' loading="lazy" decoding="async">' +
+          '<span class="poster-shade"></span>' +
+          '<span class="poster-deco" aria-hidden="true"><i></i><i></i><i></i></span>' +
+        '</span>' +
+        '<span class="ring-top">' +
+          '<span class="poster-live ' + (live ? 'is-live' : '') + '"><i></i>' + (live ? '直播中' : '休息中') + '</span>' +
+          '<span class="poster-room mono">ROOM ' + esc(s.room_id) + '</span>' +
+        '</span>' +
+        '<span class="ring-no mono">' + no + '</span>' +
+        '<span class="ring-meta">' +
+          '<span class="ring-name">' + esc(cleanName) + '</span>' +
+          '<span class="ring-tag">' + esc(s.category || 'CS2') + (s.badge_name ? ' · ' + esc(s.badge_name) : '') + '</span>' +
+        '</span>' +
+        '<span class="ring-dim"></span><span class="ring-glow"></span><span class="ring-edge"></span>' +
+      '</span></span>' +
+    '</button>';
+  }
+
+  function renderRing(list) {
+    var box = document.getElementById('worldsShowcase');
+    if (!box) return;
+    ring.box = box;
+    var n = list.length;
+    ring.N = n;
+    ring.STEP = ring.TAU / n;
+    box.innerHTML =
+      '<div class="ring-hud">' +
+        '<div class="ring-readout"><span class="ring-num mono" id="ringReadout">01</span><span class="ring-of mono">/ ' + String(n).padStart(2, '0') + '</span></div>' +
+        '<div class="ring-cap" id="ringCaption"></div>' +
+      '</div>' +
+      '<div class="ring-stage" id="ringStage" aria-label="主播星球环形轮播">' +
+        '<div class="ring-rot" id="ringRot" style="transform:rotateX(' + ring.TILT_DEG + 'deg)"></div>' +
+      '</div>' +
+      '<p class="ring-hint">拖动旋转 · 点击侧卡转正 · 点击正卡进入星球 · ← → 切换</p>';
+    ring.stage = document.getElementById('ringStage');
+    ring.rot = document.getElementById('ringRot');
+    ring.readout = document.getElementById('ringReadout');
+    ring.caption = document.getElementById('ringCaption');
+    ring.cards = [];
+    ring.hoverEl = null;
+    ring.rot.innerHTML = list.map(function (s, i) { return ringCardHtml(s, i); }).join('');
+    var nodes = ring.rot.querySelectorAll('.ring-card');
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      (function (nd) {
+        nd.addEventListener('pointerenter', function (e) {
+          if (e.pointerType === 'touch' || !ringCanHover()) return;
+          ringSetHover(nd);
+        });
+        nd.addEventListener('pointerleave', function () { if (ring.hoverEl === nd) ringClearHover(); });
+      })(node);
+      ring.cards.push({
+        i: i, el: node, name: list[i].name.replace(/【牛牛】/g, ''),
+        live: !!(list[i].live && list[i].live.live_status === 'ON'),
+        dim: node.querySelector('.ring-dim'), glow: node.querySelector('.ring-glow'),
+        img: node.querySelector('.ring-img'), meta: null
+      });
+    }
+    ring.built = true;
+    ringMeasure();
+    ring.frontIdx = -1;
+    ringRender();
+    ringBindStage();
+  }
+
+  /* 渲染：全部由 theta 纯函数推导，不读布局 */
+  function ringRender() {
+    if (!ring.built) return;
+    var R = ring.R, TILT = ring.TILT_DEG;
+    for (var k = 0; k < ring.cards.length; k++) {
+      var c = ring.cards[k];
+      var a = ringNorm(ring.theta + c.i * ring.STEP);
+      var sn = Math.sin(a), cs = Math.cos(a), g = ringGlowOf(a);
+      c.el.style.transform =
+        'translate3d(' + (R * sn).toFixed(2) + 'px,' + ring.Y0.toFixed(2) + 'px,' + (R * cs).toFixed(2) + 'px) ' +
+        'rotateX(' + (-TILT).toFixed(2) + 'deg) ' +
+        'rotateY(' + (ring.KY * a / ring.DEG).toFixed(3) + 'deg) scale(' + ringScaleOf(a).toFixed(4) + ')';
+      c.el.style.opacity = ringVisOf(a).toFixed(3);
+      c.glow.style.opacity = g.toFixed(3);
+      c.dim.style.opacity = ringDimOf(a).toFixed(3);
+      var mv = ringMetaOf(a).toFixed(2);
+      if (c.meta !== mv) { c.meta = mv; c.el.style.setProperty('--ring-meta', mv); }
+      c.el.style.pointerEvents = Math.abs(a) > ring.HIT_LIMIT ? 'none' : 'auto';
+    }
+    if (ring.hoverEl && !ringCanHover()) ringClearHover();
+    var idx = ringFrontIndex();
+    if (idx !== ring.frontIdx) { ring.frontIdx = idx; ringOnFront(idx); }
+  }
+
+  function ringOnFront(idx) {
+    var c = ring.cards[idx];
+    if (!c) return;
+    if (ring.readout) ring.readout.textContent = String(idx + 1).padStart(2, '0');
+    if (ring.caption) ring.caption.textContent = c.name + ' · ' + (c.live ? '直播中' : '休息中');
+    for (var k = 0; k < ring.cards.length; k++) ring.cards[k].el.tabIndex = k === idx ? 0 : -1;
+  }
+
+  /* 物理：惯性 → 越过目标卡位 → 弹簧。dt 积分，帧率无关 */
+  function ringStep(dt) {
+    if (ring.mode === 'drag') return;
+    if (ring.mode === 'tween') {
+      ring.tween.t += dt * 1000;
+      var u = ringClamp01(ring.tween.t / ring.TWEEN_MS), prev = ring.theta;
+      ring.theta = ring.tween.from + (ring.tween.to - ring.tween.from) * (1 - Math.pow(1 - u, 3));
+      ring.omega = dt > 0 ? (ring.theta - prev) / dt : 0;
+      if (u >= 1) { ring.theta = ring.tween.to; ring.omega = 0; ring.tween = null; ring.mode = 'idle'; }
+      return;
+    }
+    if (ring.mode === 'inertia') {
+      ring.omega *= Math.exp(-dt / ring.FRICTION_TAU);
+      ring.theta += ring.omega * dt;
+      /* 交接条件是「theta 实际越过目标卡位」，不是「预测停止角越过目标」——
+         后者因为目标本就由预测角算出，会在第一帧恒为真，把惯性整个跳过。
+         只有目标在运动方向前方时才用越界判定；目标在身后时让惯性自然衰减完。 */
+      var p = ring.pending;
+      var crossed = p && p.ahead && (p.dir > 0 ? ring.theta >= p.target : ring.theta <= p.target);
+      if (crossed || Math.abs(ring.omega) < ring.INERTIA_STOP) ringSettle();
+      return;
+    }
+    if (ring.mode === 'spring') {
+      var n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
+      for (var k = 0; k < n; k++) {
+        var x = ring.theta - ring.spring.target;
+        ring.omega += (-ring.SPRING_WN * ring.SPRING_WN * x - 2 * ring.SPRING_ZETA * ring.SPRING_WN * ring.omega) * h;
+        ring.theta += ring.omega * h;
+      }
+      if (Math.abs(ring.theta - ring.spring.target) < ring.SPRING_POS_EPS && Math.abs(ring.omega) < ring.SPRING_VEL_EPS) {
+        ring.theta = ring.spring.target; ring.omega = 0; ring.spring = null; ring.mode = 'idle';
+      }
+    }
+  }
+
+  function ringSettle() {
+    var t = ring.pending ? ring.pending.target : Math.round(ring.theta / ring.STEP) * ring.STEP;
+    ring.pending = null;
+    ringGoTo(t, ring.omega);
+  }
+
+  function ringGoTo(target, w0) {
+    if (ring.reduce) { ring.tween = { from: ring.theta, to: target, t: 0 }; ring.mode = 'tween'; }
+    else { ring.spring = { target: target }; ring.omega = w0; ring.mode = 'spring'; }
+    ringKick();
+  }
+
+  function ringRelease(w) {
+    if (ring.reduce) {   // 减少动效：不惯性、不弹簧，短缓动到最近卡位
+      ring.pending = null;
+      ringGoTo(Math.round(ring.theta / ring.STEP) * ring.STEP, 0);
+      return;
+    }
+    var slot = Math.round(ring.theta / ring.STEP);
+    var target = slot * ring.STEP, dir = 0;
+    if (Math.abs(w) > 0.05) {
+      dir = w > 0 ? 1 : -1;
+      target = Math.round((ring.theta + w * ring.FRICTION_TAU) / ring.STEP) * ring.STEP;
+      if (Math.abs(w) > ring.FLICK_MIN && Math.abs(target - slot * ring.STEP) < ring.STEP * 0.5) {
+        target = (slot + dir) * ring.STEP;   // 轻弹至少前进一张
+      }
+    }
+    ring.pending = { dir: dir, target: target, ahead: dir !== 0 && Math.sign(target - ring.theta) === dir };
+    ring.omega = w;
+    ring.mode = 'inertia';
+    ringKick();
+  }
+
+  /* 帧循环：空闲即停，不空转 */
+  function ringKick() {
+    if (ring.raf || document.hidden) return;
+    ring.last = performance.now();
+    ring.raf = requestAnimationFrame(ringFrame);
+  }
+  function ringFrame(now) {
+    ring.raf = 0;
+    var raw = now - ring.last;
+    ring.last = now;
+    ringStep(Math.min(0.032, Math.max(0, raw / 1000)));
+    ringRender();
+    if (ring.mode !== 'idle') ringKick();
+  }
+
+  function ringCanHover() { return !ring.drag && ring.mode !== 'drag' && Math.abs(ring.omega) < ring.HOVER_OMEGA; }
+  function ringSetHover(node) { if (ring.hoverEl === node) return; ringClearHover(); ring.hoverEl = node; node.classList.add('is-hover'); }
+  function ringClearHover() { if (ring.hoverEl) ring.hoverEl.classList.remove('is-hover'); ring.hoverEl = null; }
+
+  function ringEndDrag(e, cancelled) {
+    if (!ring.drag || e.pointerId !== ring.drag.id) return;
+    var d = ring.drag;
+    ring.drag = null;
+    try { ring.stage.releasePointerCapture(d.id); } catch (_) {}
+    ring.stage.classList.remove('is-drag');
+    if (!d.active) {
+      ring.mode = 'idle';
+      if (!cancelled && performance.now() - d.t0 < 700 && d.card) ringTap(d.card);
+      return;
+    }
+    var now = performance.now(), s = d.s, tail = s[s.length - 1], w = 0;
+    if (s.length >= 2 && now - tail.t < ring.VEL_FRESH) {
+      var span = (tail.t - s[0].t) / 1000;
+      if (span > 0.004) w = (tail.th - s[0].th) / span;
+    }
+    if (cancelled) { ring.pending = null; ringGoTo(Math.round(ring.theta / ring.STEP) * ring.STEP, 0); return; }
+    ringRelease(w);
+  }
+
+  function ringTap(node) {
+    var c = null;
+    for (var k = 0; k < ring.cards.length; k++) if (ring.cards[k].el === node) { c = ring.cards[k]; break; }
+    if (!c) return;
+    if (c.i === ringFrontIndex()) { goStar(c.el.getAttribute('data-slug')); return; }
+    ring.pending = null;
+    ringGoTo(ringNearestTo(ringThetaFor(c.i)), ring.omega);
+  }
+
+  function goStar(slug) {
+    if (!slug) return;
+    window.location.href = '/star/' + encodeURIComponent(slug);
+  }
+
+  /* 每次 renderRing 都会新建 #ringStage 元素，事件必须重新绑定到新元素上，
+     否则 30 秒轮询或筛选重建后环会变成死的（无拖动、无键盘）。 */
+  function ringBindStage() {
+    var st = ring.stage;
+    if (!st || st._ringBound) return;
+    st._ringBound = true;
+    st.addEventListener('pointerdown', function (e) {
+      if (e.button || ring.drag) return;
+      ring.drag = {
+        id: e.pointerId, x0: e.clientX, y0: e.clientY, th0: ring.theta,
+        t0: performance.now(), active: false,
+        card: e.target.closest ? e.target.closest('.ring-card') : null,
+        s: [{ t: performance.now(), th: ring.theta }]
+      };
+      try { st.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    st.addEventListener('pointermove', function (e) {
+      if (!ring.drag || e.pointerId !== ring.drag.id) return;
+      var d = ring.drag, dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+      if (!d.active) {
+        if (Math.abs(dx) <= ring.DRAG_SLOP || Math.abs(dx) <= Math.abs(dy)) return;
+        d.active = true; ring.mode = 'drag'; ringClearHover();
+        st.classList.add('is-drag');
+      }
+      ring.theta = d.th0 + dx * ring.gain;
+      ring.omega = 0;
+      var t = performance.now();
+      d.s.push({ t: t, th: ring.theta });
+      while (d.s.length > 2 && t - d.s[0].t > ring.VEL_WINDOW) d.s.shift();
+      ringKick();
+    });
+    st.addEventListener('pointerup', function (e) { ringEndDrag(e, false); });
+    st.addEventListener('pointercancel', function (e) { ringEndDrag(e, true); });
+    /* 键盘与读屏激活走 button 原生 click（detail === 0）。
+       指针点击已在 ringEndDrag 里处理，且指针被 stage 捕获后 click 落在 stage 上，不会冒泡到 ring。 */
+    st.addEventListener('click', function (e) {
+      if (e.detail !== 0) return;
+      var node = e.target.closest ? e.target.closest('.ring-card') : null;
+      if (node) ringTap(node);
+    });
+    st.addEventListener('keydown', function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || ring.drag) return;
+      var cur = ringFrontIndex(), k = e.key;
+      if (k === 'ArrowRight') { e.preventDefault(); ring.pending = null; ringGoTo(ringNearestTo(ringThetaFor(cur + 1)), ring.omega); }
+      else if (k === 'ArrowLeft') { e.preventDefault(); ring.pending = null; ringGoTo(ringNearestTo(ringThetaFor(cur - 1)), ring.omega); }
+      else if (k === 'Home') { e.preventDefault(); ring.pending = null; ringGoTo(ringNearestTo(ringThetaFor(0)), ring.omega); }
+      else if (k === 'End') { e.preventDefault(); ring.pending = null; ringGoTo(ringNearestTo(ringThetaFor(ring.N - 1)), ring.omega); }
+    });
+  }
+
   function renderWorlds() {
     var box = document.getElementById('worldsShowcase');
     if (!box) return;
@@ -427,11 +910,30 @@
     });
 
     if (!filtered.length) {
+      ringReset();
       box.innerHTML = '<div class="poster-empty">当前筛选条件下暂无主播，点击「全部 8」查看所有主播主页。</div>';
       return;
     }
+    if (worldMode === 'ring') { renderRing(filtered); return; }
+    ringReset();
     box.innerHTML = '<div class="poster-grid">' + filtered.map(worldCardHtml).join('') + '</div>';
     if (window.hpEnhance) window.hpEnhance(box);
+  }
+
+  /* 环形 DOM 被替换（空态或切回海报模式）时，清掉指向旧元素的拖动状态，
+     否则 pointerup 会打到已分离的节点上。theta 保留，不重置浏览位置。 */
+  function ringReset() {
+    if (ring.drag && ring.stage) {
+      try { ring.stage.releasePointerCapture(ring.drag.id); } catch (_) {}
+    }
+    ring.drag = null;
+    ring.built = false;
+    ring.frontIdx = -1;
+    ring.hoverEl = null;
+    ring.pending = null;
+    ring.spring = null;
+    ring.tween = null;
+    if (ring.mode !== 'idle') { ring.mode = 'idle'; ring.omega = 0; }
   }
 
   /* ---------- 实时脉搏气泡（星体旁） + 底部高能快讯轨 ---------- */
@@ -1141,8 +1643,60 @@
   }
   var searchInp = document.getElementById('worldSearchInp');
   if (searchInp) {
-    searchInp.addEventListener('input', function () { worldQuery = searchInp.value; renderWorlds(); });
+    /* 搜索防抖：原来每次击键都整体重建 #worldsShowcase，
+       在环形模式下会打断正在进行的拖动与惯性。 */
+    var searchTimer = null;
+    searchInp.addEventListener('input', function () {
+      worldQuery = searchInp.value;
+      if (searchTimer) clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () { searchTimer = null; renderWorlds(); }, 260);
+    });
   }
+
+  /* 浏览模式切换：星际探索（默认）/ 海报。两种模式共用同一份筛选与搜索状态，
+     海报模式的 DOM 与行为完全沿用原有实现，不受影响。 */
+  var modeTabs = document.getElementById('worldModeTabs');
+  if (modeTabs) {
+    modeTabs.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-wmode]');
+      if (!btn || btn.getAttribute('data-wmode') === worldMode) return;
+      worldMode = btn.getAttribute('data-wmode');
+      modeTabs.querySelectorAll('.seg-tab').forEach(function (b) {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+      renderWorlds();
+    });
+  }
+
+  /* 环形模式：窗口尺寸变化时重算几何并重绘（theta 不动） */
+  window.addEventListener('resize', function () {
+    if (!ring.built || worldMode !== 'ring') return;
+    if (ring.drag) {
+      try { ring.stage.releasePointerCapture(ring.drag.id); } catch (_) {}
+      ring.drag = null;
+      ring.stage.classList.remove('is-drag');
+      ring.mode = 'idle';
+    }
+    ringMeasure();
+    ringRender();
+  });
+
+  /* 环形模式：尊重系统的「减少动态效果」偏好，并与站内的动效开关同步 */
+  var ringMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function ringSyncReduce() {
+    ring.reduce = !!(ringMq && ringMq.matches) || !!motionPaused;
+    if (ring.reduce && (ring.mode === 'inertia' || ring.mode === 'spring')) {
+      ring.pending = null; ring.spring = null;
+      ringGoTo(Math.round(ring.theta / ring.STEP) * ring.STEP, 0);
+    }
+  }
+  if (ringMq) {
+    if (ringMq.addEventListener) ringMq.addEventListener('change', ringSyncReduce);
+    else if (ringMq.addListener) ringMq.addListener(ringSyncReduce);
+  }
+  if (motionToggle) motionToggle.addEventListener('click', ringSyncReduce);
+  ringSyncReduce();
 
   var famDlg = document.getElementById('familyDialog');
   if (famDlg) {
