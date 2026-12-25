@@ -36,7 +36,7 @@ window.addEventListener('nn-member-change', event => {
 | `POST /api/cosmos/submit/meme` | `star_slug`、`term`、`meaning`，可附 `category`、`example`、`author_nick` |
 | `POST /api/cosmos/submit/clip` | `star_slug`、`title`、`url`，可附时长、标签、作者与封面。同主播重复 BV/链接返回 `409`（不扣限流）；B 站 BV 链接未传封面时自动尝试补全封面与时长 |
 | `POST /api/cosmos/submit/gallery` | `star_slug`、`title`、`image_data` 或合规的 `image_url`，`kind` 可选 `wallpaper`、`sticker`、`fanart` |
-| `POST /api/cosmos/wall/<id>/like`、`POST /api/cosmos/gallery/<id>/{like,download}` | 给留言/图库点赞或记录下载计数。普通留言点赞校验同源（`403`）、IP 封禁（`403`）、每 IP 每分钟 40 次限流（`429`）与已通过状态（`404`），响应均为 `Cache-Control: private, no-store`；登录会员在事务内按 `star_votes`（`wall:<id>` / `m:<member_id>`）去重返回 `{ ok, likes, liked: true, already }`，游客沿用累加计数 |
+| `POST /api/cosmos/wall/<id>/like`、`POST /api/cosmos/gallery/<id>/{like,download}` | 给留言/图库点赞或记录下载计数。全部写接口均校验同源来源（跨站 `403`）、IP 封禁（`403`）、限流（`429`）与已通过状态（`404`），响应均为 `Cache-Control: private, no-store`；普通留言点赞登录会员在事务内按 `star_votes`（`wall:<id>` / `m:<member_id>`）去重返回 `{ ok, likes, liked: true, already }`，游客沿用累加计数 |
 | `GET`/`POST /api/cosmos/family-stamp` | 全家福画卷每日打卡。`GET` 返回 `{ ok, date, stamped, bound }`（无会员与访客 Cookie 时直接返回未打卡，不查库、不种 Cookie）；`POST` 传 `{}` / `{ stamped: true }` 打卡、`{ stamped: false }` 取消打卡，并校验同源（跨站 `403`）、IP 封禁（`403`）、JSON 对象及布尔类型（`400`）与 `<= 1024B` 体积上限（`413`）；非 `GET`/`POST` 返回 `405`（`Allow: GET, POST`）。限流按 IP（读 120 次/分、写 60 次/分）与登录会员（写 60 次/分）分级返回 `429`。写入 `star_checkins` 的 `star_slug='family'` 维度：登录为 `m:<member_id>`（跨设备保留），未登录为 `v:<cookie>`。全部响应一律 `Cache-Control: private, no-store`；账号状态不进 `/api/cosmos/home` 公共快照。见[变更记录](changes/2026-12-25-family-stamp-checkin.md) |
 | `GET /api/admin/content`、`POST /api/admin/content/batch` | 后台全站统一检索分页（单页上限 50、页码上限 200）与批量操作（单批上限 100）。分站管理员自动限定在授权站点；物理删除与封 IP 仅总站长可用 |
 | `GET /api/admin/pending`、`POST /api/admin/moderate` | 管理员巡检及单条处理，按 `type`、`id`、`action` 识别操作；`delete` 与 `ban_ip_24h` 仅总站长可执行（分站管理员返回 `403`）。详见[后台与定点采集说明](ADMIN-GUIDE.md) |
@@ -48,7 +48,7 @@ window.addEventListener('nn-member-change', event => {
 {"star_slug":"liaoliao","nick":"测试访客","content":"本地验收留言"}
 ```
 
-- 通用四类投稿经服务端限流、封禁及内容校验后，当前成功返回 201，包含 `ok`、`id`、`status`、`member_verified` 和 `message`。当前成功状态为 `approved`，属于先发后审。表单以实际响应为准，失败保留输入，勿自动重复 POST。
+- 通用四类投稿（`/api/cosmos/submit/{wall,meme,clip,gallery}`）与分站互动写接口（如 `/api/cosmos/star/kevin/{checkin,clip-like,vote}`）均校验同源来源（跨站 `403`）；经服务端限流、封禁及内容校验后，通用投稿当前成功返回 201，包含 `ok`、`id`、`status`、`member_verified` 和 `message`。当前成功状态为 `approved`，属于先发后审。表单以实际响应为准，失败保留输入，勿自动重复 POST。
 - 缺字段、内容不合规等可能返回 400，重复切片返回 409（不扣额度），限流返回 429（带 `retry_after_sec` 与 `Retry-After` 头）。留言与梗共享每 IP 每 10 分钟 8 次额度；切片投稿使用独立分级额度（游客按 IP 6 次/10 分钟、普通登录会员按账号 20 次/10 分钟、已绑定虎牙认证会员按账号 40 次/10 分钟）；图片使用每 10 分钟 6 次的独立额度。避免为了显示进度而重复提交。
 - 审核类型为 `wall`、`meme`、`clip`、`gallery`。分站管理员可对授权站点执行 `approve`、`reject`、`takedown`、`pin`、`feature` 与批量下架/恢复；物理彻底删除（`delete`）和全站 24h 封禁 IP（`ban_ip_24h`）仅限总站长（`super_admin`），所有管理写接口（含 `POST` 与 `DELETE`）均校验同源来源。验收时检查当前站、首页、旧标签页和缓存，撤下内容不应因刷新而重新出现。公开资源 URL 不能当作私密存储。
 - 新投稿类型必须说明身份、输入上限、反滥用、图片处理、审核入口、审计、撤回和缓存失效。了了小课堂的 `GET/POST /api/liaoliao/guides` 有[独立草稿与审批逻辑](../liaoliao-guides.mjs)，不能套用通用投稿的发布状态。
@@ -71,7 +71,7 @@ window.addEventListener('nn-member-change', event => {
 | 了了小课堂 | `GET/POST /api/liaoliao/guides`，见 [liaoliao-guides.mjs](../liaoliao-guides.mjs)。支持草稿、送审与审核发布流 |
 | 凯文互动与贡献榜 | `GET /api/cosmos/star/kevin` 返回 `interactions`、`contributors`（`boards` 与登录本人 `me`）及登录态 `notes[].liked`；写接口为 `POST /api/cosmos/star/kevin/{checkin,clip-like,vote}` 与 `POST /api/cosmos/wall/<id>/like`，见[凯文站水友贡献与留言去重](#凯文站水友贡献与留言去重) |
 | 鲤鱼炫每日一曲 | `GET /api/cosmos/star/liyuxuan/songs` 与管理员接口 `/api/admin/star/liyuxuan/songs` |
-| 数据中心 | `GET /api/health`、`GET /api/overview`、`GET /api/room/<id>`。遵守现有时间范围、查询预算、匿名和屏蔽规则，见 [server.mjs](../server.mjs) |
+| 数据中心 | `GET /api/health`、`GET /api/overview`、`GET /api/room/<id>`、`GET /api/room-avatar/<id>`、`GET /api/user/<uid>`、`GET /api/consumer/<uid>`。路径参数含非法百分号编码时返回 `400`；所有 JSON 响应附带精确 UTF-8 `Content-Length`，`HEAD` 请求仅返响应头不返响应体。遵守现有时间范围、查询预算、匿名和屏蔽规则，见 [server.mjs](../server.mjs) |
 | 全站顶部公告（管理） | `GET/POST /api/admin/site-notice`（仅 `super_admin` 总站长，同源校验 + `private, no-store` + 写 `audit_logs`），存储复用 `meta` 表 `site_notice` 键，保存后立即清理首页与公告缓存；链接经 `sanitizeNoticeLink` 白名单校验，样式枚举 `info`/`warn`/`alert` |
 
 ### 凯文站水友贡献与留言去重
@@ -121,7 +121,7 @@ window.addEventListener('nn-member-change', event => {
 - POST 传 `day_key`、`qid`、字符串 `answer`。每 IP 每分钟最多 90 次，每位答题者每分钟最多 30 次。游客只返回 `ok`、`correct`、`delta: 0`、`already: false`、`score: null`、`reward: 0`、`already_rewarded: false`、`food: null`、`logged_in: false`，**不下发 `correct_answer` / `correct_text`**，不写库、不计分、不发奖。
 - 登录会员每个北京时间自然日仅可作答一次（无论对错）。首次提交由服务端判题，返回 `correct`、`already: false`、`delta`（答对 +1 / 答错 -1）、`already_scored: false`、`score`、`reward`、`already_rewarded`、`selected`、`correct_answer`、`correct_text`、`food`、`logged_in: true`；同日再次提交（含并发）返回首次作答结果 `already: true`、`already_scored: true`、`delta: 0`、`reward: 0`，`correct` / `selected` 以首次记录为准，不重新判题、不重复计分、不补发虎粮。积分与每日首次答对奖励在事务内处理，跨零点回滚。
 - 过期题目或旧 `POST /api/member/quiz-answer` 返回 409，要求刷新；已废弃的 `/api/member/daily-quiz/*` 返回 410；429 暂停重复操作，503 提示题库暂不可用。新客户端遇到旧版路由拒绝时提示刷新，不自动重放答题。公开题库 URL 必须返回 404。
-- `GET /api/member/quiz-leaderboard` 同样使用 `private, no-store`，过滤 `hidden_uids` 并返回逐请求计算的 `is_me` 布尔值，不再对外暴露 `actor_key` 或 `me_actor`。
+- `GET /api/member/quiz-leaderboard` 同样使用 `private, no-store`，过滤 `hidden_uids` 并返回逐请求计算的 `is_me` 布尔值，不再对外暴露 `actor_key` 或 `me_actor`。其 10 秒进程内缓存在 `invalidatePrivacyState()`（隐私开关、禁用、隐藏名单变化）或答题积分更新时立即清空并递增 epoch，防止旧在途查询回填。
 - 兼容：新前端遇到旧 API（响应无 `already` 字段）时不显示正确答案与锁定，只按 `correct` / `already_scored` 提示对错，不阻断作答；旧前端遇到新 API 时忽略新增字段，重复提交按 `already_scored: true` 显示「今日已计分」。回退时前端与 API 同版本发布即可，无数据迁移。
 - 回归覆盖游客与会员、首次和重复提交、每日作答一次锁定、游客响应不含答案字段、跨日及旧标签页。使用合成题，不要在 PR 中粘贴生产题库。
 
