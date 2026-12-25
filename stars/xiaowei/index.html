@@ -5,8 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#faf6f8">
   <script src="/stars/xiaowei/theme.js?v=__V_JS__"></script>
-  <link rel="preload" as="image" fetchpriority="high" imagesrcset="/stars/xiaowei/assets/quality/fast/frame-5.webp-480.webp 480w, /stars/xiaowei/assets/quality/fast/frame-5.webp-960.webp 960w, /stars/xiaowei/assets/frame-5.webp 1156w" imagesizes="(min-aspect-ratio: 6/5) max(52vw, 74vh), max(100vw, 74vh)">
-  <link rel="preload" as="image" fetchpriority="high" media="(min-aspect-ratio: 6/5)" imagesrcset="/stars/xiaowei/assets/quality/fast/frame-1.webp-960.webp 960w, /stars/xiaowei/assets/frame-1.webp 1156w" imagesizes="max(48vw, 74vh)">
+  <link rel="preload" as="image" fetchpriority="high" imagesrcset="/stars/xiaowei/assets/quality/fast/look-47.webp-480.webp 480w, /stars/xiaowei/assets/look-47.webp 1156w" imagesizes="(max-width: 800px) 260px, 520px">
   <title>Xiao Wei · 小唯</title>
   <link rel="icon" href="/stars/xiaowei/assets/quality/fast/signature.webp">
   <link rel="stylesheet" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
@@ -16,15 +15,26 @@
   <meta name="xw-content-src" content="/stars/xiaowei/source-content.js?v=__V_JS__">
   <script defer src="/stars/xiaowei/photo-manifest.js?v=__V_JS__"></script>
   <script defer src="/stars/xiaowei/photo-quality.js?v=__V_JS__"></script>
+  <script defer src="/stars/xiaowei/rabbit-stage.js?v=__V_JS__"></script>
   <script defer src="/stars/xiaowei/app.js?v=__V_JS__"></script>
   <link rel="stylesheet" href="/stars/xiaowei/fusion-menu.css?v=__V_CSS__">
+  <link rel="stylesheet" href="/stars/xiaowei/rabbit-stage.css?v=__V_CSS__">
 </head>
 <body class="home">
   <header>
-    <a class="brand" href="#/home" aria-label="小唯首页"><img src="/stars/xiaowei/assets/quality/fast/signature.webp" alt="小唯签名"></a>
-    <button id="toggle" aria-label="打开菜单" aria-controls="menu" aria-expanded="false"><i></i><i></i><i></i></button>
+    <a class="brand" href="#/home" aria-label="小唯首页"><img src="/stars/xiaowei/assets/quality/fast/signature.webp" alt="小唯签名"><span class="xwr-brand-code">GEMINI 0609 · RABBIT HOLE</span><span class="xwr-mobile-route" id="xwrMobileRoute" aria-hidden="true"></span></a>
+    <div class="xwr-header-nav" aria-label="快捷导览">
+      <a class="xwr-nav-home" href="#/home">剧场首页</a>
+      <a href="#/cards">魔术小卡</a>
+      <a href="#/club">软软小屋</a>
+      <a href="#/voice">声音工坊</a>
+      <a class="xwr-nav-ext" href="/">牛牛宇宙 ↗</a>
+      <a class="xwr-nav-ext" href="/data#/room/31461014">直播数据 ↗</a>
+    </div>
+    <button id="toggle" aria-label="打开菜单" aria-controls="menu" aria-expanded="false" title="悬停或点击展开导航菜单"><i></i><i></i><i></i></button>
   </header>
   <nav id="menu" hidden aria-label="主菜单"><div class="glass"><div class="wheel-shell"><div class="liquid-bubble" aria-hidden="true"></div><div id="items"></div></div><footer><div class="menu-links"><a href="/">牛牛宇宙 ↗</a><a href="/data#/room/31461014">直播数据 ↗</a></div><div class="menu-controls"><button id="themeToggle" type="button" aria-label="切换外观主题"></button><button id="sound" type="button" aria-label="气泡音" aria-pressed="true"></button></div></footer></div></nav>
+  <main id="page"></main>
   <aside aria-label="社交平台">
     <a href="https://www.huya.com/31461014" title="虎牙" target="_blank" rel="noopener noreferrer" aria-label="虎牙">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9C0 2 8 1 10 6h4c2-5 10-4 6 3 5 8-1 13-8 13S0 17 4 9Zm2 4c-2 6 14 6 12 0-1-4-11-4-12 0Z" fill-rule="evenodd"/><circle cx="10" cy="14" r="1.3"/><circle cx="14" cy="14" r="1.3"/></svg>
@@ -36,7 +46,6 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><defs><mask id="xhs-cut"><rect width="24" height="24" fill="#fff"/><text x="12" y="14.5" text-anchor="middle" font-size="6.3" font-weight="900" textLength="17.6" lengthAdjust="spacingAndGlyphs" font-family='"PingFang SC","Microsoft YaHei",sans-serif' fill="#000">小红书</text></mask></defs><rect x="1.5" y="1.5" width="21" height="21" rx="5.5" mask="url(#xhs-cut)"/></svg>
     </a>
   </aside>
-  <main id="page"><div class="scene"><div id="photos"><div class="frame f0 boot-frame"><img alt="小唯写真" src="/stars/xiaowei/assets/frame-5.webp" srcset="/stars/xiaowei/assets/quality/fast/frame-5.webp-480.webp 480w, /stars/xiaowei/assets/quality/fast/frame-5.webp-960.webp 960w, /stars/xiaowei/assets/frame-5.webp 1156w" sizes="(min-aspect-ratio: 6/5) max(52vw, 74vh), max(100vw, 74vh)" decoding="async" fetchpriority="high"><picture class="boot-second"><source media="(min-aspect-ratio: 6/5)" srcset="/stars/xiaowei/assets/quality/fast/frame-1.webp-960.webp 960w, /stars/xiaowei/assets/frame-1.webp 1156w" sizes="max(48vw, 74vh)"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" decoding="async"></picture></div></div><div class="identity"><h1>Xiao Wei</h1><a href="#/archive">小唯</a><a class="live" href="https://www.huya.com/31461014" target="_blank" rel="noopener noreferrer"><strong aria-live="polite">正在查询直播状态</strong><span>虎牙直播间 31461014 ↗</span></a></div><div class="switch"><button data-step="-1" aria-label="上一张">←</button><b>01</b><span></span>04<button data-step="1" aria-label="下一张">→</button><button id="pause" aria-label="暂停轮播">Ⅱ</button></div></div></main>
   <dialog id="viewer"><button aria-label="关闭大图" class="dismiss">×</button><button aria-label="上一张" class="back">‹</button><img alt=""><button aria-label="下一张" class="next">›</button><a download>下载原图 ↓</a></dialog>
   <footer class="site-credit" aria-labelledby="credit-heading">
     <div class="credit-echo" aria-hidden="true"></div>

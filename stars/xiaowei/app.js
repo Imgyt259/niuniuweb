@@ -50,6 +50,7 @@
       if(!library)throw Error('本地内容加载失败');
       if(!data.clips?.length)data.clips=library.original_clips||[];
       if(!data.notes?.length)data.notes=library.original_notes||[];
+      if(route==='home')window.XiaoweiRabbitStage?.updateDynamic(rabbitCtx());
     }).catch(e=>{contentJob=null;throw e});
     return contentJob;
   }
@@ -261,7 +262,7 @@
     light:'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM12 2v2.2M12 19.8V22M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2 12h2.2M19.8 12H22M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56',
     dark:'M20 14.5A8.2 8.2 0 1 1 9.5 4a6.6 6.6 0 0 0 10.5 10.5Z'
   };
-  const themeShort={auto:'自动',light:'浅色',dark:'深色'};
+  const themeShort={auto:'主题·自动',light:'主题·白兔',dark:'主题·黑兔'};
   function updateThemeToggle(){
     const api=window.XiaoweiTheme;
     const pref=api?.getPref()||'auto';
@@ -367,7 +368,8 @@
     settle=setTimeout(()=>{programmed=false;positionBubble()},90);
   },{passive:false});
   items.addEventListener('touchstart',()=>{programmed=false},{passive:true});
-  menu.addEventListener('wheel',e=>{if(!items.contains(e.target))e.preventDefault();},{passive:false});
+  menu.addEventListener('wheel',e=>{if(menuMode==='pinned'&&!items.contains(e.target))e.preventDefault();},{passive:false});
+  window.addEventListener('wheel',e=>{if(!menu.hidden&&menuMode==='pinned'&&!items.contains(e.target))e.preventDefault();},{passive:false});
   links.forEach((link,i)=>{
     link.addEventListener('focus',()=>{if(i!==selected)moveTo(i,'smooth')});
     link.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&i!==selected)select(i,false)});
@@ -384,26 +386,89 @@
       e.preventDefault();move(e.key==='ArrowDown'?1:-1);
     }
   };
-  function openMenu(on){
-    menu.hidden=!on;
-    document.body.classList.toggle('opened',on);
-    page.inert=on||page.hasAttribute('aria-busy');
-    if(activeFrame)activeFrame.inert=page.inert;
-    $('.site-credit').inert=on;
-    $('aside').inert=on;
-    toggle.setAttribute('aria-expanded',on);
-    toggle.setAttribute('aria-label',on?'关闭菜单':'打开菜单');
-    if(on){
-      unlockSound();
-      const i=Math.max(0,Object.keys(pages).indexOf(route));
-      moveTo(i,'instant');
-      links[i].focus({preventScroll:true});
-      menu.scrollTop=0;
+  let menuMode='closed', hoverCloseTimer=0, hoverOpenedAt=0, suppressHoverToggle=false;
+  const canHover=matchMedia('(hover: hover) and (pointer: fine)');
+  const clearHoverTimer=()=>{clearTimeout(hoverCloseTimer);hoverCloseTimer=0;};
+  function openMenu(on,mode='pinned'){
+    clearHoverTimer();
+    if(!on){
+      const wasPinned=menuMode==='pinned';
+      menuMode='closed';
+      menu.hidden=true;
+      document.body.classList.remove('opened','menu-hover');
+      document.documentElement.classList.remove('xw-scroll-locked');
+      page.inert=page.hasAttribute('aria-busy');
+      if(activeFrame)activeFrame.inert=page.inert;
+      $('.site-credit').inert=false;
+      $('aside').inert=false;
+      toggle.setAttribute('aria-expanded','false');
+      toggle.setAttribute('aria-label','打开菜单');
+      if(wasPinned&&menu.contains(document.activeElement))toggle.focus({preventScroll:true});
+      schedule();
+      return;
     }
-    else toggle.focus({preventScroll:true});
+    const pinned=mode!=='hover';
+    menuMode=pinned?'pinned':'hover';
+    menu.hidden=false;
+    document.body.classList.toggle('opened',pinned);
+    document.body.classList.toggle('menu-hover',!pinned);
+    document.documentElement.classList.toggle('xw-scroll-locked',pinned);
+    page.inert=pinned||page.hasAttribute('aria-busy');
+    if(activeFrame)activeFrame.inert=page.inert;
+    $('.site-credit').inert=pinned;
+    $('aside').inert=pinned;
+    toggle.setAttribute('aria-expanded','true');
+    toggle.setAttribute('aria-label','关闭菜单');
+    if(pinned)unlockSound();
+    const i=Math.max(0,Object.keys(pages).indexOf(route));
+    moveTo(i,'instant');
+    if(pinned)links[i].focus({preventScroll:true});
+    menu.scrollTop=0;
     schedule();
   }
-  toggle.onclick=()=>openMenu(menu.hidden);
+  function scheduleHoverClose(delay=220){
+    clearHoverTimer();
+    if(menuMode!=='hover')return;
+    hoverCloseTimer=setTimeout(()=>{if(menuMode==='hover')openMenu(false);},delay);
+  }
+  toggle.addEventListener('pointerenter',e=>{
+    if(e.pointerType!=='mouse'||!canHover.matches)return;
+    clearHoverTimer();
+    if(suppressHoverToggle)return;
+    if(menuMode==='closed'){
+      hoverOpenedAt=performance.now();
+      openMenu(true,'hover');
+    }
+  });
+  toggle.addEventListener('pointerleave',e=>{
+    if(e.pointerType!=='mouse')return;
+    suppressHoverToggle=false;
+    if(menuMode==='hover')scheduleHoverClose();
+  });
+  menu.addEventListener('pointerenter',e=>{
+    if(e.pointerType!=='mouse')return;
+    clearHoverTimer();
+  });
+  menu.addEventListener('pointerleave',e=>{
+    if(e.pointerType!=='mouse')return;
+    if(menuMode==='hover')scheduleHoverClose();
+  });
+  document.addEventListener('pointerdown',e=>{
+    if(menuMode==='hover'&&!menu.contains(e.target)&&!toggle.contains(e.target))openMenu(false);
+  },{passive:true});
+  window.addEventListener('blur',()=>{if(menuMode==='hover')openMenu(false);});
+  toggle.onclick=e=>{
+    clearHoverTimer();
+    if(menuMode==='closed'){
+      openMenu(true,'pinned');
+    }else if(menuMode==='hover'){
+      if(e.detail>0&&performance.now()-hoverOpenedAt<380)openMenu(true,'pinned');
+      else{suppressHoverToggle=true;openMenu(false);}
+    }else{
+      suppressHoverToggle=e.detail>0;
+      openMenu(false);
+    }
+  };
   function syncCreditView(){
     // A normal document scroll: never resize or reposition the transition.
     // Freeze the current photograph while the reader is below the first screen.
@@ -420,10 +485,17 @@
   window.addEventListener('scroll',syncCreditView,{passive:true});
   window.addEventListener('resize',syncCreditView,{passive:true});
   document.querySelector('.credit-top').onclick=()=>window.scrollTo({top:0,behavior:reduce.matches?'instant':'smooth'});
-  document.querySelector('header a').onclick=()=>{
+  document.querySelector('header a.brand').onclick=()=>{
     if(!menu.hidden)openMenu(false);
     if(route==='home')window.scrollTo({top:0,behavior:reduce.matches?'instant':'smooth'});
   };
+  const navHomeLink=document.querySelector('.xwr-header-nav .xwr-nav-home');
+  if(navHomeLink){
+    navHomeLink.onclick=()=>{
+      if(!menu.hidden)openMenu(false);
+      if(route==='home')window.scrollTo({top:0,behavior:reduce.matches?'instant':'smooth'});
+    };
+  }
   menu.onclick=e=>{if(e.target===menu || e.target.closest('a'))openMenu(false)};
   function schedule(){
     clearTimeout(timer);
@@ -431,7 +503,18 @@
       timer=setTimeout(()=>change(1),5500);
   }
   document.addEventListener('visibilitychange',schedule);
+  function openHomeLightbox(urls,idx){
+    const valid=(Array.isArray(urls)?urls:[]).filter(rawSafe);
+    if(!valid.length)return;
+    pictureVariants.clear();
+    pictures=valid;
+    lightbox(idx||0);
+  }
+  function rabbitCtx(){
+    return {data,library,esc,safe,renderCover,toast,openLightbox:openHomeLightbox};
+  }
   function home(){
+    if(window.XiaoweiRabbitStage)return window.XiaoweiRabbitStage.renderHome(rabbitCtx());
     return `<div class="scene">
       <div id="photos"></div>
       <div class="identity"><h1>Xiao Wei</h1><a href="#/archive">小唯</a>
@@ -458,6 +541,11 @@
       return;
     }
     if(route!=='home')return;
+    if(window.XiaoweiRabbitStage){
+      if(step)window.XiaoweiRabbitStage.step(step);
+      showLive();
+      return;
+    }
     slide=(slide+step+spreads.length)%spreads.length;
     paintSpread();
     $('.switch b').textContent=pad(slide+1);
@@ -471,11 +559,29 @@
   }
   function profile(){
     const now=new Date(), age=now.getFullYear()-2004-Number(now.getMonth()*100+now.getDate()<509);
-    return `<div class="profile"><div class="profile-index">XIAO WEI<br>06.09</div>
-      <figure><img alt="小唯" src="${asset('profile.webp')}"></figure>
-      <article><h1>XIAO WEI</h1><h2>小唯</h2>
-        <p>2004. 06. 09　/　${age} 岁</p>
-      </article></div>`;
+    const bio=String(data.star?.bio||data.star?.tagline||'双子座 0609，白昼糖霜小白兔与午夜红玫瑰黑兔并存的双面舞台。').trim();
+    return `<div class="profile"><div class="xwr-archive-card">
+      <div class="xwr-archive-portrait"><img alt="小唯档案写真" src="${asset('profile.webp')}" decoding="async"></div>
+      <div class="xwr-archive-info">
+        <small>GEMINI 0609 · ARCHIVE</small>
+        <h1>Xiao Wei</h1>
+        <h2>小唯 · 双子兔档案</h2>
+        <p>${esc(bio)}</p>
+        <div class="xwr-archive-meta">
+          <div class="xwr-archive-stat"><span>生日 / 星座</span><strong>2004.06.09（${age} 岁 · 双子座）</strong></div>
+          <div class="xwr-archive-stat"><span>虎牙房间号</span><strong>31461014</strong></div>
+          <div class="xwr-archive-stat"><span>形象与粉丝</span><strong>双子兔 · 唯唯豆奶</strong></div>
+          <div class="xwr-archive-stat"><span>窗边伙伴</span><strong>小猫软软</strong></div>
+        </div>
+        <div class="xwr-archive-links">
+          <a href="#/gallery">翻看图集</a>
+          <a href="#/dance">舞蹈舞台</a>
+          <a href="#/cards">69 款小卡</a>
+          <a href="#/club">软软与豆奶小屋</a>
+          <a href="#/wall">豆奶应援墙</a>
+        </div>
+      </div>
+    </div></div>`;
   }
   function pager(count,per){
     const last=Math.ceil(count/per);
@@ -515,9 +621,9 @@
     window.XiaoweiPhotoQuality.detail(full,url,viewer.open?85:0,cached||(v?v.thumb:undefined));
     $('#viewer img').alt='照片 '+(photo+1);
     $('#viewer a').href=url;
-    if(!viewer.open)viewer.showModal();
+    if(!viewer.open){document.body.classList.add('viewer-open');viewer.showModal();}
   }
-  viewer.addEventListener('close',()=>window.XiaoweiPhotoQuality.cancel($('#viewer img')));
+  viewer.addEventListener('close',()=>{document.body.classList.remove('viewer-open');window.XiaoweiPhotoQuality.cancel($('#viewer img'));});
   $('.dismiss').onclick=()=>viewer.close();
   $('.back').onclick=()=>lightbox(photo-1);
   $('.next').onclick=()=>lightbox(photo+1);
@@ -582,7 +688,8 @@
     const v=clips[featured]||clips[0];
     return `<div class="video">
       <a class="media screen" href="${safe(v.url)}" ${ext}>${cover(v)}</a>
-      <h2>${esc(v.title)}</h2><small>${esc(v.author_nick)}　 /　 ${esc(v.duration)}　 ·　 ${Number(v.play_count||0).toLocaleString()} 次播放</small>
+      <div class="video-title"><h2 title="${esc(v.title)}">${esc(v.title)}</h2></div>
+      <small class="video-meta">${esc(v.author_nick)}　 /　 ${esc(v.duration)}　 ·　 ${Number(v.play_count||0).toLocaleString()} 次播放</small>
       <div class="strip">${clips.slice(sheet*4,sheet*4+4).map((c,i)=>`<button data-clip="${sheet*4+i}" aria-pressed="${sheet*4+i===featured}"><div class="media">${renderCover(c,true)}</div>${esc(c.title)}</button>`).join('')}</div>
       ${pager(clips.length,4)}</div>`;
   }
@@ -634,13 +741,21 @@
       <section class="${route}">${route==='archive'?'':`<h1>${title.toUpperCase()}</h1>`}${build()}</section>`;
     if(route==='home'){
       readingCredit=false;lastTailKey='';$('.credit-echo').replaceChildren();
-      if(returnPhoto){
-        returnPhoto.style.animation='none';
-        $('#photos').append(returnPhoto);
-        returnPhoto=null;
+      if(window.XiaoweiRabbitStage){
+        window.XiaoweiRabbitStage.mount(page,rabbitCtx());
+        showLive();
+      }else{
+        if(returnPhoto){
+          returnPhoto.style.animation='none';
+          $('#photos').append(returnPhoto);
+          returnPhoto=null;
+        }
+        change(0);
       }
-      change(0);
-    }else cancelWarmSpread();
+    }else{
+      window.XiaoweiRabbitStage?.unmount();
+      cancelWarmSpread();
+    }
     if(sameSection){const s=page.querySelector('section.'+route);if(s)s.style.animation='none';}
     if(route==='gallery'){
       window.XiaoweiPhotoQuality.warmTiles(pictures.slice((sheet+1)*12,(sheet+1)*12+4).map(src=>{
@@ -654,7 +769,13 @@
   }
   async function navigate(){
     const hash=location.hash.replace(/^#\/?/,'').split('?')[0];
-    const key=({book:'gallery',stage:'clips',collector:'cards',encore:'dance',profile:'archive',video:'clips',memes:'archive',stickers:'gallery',ruan:'club',diary:'club'})[hash]||hash;
+    if(hash==='xwrBurrow'){
+      if(route==='home'){
+        document.getElementById('xwrBurrow')?.scrollIntoView({behavior:reduce.matches?'instant':'smooth'});
+        return;
+      }
+    }
+    const key=({book:'gallery',stage:'clips',collector:'cards',encore:'dance',profile:'archive',video:'clips',memes:'archive',stickers:'gallery',ruan:'club',diary:'club',xwrBurrow:'home'})[hash]||hash;
     const next=Object.hasOwn(pages,key)?key:'home';
     if(hash==='ruan'||hash==='diary')history.replaceState(null,'','#/club');
     const first=route===undefined,id=++navigationId;
@@ -691,6 +812,7 @@
       if(id!==navigationId){incoming?.remove();return}
       if(route==='home'){
         painting=false;
+        window.XiaoweiRabbitStage?.unmount();
         const last=$('#photos .frame:last-child');
         if(last)returnPhoto=last;
         ++revision;
@@ -707,6 +829,12 @@
         if(a.hash==='#/'+route)a.setAttribute('aria-current','page');
         else a.removeAttribute('aria-current');
       }
+      document.querySelectorAll('.xwr-header-nav a[href^="#/"]').forEach(a=>{
+        if(a.getAttribute('href')==='#/'+route)a.setAttribute('aria-current','page');
+        else a.removeAttribute('aria-current');
+      });
+      const mobileRoute=$('#xwrMobileRoute');
+      if(mobileRoute)mobileRoute.textContent=route==='home'?'':(pages[route]?.[0]||'');
       busy(false);
     };
     commit();
@@ -751,7 +879,10 @@
       if(!fresh.star)throw Error();
       Object.assign(data,fresh);
       liveConnection='ready';
-      if(route==='home')showLive();
+      if(route==='home'){
+        showLive();
+        window.XiaoweiRabbitStage?.updateDynamic(rabbitCtx());
+      }
       else if(!loaded && (route==='clips'||route==='dance'||(route==='gallery'&&album===3)) && !page.dataset.dirty && !viewer.open)render();
       loaded=true;
     }catch{

@@ -10,12 +10,15 @@
   const profile = content.profile || {};
   const nativeWall = document.documentElement.dataset.guestbook === 'native';
   const visitorToken = window.XW.token;
+  const WALL_PAGE_SIZE = 10;
   let wallData = [],
     wallError = false,
     wallLoaded = false,
     wallBusy = false,
     wallTotal = 0,
-    wallSort = 'newest';
+    wallSort = 'newest',
+    wallPage = 1,
+    wallExpanded = false;
   const state = {
     data: null,
     loading: false,
@@ -160,7 +163,7 @@
     inner = $('#inner');
   const compose = document.createElement('section');
   compose.className = 'compose';
-  compose.innerHTML = `<form id="wallForm" class="form-panel"><div class="mail-cat-photo"><img src="/stars/xiaowei/assets/ruanruan-hug.webp" alt="小唯抱着软软" loading="lazy" decoding="async"><span>猫咪邮局 · 营业中 ฅ</span></div><h3>寄一封喵喵来信</h3><p>填写展示 ID 就能留言，不需要注册。寄出的来信会展示给所有访客。</p><label class="field"><span>你的 ID / 昵称</span><input name="nick" maxlength="24" required autocomplete="nickname" placeholder="留下豆奶们熟悉的名字" value="${esc(readLocal('display-id', ''))}"></label><label class="field"><span>想对小唯说的话</span><textarea name="content" minlength="2" maxlength="240" required placeholder="今天也辛苦啦…"></textarea></label><div class="emoji-bar" role="group" aria-label="添加表情">${['♡', '加油！', '晚安 ☾', '软软 ฅ^•ﻌ•^ฅ', '豆奶集合！'].map((t) => `<button type="button" data-emoji="${esc(t)}">${esc(t)}</button>`).join('')}</div><div class="compose-meta"><span>草稿自动保存</span><output id="wallCount">0 / 240</output></div><button class="button primary" type="submit">寄出这封信</button><p class="form-feedback" role="status"></p></form>`;
+  compose.innerHTML = `<form id="wallForm" class="form-panel"><div class="mail-cat-photo"><img src="/stars/xiaowei/assets/ruanruan-hug.webp" alt="小唯抱着软软" loading="lazy" decoding="async"><span>猫咪邮局 · 营业中 ฅ</span></div><h3>寄一封喵喵来信</h3><p>填写展示 ID 就能留言，不需要注册。寄出的来信会展示给所有访客。</p><label class="field"><span>你的 ID / 昵称</span><input name="nick" maxlength="24" required autocomplete="nickname" placeholder="留下豆奶们熟悉的名字" value="${esc(readLocal('display-id', ''))}"></label><label class="field field-grow"><span>想对小唯说的话</span><textarea name="content" minlength="2" maxlength="240" required placeholder="今天也辛苦啦…"></textarea></label><div class="emoji-bar" role="group" aria-label="添加表情">${['♡', '加油！', '晚安 ☾', '软软 ฅ^•ﻌ•^ฅ', '豆奶集合！'].map((t) => `<button type="button" data-emoji="${esc(t)}">${esc(t)}</button>`).join('')}</div><div class="compose-meta"><span>草稿自动保存</span><output id="wallCount">0 / 240</output></div><button class="button primary" type="submit">寄出这封信</button><p class="form-feedback" role="status"></p></form>`;
   const wallForm = $('#wallForm', compose);
   if (nativeWall)
     wallForm.querySelector('p').textContent =
@@ -522,7 +525,29 @@
   function notes(items) {
     return `<div class="notes-grid">${items.map((n) => `<article class="note" data-note-id="${esc(n.id)}">${n.pinned ? '<small>馆藏置顶</small>' : ''}${n.origin === 'niuniu' ? '<small class="note-source">原站留言</small>' : ''}<p>${esc(n.content)}</p><div class="note-footer"><span>来自 ${noteAuthor(n)}</span>${n.origin === 'niuniu' ? `<a class="original-likes" href="https://nncm.top/star/xiaowei#/wall" target="_blank" rel="noopener noreferrer" title="去牛牛宇宙点赞" aria-label="原站 ${number(n.likes ?? 0)} 个赞，去牛牛宇宙点赞">♡ ${number(n.likes ?? 0)}</a>` : `<button data-like="${esc(n.id)}" aria-pressed="${!!n.liked}" aria-label="${nativeWall && n.liked ? '取消点赞' : '为这封来信点赞'}">${n.liked ? '♥' : '♡'} ${number(n.likes ?? 0)}</button>`}</div>${Number.isFinite(new Date(n.created_at).getTime()) && n.created_at ? `<time class="note-time" datetime="${new Date(n.created_at).toISOString()}">${new Date(n.created_at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}${n.updated_at > n.created_at ? ' · 已编辑' : ''}</time>` : ''}${nativeWall && n.mine ? `<div class="note-tools"><span>我的来信</span><button data-edit-note="${esc(n.id)}">修改</button><button data-delete-note="${esc(n.id)}">删除</button></div>` : ''}</article>`).join('')}</div>`;
   }
-  function wallResults() {
+  function wallPageWindow(current, total) {
+    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+    const list = [1];
+    const start = Math.max(2, current - 1),
+      end = Math.min(total - 1, current + 1);
+    if (start > 2) list.push('…');
+    for (let i = start; i <= end; i++) list.push(i);
+    if (end < total - 1) list.push('…');
+    list.push(total);
+    return list;
+  }
+  function wallPager(current, total) {
+    if (total <= 1) return '';
+    const buttons = wallPageWindow(current, total)
+      .map((tok) =>
+        tok === '…'
+          ? '<span class="wall-page-gap" aria-hidden="true">…</span>'
+          : `<button type="button" class="wall-page-num" data-wall-page="${tok}"${tok === current ? ' aria-current="page"' : ''}>${tok}</button>`,
+      )
+      .join('');
+    return `<nav class="wall-pager" aria-label="应援墙分页"><span class="wall-page-stat">第 ${current} / ${total} 页</span><div class="wall-page-controls"><button type="button" class="wall-page-step" data-wall-page="${current - 1}"${current <= 1 ? ' disabled' : ''} aria-label="上一页">‹ 上一页</button><div class="wall-page-nums">${buttons}</div><button type="button" class="wall-page-step" data-wall-page="${current + 1}"${current >= total ? ' disabled' : ''} aria-label="下一页">下一页 ›</button></div></nav>`;
+  }
+  function wallViewState() {
     const items = [...wallNotes()].sort(
       (a, b) =>
         Number(b.pinned || 0) - Number(a.pinned || 0) ||
@@ -530,11 +555,26 @@
           ? Number(b.likes) - Number(a.likes) || Number(b.created_at) - Number(a.created_at)
           : Number(b.created_at) - Number(a.created_at)),
     );
+    const totalCount = nativeWall ? wallTotal + originalNotes().length : items.length;
+    const totalPages = Math.max(1, Math.ceil(items.length / WALL_PAGE_SIZE));
+    wallPage = Math.max(1, Math.min(wallPage, totalPages));
+    const startIdx = (wallPage - 1) * WALL_PAGE_SIZE;
+    const pageItems = items.slice(startIdx, startIdx + WALL_PAGE_SIZE);
+    return { items, totalCount, totalPages, startIdx, pageItems };
+  }
+  function wallToolbarHtml(ws) {
+    const rangeText = ws.items.length ? `<small>第 ${ws.startIdx + 1}–${ws.startIdx + ws.pageItems.length} 封</small>` : '';
+    const expandBtn =
+      ws.items.length > 2
+        ? `<button type="button" class="wall-expand-btn" data-wall-expand aria-pressed="${wallExpanded}">${wallExpanded ? '收起固定 ▴' : '展开全部 ▾'}</button>`
+        : '';
+    return `<div class="wall-toolbar"><span class="wall-summary"><strong>${ws.totalCount} 封来信</strong>${rangeText}</span><div role="group" aria-label="来信控制"><button type="button" data-sort="newest" aria-pressed="${wallSort === 'newest'}">最新</button><button type="button" data-sort="popular" aria-pressed="${wallSort === 'popular'}">最暖</button>${expandBtn}<button type="button" data-refresh-wall>刷新</button></div></div>`;
+  }
+  function wallBodyHtml(ws) {
     return (
       (wallError ? '<p class="source-note" role="status">留言暂时无法刷新，已保留现有内容。</p>' : '') +
-      `<div class="wall-toolbar"><span>${nativeWall ? wallTotal + originalNotes().length : items.length} 封来信</span><div role="group" aria-label="来信排序"><button data-sort="newest" aria-pressed="${wallSort === 'newest'}">最新</button><button data-sort="popular" aria-pressed="${wallSort === 'popular'}">最暖</button><button data-refresh-wall>刷新</button></div></div>` +
-      (items.length
-        ? notes(items)
+      (ws.pageItems.length
+        ? `<div class="wall-stage${wallExpanded ? ' is-expanded' : ''}" id="wallStage" tabindex="0" aria-label="应援来信列表">${notes(ws.pageItems)}</div>${wallPager(wallPage, ws.totalPages)}`
         : empty(
             nativeWall && !wallLoaded ? '正在接收喵喵来信' : '下一封来信，会是你的吗？',
             nativeWall && !wallLoaded ? '稍等一下，正在打开信箱。' : '填写展示 ID，写下你的第一句应援吧。',
@@ -542,9 +582,10 @@
     );
   }
   function wall() {
+    const ws = wallViewState();
     return (
-      title('LETTERS TO XIAOWEI', '豆奶应援墙', '把想说的话放进信封，让温柔有迹可循。', '') +
-      `<div class="wall-layout"><div id="wallMount"></div><div id="wallResults">${wallResults()}</div></div>`
+      `<div class="wall-head-row">${title('LETTERS TO XIAOWEI', '豆奶应援墙', '把想说的话放进信封，让温柔有迹可循。', '')}<div id="wallToolbar">${wallToolbarHtml(ws)}</div></div>` +
+      `<div class="wall-layout${wallExpanded ? ' is-expanded' : ''}" id="wallLayout"><div id="wallMount"></div><div id="wallResults">${wallBodyHtml(ws)}</div></div>`
     );
   }
   function submit() {
@@ -630,8 +671,20 @@
     const form = wallForm;
     $('#wallCount', form).textContent = form.elements.content.value.length + ' / 240';
   }
-  function paintWall() {
-    if (state.route === 'wall' && $('#wallResults')) $('#wallResults').innerHTML = wallResults();
+  function paintWall(opts = {}) {
+    if (state.route === 'wall' && $('#wallResults')) {
+      const prevStage = $('#wallStage');
+      const prevScroll = prevStage ? prevStage.scrollTop : 0;
+      const ws = wallViewState();
+      if ($('#wallToolbar')) $('#wallToolbar').innerHTML = wallToolbarHtml(ws);
+      $('#wallResults').innerHTML = wallBodyHtml(ws);
+      $('#wallLayout')?.classList.toggle('is-expanded', wallExpanded);
+      const nextStage = $('#wallStage');
+      if (nextStage) nextStage.scrollTop = opts.resetScroll ? 0 : prevScroll;
+      if (opts.scrollIntoView) {
+        $('#wallResults').scrollIntoView({ behavior: XW.reduced.matches ? 'instant' : 'smooth', block: 'start' });
+      }
+    }
     if (state.route === 'home') homeLetters();
     document.dispatchEvent(new Event('xw:layout'));
   }
@@ -925,6 +978,7 @@
       if (endpoint === 'wall') {
         homeOrder = 'newest';
         wallSort = 'newest';
+        wallPage = 1;
         for (const b of document.querySelectorAll('[data-inbox]'))
           b.setAttribute('aria-pressed', b.dataset.inbox === 'newest');
       }
@@ -974,7 +1028,21 @@
     }
     if (b.dataset.sort) {
       wallSort = b.dataset.sort === 'popular' ? 'popular' : 'newest';
+      wallPage = 1;
+      paintWall({ resetScroll: true });
+      return;
+    }
+    if (b.hasAttribute('data-wall-expand')) {
+      wallExpanded = !wallExpanded;
       paintWall();
+      return;
+    }
+    if (b.dataset.wallPage) {
+      const nextPage = Number(b.dataset.wallPage);
+      if (Number.isInteger(nextPage) && nextPage >= 1 && nextPage !== wallPage) {
+        wallPage = nextPage;
+        paintWall({ resetScroll: true, scrollIntoView: wallExpanded });
+      }
       return;
     }
     if (b.dataset.emoji) {

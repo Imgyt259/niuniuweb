@@ -110,13 +110,13 @@ html[data-theme="dark"] .cozy-ornament.moon{color:#f5ce80;text-shadow:0 0 16px r
 }
 .cozy-play button:hover{border-color:var(--xwt-accent);background:var(--xwt-accent-soft)}
 .cozy-play button span{font-size:21px;line-height:1.2}
-.cozy-play button b{font-weight:600;font-size:11px;text-align:center;color:var(--xwt-text)}
-.cozy-play button small{color:var(--xwt-muted);font-size:10px}
+.cozy-play button b{font-weight:600;font-size:11px;text-align:center;color:var(--xwt-text);white-space:nowrap}
+.cozy-play button small{color:var(--xwt-muted);font-size:10px;white-space:nowrap}
 .cozy-play button.done{background:var(--xwt-accent-soft);border-color:var(--xwt-accent)}
 .cozy-play button.done small{color:var(--xwt-accent);font-weight:600}
 .cozy-play button:focus-visible{outline:2px solid var(--xwt-accent);outline-offset:2px}
 .cozy-play button:active{transform:translateY(1px)}
-#cozy-message,.cozy-local{font-size:12px;margin:12px 0 0;color:var(--xwt-muted);min-height:18px;line-height:1.5}
+#cozy-message,.cozy-local{font-size:12px;margin:12px 0 0;color:var(--xwt-muted);min-height:3em;line-height:1.5}
 .cozy-legacy-title{margin:24px 0 0;padding-inline:4px}
 .cozy-legacy-title h2{margin:0 0 4px}
 .cozy-legacy-title p{color:var(--xwt-muted);font-size:12px;margin:0}

@@ -122,7 +122,7 @@ div.gallery button{overflow:hidden}
 div.gallery img{aspect-ratio:4/5;object-fit:cover;object-position:center 30%;transition:.5s}
 div.gallery button:hover img{transform:scale(1.035)}
 .pager button,div.dance>button{font-size:28px;padding:8px}
-.media{position:relative;display:block;overflow:hidden;background:#eee}
+.media{position:relative;display:block;overflow:hidden;background:#eee;aspect-ratio:16/9}
 .media img{aspect-ratio:16/9;object-fit:cover;transition:.45s}
 .media:hover img{transform:scale(1.035)}
 .triangle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:58px;height:58px;border:1px solid #fff;background:#0005;color:white;border-radius:50%;display:grid;place-items:center;padding-left:4px}
@@ -135,7 +135,8 @@ div.gallery button:hover img{transform:scale(1.035)}
 div.dance{display:flex;align-items:center;justify-content:center;gap:4vw}
 #record{width:min(76%,790px)}
 #record a{animation:enter .4s}
-#record h2{font-size:clamp(22px,3vw,38px);margin:22px 0 10px}
+#record h2{font-size:clamp(22px,3vw,38px);line-height:1.3;min-height:1.3em;margin:22px 0 10px}
+#record>small{display:block;line-height:1.5;min-height:1.5em}
 small{color:var(--xwt-muted,#836e7a);letter-spacing:.06em}
 .pack,.diary{display:flex;align-items:center;justify-content:center;gap:7vw;margin:55px 0}
 .cardface,.diary video{width:min(310px,38%);aspect-ratio:3/4;border-radius:var(--xwt-r-md,16px);background:var(--xwt-surface-2,#f4ecf0);box-shadow:var(--xwt-shadow,0 14px 40px #37192323);overflow:hidden;object-fit:cover}

@@ -22,8 +22,7 @@
   function syncMeta(resolved = doc.dataset.theme || resolve(readPref())) {
     const body = document.body;
     const isCheer = body?.classList.contains('fusion-cheer') || doc.dataset.embed === 'cheer';
-    const isHome = body?.classList.contains('home');
-    const color = isCheer ? '#19111d' : isHome ? '#241e21' : resolved === 'dark' ? '#120f13' : '#faf6f8';
+    const color = isCheer ? '#1c1322' : resolved === 'dark' ? '#120f13' : '#fcf7f9';
     let meta = document.querySelector('meta[name="theme-color"]');
     if (!meta && document.head) {
       meta = document.createElement('meta');

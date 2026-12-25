@@ -3655,7 +3655,9 @@
           b.textContent = '去抽小卡 ✦';
           b.onclick = () => {
             box.close();
-            if ($('#wonderland').hidden) location.hash = 'collector';
+            if (embedMode && embedMode !== 'cards' && parent !== window) {
+              parent.postMessage({ type: 'xiaowei:navigate', route: 'cards' }, location.origin);
+            } else if ($('#wonderland').hidden) location.hash = 'collector';
             else $('#collector').scrollIntoView({ block: 'center' });
           };
           inside.prepend(b);
