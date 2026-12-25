@@ -350,8 +350,13 @@
     if (warpTimer) { clearTimeout(warpTimer); warpTimer = null; }
     if (warpEl && warpEl.parentNode) warpEl.parentNode.removeChild(warpEl);
     warpEl = null;
+    document.querySelectorAll('.star-warp').forEach(function (el) {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
     if (stage) stage.classList.remove('is-warping');
   }
+  /* 浏览器后退（bfcache）恢复首页时清掉残余的转场遮罩与 .is-warping */
+  window.addEventListener('pageshow', clearWarp);
   function zoomInto(item, href) {
     /* 减少动态效果或站内动效已暂停：直接跳转，不做转场 */
     if (prefersReduced || motionPaused || !stage || !item.el) {
@@ -550,8 +555,8 @@
     frontIdx: -1, hoverEl: null,
     raf: 0, last: 0,
     W: 200, H: 282, R: 380, P: 1300, Y0: 0, sFront: 1, gain: 0,
-    cards: [], stage: null, box: null, readout: null, caption: null,
-    reduce: false, built: false
+    cards: [], slugs: [], stage: null, box: null, readout: null, caption: null,
+    reduce: false, built: false, pendingRefresh: false
   };
 
   function ringNorm(a) { a = (a + Math.PI) % ring.TAU; if (a < 0) a += ring.TAU; return a - Math.PI; }
@@ -638,13 +643,42 @@
     '</button>';
   }
 
-  function renderRing(list) {
+  function renderRing(list, opts) {
     var box = document.getElementById('worldsShowcase');
     if (!box) return;
+    /* 后台 30s 轮询刷新时若用户正在拖动，推迟到 pointerup 后重建，避免拆毁 #ringStage 导致拖动死锁 */
+    if (opts && opts.background && ring.drag) {
+      ring.pendingRefresh = true;
+      return;
+    }
+    ring.pendingRefresh = false;
+    if (ring.drag) {
+      if (ring.stage) {
+        try { ring.stage.releasePointerCapture(ring.drag.id); } catch (_) {}
+      }
+      ring.drag = null;
+      if (ring.mode === 'drag') ring.mode = 'idle';
+    }
     ring.box = box;
+    var prevSlugs = ring.slugs || [];
+    var prevFrontCard = (ring.built && ring.cards.length) ? ring.cards[ringFrontIndex()] : null;
+    var prevFrontSlug = prevFrontCard ? prevFrontCard.slug : '';
+    var nextSlugs = list.map(function (s) { return s.slug; });
+    var listChanged = prevSlugs.length !== nextSlugs.length || nextSlugs.some(function (sl, idx) { return sl !== prevSlugs[idx]; });
     var n = list.length;
     ring.N = n;
     ring.STEP = ring.TAU / n;
+    ring.slugs = nextSlugs;
+    /* 筛选/搜索导致卡片集合或数量变化时，重新对齐 theta，避免单张/少量结果落在背面（-π）不可点击 */
+    if (listChanged) {
+      ring.pending = null;
+      ring.spring = null;
+      ring.tween = null;
+      ring.omega = 0;
+      ring.mode = 'idle';
+      var keepIdx = prevFrontSlug ? nextSlugs.indexOf(prevFrontSlug) : -1;
+      ring.theta = keepIdx >= 0 ? ringThetaFor(keepIdx) : 0;
+    }
     box.innerHTML =
       '<div class="ring-hud">' +
         '<div class="ring-readout"><span class="ring-num mono" id="ringReadout">01</span><span class="ring-of mono">/ ' + String(n).padStart(2, '0') + '</span></div>' +
@@ -672,7 +706,7 @@
         nd.addEventListener('pointerleave', function () { if (ring.hoverEl === nd) ringClearHover(); });
       })(node);
       ring.cards.push({
-        i: i, el: node, name: list[i].name.replace(/【牛牛】/g, ''),
+        i: i, slug: list[i].slug, el: node, name: list[i].name.replace(/【牛牛】/g, ''),
         live: !!(list[i].live && list[i].live.live_status === 'ON'),
         dim: node.querySelector('.ring-dim'), glow: node.querySelector('.ring-glow'),
         img: node.querySelector('.ring-img'), meta: null
@@ -813,6 +847,10 @@
     if (!d.active) {
       ring.mode = 'idle';
       if (!cancelled && performance.now() - d.t0 < 700 && d.card) ringTap(d.card);
+      if (ring.pendingRefresh) {
+        ring.pendingRefresh = false;
+        renderWorlds({ background: true });
+      }
       return;
     }
     var now = performance.now(), s = d.s, tail = s[s.length - 1], w = 0;
@@ -820,8 +858,16 @@
       var span = (tail.t - s[0].t) / 1000;
       if (span > 0.004) w = (tail.th - s[0].th) / span;
     }
-    if (cancelled) { ring.pending = null; ringGoTo(Math.round(ring.theta / ring.STEP) * ring.STEP, 0); return; }
-    ringRelease(w);
+    if (cancelled) {
+      ring.pending = null;
+      ringGoTo(Math.round(ring.theta / ring.STEP) * ring.STEP, 0);
+    } else {
+      ringRelease(w);
+    }
+    if (ring.pendingRefresh) {
+      ring.pendingRefresh = false;
+      renderWorlds({ background: true });
+    }
   }
 
   function ringTap(node) {
@@ -888,7 +934,7 @@
     });
   }
 
-  function renderWorlds() {
+  function renderWorlds(opts) {
     var box = document.getElementById('worldsShowcase');
     if (!box) return;
     var planets = starsData.filter(function (s) { return !s.is_core; }).sort(function (a, b) {
@@ -914,7 +960,7 @@
       box.innerHTML = '<div class="poster-empty">当前筛选条件下暂无主播，点击「全部 8」查看所有主播主页。</div>';
       return;
     }
-    if (worldMode === 'ring') { renderRing(filtered); return; }
+    if (worldMode === 'ring') { renderRing(filtered, opts); return; }
     ringReset();
     box.innerHTML = '<div class="poster-grid">' + filtered.map(worldCardHtml).join('') + '</div>';
     if (window.hpEnhance) window.hpEnhance(box);
@@ -927,6 +973,7 @@
       try { ring.stage.releasePointerCapture(ring.drag.id); } catch (_) {}
     }
     ring.drag = null;
+    ring.pendingRefresh = false;
     ring.built = false;
     ring.frontIdx = -1;
     ring.hoverEl = null;
@@ -1682,6 +1729,17 @@
     ringRender();
   });
 
+  /* 环形模式：后台标签页切回前台时恢复未完成的惯性/弹簧动画，防止停在半空禁用 hover */
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || !ring.built) return;
+    if (ring.mode === 'drag' && !ring.drag) {
+      ring.pending = null;
+      ringGoTo(Math.round(ring.theta / ring.STEP) * ring.STEP, 0);
+      return;
+    }
+    if (ring.mode !== 'idle') ringKick();
+  });
+
   /* 环形模式：尊重系统的「减少动态效果」偏好，并与站内的动效开关同步 */
   var ringMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   function ringSyncReduce() {
@@ -2007,7 +2065,7 @@
           nodeEls.forEach(function (item) { if (bySlug[item.star.slug]) item.star = bySlug[item.star.slug]; });
         }
         renderHubAndFeed(starsData, highlightsData, d.telemetry, d.boss_duel);
-        renderWorlds();
+        renderWorlds({ background: !initial });
         renderBuilders(d.contributors || [], starsData);
         updatePulseFeed(d.pulse);
       })

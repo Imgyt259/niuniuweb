@@ -540,23 +540,28 @@
   }
 
   /* ================= 全家福纪念册：盖章打卡（Rubber Stamp） =================
-     打卡状态存在 localStorage，属于本机偏好，不涉及服务端持久化。
-     不伪造数据：未打卡就是未打卡，日期取本机当天。 */
+     打卡状态以服务端 /api/cosmos/family-stamp 为准（登录账号跨设备保留，游客按浏览器 cookie 隔离）；
+     localStorage 仅在接口不可用时作为当日只读降级，不伪造服务端同步。 */
   var scrollStamp = document.getElementById('scrollStamp');
   var scrollStampNote = document.getElementById('scrollStampNote');
   var STAMP_KEY = 'nncm_family_stamp_v1';
   var STAMP_API = '/api/cosmos/family-stamp';
   var stampState = { stamped: false, date: '', bound: false, loading: false };
+  var stampReqSeq = 0;
   function localToday() {
     var d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
   /* 本机降级：接口不可用时（离线、本地预览只支持 GET）退回 localStorage 读取，
-     但要在提示里写明「仅本机」，不能假装已同步到账号。
+     仅认可当天且 stamped === true 的记录，并在提示里写明「仅本机」。
      写入一律走服务端，本机只做读降级，不做写降级——否则会出现两套状态。 */
   function readLocal() {
-    try { var v = JSON.parse(localStorage.getItem(STAMP_KEY) || 'null'); return (v && typeof v.date === 'string') ? v : null; }
-    catch (e) { return null; }
+    try {
+      var v = JSON.parse(localStorage.getItem(STAMP_KEY) || 'null');
+      return (v && v.date === localToday() && v.stamped === true) ? v : null;
+    } catch (e) {
+      return null;
+    }
   }
   function clearLocal() {
     try { localStorage.removeItem(STAMP_KEY); } catch (e) {}
@@ -590,26 +595,29 @@
   }
   function loadStamp() {
     if (!scrollStamp) return;
+    var reqSeq = ++stampReqSeq;
     stampState.loading = true;
+    paintStamp();
     stampRequest('GET')
       .then(function (d) {
+        if (reqSeq !== stampReqSeq) return;
         stampState.stamped = !!d.stamped;
         stampState.date = d.date || localToday();
         stampState.bound = !!d.bound;
-        /* 服务端已是权威：本机残留与它不一致时以服务端为准，避免两套状态并存 */
-        if (stampState.stamped) clearLocal();
+        /* 服务端已是权威：无论已打卡还是未打卡，清掉本机残留避免旧降级状态残留 */
+        clearLocal();
+        stampState.loading = false;
+        paintStamp();
       })
       .catch(function () {
-        /* 接口不可用：退回本机状态，并明确标注仅本机 */
+        if (reqSeq !== stampReqSeq) return;
+        /* 接口不可用：退回本机当日状态，并明确标注仅本机 */
         var v = readLocal();
         stampState.stamped = !!v;
         stampState.date = v ? v.date : localToday();
         stampState.bound = false;
-        paintStamp(v ? ('已打卡 · ' + v.date + '（仅本机）') : '');
-      })
-      .then(function () {
         stampState.loading = false;
-        paintStamp();
+        paintStamp(v ? ('已打卡 · ' + v.date + '（仅本机）') : '');
       });
   }
   function playStampPress() {
@@ -621,12 +629,14 @@
   if (scrollStamp) {
     scrollStamp.addEventListener('click', function () {
       if (stampState.loading) return;
+      var reqSeq = ++stampReqSeq;
       var want = !stampState.stamped;
       var prev = stampState.stamped;
       stampState.loading = true;
       paintStamp();
       stampRequest('POST', { stamped: want })
         .then(function (d) {
+          if (reqSeq !== stampReqSeq) return;
           stampState.stamped = !!d.stamped;
           stampState.date = d.date || localToday();
           stampState.bound = !!d.bound;
@@ -637,11 +647,17 @@
           if (stampState.stamped) playStampPress();
         })
         .catch(function (err) {
+          if (reqSeq !== stampReqSeq) return;
           stampState.loading = false;
           stampState.stamped = prev;
           /* 失败不伪造成功：明确提示并保留重试入口（再点一次即可） */
           paintStamp(err && err.status === 429 ? '操作太频繁，请稍后再试' : '打卡失败，请重试');
         });
+    });
+    window.addEventListener('nn-member-change', function () {
+      stampReqSeq += 1;
+      stampState.loading = false;
+      loadStamp();
     });
     paintStamp();
     loadStamp();
