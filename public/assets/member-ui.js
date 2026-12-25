@@ -8,6 +8,7 @@
 
   var _state = {
     loaded: false,
+    ok: false,
     logged_in: false,
     member: null,
     is_super_admin: false,
@@ -23,6 +24,11 @@
   var _prefillUsername = '';
   var _busy = false;
   var _globalBound = false;
+  var _inFlight = null;
+  var _lastLoadedAt = 0;
+  var _reqSeq = 0;
+  var _authChannel = null;
+  var _READY_FRESH_MS = 15000;
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -165,12 +171,39 @@
   function getState() {
     return {
       loaded: _state.loaded,
+      ok: !!_state.ok,
       logged_in: !!_state.logged_in,
       member: _state.member ? Object.assign({}, _state.member) : null,
       is_super_admin: !!_state.is_super_admin,
       is_admin: !!_state.is_admin,
       revenue_policy: _state.revenue_policy || null,
     };
+  }
+
+  function ensureAuthChannel() {
+    if (_authChannel || typeof BroadcastChannel !== 'function') return;
+    try {
+      _authChannel = new BroadcastChannel('nncm-auth');
+      _authChannel.onmessage = function (ev) {
+        if (ev && ev.data && ev.data.type === 'auth-change') {
+          refresh({ force: true, fromBroadcast: true });
+        }
+      };
+    } catch (e) {
+      _authChannel = null;
+    }
+  }
+
+  function broadcastAuthChange(reason) {
+    ensureAuthChannel();
+    if (!_authChannel) return;
+    try {
+      _authChannel.postMessage({
+        type: 'auth-change',
+        reason: String(reason || 'sync'),
+        ts: Date.now(),
+      });
+    } catch (e) {}
   }
 
   function getMountEl() {
@@ -307,7 +340,7 @@
         closeDropdown();
         logoutBtn.disabled = true;
         apiPost('/api/member/logout', {}).finally(function () {
-          refresh();
+          refresh({ force: true, broadcast: true, reason: 'logout' });
         });
       });
     }
@@ -623,7 +656,7 @@
             }
             _prefillUsername = '';
             closeModal();
-            refresh();
+            refresh({ force: true, broadcast: true, reason: 'login' });
           })
           .catch(function () {
             _busy = false;
@@ -687,7 +720,7 @@
           }
           _captcha = null;
           closeModal();
-          refresh();
+          refresh({ force: true, broadcast: true, reason: 'register' });
         }).catch(function () {
           _busy = false;
           if (btn) btn.disabled = false;
@@ -854,7 +887,7 @@
               return;
             }
             closeModal();
-            refresh();
+            refresh({ force: true, broadcast: true, reason: 'delete' });
           })
           .catch(function () {
             _busy = false;
@@ -879,27 +912,70 @@
     renderDialog();
   }
 
-  function refresh() {
-    return apiGet('/api/member/me')
+  function refresh(opts) {
+    var force = !!(opts && opts.force);
+    var fromBroadcast = !!(opts && opts.fromBroadcast);
+    var shouldBroadcast = !!(opts && opts.broadcast);
+    if (!force && _inFlight) return _inFlight;
+
+    var seq = ++_reqSeq;
+    var prevLoaded = _state.loaded && _state.ok;
+    var prevKey = _state.logged_in && _state.member ? ('m:' + _state.member.id) : 'g';
+
+    var p = apiGet('/api/member/me')
       .then(function (res) {
-        var d = res.data || {};
-        _state = {
-          loaded: true,
-          logged_in: !!d.logged_in,
-          member: d.member || null,
-          is_super_admin: !!d.is_super_admin,
-          is_admin: !!d.is_admin,
-          revenue_policy: d.revenue_policy || null,
-        };
-        renderNav();
-        emitChange();
+        if (seq !== _reqSeq) return getState();
+        if (res && res.ok) {
+          var d = res.data || {};
+          _state = {
+            loaded: true,
+            ok: true,
+            logged_in: !!d.logged_in,
+            member: d.member || null,
+            is_super_admin: !!d.is_super_admin,
+            is_admin: !!d.is_admin,
+            revenue_policy: d.revenue_policy || null,
+          };
+          _lastLoadedAt = Date.now();
+          var nextKey = _state.logged_in && _state.member ? ('m:' + _state.member.id) : 'g';
+          renderNav();
+          emitChange();
+          if (!fromBroadcast && (shouldBroadcast || (prevLoaded && prevKey !== nextKey))) {
+            broadcastAuthChange((opts && opts.reason) || 'sync');
+          }
+        } else {
+          _state.loaded = true;
+          _state.ok = false;
+          _lastLoadedAt = 0;
+          renderNav();
+        }
         return getState();
       })
       .catch(function () {
+        if (seq !== _reqSeq) return getState();
         _state.loaded = true;
+        _state.ok = false;
+        _lastLoadedAt = 0;
         renderNav();
         return getState();
       });
+
+    _inFlight = p;
+    var clear = function () { if (_inFlight === p) _inFlight = null; };
+    p.then(clear, clear);
+    return p;
+  }
+
+  function ready(opts) {
+    var force = !!(opts && opts.force);
+    var maxAge = (opts && typeof opts.maxAgeMs === 'number') ? opts.maxAgeMs : _READY_FRESH_MS;
+    if (!force) {
+      if (_inFlight) return _inFlight;
+      if (_state.loaded && _state.ok && _lastLoadedAt > 0 && (Date.now() - _lastLoadedAt) < maxAge) {
+        return Promise.resolve(getState());
+      }
+    }
+    return refresh({ force: force });
   }
 
   function bindGlobalListeners() {
@@ -927,16 +1003,20 @@
   function init(opts) {
     injectStyles();
     bindGlobalListeners();
+    ensureAuthChannel();
     if (opts && opts.mount) _mountSel = opts.mount;
     if (opts && typeof opts.onAuthChange === 'function') _onAuthChange = opts.onAuthChange;
     renderNav();
-    return refresh();
+    return ready();
   }
+
+  ensureAuthChannel();
 
   window.NNMemberUI = {
     init: init,
     openModal: openModal,
     refresh: refresh,
+    ready: ready,
     getState: getState,
   };
 })();

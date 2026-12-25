@@ -26,6 +26,16 @@
   var worldFilter = 'all';
   var worldQuery = '';
   var worldMode = 'ring';   // 'ring' 星际探索（默认） | 'grid' 海报
+  var lastWorldsSig = '';
+  var lastClipsSig = '';
+  var lastGalSig = '';
+  var lastWallSig = '';
+  var lastBuildersSig = '';
+  var lastRosterSig = '';
+
+  function sigOf(v) {
+    try { return JSON.stringify(v); } catch (e) { return ''; }
+  }
 
   var WORLD_ACCENT = {
     liaoliao: '#9F2B3F',
@@ -961,12 +971,29 @@
       return true;
     });
 
+    var worldsSig = sigOf([worldMode, worldFilter, q, filtered.map(function (s) {
+      var cnt = s.counts || {};
+      var bl = Array.isArray(s.builders) && s.builders.length ? s.builders : (s.builder ? [s.builder] : []);
+      return [
+        s.slug, s.name, s.live && s.live.live_status, s.live && s.live.chats, s.live && s.live.share_pct,
+        s.cover_preview_url || s.cover_url, s.cover_position, s.card_accent_color || s.accent_color,
+        cnt.clips || 0, cnt.gallery || 0, cnt.notes || 0, bl.length,
+      ];
+    })]);
+    if (opts && opts.background && worldsSig && worldsSig === lastWorldsSig) return;
+
     if (!filtered.length) {
+      lastWorldsSig = worldsSig;
       ringReset();
       box.innerHTML = '<div class="poster-empty">当前筛选条件下暂无主播，点击「全部 8」查看所有主播主页。</div>';
       return;
     }
-    if (worldMode === 'ring') { renderRing(filtered, opts); return; }
+    if (worldMode === 'ring') {
+      if (!(opts && opts.background && ring.drag)) lastWorldsSig = worldsSig;
+      renderRing(filtered, opts);
+      return;
+    }
+    lastWorldsSig = worldsSig;
     ringReset();
     box.innerHTML = '<div class="poster-grid">' + filtered.map(worldCardHtml).join('') + '</div>';
     if (window.hpEnhance) window.hpEnhance(box);
@@ -1190,6 +1217,16 @@
     var badgeEl = document.getElementById('cinemaNowBadge');
     if (!stageEl) return;
 
+    var list = biliFilterSlug === 'all'
+      ? cinemaClips
+      : cinemaClips.filter(function (c) { return c.star_slug === biliFilterSlug; });
+
+    var clipsSig = sigOf([biliFilterSlug, cinemaTotalCount, list.slice(0, 6).map(function (c) {
+      return [c.id || c.bvid || c.url, c.title, c.play_count, c.cover_thumb_url || c.cover_preview_url || c.cover_url, c.duration, c.author_nick];
+    })]);
+    if (clipsSig && clipsSig === lastClipsSig) return;
+    lastClipsSig = clipsSig;
+
     // 渲染主播筛选胶囊
     if (filterEl) {
       var pills = [{ slug: 'all', label: '全部精选' }];
@@ -1214,10 +1251,6 @@
         if (selected) selected.focus({ preventScroll: true });
       };
     }
-
-    var list = biliFilterSlug === 'all'
-      ? cinemaClips
-      : cinemaClips.filter(function (c) { return c.star_slug === biliFilterSlug; });
 
     if (badgeEl) {
       badgeEl.innerHTML = '<span class="dot"></span>全站已收录 ' + (cinemaTotalCount || cinemaClips.length) + ' 条切片';
@@ -1345,7 +1378,11 @@
     renderBiliShareCards();
 
     var galStrip = document.getElementById('cinemaGalStrip');
-    if (galStrip) {
+    var galSig = sigOf(gal.slice(0, 6).map(function (g) {
+      return [g.id, g.star_slug, g.title, g.thumb_url || g.preview_url || g.image_url];
+    }));
+    if (galStrip && (!galSig || galSig !== lastGalSig)) {
+      lastGalSig = galSig;
       if (gal.length) {
         galStrip.innerHTML = gal.slice(0, 6).map(function (g, idx) {
           var sn = g.star ? g.star.name.replace(/【牛牛】/g, '') : g.star_slug;
@@ -1386,7 +1423,11 @@
       return true;
     });
     if (wallHint) wallHint.textContent = '展示最新 ' + displayNotes.length + ' 条应援';
-    if (wallFeed) {
+    var wallSig = sigOf(displayNotes.map(function (n) {
+      return [n.id, n.star_slug, n.nick, n.content, n.likes, n.member_verified, n.cosmetics];
+    }));
+    if (wallFeed && (!wallSig || wallSig !== lastWallSig)) {
+      lastWallSig = wallSig;
       var noteRots = [-2.2, 1.6, -1.3, 2.3, -1.7, 1.3, -2.6, 1.9, -1.1, 2.1, -1.8, 1.5];
       wallFeed.innerHTML = displayNotes.length
         ? displayNotes.map(function (n, idx) {
@@ -1941,7 +1982,14 @@
     if (hintEl) {
       hintEl.textContent = '共 ' + contributors.length + ' 位建造者 · 代码与社区共同维护';
     }
-    if (listEl) {
+    var buildersSig = sigOf((contributors || []).map(function (c) {
+      return [
+        c.name, c.contributions, c.role, c.note, c.html_url, c.link_url_2, c.github_url, c.avatar_proxy,
+        (c.stars || []).map(function (s) { return s.slug; }),
+      ];
+    }));
+    if (listEl && (!buildersSig || buildersSig !== lastBuildersSig)) {
+      lastBuildersSig = buildersSig;
       if (!contributors.length) {
         listEl.innerHTML = '<div class="arch-empty">建造者名册同步中…</div>';
       } else {
@@ -2008,7 +2056,12 @@
     var claimed = planets.filter(function (s) { return getStarBuilders(s).length > 0; });
     if (badgeEl) badgeEl.textContent = claimed.length + ' / ' + planets.length + ' 已共建';
     if (fillEl) fillEl.style.width = Math.max(8, Math.round((claimed.length / Math.max(1, planets.length)) * 100)) + '%';
-    if (rosterEl) {
+    var rosterSig = sigOf(planets.map(function (s) {
+      var bl = getStarBuilders(s);
+      return [s.slug, s.name, s.card_accent_color || s.accent_color || '', bl.map(function (b) { return b.name; })];
+    }));
+    if (rosterEl && (!rosterSig || rosterSig !== lastRosterSig)) {
+      lastRosterSig = rosterSig;
       rosterEl.innerHTML = planets.map(function (s) {
         var cn = s.name.replace(/【牛牛】/g, '');
         var bl = getStarBuilders(s);
@@ -2071,17 +2124,63 @@
     }
   }
 
+  function clearHomeLoadError() {
+    var box = document.getElementById('worldsShowcase') || document.getElementById('mainStart');
+    if (box && box.querySelector) {
+      var prev = box.querySelector('.nn-net-error');
+      if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
+    }
+  }
+
+  function showHomeLoadError() {
+    var sumEl = document.getElementById('stageLiveSummary');
+    if (sumEl && !starsData.length) sumEl.textContent = '实时数据暂时无法连接，请检查网络后重试';
+    var box = document.getElementById('worldsShowcase') || document.getElementById('mainStart');
+    if (!box) return;
+    var msg = '首页实时数据加载失败，请检查网络后重试';
+    if (window.NNCore && typeof window.NNCore.showNetError === 'function') {
+      window.NNCore.showNetError(box, msg, function () { loadHome(true); });
+      return;
+    }
+    clearHomeLoadError();
+    var el = document.createElement('div');
+    el.className = 'nn-net-error';
+    el.setAttribute('role', 'alert');
+    var txt = document.createElement('span');
+    txt.textContent = msg;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-cta';
+    btn.textContent = '重新加载';
+    btn.addEventListener('click', function () {
+      if (el.parentNode) el.parentNode.removeChild(el);
+      loadHome(true);
+    });
+    el.appendChild(txt);
+    el.appendChild(btn);
+    if (box.prepend) box.prepend(el);
+    else box.appendChild(el);
+  }
+
   function loadHome(initial) {
     if (initial) window.__COSMOS_HOME_STATE = 'loading';
     var reqP = (initial && window.__COSMOS_PREFETCH__) ? window.__COSMOS_PREFETCH__ : fetch('/api/cosmos/home', { cache: 'no-store' });
     if (initial) window.__COSMOS_PREFETCH__ = null;
     reqP
-      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (!r || (typeof r.ok === 'boolean' && !r.ok)) throw new Error('HTTP ' + (r ? r.status : 0));
+        return r.json();
+      })
       .then(function (d) {
         if (!d || !Array.isArray(d.stars)) {
-          if (initial && window.__COSMOS_HOME_STATE === 'loading') window.__COSMOS_HOME_STATE = 'error';
+          if (initial && window.__COSMOS_HOME_STATE === 'loading') {
+            window.__COSMOS_HOME_STATE = 'error';
+            try { window.dispatchEvent(new CustomEvent('cosmos:error')); } catch (e) {}
+            if (!starsData.length) showHomeLoadError();
+          }
           return;
         }
+        clearHomeLoadError();
         starsData = d.stars;
         highlightsData = d.highlights;
         window.__COSMOS_HOME_STATE = 'loaded';
@@ -2107,6 +2206,7 @@
         if (initial && window.__COSMOS_HOME_STATE === 'loading') {
           window.__COSMOS_HOME_STATE = 'error';
           try { window.dispatchEvent(new CustomEvent('cosmos:error')); } catch (e) {}
+          if (!starsData.length) showHomeLoadError();
         }
       });
   }
@@ -2125,6 +2225,7 @@
     }
   }, true);
 
+  if (window.NNCore && typeof window.NNCore.reportVisit === 'function') window.NNCore.reportVisit();
   if (window.NNMemberUI) window.NNMemberUI.init({ mount: '#memberNavSlot' });
   loadHome(true);
   setInterval(function () { if (!document.hidden) loadHome(false); }, 30000);
