@@ -3026,7 +3026,11 @@
         if(img.getAttribute('src')!==photos.thumb(url))photos.tile(img,url);
       }
       async function remember() {
-        if (cloudGuard()) return false;
+        if (cloudGuard()) {
+          prefs = readPrefs();
+          coverCard();
+          return false;
+        }
         if (cloudReady()) {
           coverCard();
           const res = await cloud().act({
@@ -3370,22 +3374,36 @@
         if (!secret) {
           if ($('#lit13')) $('#lit13').onclick = map13;
           $('#pin13').onclick = async () => {
+            if (cloudGuard()) return;
             const btn = $('#pin13');
             if (btn) btn.disabled = true;
-            prefs = readPrefs();
-            prefs.pin = prefs.pin === id ? 0 : id;
-            await remember();
-            if (deck.open && deck.dataset.mode === 'card') reveal(card);
+            const stamp = motion;
+            const prev = readPrefs();
+            prefs = { ...prev, order: prev.order.slice(), locks: prev.locks.slice(), pin: prev.pin === id ? 0 : id };
+            const ok = await remember();
+            if (!ok) {
+              prefs = readPrefs();
+              coverCard();
+            }
+            if (deck.open && deck.dataset.mode === 'card' && motion === stamp) reveal(card);
           };
           $('#lock13').onclick = async () => {
+            if (cloudGuard()) return;
             const btn = $('#lock13');
             if (btn) btn.disabled = true;
-            prefs = readPrefs();
-            prefs.locks = prefs.locks.includes(id)
-              ? prefs.locks.filter((n) => n !== id)
-              : [...prefs.locks, id];
-            await remember();
-            if (deck.open && deck.dataset.mode === 'card') reveal(card);
+            const stamp = motion;
+            const prev = readPrefs();
+            prefs = {
+              ...prev,
+              order: prev.order.slice(),
+              locks: prev.locks.includes(id) ? prev.locks.filter((n) => n !== id) : [...prev.locks, id],
+            };
+            const ok = await remember();
+            if (!ok) {
+              prefs = readPrefs();
+              coverCard();
+            }
+            if (deck.open && deck.dataset.mode === 'card' && motion === stamp) reveal(card);
           };
         }
         if (p) {
@@ -3559,19 +3577,40 @@
             img.alt = title;
             img.draggable = false;
             b.prepend(img);
-            b.onclick = () => {
+            b.onclick = async () => {
               if (clickedByDrag) return;
               if (!editing) return reveal(card);
-              if (!selection) selection = id;
-              else {
-                let a = prefs.order.indexOf(selection),
-                  z = prefs.order.indexOf(id);
-                prefs.order[a] = id;
-                prefs.order[z] = selection;
-                selection = 0;
-                remember();
+              if (!selection) {
+                selection = id;
+                album();
+                return;
               }
+              if (selection === id) {
+                selection = 0;
+                album();
+                return;
+              }
+              if (cloudGuard()) return;
+              const prev = readPrefs();
+              const nextOrder = prev.order.slice();
+              const a = nextOrder.indexOf(selection),
+                z = nextOrder.indexOf(id);
+              if (a === -1 || z === -1) {
+                selection = 0;
+                album();
+                return;
+              }
+              nextOrder[a] = id;
+              nextOrder[z] = selection;
+              selection = 0;
+              prefs = { ...prev, order: nextOrder, locks: prev.locks.slice() };
               album();
+              const ok = await remember();
+              if (!ok) {
+                prefs = readPrefs();
+                coverCard();
+                if (deck.open && deck.dataset.mode === 'album') album();
+              }
             };
           }
           slots.append(b);
@@ -3612,10 +3651,22 @@
         $('#next13').disabled = page >= pages - 1;
         $('#prev13').onclick = () => turn(-1);
         $('#next13').onclick = () => turn(1);
-        $('#skin13').onclick = () => {
-          prefs.skin = (prefs.skin + 1) % bindings.length;
-          remember();
+        $('#skin13').onclick = async () => {
+          if (cloudGuard()) return;
+          const prev = readPrefs();
+          prefs = {
+            ...prev,
+            order: prev.order.slice(),
+            locks: prev.locks.slice(),
+            skin: (prev.skin + 1) % bindings.length,
+          };
           album();
+          const ok = await remember();
+          if (!ok) {
+            prefs = readPrefs();
+            coverCard();
+            if (deck.open && deck.dataset.mode === 'album') album();
+          }
         };
         $('#sort13').onclick = () => {
           editing = !editing;
@@ -3852,6 +3903,10 @@
       });
       document.addEventListener('xw:cloud-change', (e) => {
         found = readFound();
+        if (scene === 4 && !found.includes(0)) {
+          if (lock === 4) lock = null;
+          setScene(autoScene());
+        }
         fridge = readFridge();
         pats = readPats();
         prefs = readPrefs();

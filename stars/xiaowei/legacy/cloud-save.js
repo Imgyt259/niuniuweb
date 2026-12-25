@@ -6,6 +6,7 @@
   const LEGACY_ORDER = [8, 2, 1, 3, 5, 9, 13, 10, 4, 6];
   const embedMode = new URLSearchParams(location.search).get('mode');
   const activeModes = new Set(['cards', 'club']);
+  const syncEnabled = !embedMode || activeModes.has(embedMode);
 
   const esc = (v) =>
     String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -48,10 +49,11 @@
     const rawDeck = Array.isArray(current?.counts) ? current : old69;
     const counts = Array.from({ length: CARD_COUNT }, (_, i) => Math.max(legacyTen[i] || 0, integer(rawDeck?.counts?.[i])));
 
-    const usedToday = Math.max(
-      integer(rawDeck?.used?.[serverToday]),
-      integer(rawDeck?.used?.[String(serverToday)]),
-    );
+    const usedTodayRaw =
+      Math.max(integer(rawDeck?.used?.[serverToday]), integer(rawDeck?.used?.[String(serverToday)])) +
+      Math.max(integer(rawDeck?.used?.[serverToday + 1]), integer(rawDeck?.used?.[String(serverToday + 1)]));
+    const todayLimit = dates.includes(serverToday) ? 7 * dates.length : 0;
+    const usedToday = Math.min(todayLimit, usedTodayRaw);
     const used = usedToday > 0 ? { [String(serverToday)]: usedToday } : {};
 
     const fridge = uniqueInts(readLocal('gemini.fridge10', []), 0, 7);
@@ -112,7 +114,7 @@
   }
 
   function ensureBar() {
-    if (embedMode && !activeModes.has(embedMode)) return null;
+    if (!syncEnabled) return null;
     const host = document.getElementById('wonderland');
     if (!host) return null;
     if (barEl && barEl.isConnected) {
@@ -249,6 +251,7 @@
 
   async function loadCloud(targetMember, accountChanged) {
     const ticket = ++epoch;
+    busy = false;
     member = targetMember;
     snapshot = null;
     pendingLegacy = null;
@@ -381,6 +384,7 @@
 
   function applyMemberState(detail) {
     initReceived = true;
+    if (!syncEnabled) return;
     const next = detail?.logged_in && detail?.member?.id
       ? { id: Number(detail.member.id), name: String(detail.member.name || '水友') }
       : null;
@@ -430,7 +434,7 @@
 
   // 独立打开或父页尚未推送时兜底拉取一次 /api/member/me
   async function bootProbe() {
-    if (initReceived || location.protocol === 'file:') return;
+    if (!syncEnabled || initReceived || location.protocol === 'file:') return;
     try {
       const r = await fetch('/api/member/me', { cache: 'no-store', credentials: 'same-origin' });
       if (!r.ok || initReceived) return;

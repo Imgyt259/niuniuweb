@@ -255,3 +255,168 @@ test('cloud-save integration: reuses member-ui, rejects cross-origin member mess
  assert.equal(api.snapshot(),null);
  assert.equal(events.at(-1).detail.accountChanged,true);
 });
+
+test('cloud-save resets busy on 409 recovery and in-flight account switch, skips wall/cheer fetches, and folds UTC+9 usedToday',async()=>{
+ const cloudCode=read('stars/xiaowei/legacy/cloud-save.js');
+ const legacyApp=read('stars/xiaowei/legacy/app.js');
+ const mkSnap=(memberId,revision,today=20446)=>({
+   memberId,revision,today,todayKey:'2026-12-25',signed:false,streak:0,limit:0,left:0,totalCards:0,milkUsed:false,
+   state:{dates:[],counts:Array(69).fill(0),used:{},pending:null,binder:{order:Array.from({length:69},(_,i)=>i+1),skin:0,pin:0,locks:[]},fridge:[],milkDay:-1,found:[],pats:0},
+ });
+ const bootCloud=({search='?mode=cards',storeEntries=[],fetchHandler,runTimers=false})=>{
+   const listeners={};
+   const store=new Map(storeEntries);
+   const createdBars=[];
+   const mkEl=()=>{
+     const elListeners={};
+     return {
+       isConnected:true,dataset:{},innerHTML:'',textContent:'',hidden:true,className:'',firstElementChild:null,
+       classList:{add(){},remove(){}},setAttribute(){},
+       addEventListener(t,fn){(elListeners[t] ||= []).push(fn);},
+       emit(t,ev){for(const fn of elListeners[t]||[]) fn(ev);},
+       prepend(child){this.firstElementChild=child;},scrollIntoView(){},
+     };
+   };
+   const wonderland=mkEl(), notice=mkEl();
+   const win={
+     location:{origin:'https://preview.example',search,protocol:'https:'},
+     parent:{postMessage(){}},
+     XW:{get:(k,d)=>store.has(k)?JSON.parse(store.get(k)):d,signal:()=>undefined},
+     addEventListener:(t,fn)=>{(listeners[t] ||= []).push(fn)},
+   };
+   const doc={
+     readyState:'complete',
+     getElementById:id=>id==='wonderland'?wonderland:id==='notice10'?notice:null,
+     createElement:()=>{const el=mkEl();createdBars.push(el);return el;},
+     dispatchEvent(){},
+     addEventListener(){},
+   };
+   const sandbox={
+     window:win,parent:win.parent,document:doc,location:win.location,URLSearchParams,
+     CustomEvent:class{constructor(type,init){this.type=type;this.detail=init?.detail;}},
+     fetch:(...args)=>fetchHandler(...args),
+     setTimeout:(fn)=>{if(runTimers)fn();return 0;},
+     clearTimeout(){},
+   };
+   vm.runInNewContext(cloudCode,sandbox);
+   return {
+     api:win.XiaoweiCloud,
+     sendMember:(data)=>{for(const fn of listeners.message||[]) fn({origin:'https://preview.example',data:{type:'xiaowei:member',...data}});},
+     getBar:()=>createdBars[0]||null,
+   };
+ };
+
+ // 1) 409 conflict triggers loadCloud() reload and must NOT leave busy wedged at true
+ {
+   let postCount=0, getCount=0;
+   const {api,sendMember}=bootCloud({
+     fetchHandler:async(url,opts={})=>{
+       if((opts.method||'GET')==='GET'){
+         getCount++;
+         return {ok:true,status:200,json:async()=>mkSnap(10,getCount)};
+       }
+       postCount++;
+       if(postCount===1) return {ok:false,status:409,json:async()=>({error:'状态已变更'})};
+       return {ok:true,status:200,json:async()=>mkSnap(10,3)};
+     },
+   });
+   sendMember({logged_in:true,member:{id:10,name:'alpha'}});
+   await new Promise(r=>setTimeout(r,10));
+   assert.equal(api.status(),'ready');
+   assert.equal(api.snapshot().revision,1);
+
+   const first=await api.act({action:'checkin'});
+   assert.equal(first,null);
+   await new Promise(r=>setTimeout(r,10));
+   assert.equal(api.status(),'ready');
+   assert.equal(api.snapshot().revision,2);
+
+   const second=await api.act({action:'checkin'});
+   assert.equal(postCount,2);
+   assert.equal(second?.revision,3);
+ }
+
+ // 2) In-flight act() interrupted by account switch must NOT wedge busy for the new member
+ {
+   let releaseOldPost;
+   const oldPostPromise=new Promise(r=>{releaseOldPost=r;});
+   const postMembers=[];
+   const {api,sendMember}=bootCloud({
+     fetchHandler:async(url,opts={})=>{
+       if((opts.method||'GET')==='GET'){
+         return {ok:true,status:200,json:async()=>mkSnap(currentMember,1)};
+       }
+       const body=JSON.parse(opts.body||'{}');
+       postMembers.push(body.memberId);
+       if(body.memberId===10) return oldPostPromise;
+       return {ok:true,status:200,json:async()=>mkSnap(20,2)};
+     },
+   });
+   let currentMember=10;
+   sendMember({logged_in:true,member:{id:10,name:'alpha'}});
+   await new Promise(r=>setTimeout(r,10));
+   assert.equal(api.snapshot().memberId,10);
+
+   const inflight=api.act({action:'checkin'});
+   currentMember=20;
+   sendMember({logged_in:true,member:{id:20,name:'beta'}});
+   await new Promise(r=>setTimeout(r,10));
+   assert.equal(api.status(),'ready');
+   assert.equal(api.snapshot().memberId,20);
+
+   releaseOldPost({ok:true,status:200,json:async()=>mkSnap(10,2)});
+   assert.equal(await inflight,null);
+
+   const nextRes=await api.act({action:'pat'});
+   assert.deepEqual(postMembers,[10,20]);
+   assert.equal(nextRes?.memberId,20);
+   assert.equal(nextRes?.revision,2);
+ }
+
+ // 3) wall and cheer embed modes must skip both bootProbe and /api/member/xiaowei-save fetches
+ for(const mode of ['wall','cheer']){
+   const urls=[];
+   const {api,sendMember}=bootCloud({
+     search:'?mode='+mode,
+     runTimers:true,
+     fetchHandler:async(url)=>{urls.push(String(url));return {ok:true,status:200,json:async()=>({})};},
+   });
+   sendMember({logged_in:true,member:{id:55,name:'viewer'}});
+   await new Promise(r=>setTimeout(r,10));
+   assert.deepEqual(urls,[],`embedMode=${mode} should not fetch cloud-save or member/me`);
+   assert.equal(api.status(),'guest');
+ }
+
+ // 4) UTC+9 first-day legacy import folds serverToday + 1 dates AND used draws cleanly
+ {
+   let postedBody=null;
+   const counts=Array(69).fill(0);
+   counts[0]=2; counts[1]=1;
+   const {api,sendMember,getBar}=bootCloud({
+     storeEntries:[
+       ['gemini.dates',JSON.stringify([20447])],
+       ['gemini.secret13',JSON.stringify({counts,used:{20447:3}})],
+     ],
+     fetchHandler:async(url,opts={})=>{
+       if((opts.method||'GET')==='GET') return {ok:true,status:200,json:async()=>mkSnap(30,0,20446)};
+       postedBody=JSON.parse(opts.body||'{}');
+       return {ok:true,status:200,json:async()=>mkSnap(30,1,20446)};
+     },
+   });
+   sendMember({logged_in:true,member:{id:30,name:'tokyo'}});
+   await new Promise(r=>setTimeout(r,10));
+   assert.equal(api.status(),'needs_choice');
+   getBar().emit('click',{target:{closest:()=>({dataset:{cloudAct:'import'},disabled:false})}});
+   await new Promise(r=>setTimeout(r,10));
+   assert.equal(postedBody?.action,'import');
+   assert.deepEqual(postedBody?.legacy?.dates,[20446]);
+   assert.deepEqual(postedBody?.legacy?.used,{'20446':3});
+ }
+
+ // 5) Logout error handling and legacy binder/scene guards
+ assert.match(app,/ok=r\.ok;[\s\S]*退出登录失败，请稍后重试/);
+ assert.match(legacyApp,/if \(scene === 4 && !found\.includes\(0\)\)[\s\S]*setScene\(autoScene\(\)\)/);
+ assert.match(legacyApp,/\$\('#skin13'\)\.onclick = async \(\) => \{\s*if \(cloudGuard\(\)\) return;/);
+ assert.match(legacyApp,/\$\('#pin13'\)\.onclick = async \(\) => \{\s*if \(cloudGuard\(\)\) return;/);
+ assert.match(legacyApp,/\$\('#lock13'\)\.onclick = async \(\) => \{\s*if \(cloudGuard\(\)\) return;/);
+});

@@ -332,14 +332,16 @@
     memberLogout.onclick=async()=>{
       if(!menu.hidden)openMenu(false);
       memberLogout.disabled=true;
+      let ok=false;
       try{
-        await fetch('/api/member/logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
+        const r=await fetch('/api/member/logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
+        ok=r.ok;
       }catch{}
       finally{
         memberLogout.disabled=false;
         if(window.NNMemberUI)await window.NNMemberUI.refresh();
-        else updateMemberUi({logged_in:false,member:null});
-        toast('已退出登录，切回本机存档');
+        else if(ok)updateMemberUi({logged_in:false,member:null});
+        toast(ok?'已退出登录，切回本机存档':'退出登录失败，请稍后重试');
       }
     };
   }
