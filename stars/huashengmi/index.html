@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fbfaf7">
   <title>花生米的练舞室 · 宇宙可观测最强 3500 | 牛牛宇宙</title>
-  <meta name="description" content="花生米沉浸式全景独立站：花生米亲唱 BGM、真实跳舞桌宠、可导入本地照片的超级拍立得咕卡工坊、3D全息镭射小卡抽卡机、原声语音盒与真实留言墙。">
+  <meta name="description" content="花生米的练舞室：翻跳与亲唱作品档案、近 30 天直播日志、名梗出处与米崽来信邮局。">
   <link rel="icon" href="/assets/logo.png">
   <link rel="stylesheet" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
   <link rel="stylesheet" href="/stars/huashengmi/style.css?v=__V_CSS__">
@@ -28,6 +28,7 @@
       }
     }
   </script>
+  <script defer src="/assets/member-ui.js?v=__V_MEMBER_UI_JS__"></script>
   <script defer src="/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
   <script defer src="/stars/huashengmi/local-media.js?v=__V_JS__"></script>
   <script defer src="/stars/huashengmi/profile.js?v=__V_JS__"></script>
@@ -163,23 +164,33 @@
   <div class="notes-drift-layer" id="notesDriftLayer" aria-hidden="true"></div>
 
   <header class="masthead">
-    <a class="brand" href="#/home" id="brandLogo" title="回到首页（连点 3 下解锁秘密纸条）">
+    <a class="brand" href="#/home" id="brandLogo" title="回到首页（连点 3 下解锁隐藏便签）">
       <img src="/stars/huashengmi/assets/logo.webp?v=2" width="197" height="59" alt="花生米" decoding="async">
     </a>
     <nav aria-label="花生米分站">
       <a href="#/home" aria-current="page">练舞室</a>
       <a href="#/archive">米米米米米</a>
       <a href="#/clips">放映室</a>
-      <a href="#/gallery">拍立得墙</a>
-      <a href="#/arcade">游乐厅</a>
+      <a href="#/gallery" class="nav-secondary">拍立得墙</a>
+      <a href="#/arcade" class="nav-secondary">游乐厅</a>
       <a href="#/wall">米崽来信</a>
-      <a href="#/submit">投喂站</a>
+      <a href="#/submit" class="nav-secondary">投喂站</a>
+      <button type="button" class="nav-more-btn" id="navMoreBtn" aria-expanded="false" aria-controls="navMoreMenu">更多 ▾</button>
     </nav>
+    <div class="nav-more-popover" id="navMoreMenu" hidden role="menu" aria-label="更多频道">
+      <a href="#/gallery" role="menuitem">拍立得墙</a>
+      <a href="#/arcade" role="menuitem">游乐厅</a>
+      <a href="#/submit" role="menuitem">投喂站</a>
+      <div class="nav-more-sep" aria-hidden="true"></div>
+      <a href="/data#/room/31456621" role="menuitem">数据看板</a>
+      <a href="/" role="menuitem">牛牛宇宙 ↗</a>
+    </div>
     <div class="tools">
       <button type="button" class="vinyl-pill" id="vinylPill" aria-label="打开星光留声机" data-playlist aria-haspopup="dialog" title="花生米星光留声机（亲唱 / 治愈白噪音）">
         <span class="vinyl-disc" id="vinylDisc" aria-hidden="true"></span>
         <span class="vinyl-txt" id="vinylTxt">星光留声机</span>
       </button>
+      <div id="memberNavSlot" class="hm-member-slot"></div>
       <a class="room-data" href="/data#/room/31456621">数据看板</a>
       <a class="back-cosmos" href="/">牛牛宇宙 ↗</a>
     </div>
@@ -237,25 +248,28 @@
         </a>
       </div>
 
-      <!-- 首页清爽快捷条：今日打卡 + 快捷寄一条真实留言（所有小游戏与工坊统一收纳至顶部「游乐厅」频道） -->
+      <!-- 第一次来练舞室 · 单卡精选导览（由 works[] 统一驱动，手动换一首） -->
+      <section class="hm-arrival-host" id="hmArrivalHost" aria-label="第一次来练舞室"></section>
+
+      <!-- 首页清爽快捷条：今日打卡 + 快捷寄一条真实留言 -->
       <section class="wow-dock wow-dock-slim" aria-label="练舞室快捷互动">
         <div class="wow-dock-head" style="margin-bottom:10px">
           <div class="arcade-left">
-            <button type="button" class="checkin-pill" id="hmCheckinBtn">🐾 今日练舞室打卡</button>
-            <span class="arcade-stats" id="hmVisitorStats">正在同步练舞室人气数据…</span>
+            <button type="button" class="checkin-pill" id="hmCheckinBtn">今日练舞室打卡</button>
+            <span class="arcade-stats" id="hmVisitorStats">正在同步练舞室数据…</span>
           </div>
           <div class="wow-quick-tools">
-            <a class="club-pill is-yellow" href="#/arcade" style="text-decoration:none">🎮 全部小游戏 &amp; 工坊 →</a>
-            <button type="button" class="club-pill is-pink" id="driftToggleBtn" aria-pressed="true">💌 真实留言飘屏：开</button>
+            <a class="club-pill is-yellow" href="#/arcade" style="text-decoration:none">全部工坊与小游戏 →</a>
+            <button type="button" class="club-pill is-pink" id="driftToggleBtn" aria-pressed="true">留言飘屏：开</button>
           </div>
         </div>
 
         <!-- 快捷寄一条真实留言（直接写入后端真实留言墙 + 立刻飘过全景背景） -->
         <form class="quick-note-bar" id="quickNoteForm" method="post">
-          <span class="qn-label">💌 寄一句真实应援（同步上墙 + 全景飘屏）</span>
+          <span class="qn-label">寄一句应援（公开展示并飘过首页，请勿填隐私）</span>
           <input type="text" name="nick" required maxlength="24" placeholder="米崽昵称" aria-label="米崽昵称">
-          <input type="text" name="content" required minlength="2" maxlength="140" placeholder="写一句给花生米的真实留言，立刻飘过练舞室全景…" aria-label="留言内容">
-          <button type="submit" id="quickNoteSubmit" disabled>🐾 发送上墙</button>
+          <input type="text" name="content" required minlength="2" maxlength="140" placeholder="写一句想对花生米说的话，寄出后同步上墙…" aria-label="留言内容">
+          <button type="submit" id="quickNoteSubmit" disabled>寄出上墙</button>
         </form>
       </section>
     </div>
@@ -415,44 +429,54 @@
           </label>
         </div>
 
-        <div class="st-label">1. 选择可爱相框款式（16 款卡通 / 可爱 / 搞怪风格）</div>
+        <div class="st-label">1. 选择相框款式（常用典雅款）</div>
         <div class="diy-pills" id="diyFramePills">
-          <button type="button" data-diy-frame="polaroid" class="is-on">🤍 经典拍立得</button>
-          <button type="button" data-diy-frame="toploader">💎 透明咕卡套</button>
-          <button type="button" data-diy-frame="lace">🍓 草莓花边</button>
-          <button type="button" data-diy-frame="tv">📺 粉色小电视</button>
-          <button type="button" data-diy-frame="film">🎞️ 复古胶片</button>
-          <button type="button" data-diy-frame="gingham">🎀 格纹胶带</button>
-          <button type="button" data-diy-frame="ticket">🎫 演唱会票根</button>
-          <button type="button" data-diy-frame="stamp">📮 邮票明信片</button>
-          <button type="button" data-diy-frame="holoframe">🌈 糖果镭射框</button>
-          <button type="button" data-diy-frame="minimal">🖼️ 极简画报</button>
-          <button type="button" data-diy-frame="comic">💥 漫画网点</button>
-          <button type="button" data-diy-frame="pixel">👾 像素掌机</button>
-          <button type="button" data-diy-frame="notebook">📒 卡通手账</button>
-          <button type="button" data-diy-frame="candy">🍬 糖果条纹</button>
-          <button type="button" data-diy-frame="pawframe">🐾 爪印奶油</button>
-          <button type="button" data-diy-frame="warning">⚠️ 搞怪警戒</button>
+          <button type="button" data-diy-frame="polaroid" class="is-on">经典拍立得</button>
+          <button type="button" data-diy-frame="film">复古胶片</button>
+          <button type="button" data-diy-frame="stamp">邮票明信片</button>
+          <button type="button" data-diy-frame="ticket">演出票根</button>
+          <button type="button" data-diy-frame="minimal">极简画报</button>
+          <details class="diy-more-styles">
+            <summary>展开更多趣味框（11 款）</summary>
+            <div class="diy-more-grid">
+              <button type="button" data-diy-frame="toploader">透明咕卡套</button>
+              <button type="button" data-diy-frame="lace">草莓花边</button>
+              <button type="button" data-diy-frame="tv">粉色小电视</button>
+              <button type="button" data-diy-frame="gingham">格纹胶带</button>
+              <button type="button" data-diy-frame="holoframe">糖果镭射框</button>
+              <button type="button" data-diy-frame="comic">漫画网点</button>
+              <button type="button" data-diy-frame="pixel">像素掌机</button>
+              <button type="button" data-diy-frame="notebook">卡通手账</button>
+              <button type="button" data-diy-frame="candy">糖果条纹</button>
+              <button type="button" data-diy-frame="pawframe">爪印奶油</button>
+              <button type="button" data-diy-frame="warning">搞怪警戒</button>
+            </div>
+          </details>
         </div>
 
-        <div class="st-label">2. 选择可爱背景（默认空白画墙 · 15 款内置 + 支持本地导入，选中后可直接拖动）</div>
+        <div class="st-label">2. 选择背景（支持本地导入，选中后可拖动）</div>
         <div class="diy-pills" id="diyBgPills">
-          <button type="button" data-diy-bg="blank" class="is-on">🤍 空白画墙</button>
-          <button type="button" data-diy-bg="dance">☀️ 练舞室</button>
-          <button type="button" data-diy-bg="music">💿 唱片蓝</button>
-          <button type="button" data-diy-bg="cinema">🍿 放映厅</button>
-          <button type="button" data-diy-bg="strawberry">🍓 草莓格子</button>
-          <button type="button" data-diy-bg="picnic">🌸 樱粉野餐</button>
-          <button type="button" data-diy-bg="sky">☁️ 晴空云朵</button>
-          <button type="button" data-diy-bg="cheese">🧀 奶酪波点</button>
-          <button type="button" data-diy-bg="starry">🌙 紫粉星光</button>
-          <button type="button" data-diy-bg="lacecream">🎀 奶油蕾丝</button>
-          <button type="button" data-diy-bg="holo">🌈 K-Pop 镭射</button>
-          <button type="button" data-diy-bg="mint">🍵 薄荷奶绿</button>
-          <button type="button" data-diy-bg="comicdots">💬 漫画波点</button>
-          <button type="button" data-diy-bg="confetti">🎉 派对彩带</button>
-          <button type="button" data-diy-bg="rainbow">🍬 彩虹条纹</button>
-          <button type="button" data-diy-bg="pixelgrid">🎮 像素方格</button>
+          <button type="button" data-diy-bg="blank" class="is-on">空白画墙</button>
+          <button type="button" data-diy-bg="dance">练舞室</button>
+          <button type="button" data-diy-bg="music">唱片蓝</button>
+          <button type="button" data-diy-bg="cinema">放映厅</button>
+          <button type="button" data-diy-bg="lacecream">奶油蕾丝</button>
+          <details class="diy-more-styles">
+            <summary>展开更多背景（11 款）</summary>
+            <div class="diy-more-grid">
+              <button type="button" data-diy-bg="strawberry">草莓格子</button>
+              <button type="button" data-diy-bg="picnic">樱粉野餐</button>
+              <button type="button" data-diy-bg="sky">晴空云朵</button>
+              <button type="button" data-diy-bg="cheese">奶酪波点</button>
+              <button type="button" data-diy-bg="starry">紫粉星光</button>
+              <button type="button" data-diy-bg="holo">K-Pop 镭射</button>
+              <button type="button" data-diy-bg="mint">薄荷奶绿</button>
+              <button type="button" data-diy-bg="comicdots">漫画波点</button>
+              <button type="button" data-diy-bg="confetti">派对彩带</button>
+              <button type="button" data-diy-bg="rainbow">彩虹条纹</button>
+              <button type="button" data-diy-bg="pixelgrid">像素方格</button>
+            </div>
+          </details>
         </div>
 
         <div class="st-label">3. 添加贴纸、表情包与拍立得墙照片（点一下放进画布，自由拖拽缩放旋转）</div>
@@ -511,81 +535,85 @@
     </div>
   </dialog>
 
-  <!-- ==================== 弹窗 3：3D 全息镭射 K-Pop 小卡祈愿机 & 集卡册（原神风流星动画/逐张展示/定轨UP/卡套DIY） ==================== -->
+  <!-- ==================== 弹窗 3：星光小卡收藏册（简化默认视窗，进阶玩法收纳至「更多玩法」） ==================== -->
   <dialog id="cardsDialog" class="studio-dialog holo-dialog-wide" aria-labelledby="cardsTitle">
-    <form method="dialog"><button type="submit" aria-label="关闭小卡抽卡机">×</button></form>
+    <form method="dialog"><button type="submit" aria-label="关闭小卡收藏册">×</button></form>
     <div class="st-head">
-      <span class="gc-kicker">3D HOLOGRAPHIC WISH · 练舞室祈愿小卡机</span>
-      <h2 id="cardsTitle">✨ 3D 全息镭射小卡 &amp; 祈愿集卡册</h2>
-      <p>内置<strong>星空流星祈愿动画 &amp; 逐张独立揭晓</strong>、<strong>10 抽必出 SSR+ / 30 抽金光 UR 保底</strong>、<strong>心愿定轨 UP</strong>、<strong>重复觉醒鎏金镀膜</strong>与<strong>单卡沉浸赏析 + 痛卡套</strong>！</p>
+      <span class="gc-kicker">PHOTOCARD COLLECTION · 练舞室收藏册</span>
+      <h2 id="cardsTitle">星光小卡收藏册</h2>
+      <p>收录练舞室精选纪念卡与拍立得墙粉丝投稿美图；所有抽卡与卡册记录仅保存在当前浏览器，不涉及任何付费。</p>
     </div>
 
-    <!-- 身份档案条 & 每日签到 · 免费锦鲤首抽 -->
+    <!-- 身份档案条 & 每日签到 -->
     <div class="wish-profile-bar" id="wishProfileBar">
       <div class="wish-profile-left">
-        <span class="wish-profile-badge" id="wishProfileBadge">🐾 游客本地档案</span>
-        <a class="wish-profile-login" id="wishProfileLoginLink" href="/" target="_blank" rel="noopener">登录主站可按账号隔离 →</a>
-        <span class="wish-daily-meta" id="wishDailyMeta">今日签到送 +3 星辉 + 8 亲密度，并解锁「每日锦鲤一抽」免费抽奖</span>
+        <span class="wish-profile-badge" id="wishProfileBadge">游客本地档案</span>
+        <a class="wish-profile-login" id="wishProfileLoginLink" href="/" data-hm-login-trigger>登录主站账号以按账号隔离 →</a>
+        <span class="wish-daily-meta" id="wishDailyMeta">每日签到可领取星辉与免费一抽，记录保存在本机</span>
       </div>
       <div class="wish-profile-right">
-        <button type="button" class="wish-daily-btn is-checkin" id="wishDailyKoiBtn">📅 每日签到 · 解锁免费锦鲤首抽</button>
+        <button type="button" class="wish-daily-btn is-checkin" id="wishDailyKoiBtn">每日签到 · 领免费一抽</button>
+        <button type="button" class="wish-rate-btn" id="wishMoreToggle" aria-expanded="false" aria-controls="wishAdvancedWrap">更多玩法 ▾</button>
       </div>
     </div>
 
-    <!-- 祈愿保底状态条 + 音效/战绩/爆率开关 -->
-    <div class="wish-hud">
-      <div class="wish-stat">🌟 距金光 UR 保底 <strong id="wishUrPity">30 抽</strong></div>
-      <div class="wish-stat">💜 距紫光 SSR+ 保底 <strong id="wishSsrPity">10 抽</strong></div>
-      <div class="wish-stat">✨ 米粒星辉 <strong id="wishDust">0</strong></div>
-      <div class="wish-stat">🎲 累计祈愿 <strong id="wishTotal">0 抽</strong></div>
-      <button type="button" class="wish-target-pill" id="wishTargetPill" title="点击可清除心愿定轨，或在下方卡册点击卡片的「定轨」按钮设置">🎯 心愿定轨：<strong id="wishTargetName">未定轨</strong></button>
-      <div class="wish-hud-actions">
-        <button type="button" class="wish-rate-btn" id="wishSfxToggle" aria-pressed="true" title="开关祈愿星空音效">🔊 音效开</button>
-        <button type="button" class="wish-rate-btn" id="wishHistoryToggle" aria-expanded="false">📜 欧气战绩</button>
-        <button type="button" class="wish-rate-btn" id="wishRatesToggle" aria-expanded="false">📊 爆率说明</button>
-        <button type="button" class="wish-rate-btn" id="wishBackupToggle" aria-expanded="false">💾 存档码</button>
+    <!-- 进阶玩法与保底数据默认折叠，保持默认界面清爽；原有节点与功能完整保留 -->
+    <div class="wish-advanced-wrap" id="wishAdvancedWrap" hidden>
+      <!-- 祈愿保底状态条 + 音效/战绩/爆率开关 -->
+      <div class="wish-hud">
+        <div class="wish-stat">距金光 UR 保底 <strong id="wishUrPity">30 抽</strong></div>
+        <div class="wish-stat">距紫光 SSR+ 保底 <strong id="wishSsrPity">10 抽</strong></div>
+        <div class="wish-stat">米粒星辉 <strong id="wishDust">0</strong></div>
+        <div class="wish-stat">累计抽取 <strong id="wishTotal">0 抽</strong></div>
+        <button type="button" class="wish-target-pill" id="wishTargetPill" title="点击可清除心愿定轨，或在下方卡册点击卡片的「定轨」按钮设置">心愿定轨：<strong id="wishTargetName">未定轨</strong></button>
+        <div class="wish-hud-actions">
+          <button type="button" class="wish-rate-btn" id="wishSfxToggle" aria-pressed="true" title="开关音效">音效开</button>
+          <button type="button" class="wish-rate-btn" id="wishHistoryToggle" aria-expanded="false">抽取记录</button>
+          <button type="button" class="wish-rate-btn" id="wishRatesToggle" aria-expanded="false">机制说明</button>
+          <button type="button" class="wish-rate-btn" id="wishBackupToggle" aria-expanded="false">存档码</button>
+        </div>
       </div>
-    </div>
 
-    <!-- 本地存档导出/导入面板 -->
-    <div class="wish-rates-box wish-backup-box" id="wishBackupBox" hidden>
-      <div><strong>💾 本地娱乐存档码（换设备迁移小卡册 / 签到 / 桌宠 / 点赞标记）</strong></div>
-      <p class="wish-backup-tip">所有抽卡、每日签到、桌宠与点赞防重复状态均保存在本机浏览器；已登录水友会自动按账号隔离存档，换设备时可用下方存档码迁移。</p>
-      <div class="wish-backup-row">
-        <input type="text" id="wishBackupInput" placeholder="点击「复制存档码」导出，或粘贴 HSM4-... 存档码后点导入" autocomplete="off" spellcheck="false">
-        <button type="button" class="st-btn-soft" id="wishExportCodeBtn">📤 复制存档码</button>
-        <button type="button" class="st-btn-primary" id="wishImportCodeBtn">📥 导入存档码</button>
+      <!-- 本地存档导出/导入面板 -->
+      <div class="wish-rates-box wish-backup-box" id="wishBackupBox" hidden>
+        <div><strong>本地娱乐存档码（换设备迁移卡册 / 签到 / 桌宠 / 点赞标记）</strong></div>
+        <p class="wish-backup-tip">所有抽卡、每日签到、桌宠与点赞防重复状态均保存在本机浏览器；已登录水友会自动按账号隔离存档，换设备时可用下方存档码迁移。</p>
+        <div class="wish-backup-row">
+          <input type="text" id="wishBackupInput" placeholder="点击「复制存档码」导出，或粘贴 HSM4-... 存档码后点导入" autocomplete="off" spellcheck="false">
+          <button type="button" class="st-btn-soft" id="wishExportCodeBtn">复制存档码</button>
+          <button type="button" class="st-btn-primary" id="wishImportCodeBtn">导入存档码</button>
+        </div>
       </div>
-    </div>
 
-    <!-- 祈愿欧气战绩 & 抽卡记录面板 -->
-    <div class="wish-rates-box wish-history-box" id="wishHistoryBox" hidden>
-      <div class="wish-hist-summary" id="wishHistSummary"></div>
-      <div class="wish-hist-list" id="wishHistList"></div>
-    </div>
-
-    <div class="wish-rates-box" id="wishRatesBox" hidden>
-      <div><strong>🎯 祈愿爆率、心愿定轨与觉醒机制</strong></div>
-      <div class="wish-rates-grid">
-        <span><b>UR ★★★★★（金光）</b>：基础 2.0%，第 24 抽起软保底递增，<b>30 抽必出金光 UR</b></span>
-        <span><b>SSR ★★★★（紫光）</b>：基础 10.0%，<b>每 10 抽必出 SSR 及以上</b></span>
-        <span><b>SR ★★★（粉蓝）</b>：33.0% · 重复转化 3 星辉</span>
-        <span><b>R ★★（日常）</b>：55.0% · 重复转化 1 星辉</span>
+      <!-- 祈愿记录面板 -->
+      <div class="wish-rates-box wish-history-box" id="wishHistoryBox" hidden>
+        <div class="wish-hist-summary" id="wishHistSummary"></div>
+        <div class="wish-hist-list" id="wishHistList"></div>
       </div>
-      <div class="wish-rates-tip">
-        🎯 <b>心愿定轨 UP</b>：在卡册中为任意心仪卡片点「🎯 定轨」，抽到同稀有度时 <b>60% 概率直接命中定轨卡</b>！<br>
-        💎 <b>重复卡觉醒升阶</b>：同一张卡抽到 2 张解锁「碎钻闪卡镀膜」，3 张及以上解锁「满星鎏金流光框 + 皇冠徽章」，同时依旧转化米粒星辉（R=5 / SR=12 / SSR=28 / UR=50 可兑换未解锁卡）。<br>
-        📸 <b>拍立得墙联动</b>：照片按点赞数和排名动态评级入池。抽卡、卡册和星辉仅保存在本机，不涉及付费。
-      </div>
-    </div>
 
-    <!-- 5 大玩法分区导航栏 -->
-    <div class="wish-mode-tabs" id="wishModeTabs" role="tablist" aria-label="小卡玩法分区">
-      <button type="button" role="tab" class="is-on" aria-selected="true" data-wish-tab="wish">✨ 祈愿 &amp; 集卡册</button>
-      <button type="button" role="tab" aria-selected="false" data-wish-tab="album">📖 活页手账卡册</button>
-      <button type="button" role="tab" aria-selected="false" data-wish-tab="daily">🔮 每日锦鲤一抽 <em class="wish-tab-dot" id="wishDailyDot">免费</em></button>
-      <button type="button" role="tab" aria-selected="false" data-wish-tab="forge">⚗️ 异画熔炼工坊</button>
-      <button type="button" role="tab" aria-selected="false" data-wish-tab="gift">🎁 盲盒互赠拆袋</button>
+      <div class="wish-rates-box" id="wishRatesBox" hidden>
+        <div><strong>收藏机制说明</strong></div>
+        <div class="wish-rates-grid">
+          <span><b>UR（金光）</b>：基础 2.0%，第 24 抽起软保底递增，<b>30 抽必出 UR</b></span>
+          <span><b>SSR（紫光）</b>：基础 10.0%，<b>每 10 抽必出 SSR 及以上</b></span>
+          <span><b>SR（珍藏）</b>：33.0% · 重复转化 3 星辉</span>
+          <span><b>R（日常）</b>：55.0% · 重复转化 1 星辉</span>
+        </div>
+        <div class="wish-rates-tip">
+          心愿定轨：在卡册中为心仪卡片设「定轨」，抽到同稀有度时 60% 概率命中定轨卡。<br>
+          重复进阶：同卡持有 2 张解锁碎钻镀膜，3 张及以上解锁鎏金边框；星辉可直接兑换未解锁卡（R=5 / SR=12 / SSR=28 / UR=50）。<br>
+          拍立得墙联动：粉丝投稿美图按点赞动态评级入池。所有记录仅保存在本机，不涉及付费。
+        </div>
+      </div>
+
+      <!-- 5 大玩法分区导航栏 -->
+      <div class="wish-mode-tabs" id="wishModeTabs" role="tablist" aria-label="小卡玩法分区">
+        <button type="button" role="tab" class="is-on" aria-selected="true" data-wish-tab="wish">抽卡与集卡册</button>
+        <button type="button" role="tab" aria-selected="false" data-wish-tab="album">活页手账卡册</button>
+        <button type="button" role="tab" aria-selected="false" data-wish-tab="daily">每日免费一抽 <em class="wish-tab-dot" id="wishDailyDot">免费</em></button>
+        <button type="button" role="tab" aria-selected="false" data-wish-tab="forge">异画工坊</button>
+        <button type="button" role="tab" aria-selected="false" data-wish-tab="gift">盲盒互赠</button>
+      </div>
     </div>
 
     <!-- ===== 分区 1：主题 UP 卡池 + 3D 主卡台 + 集卡册 ===== -->
@@ -620,13 +648,13 @@
                 <div class="holo-sleeve-deco" aria-hidden="true"></div>
               </div>
               <div class="holo-face holo-back">
-                <span class="holo-back-kicker">PEANUT'S DANCE CLUB · OFFICIAL PHOTOCARD</span>
+                <span class="holo-back-kicker">PEANUT'S DANCE CLUB · FAN ARCHIVE CARD</span>
                 <h3 id="holoBackTitle">宇宙可观测最强 3500</h3>
-                <p class="holo-back-note" id="holoBackNote">宇宙可观测最强 3500 闪亮登场！今天也要在练舞室陪米崽快乐加倍！</p>
+                <p class="holo-back-note" id="holoBackNote">鹅黄渔夫帽与蓝花挎包，练舞室最具辨识度的经典形象。</p>
                 <div class="holo-back-meta" id="holoBackMeta">持有 0 张 · 尚未解锁</div>
                 <div class="holo-back-foot">
                   <span id="holoBackNo">NO.001</span>
-                  <span>虎牙 31456621 🐾</span>
+                  <span>粉丝站纪念卡 · 虎牙 31456621</span>
                 </div>
               </div>
             </div>
@@ -657,7 +685,7 @@
           </div>
 
           <div class="st-label binder-label">
-            <span>我的小卡集卡册（已收集 <strong id="holoProgress">0 / 14</strong> · 点卡片赏析或兑换）</span>
+            <span>我的小卡集卡册（已收集 <strong id="holoProgress">0 / 12</strong> · 点卡片赏析或兑换）</span>
             <span class="holo-sync-badge" id="holoSyncBadge">📸 已同步拍立得墙 0 张</span>
           </div>
           <div class="holo-filter-bar" id="holoFilterBar" role="group" aria-label="按稀有度筛选小卡">
@@ -855,20 +883,17 @@
                 <div class="holo-sleeve-deco" aria-hidden="true"></div>
               </div>
               <div class="holo-face holo-back">
-                <span class="holo-back-kicker">PEANUT'S DANCE CLUB · OFFICIAL PHOTOCARD</span>
+                <span class="holo-back-kicker">PEANUT'S DANCE CLUB · FAN ARCHIVE CARD</span>
                 <h3 id="wcBackTitle">宇宙可观测最强 3500</h3>
                 <p class="holo-back-note" id="wcBackNote"></p>
-                <!-- 手写签名笔迹描边动效 -->
-                <div class="holo-sig-wrap" aria-label="花生米手写签名">
-                  <svg class="holo-sig-svg" viewBox="0 0 260 54" width="210" height="44" aria-hidden="true">
-                    <path class="holo-sig-path" d="M18 40 C20 12, 42 8, 42 22 C42 34, 24 34, 22 26 M48 34 C54 22, 64 22, 62 34 C60 39, 72 34, 78 24 C82 34, 92 34, 98 24 C102 32, 114 32, 120 22 L122 36 M134 16 C144 12, 152 20, 144 27 C154 29, 152 42, 136 41 M162 20 C172 16, 174 28, 166 36 C174 36, 180 28, 186 24 C194 24, 194 38, 186 38 C178 38, 180 24, 186 24 M206 24 C214 24, 214 38, 206 38 C198 38, 200 24, 206 24 M228 24 C236 16, 246 26, 236 34 C228 39, 222 30, 228 24 Z" fill="none" stroke="#c87b1e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-                  </svg>
-                  <span class="holo-sig-cap">Peanut 3500 · 亲签认证 🌼</span>
+                <!-- 粉丝站纪念章（非主播本人亲签） -->
+                <div class="holo-sig-wrap" aria-label="练舞室粉丝站纪念印章">
+                  <span class="holo-sig-cap">花生米的练舞室 · 粉丝站纪念卡背</span>
                 </div>
                 <div class="holo-back-meta" id="wcBackMeta"></div>
                 <div class="holo-back-foot">
                   <span id="wcBackNo">NO.001</span>
-                  <span>虎牙 31456621 🐾</span>
+                  <span>非官方周边 · 虎牙 31456621</span>
                 </div>
               </div>
             </div>
@@ -1093,15 +1118,15 @@
     <div class="dex-badges" id="dexBadges"></div>
   </dialog>
 
-  <!-- ==================== 弹窗 6：三连点 Logo 秘密纸条 ==================== -->
+  <!-- ==================== 弹窗 6：三连点 Logo 隐藏彩蛋便签 ==================== -->
   <dialog id="secretDialog" aria-labelledby="secretTitle">
-    <form method="dialog"><button type="submit" aria-label="关闭秘密纸条">×</button></form>
+    <form method="dialog"><button type="submit" aria-label="关闭彩蛋便签">×</button></form>
     <div class="sec-postcard">
       <div class="sec-stamp" aria-hidden="true"><span>3500</span><small>POST</small></div>
-      <span class="gc-kicker">SECRET NOTE · 彩蛋触发</span>
-      <h2 id="secretTitle">花生米给米崽的秘密纸条</h2>
+      <span class="gc-kicker">STUDIO NOTE · 练舞室彩蛋</span>
+      <h2 id="secretTitle">练舞室的隐藏彩蛋便签</h2>
       <div class="sec-letter" id="secretBody"></div>
-      <div class="sec-sign" id="secretSign">—— 宇宙可观测最强 3500 · 花生米 🌼🐾</div>
+      <div class="sec-sign" id="secretSign">—— 花生米的练舞室 · 致每一位来访的米崽</div>
     </div>
   </dialog>
 
@@ -1134,35 +1159,111 @@
     <div class="dm-body" id="dmBoardBody"></div>
   </dialog>
 
-  <!-- ==================== 弹窗 10：《米的 Yes or Yes》翻跳舞台夯拉榜 ==================== -->
+  <!-- ==================== 弹窗 10：今晚的返场节目单 & 《米的 Yes or Yes》翻跳舞台排榜 ==================== -->
   <dialog id="tierListDialog" class="studio-dialog tl-dialog" aria-labelledby="tlTitle">
-    <form method="dialog"><button type="submit" aria-label="关闭夯拉榜">×</button></form>
+    <form method="dialog"><button type="submit" aria-label="关闭舞台节目单与排榜">×</button></form>
     <div class="st-head">
-      <span class="gc-kicker">PEANUT STAGE TIER LIST · 翻跳舞台夯拉榜</span>
-      <h2 id="tlTitle">🏆 米的 Yes or Yes</h2>
-      <p>点击右侧卡片上的「▶ 看舞蹈」重温舞台，直接拖拽到左侧档位（或点选卡片再点左侧档位），完成后一键生成战报图！</p>
+      <span class="gc-kicker">STAGE SETLIST &amp; TIER LIST · 舞台节目单与排榜</span>
+      <h2 id="tlTitle">今晚的返场 &amp; 米的 Yes or Yes</h2>
+      <p id="tlSubtitle">编排一场属于你的三曲返场节目单并生成暖纸票根，或切换到翻跳舞台排榜自由排序。</p>
     </div>
-    <div class="tl-toolbar">
-      <span class="tl-progress" id="tlProgress">已排 0 / 0</span>
-      <div class="tl-tool-btns">
-        <button type="button" class="st-btn-soft" id="tlAddToggle">➕ 自定义添加舞台</button>
-        <button type="button" class="st-btn-soft" id="tlResetBtn">↺ 重置榜单</button>
-        <button type="button" class="st-btn-primary" id="tlExportBtn">🖼️ 生成战报 PNG</button>
+    <div class="tl-mode-switch" id="tlModeSwitch" role="tablist" aria-label="舞台玩法切换">
+      <button type="button" role="tab" class="is-on" aria-selected="true" data-tl-mode="encore">今晚的返场节目单</button>
+      <button type="button" role="tab" aria-selected="false" data-tl-mode="tier">米的 Yes or Yes 排榜</button>
+    </div>
+
+    <div id="tlEncoreView" class="encore-view">
+      <div class="encore-grid">
+        <div class="encore-form">
+          <div class="encore-slot-list" id="encoreSlotsHost"></div>
+          <label class="encore-field">
+            <span>为什么把这支作品留给返场？</span>
+            <textarea id="encoreReason" maxlength="120" rows="3" placeholder="例如：跳完热闹的舞以后，想把最安静的《Best Part》留到灯光暗下来的时候听。"></textarea>
+          </label>
+          <label class="encore-field">
+            <span>你的署名（选填，将印在票根上）</span>
+            <input type="text" id="encoreNick" maxlength="20" placeholder="一位米崽">
+          </label>
+          <div class="encore-actions">
+            <button type="button" class="st-btn-primary" id="encoreExportBtn">生成演出票根 PNG</button>
+            <button type="button" class="st-btn-soft" id="encoreToLetterBtn">把返场理由写成来信 →</button>
+          </div>
+        </div>
+        <div class="encore-preview-col">
+          <div class="encore-ticket-preview" id="encoreTicketPreview"></div>
+        </div>
       </div>
     </div>
-    <form class="tl-add-form" id="tlAddForm" hidden>
-      <input type="text" name="title" required maxlength="32" placeholder="舞台 / 歌曲名称（如：Sticky 副歌翻跳）" aria-label="舞台名称">
-      <input type="url" name="url" placeholder="B站视频链接（选填）" aria-label="B站视频链接">
-      <button type="submit" class="st-btn-primary">加入待排池</button>
-    </form>
-    <div class="tl-split-layout">
-      <div class="tl-rows" id="tlRowsHost"></div>
-      <div class="tl-pool-wrap">
-        <div class="tl-pool-head">
-          <strong>🎬 待排舞台池</strong>
-          <span>拖回此处可退回</span>
+
+    <div id="tlTierView" hidden>
+      <div class="tl-toolbar">
+        <span class="tl-progress" id="tlProgress">已排 0 / 0</span>
+        <div class="tl-tool-btns">
+          <button type="button" class="st-btn-soft" id="tlAddToggle">自定义添加舞台</button>
+          <button type="button" class="st-btn-soft" id="tlResetBtn">重置榜单</button>
+          <button type="button" class="st-btn-primary" id="tlExportBtn">生成排榜图 PNG</button>
         </div>
-        <div class="tl-pool" id="tlPoolHost"></div>
+      </div>
+      <form class="tl-add-form" id="tlAddForm" hidden>
+        <input type="text" name="title" required maxlength="32" placeholder="舞台 / 歌曲名称（如：Sticky 副歌翻跳）" aria-label="舞台名称">
+        <input type="url" name="url" placeholder="B站视频链接（选填）" aria-label="B站视频链接">
+        <button type="submit" class="st-btn-primary">加入待排池</button>
+      </form>
+      <div class="tl-split-layout">
+        <div class="tl-rows" id="tlRowsHost"></div>
+        <div class="tl-pool-wrap">
+          <div class="tl-pool-head">
+            <strong>待排舞台池</strong>
+            <span>拖回此处可退回</span>
+          </div>
+          <div class="tl-pool" id="tlPoolHost"></div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ==================== 弹窗 10B：我的米崽入坑档案卡 ==================== -->
+  <dialog id="entryCardDialog" class="studio-dialog ec-dialog" aria-labelledby="entryCardTitle">
+    <form method="dialog"><button type="submit" aria-label="关闭入坑档案卡">×</button></form>
+    <div class="st-head">
+      <span class="gc-kicker">MIZAI ARCHIVE CARD · 米崽入坑档案卡</span>
+      <h2 id="entryCardTitle">生成我的米崽入坑档案卡</h2>
+      <p>记录你第一次认识花生米的作品与心情，生成一张奶油暖纸纪念卡保存或分享给同频的米崽。全部在本机绘制，不上传隐私。</p>
+    </div>
+    <div class="ec-layout">
+      <div class="ec-form">
+        <div class="ec-avatar-row">
+          <label class="diy-upload-btn is-primary" style="margin:0">
+            上传自定义头像
+            <input type="file" id="ecAvatarFile" accept="image/png,image/jpeg,image/webp,image/gif" class="local-file">
+          </label>
+          <button type="button" class="st-btn-soft" id="ecAvatarResetBtn" hidden>恢复默认头像</button>
+          <span class="ec-serial-pill" id="ecSerialPreview">专属编号：NO.0000</span>
+        </div>
+        <label class="encore-field">
+          <span>你的米崽称呼</span>
+          <input type="text" id="ecNick" maxlength="18" placeholder="例如：晚风里的米崽">
+        </label>
+        <label class="encore-field">
+          <span>认识她的那一天（选填）</span>
+          <input type="text" id="ecDate" maxlength="20" placeholder="例如：2026 年 12 月 / 某个下班的晚上">
+        </label>
+        <label class="encore-field">
+          <span>让你留下来的第一支作品</span>
+          <select id="ecFirstWork"></select>
+          <input type="text" id="ecCustomWork" maxlength="32" placeholder="输入自定义舞台或作品名称（例如：Sticky 副歌翻跳）" aria-label="自定义作品名称" hidden>
+        </label>
+        <label class="encore-field">
+          <span>想留给花生米，或下一位新米崽的一句话</span>
+          <textarea id="ecQuote" maxlength="84" rows="3" placeholder="例如：入坑是因为她的舞台，留下来是因为直播间里总能把普通的小事聊得很有意思。"></textarea>
+        </label>
+        <div class="encore-actions">
+          <button type="button" class="st-btn-primary" id="ecDownloadBtn">下载纪念卡 PNG</button>
+          <button type="button" class="st-btn-soft" id="ecToWallBtn">把这句话写进米崽来信 →</button>
+        </div>
+      </div>
+      <div class="ec-preview-wrap">
+        <canvas id="ecCanvas" width="760" height="480" aria-label="米崽入坑档案卡预览"></canvas>
       </div>
     </div>
   </dialog>

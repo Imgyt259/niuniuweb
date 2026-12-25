@@ -568,7 +568,10 @@ window.HuashengmiProfile = (() => {
     changeListeners.push(fn);
   }
 
+  let identityReqSeq = 0;
+
   async function resolveIdentity() {
+    const seq = ++identityReqSeq;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 4000);
     try {
@@ -577,8 +580,10 @@ window.HuashengmiProfile = (() => {
         cache: 'no-store',
         signal: controller.signal
       });
+      if (seq !== identityReqSeq) return getSnapshot();
       if (res.ok) {
         const data = await res.json();
+        if (seq !== identityReqSeq) return getSnapshot();
         if (data && data.logged_in && data.member && data.member.id != null) {
           const m = data.member;
           const nextScope = 'u_' + String(m.id);
@@ -598,26 +603,38 @@ window.HuashengmiProfile = (() => {
           state.label = state.huyaVerified ? `@${nick}（虎牙已认证 · 本地档案）` : `@${nick}（本地档案）`;
           mergeGuestIntoMember(nextScope);
         } else {
+          state.loggedIn = false;
           state.identityStatus = 'guest';
+          state.scope = 'guest';
+          state.member = null;
+          state.shortLabel = '游客';
+          state.huyaVerified = false;
+          state.pendingGuestMerge = false;
+          state.label = '游客本地档案';
         }
       } else {
         state.identityStatus = 'error';
       }
     } catch {
+      if (seq !== identityReqSeq) return getSnapshot();
       // dev-preview 或网络超时静默降级为游客本地档案，标记状态避免误合并
       state.identityStatus = 'error';
     } finally {
       clearTimeout(timer);
-      state.ready = true;
-      emitReady();
-      emitChange('identity');
+      if (seq === identityReqSeq) {
+        state.ready = true;
+        emitReady();
+        emitChange('identity');
+      }
     }
+    return getSnapshot();
   }
 
   resolveIdentity();
 
   return {
     getState: getSnapshot,
+    refreshIdentity: resolveIdentity,
     getTodayKey,
     getYesterdayKey,
     read,
