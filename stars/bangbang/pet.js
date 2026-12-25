@@ -89,7 +89,7 @@ window.BangbangPet = (() => {
   const script = (() => {
     const base = '/stars/bangbang/';
     const byId = new Map();
-    let data, last;
+    let data, last, failed = false;
     const find = x => x.ref ? byId.get(x.ref) : x;
     // 不连着说同一句
     const key = x => x?.line || x?.ref || x?.id;
@@ -105,13 +105,13 @@ window.BangbangPet = (() => {
     async function load() {
       try {
         const answer = await fetch(base + 'voice-lines.json');
-        if (!answer.ok) return;
+        if (!answer.ok) { failed = true; return; }
         const json = await answer.json();
         for (const group of [json.scenes, json.forms, json.events]) for (const part of Object.values(group))
           for (const line of part.lines || []) if (line.id && line.recorded) byId.set(line.id, line);
         data = json;
         voice.setup(base + json.basePath, json.cooldownMs);
-      } catch {}
+      } catch { failed = true; }
     }
     const scene = name => pick(data?.scenes[name]?.lines);
     function options(who) {
@@ -125,6 +125,7 @@ window.BangbangPet = (() => {
       load, scene, options,
       line: id => byId.get(id),
       get ready() { return !!data; },
+      get failed() { return failed; },
       event(key) {
         const item = data?.events[key], line = item && find(pick(item.lines));
         return {line, pose: Math.max(1, acts.indexOf(item?.pose))};
@@ -556,7 +557,7 @@ window.BangbangPet = (() => {
   }
   addEventListener('hashchange', () => setTimeout(chat, 900));
   setTimeout(chat, 2600);
-  setInterval(chat, 30000);
+  setInterval(() => { if (document.hidden) return; chat(); }, 30000);
   // 翻到梗百科那一段时说一句
   const memes = new IntersectionObserver(list => {
     if (list.some(x => x.isIntersecting)) auto('page.memes', AGAIN.page, 1, {say: pageLines.memes});
@@ -570,9 +571,13 @@ window.BangbangPet = (() => {
   // 当天第一次打开网站：挥手打个招呼，收起时也从头像里探出来。有大厅或圣诞开场就等它们关掉
   const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-'); };
   if (store.day !== today()) {
-    let calm = 0;
+    let calm = 0, tries = 0;
+    const MAX_HELLO_TRIES = 150;
     const hello = setInterval(() => {
-      if (document.hidden || !script.ready || document.querySelector('dialog[open]') || drag || running || count) { calm = 0; return; }
+      if (script.failed) { clearInterval(hello); return; }
+      if (document.hidden) { calm = 0; return; }
+      if (++tries >= MAX_HELLO_TRIES) { clearInterval(hello); return; }
+      if (!script.ready || document.querySelector('dialog[open]') || drag || running || count) { calm = 0; return; }
       if (++calm < 3) return;
       clearInterval(hello);
       store.day = today();
@@ -599,7 +604,7 @@ window.BangbangPet = (() => {
     if (done) store.full = true;
     save();
     if (panel.open) drawBook();
-    if (done) setTimeout(() => show(1, {say: '桌宠全收集！${ALL} 个我都被你找到啦', hold: 7000}), 2200);
+    if (done) setTimeout(() => show(1, {say: `桌宠全收集！${ALL} 个我都被你找到啦`, hold: 7000}), 2200);
   }
   const book = panel.querySelector('.pet-book');
   function drawBook() {

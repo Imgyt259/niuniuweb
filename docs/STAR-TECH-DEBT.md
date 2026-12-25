@@ -12,7 +12,7 @@
 | 优先级 | 文件与位置 | 已知问题 | 验收标准 |
 | :---: | :--- | :--- | :--- |
 | **高** | `stars/liaoliao/index.html`（L18–89） | 首屏加载 39 个独立 CSS + 28 个独立 JS（70+ HTTP 请求），移动端首屏开销大 | 将增量编号补丁文件（`layout84`~`air988` 等）合理合并，大幅减少首屏请求数 |
-| **中** | `stars/liaoliao/ambience.js`、`home.js`、`christmas.js`、`games.js` | `ambience.js`（500ms 定时器）、`home.js`（10s 定时器）、`christmas.js` 与 `games.js`（`rAF`）在后台标签页或暂停态未停止调度 | 全部补齐 `document.hidden` / `visibilitychange` 暂停与恢复逻辑，后台零空转 |
+| **部分解决** | `stars/liaoliao/ambience.js`、`home.js`、`christmas.js`、`games.js` | `ambience.js`、`home.js`、`pet.js`、`christmas.js` 已补齐 `document.hidden` / `visibilitychange` 暂停与恢复；`games.js` 仍待后续清理 | 补齐剩余 `games.js` 后台暂停逻辑，实现全站后台零空转 |
 | **低** | `stars/liaoliao/index.html`（L212）、`scenes.css`、`journal.css`、`day.js`、`app.js` | 页脚链接硬编码线上域名 `https://nncm.top/`；部分资源手写 `?v=2/5/7`；残留 `window.Bangbang*` 历史命名与未用结构 | 返回主站改用相对路径 `/`；受控资源统一用 `__V_CSS__` / `__V_JS__` 或换文件名；按需清理历史死代码 |
 
 ---
@@ -21,9 +21,9 @@
 
 | 优先级 | 文件与位置 | 已知问题 | 验收标准 |
 | :---: | :--- | :--- | :--- |
-| **高** | `stars/bangbang/assets/bgm/*.m4a`、`music.js` | 3 个 BGM 音频共 4.14 MB，目录内缺少可核验的开源/CC0 许可说明；`music.js` 用 `fetch` 全量拉取并解码整首 PCM 占内存较大 | 补充可核验版权许可文件（参考字体 `OFL.txt`）或改为合规外链/按需流式播放 |
+| **已解决** | `stars/bangbang/assets/bgm/*.m4a`、`music.js` | `LICENSE.txt` 已覆盖全部 3 首音频 CC0 1.0 来源；`music.js` 已改为 `<audio preload="none">` 流式播放，移除全量 `decodeAudioData` PCM 解码 | 保持流式播放与许可文件同步维护 |
 | **中** | `stars/bangbang/index.html`（L45–76） | 11 个 CSS 与 16 个 JS 手写固定 `?v=`，在 Caddy 1 年 `immutable` 规则下改代码易漏改锁缓存 | 统一替换为 `?v=__V_CSS__` / `?v=__V_JS__` |
-| **中** | `stars/bangbang/app.js`、`pet.js`、`christmas.js` | `app.js` `syncDay`（10s）、`christmas.js` `rAF` 缺 `document.hidden` 保护；`pet.js` `window.load` 预拉约 760 KB 桌宠图且 `hello` 400ms 轮询在失败时无退出兜底；`pet.js:602` 单引号写出字面量 `${ALL}` | 补齐后台暂停、取消首屏预拉大图、修复 `${ALL}` 为模板字符串并给轮询加失败退出 |
+| **部分解决** | `stars/bangbang/app.js`、`pet.js`、`christmas.js` | `app.js`、`pet.js`、`christmas.js` 已补齐 `document.hidden` 保护、`hello` 轮询上限退出与 `${ALL}` 模板修复；`pet.js` `window.load` 预拉图仍待后续清理 | 后续移除首屏预拉大图 |
 | **低** | `stars/bangbang/build-overture.mjs`、`build_christmas.py`、`lepidoptera.js` | 非运行构建脚本与未引用 JS 留在公开托管目录 | 移出或清理不再使用的脚本与死文件 |
 
 ---
@@ -72,7 +72,7 @@
 
 | 优先级 | 文件与位置 | 已知问题 | 验收标准 |
 | :---: | :--- | :--- | :--- |
-| **中** | `stars/qiaoqiao/room.js`（L297）、`click-effect.js`、`tiger-pc.js` | 房间打开时 15s 时钟 `setInterval` 缺 `document.hidden` 守卫；个别图片手写 `?v=`；`index.html` 多处 CSS 标签写 `?v=__V_JS__`（建议统一为 `__V_CSS__`） | 补齐 `room.js` 后台暂停；整理 CSS 版本占位符（注：`tiger-pc.js` 后台自动放音已在 PR #78 修复，`daily-quiz.js` 429/503 提示与 `member-ui.js` 版本化已在 PR #79 修复） |
+| **部分解决** | `stars/qiaoqiao/room.js`（L297）、`click-effect.js`、`tiger-pc.js` | `room.js` 已补齐 `document.hidden` 守卫与回屏刷新，`index.html` 9 处 CSS 标签已统一为 `?v=__V_CSS__`；个别图片手写 `?v=` 仍待后续收口 | 后续统一剩余静态图片版本策略（注：`tiger-pc.js` 后台自动放音已在 PR #78 修复，`daily-quiz.js` 429/503 提示与 `member-ui.js` 版本化已在 PR #79 修复） |
 
 ---
 
@@ -80,4 +80,4 @@
 
 | 优先级 | 文件与位置 | 已知问题 | 验收标准 |
 | :---: | :--- | :--- | :--- |
-| **低** | `stars/xiaoshuang/index.html`、`app.js` | 静态资源缺 `?v=__V_CSS__` / `?v=__V_JS__` / `?v=__V_LOGO__`；`app.js:112` 空 `.catch()` 加载失败无降级提示；顶栏缺 `/data#/room/31460449` 直达入口；存在未用 `<dialog id="submitDialog">` | 认领改版时统一补齐版本占位符、失败提示与房间数据入口 |
+| **部分解决** | `stars/xiaoshuang/index.html`、`app.js` | `style.css` 与 `app.js` 已补齐 `?v=__V_CSS__` / `?v=__V_JS__`；`app.js:112` 空 `.catch()` 降级提示、顶栏 `/data#/room/31460449` 入口与未用 `<dialog id="submitDialog">` 仍待认领完善 | 认领改版时补齐失败提示与房间数据入口 |

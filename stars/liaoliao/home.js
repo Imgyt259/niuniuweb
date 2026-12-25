@@ -28,7 +28,7 @@ window.BangbangHome=(()=>{
    document.getElementById('stay').textContent=seconds<60?'在站不到 1 分钟':seconds<3600?'在站 '+Math.floor(seconds/60)+' 分钟':'在站 '+Math.floor(seconds/3600)+' 时 '+Math.floor(seconds/60)%60+' 分';
    if(delta)try{localStorage.setItem(timeKey,seconds)}catch{}
  }
- update();setInterval(update,10000);
+ update();setInterval(()=>{if(document.hidden)return;update()},10000);
  for(const type of ['focus','blur','pageshow'])addEventListener(type,update);
  document.addEventListener('visibilitychange',update);
  addEventListener('pagehide',()=>{update();counting=false});

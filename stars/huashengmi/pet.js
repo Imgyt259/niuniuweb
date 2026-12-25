@@ -1206,7 +1206,7 @@ window.HuashengmiPlay = (() => {
     if (id === 'chime') {
       const notes = [1046.5, 1174.66, 1318.5, 1567.98, 1760];
       timer = setInterval(() => {
-        if (activeNoiseId !== 'chime' || !synthCtx) return;
+        if (document.hidden || activeNoiseId !== 'chime' || !synthCtx) return;
         const now = synthCtx.currentTime;
         const f = notes[Math.floor(Math.random() * notes.length)];
         const o = synthCtx.createOscillator(), g = synthCtx.createGain();
@@ -1220,7 +1220,7 @@ window.HuashengmiPlay = (() => {
     } else if (id === 'train') {
       let beat = 0;
       timer = setInterval(() => {
-        if (activeNoiseId !== 'train' || !synthCtx) return;
+        if (document.hidden || activeNoiseId !== 'train' || !synthCtx) return;
         if (beat % 4 === 0 || beat % 4 === 1) {
           const now = synthCtx.currentTime;
           const o = synthCtx.createOscillator(), g = synthCtx.createGain();
@@ -1236,7 +1236,7 @@ window.HuashengmiPlay = (() => {
       }, 280);
     } else if (id === 'nightrain') {
       timer = setInterval(() => {
-        if (activeNoiseId !== 'nightrain' || !synthCtx || Math.random() > 0.35) return;
+        if (document.hidden || activeNoiseId !== 'nightrain' || !synthCtx || Math.random() > 0.35) return;
         const now = synthCtx.currentTime;
         const o = synthCtx.createOscillator(), g = synthCtx.createGain();
         o.type = 'sine'; o.frequency.setValueAtTime(58, now);

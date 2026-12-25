@@ -57,7 +57,7 @@
         at+=beat*4;bar++;
       }
     }
-    phrase();const interval=setInterval(phrase,500);
+    phrase();const interval=setInterval(()=>{if(document.hidden)return;phrase()},500);
     return ()=>clearInterval(interval);
   }
   function createScene(key) {

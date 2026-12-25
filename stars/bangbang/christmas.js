@@ -63,7 +63,7 @@
 
   const lake = document.createElement("canvas");
   const water = lake.getContext("2d");
-  let frame, deadline, start, width, height, particles;
+  let frame = 0, deadline, start, pausedAt = 0, width, height, particles;
   function resize() {
     width = innerWidth;
     height = innerHeight;
@@ -77,6 +77,8 @@
   }
   function finish() {
     cancelAnimationFrame(frame);
+    frame = 0;
+    pausedAt = 0;
     clearTimeout(deadline);
     removeEventListener('resize',resize);
     if (intro.open) intro.close();
@@ -98,7 +100,7 @@
     pin.textContent = '持续播放';
     exit.textContent = value ? '退出 ×' : '跳过 ›';
     clearTimeout(deadline);
-    if (!value) deadline=setTimeout(finish,duration*1000+200);
+    if (!value && !document.hidden) deadline=setTimeout(finish,duration*1000+200);
   }
   const bursts = [
     [1.28,.19,.32,.135], [2.05,.82,.26,.16],
@@ -777,7 +779,8 @@
   }
 
   function draw(now) {
-    if (!intro.open) return;
+    frame = 0;
+    if (!intro.open || document.hidden) return;
     // A queued frame timestamp can predate showModal() on a busy page.
     const t = Math.max(0, now-start)/1000;
     if (!pinned && t >= duration) return finish();
@@ -881,8 +884,25 @@
     lastFrame=-Infinity;
     intro.showModal();
     start=performance.now();
-    draw(start);
+    pausedAt=document.hidden?start:0;
+    if (!document.hidden) draw(start);
   }
+  document.addEventListener('visibilitychange', () => {
+    if (!intro.open) return;
+    if (document.hidden) {
+      if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      if (!pausedAt) pausedAt = performance.now();
+      clearTimeout(deadline);
+    } else {
+      if (pausedAt) { start += performance.now() - pausedAt; pausedAt = 0; }
+      if (!pinned) {
+        clearTimeout(deadline);
+        deadline = setTimeout(finish, Math.max(0, duration * 1000 + 200 - (performance.now() - start)));
+      }
+      lastFrame = -Infinity;
+      if (!frame) frame = requestAnimationFrame(draw);
+    }
+  });
   intro.addEventListener('pointermove',e=>{pointerX=e.clientX/width*2-1;});
   function onTree(e){
     const h=Math.min(height*.68,width*1.01);

@@ -77,7 +77,11 @@
     if (motionToggle) motionToggle.setAttribute('aria-label', motionLabel.textContent);
   }
   if (motionToggle) {
-    motionToggle.addEventListener('click', function () { motionPaused = !motionPaused; syncMotionUi(); });
+    motionToggle.addEventListener('click', function () {
+      motionPaused = !motionPaused;
+      syncMotionUi();
+      ensureLoop();
+    });
   }
   syncMotionUi();
 
@@ -116,6 +120,7 @@
         col: warm ? '255,232,190' : '255,255,255',
       });
     }
+    if (motionPaused) renderCanvas(performance.now(), 0);
   }
   resizeCanvas();
   window.addEventListener('resize', resizeCanvas);
@@ -174,6 +179,7 @@
     if (orrerySvg) {
       orrerySvg.setAttribute('preserveAspectRatio', isMobView() ? 'none' : 'xMidYMid meet');
     }
+    if (motionPaused && nodeEls.length) positionNodes(0);
   }
   measureOrrery();
   window.addEventListener('resize', measureOrrery);
@@ -1878,29 +1884,52 @@
   });
 
   var stageVisible = true;
+  var rafId = 0;
+  function canRunLoop() {
+    return !document.hidden && stageVisible && !motionPaused;
+  }
+  function stopLoop() {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  }
+  function ensureLoop() {
+    if (!canRunLoop()) {
+      stopLoop();
+      return;
+    }
+    if (!rafId) {
+      lastFrameMs = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
+  }
   if (stage && 'IntersectionObserver' in window) {
     try {
       var stageIo = new IntersectionObserver(function (entries) {
         stageVisible = !!(entries[0] && entries[0].isIntersecting);
+        ensureLoop();
       }, { threshold: 0.02 });
       stageIo.observe(stage);
     } catch (e) {}
   }
+  document.addEventListener('visibilitychange', ensureLoop);
 
   function loop(now) {
+    rafId = 0;
+    if (!canRunLoop()) return;
     var dt = Math.min(60, Math.max(0, now - lastFrameMs));
     lastFrameMs = now;
-    if (!document.hidden && stageVisible) {
-      renderCanvas(now, dt);
-      positionNodes(dt);
-      if (bgWrap && !motionPaused && !prefersReduced) {
-        curPx += (targetPx - curPx) * 0.055; curPy += (targetPy - curPy) * 0.055;
-        bgWrap.style.transform = 'translate3d(' + curPx.toFixed(2) + 'px,' + curPy.toFixed(2) + 'px,0)';
-      }
+    renderCanvas(now, dt);
+    positionNodes(dt);
+    if (bgWrap && !prefersReduced) {
+      curPx += (targetPx - curPx) * 0.055; curPy += (targetPy - curPy) * 0.055;
+      bgWrap.style.transform = 'translate3d(' + curPx.toFixed(2) + 'px,' + curPy.toFixed(2) + 'px,0)';
     }
-    requestAnimationFrame(loop);
+    rafId = requestAnimationFrame(loop);
   }
-  requestAnimationFrame(loop);
+  if (motionPaused) renderCanvas(performance.now(), 0);
+  ensureLoop();
 
   function renderBuilders(contributors, stars) {
     var listEl = document.getElementById('buildersList');
@@ -2043,14 +2072,19 @@
   }
 
   function loadHome(initial) {
+    if (initial) window.__COSMOS_HOME_STATE = 'loading';
     var reqP = (initial && window.__COSMOS_PREFETCH__) ? window.__COSMOS_PREFETCH__ : fetch('/api/cosmos/home', { cache: 'no-store' });
     if (initial) window.__COSMOS_PREFETCH__ = null;
     reqP
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        if (!d || !Array.isArray(d.stars)) return;
+        if (!d || !Array.isArray(d.stars)) {
+          if (initial && window.__COSMOS_HOME_STATE === 'loading') window.__COSMOS_HOME_STATE = 'error';
+          return;
+        }
         starsData = d.stars;
         highlightsData = d.highlights;
+        window.__COSMOS_HOME_STATE = 'loaded';
         window.__COSMOS_LAST_DATA = d;
         try { window.dispatchEvent(new CustomEvent('cosmos:data', { detail: d })); } catch (e) {}
         renderTelemetry(d.telemetry);
@@ -2069,7 +2103,12 @@
         renderBuilders(d.contributors || [], starsData);
         updatePulseFeed(d.pulse);
       })
-      .catch(function () {});
+      .catch(function () {
+        if (initial && window.__COSMOS_HOME_STATE === 'loading') {
+          window.__COSMOS_HOME_STATE = 'error';
+          try { window.dispatchEvent(new CustomEvent('cosmos:error')); } catch (e) {}
+        }
+      });
   }
 
   document.addEventListener('error', function (e) {

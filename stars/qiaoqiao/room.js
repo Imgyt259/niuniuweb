@@ -294,7 +294,10 @@
         )
           wander(175 + Math.random() * 550, 396 + Math.random() * 63);
       }, 10500);
-      clock = setInterval(time, 15000);
+      clock = setInterval(() => {
+        if (document.hidden) return;
+        time();
+      }, 15000);
     }
     function close() {
       if (!den.open) return;
@@ -507,6 +510,9 @@
       position(e.target, id);
       mark();
       shelf();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (den.open && !document.hidden) time();
     });
     return {
       open,
