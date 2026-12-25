@@ -1,5 +1,6 @@
 import { runAnalysis, AnalysisBusy } from './analysis-control.mjs';
-import { startMetrics, traceRequest, SnapshotCache, errorCode, observe } from './runtime.mjs';
+import { startMetrics, stopMetrics, getEventLoopSnapshot, traceRequest, SnapshotCache, errorCode, observe } from './runtime.mjs';
+import { buildResponseEntry, sendResponseEntry, createEdgeCache, createInvalidationBus } from './edge-cache.mjs';
 // 数据看板 HTTP API + 静态页面，默认仅绑定 127.0.0.1（可用 HOST 覆盖）
 // 环境变量: HOST（默认 127.0.0.1）、PORT（默认 3210）、DATABASE_URL（PostgreSQL 16）
 import crypto from 'node:crypto';
@@ -28,6 +29,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3210);
 const HOST = process.env.HOST || '127.0.0.1';
 const DATA_DIR = process.env.DATA_DIR || '/opt/niuniu-dev/data';
+const PRECOMPRESS = String(process.env.NNCM_PRECOMPRESS ?? '1').trim() !== '0';
+const edgeCache = createEdgeCache(process.env.NNCM_EDGE_CACHE_DIR || '');
 const INDEX_HTML = path.join(__dirname, 'public', 'index.html');
 const ASSETS_DIR = path.join(__dirname, 'public', 'assets');
 const CONFIG_INFO = loadRoomsConfig({ appDir: __dirname, dataDir: DATA_DIR });
@@ -68,7 +71,14 @@ async function getHiddenUidSet() {
     new Set((await qAll('SELECT uid FROM hidden_uids')).map(row => String(row.uid))));
 }
 let privacyVersion = 0;
-function invalidatePrivacyCaches({ displayUid, cosmeticsOnly } = {}) {
+function unlinkPrivacyEdgeSnapshots() {
+  edgeCache.unlink('overview-today');
+  edgeCache.unlink('digest');
+  edgeCache.unlink('consumers-7d');
+  edgeCache.unlink('cosmos-home');
+  edgeCache.clearPrefix('cosmos-star-');
+}
+function invalidatePrivacyCaches({ displayUid, cosmeticsOnly, broadcast = true } = {}) {
   if (cosmeticsOnly) {
     apiCache.deletePrefix('cosmos_pulse:');
     return;
@@ -76,10 +86,16 @@ function invalidatePrivacyCaches({ displayUid, cosmeticsOnly } = {}) {
   privacyVersion++;
   if (displayUid) {
     apiCache.deletePrefix('cosmos_pulse:');
+    apiCache.deletePrefix('pub_');
     ledgerCache.deletePrefix('ledger:' + displayUid + ':');
+    unlinkPrivacyEdgeSnapshots();
+    if (broadcast && typeof invalidationBus !== 'undefined') invalidationBus.notify('privacy', 'uid:' + displayUid);
     return;
   }
-  for (const cache of [hiddenCache,apiCache,rawCache,ledgerCache,consumersBaseCache,overviewCache]) cache.clear();
+  // Preserve privacy-neutral rawCache, overviewCache, and consumersBaseCache.
+  for (const cache of [hiddenCache, apiCache, ledgerCache]) cache.clear();
+  unlinkPrivacyEdgeSnapshots();
+  if (broadcast && typeof invalidationBus !== 'undefined') invalidationBus.notify('privacy', '');
 }
 function hasTable() { return true; }
 function hasGiftsPayIdCol() { return true; }
@@ -2731,6 +2747,7 @@ async function buildLotteryDiscover(range) {
 
 // ---------- 健康检查 ----------
 const healthCache = new SnapshotCache('health', 1);
+const healthRespCache = new SnapshotCache('healthResp', 1);
 async function buildHealth() {
   const [heartbeatStr, [roomsRow,usersRow,sizeRow,startedAt,retentionDays]] = await Promise.all([
     qGet("SELECT value FROM meta WHERE key = 'collector_heartbeat'").then(row => row?.value),
@@ -2865,9 +2882,17 @@ function fetchAvatarByUrl(rawUrl) {
   return p;
 }
 
+const roomAvatarUrlCache = new SnapshotCache('roomAvatarUrl', 64);
+
 async function fetchRoomAvatar(roomId) {
-  const row = await qGet('SELECT avatar FROM rooms WHERE room_id = ?', roomId);
-  const url = normalizeAvatar(row && row.avatar);
+  const key = String(roomId);
+  let url = roomAvatarUrlCache.getSync(key);
+  if (url === undefined) {
+    url = await roomAvatarUrlCache.get(key, 60000, async () => {
+      const row = await qGet('SELECT avatar FROM rooms WHERE room_id = ?', key);
+      return normalizeAvatar(row && row.avatar) || '';
+    });
+  }
   if (!url) return null;
   const hit = avatarCache.get(url);
   if (hit && Date.now() - hit.fetchedAt <= AVATAR_TTL_MS) return hit;
@@ -3172,10 +3197,46 @@ function sendHtmlPage(req, res, filename, vars, extraHeaders = null) {
   res.end(req.method === 'HEAD' ? undefined : entry.buf);
 }
 
-const cosmos = await createCosmosService({
+function sendEntry(req, res, entry, { status = 200, headers = {} } = {}) {
+  if (status === 200 && req?.privacyVersion != null && req.privacyVersion !== privacyVersion) {
+    observe('privacy.changed');
+    sendJson(res, 503, { error: '隐私设置已更新，请重试' }, { 'Retry-After': '1' });
+    return;
+  }
+  sendResponseEntry(req, res, entry, { status, headers });
+}
+
+function hasAuthCookie(req) {
+  const raw = String(req?.headers?.cookie || '');
+  if (!raw) return false;
+  return /(?:^|;\s*)(?:nn_member_sid|nn_admin_sid)=/.test(raw);
+}
+
+function isLoopbackInternalRequest(req) {
+  if (req?.headers?.['x-forwarded-for']) return false;
+  const addr = String(req?.socket?.remoteAddress || '').trim();
+  return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+}
+
+let cosmos = null;
+const invalidationBus = createInvalidationBus(db.pool, (msg) => {
+  if (!msg || typeof msg !== 'object') return;
+  const scope = String(msg.scope || '');
+  if (scope === 'privacy') {
+    invalidatePrivacyCaches({ broadcast: false });
+    cosmos?.handleInvalidation(msg);
+  } else {
+    cosmos?.handleInvalidation(msg);
+  }
+}, { log });
+
+cosmos = await createCosmosService({
   db,
   dataDir: DATA_DIR,
   log,
+  edgeCache,
+  invalidationBus,
+  sendResponse: sendEntry,
   getLiveOverviewToday: async () => {
     const range = getRange('today', '', '', false);
     const overview = await loadOverview(range,false);
@@ -3185,7 +3246,9 @@ const cosmos = await createCosmosService({
   getLivePulse: async () => {
     const range = getRange('today', '', '', false);
     const cacheKey = `cosmos_pulse:${range.from}`;
-    const raw = await cachedJson(cacheKey, 10000, async () => {
+    const hit = apiCache.getSync(cacheKey);
+    if (hit) return hit;
+    return apiCache.get(cacheKey, 10000, async () => {
       try {
         const [chatRows, giftRows, hiddenUids, privacyMap] = await Promise.all([
           qAll(
@@ -3275,8 +3338,7 @@ const cosmos = await createCosmosService({
       } catch {
         return { chats: [], gifts: [] };
       }
-    });
-    return JSON.parse(raw);
+    }, { stale: 300000 });
   },
   getUserChatCountInRoom: async (uid, roomId) => {
     try {
@@ -3298,6 +3360,36 @@ async function readWithViewer(req, read) {
   const [raw, viewer] = await Promise.all([read, resolveViewerContext(req)]);
   // Reuse the raw data, but re-project if permissions changed during the read.
   return [raw, req.privacyVersion === privacyVersion ? viewer : await resolveViewerContext(req)];
+}
+
+async function resolveGuestViewerContext(req) {
+  req.privacyVersion = privacyVersion;
+  const [memberPrivacyMap, hiddenUids] = await Promise.all([
+    cosmos.getMemberPrivacyMap(),
+    getHiddenUidSet(),
+  ]);
+  const publicProfileUids = new Set();
+  const publicNamedProfileUids = new Set();
+  if (memberPrivacyMap instanceof Map) {
+    for (const [uid, pref] of memberPrivacyMap.entries()) {
+      if (pref && pref.profile_public && !hiddenUids.has(uid)) {
+        publicProfileUids.add(uid);
+        if (pref.leaderboard_visibility === 'public') publicNamedProfileUids.add(uid);
+      }
+    }
+  }
+  return {
+    admin: null,
+    member: null,
+    isSuperAdmin: false,
+    selfHuyaUid: '',
+    revenuePolicy: 'admin_only',
+    canSeeRevenue: false,
+    memberPrivacyMap: memberPrivacyMap instanceof Map ? memberPrivacyMap : new Map(),
+    hiddenUids,
+    publicProfileUids,
+    publicNamedProfileUids,
+  };
 }
 
 async function resolveViewerContext(req) {
@@ -4070,7 +4162,43 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/health') {
-      sendJson(res, 200, await buildHealth());
+      const hit = healthRespCache.getSync('ok');
+      if (hit) {
+        sendEntry(req, res, hit);
+        return;
+      }
+      const entry = await healthRespCache.get('ok', 2000, async () =>
+        buildResponseEntry(await buildHealth(), { precompress: PRECOMPRESS })
+      );
+      sendEntry(req, res, entry);
+      return;
+    }
+
+    if (pathname === '/api/internal/metrics') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      if (!isLoopbackInternalRequest(req)) {
+        sendJson(res, 403, { error: 'forbidden' });
+        return;
+      }
+      const mem = process.memoryUsage();
+      sendJson(res, 200, {
+        ok: true,
+        now: Date.now(),
+        uptime_sec: Math.floor(process.uptime()),
+        memory_mb: {
+          rss: round1(mem.rss / 1048576),
+          heap_used: round1(mem.heapUsed / 1048576),
+          heap_total: round1(mem.heapTotal / 1048576),
+        },
+        eventLoopDelay: getEventLoopSnapshot(),
+        edgeCache: edgeCache.stats(),
+        sessionCache: cosmos.getSessionCacheStats(),
+        pgPool: {
+          total: db.pool?.totalCount ?? 0,
+          idle: db.pool?.idleCount ?? 0,
+          waiting: db.pool?.waitingCount ?? 0,
+        },
+      });
       return;
     }
 
@@ -4106,6 +4234,15 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { error: 'invalid room id' });
         return;
       }
+      const cachedUrl = roomAvatarUrlCache.getSync(roomId);
+      if (cachedUrl !== undefined) {
+        if (!cachedUrl) { sendAvatarEntry(req, res, null); return; }
+        const hit = avatarCache.get(cachedUrl);
+        if (hit && Date.now() - hit.fetchedAt <= AVATAR_TTL_MS) {
+          sendAvatarEntry(req, res, hit);
+          return;
+        }
+      }
       fetchRoomAvatar(roomId).then((e) => sendAvatarEntry(req, res, e)).catch(() => sendAvatarEntry(req, res, null));
       return;
     }
@@ -4119,6 +4256,25 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/overview') {
       const range = rangeFromSearchParams(url.searchParams);
       const compare = wantCompare(url.searchParams);
+      if (!hasAuthCookie(req)) {
+        const ttl = range.closed ? 600000 : range.key === 'today' ? 30000 : 45000;
+        const pubKey = `pub_overview:${rangeKey(range)}:${Number(compare)}:${privacyVersion}`;
+        const isEdgeToday = range.key === 'today' && !compare;
+        const hit = apiCache.getSync(pubKey);
+        if (hit) {
+          sendEntry(req, res, hit);
+          return;
+        }
+        const entry = await apiCache.get(pubKey, ttl, async () => {
+          const [raw, vctx] = await Promise.all([loadOverview(range, compare), resolveGuestViewerContext(req)]);
+          const v = req.privacyVersion === privacyVersion ? vctx : await resolveGuestViewerContext(req);
+          const built = buildResponseEntry(projectOverview(raw, v), { precompress: PRECOMPRESS });
+          if (isEdgeToday && req.privacyVersion === privacyVersion) edgeCache.write('overview-today', built);
+          return built;
+        }, { stale: Math.max(ttl * 10, 300000) });
+        sendEntry(req, res, entry);
+        return;
+      }
       const [raw, vctx] = await readWithViewer(req,
         loadOverview(range,compare));
       sendJson(res, 200, projectOverview(raw, vctx));
@@ -4238,6 +4394,35 @@ const server = http.createServer(async (req, res) => {
       }
       const ttl = targetDate === todayStr ? 30000 : 300000;
       const cacheKey = `digest:${targetDate}:${todayStr}`;
+      if (!hasAuthCookie(req)) {
+        const pubKey = `pub_digest:${targetDate}:${todayStr}:${privacyVersion}`;
+        const isEdgeDefault = !dateParam;
+        const hit = apiCache.getSync(pubKey);
+        if (hit) {
+          sendEntry(req, res, hit);
+          return;
+        }
+        const entry = await apiCache.get(pubKey, ttl, async () => {
+          const [raw, vctx] = await Promise.all([
+            cachedRaw(cacheKey, ttl, () => buildDigest(targetDate)),
+            resolveGuestViewerContext(req),
+          ]);
+          if (!raw) {
+            rawCache.delete(cacheKey);
+            return null;
+          }
+          const v = req.privacyVersion === privacyVersion ? vctx : await resolveGuestViewerContext(req);
+          const built = buildResponseEntry(await projectDigest(raw, v), { precompress: PRECOMPRESS });
+          if (isEdgeDefault && req.privacyVersion === privacyVersion) edgeCache.write('digest', built);
+          return built;
+        }, { stale: Math.max(ttl * 10, 300000) });
+        if (!entry) {
+          sendJson(res, 400, { error: 'invalid date format, expected YYYY-MM-DD' });
+          return;
+        }
+        sendEntry(req, res, entry);
+        return;
+      }
       const [raw, vctx] = await readWithViewer(req,
         cachedRaw(cacheKey, ttl, () => buildDigest(targetDate)));
       if (!raw) {
@@ -4259,6 +4444,25 @@ const server = http.createServer(async (req, res) => {
       const pageSize = clampInt(url.searchParams.get('page_size'), 50, 1, 100);
       if (q && !checkRateLimit(ip, 'search', 60, 60 * 1000)) {
         sendJson(res, 429, { error: 'search rate limit exceeded' }, { 'Retry-After': '10' });
+        return;
+      }
+      if (!hasAuthCookie(req) && !q) {
+        const ttl = range.closed ? 600000 : 60000;
+        const pubKey = `pub_consumers:${rangeKey(range)}:${group}:${sort}:${page}:${pageSize}:${privacyVersion}`;
+        const isEdge7d = range.key === '7d' && group === 'all' && !sort && page === 1 && pageSize === 50;
+        const hit = apiCache.getSync(pubKey);
+        if (hit) {
+          sendEntry(req, res, hit);
+          return;
+        }
+        const entry = await apiCache.get(pubKey, ttl, async () => {
+          const vctx = await resolveGuestViewerContext(req);
+          const data = await buildConsumers(range, { group, q, sort, page, pageSize }, vctx);
+          const built = buildResponseEntry(data, { precompress: PRECOMPRESS });
+          if (isEdge7d && req.privacyVersion === privacyVersion) edgeCache.write('consumers-7d', built);
+          return built;
+        }, { stale: range.closed ? 1800000 : 300000 });
+        sendEntry(req, res, entry);
         return;
       }
       const vctx = await resolveViewerContext(req);
@@ -4476,13 +4680,17 @@ function shutdown(sig) {
   log(`[main] ${sig} received, closing http server`);
   clearInterval(rateCleanTimer);
   server.close(async () => {
+    try { if (typeof stopMetrics === 'function') stopMetrics(); } catch {}
     try { cosmos.close(); } catch {}
+    try { if (typeof invalidationBus !== 'undefined') await invalidationBus.close(); } catch {}
     try { await db.pool.end(); } catch {}
     process.exit(0);
   });
   server.closeIdleConnections?.();
   setTimeout(async () => {
+    try { if (typeof stopMetrics === 'function') stopMetrics(); } catch {}
     try { cosmos.close(); } catch {}
+    try { if (typeof invalidationBus !== 'undefined') await invalidationBus.close(); } catch {}
     try { await db.pool.end(); } catch {}
     process.exit(0);
   }, 5000).unref();

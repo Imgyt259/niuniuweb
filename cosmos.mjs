@@ -3,6 +3,7 @@ import { levelPasswordStatus, publicQuestions, pendingMetadata, publicHistoryRes
 import { SnapshotCache, errorCode } from './runtime.mjs';
 import { AnalysisBusy } from './analysis-control.mjs';
 import { createMediaPipeline } from './media-pipeline.mjs';
+import { buildResponseEntry, createEdgeCache } from './edge-cache.mjs';
 import {
   BILI_UA,
   BILI_ALLOWED_HOSTS,
@@ -675,7 +676,74 @@ function detectPlatform(urlStr) {
   return 'other';
 }
 
-export async function createCosmosService({ db, dataDir, log, getLiveOverviewToday, getLivePulse, getUserChatCountInRoom, checkRateLimit, checkRateLimitInfo, getClientIp, onHiddenUidsChange, onPrivacyStateChange, biliSyncOptions }) {
+export async function createCosmosService({ db, dataDir, log, getLiveOverviewToday, getLivePulse, getUserChatCountInRoom, checkRateLimit, checkRateLimitInfo, getClientIp, onHiddenUidsChange, onPrivacyStateChange, biliSyncOptions, edgeCache, invalidationBus, sendResponse }) {
+  const edge = edgeCache || createEdgeCache('');
+  const bus = invalidationBus || { notify() {}, close() {} };
+  const precompress = String(process.env.NNCM_PRECOMPRESS ?? '1').trim() !== '0';
+  const mediaMode = String(process.env.NNCM_MEDIA_MODE || 'inproc').trim().toLowerCase();
+  const biliSyncInApi = String(process.env.NNCM_BILI_SYNC_IN_API ?? '1').trim() !== '0';
+  const rawSessionCacheMs = process.env.NNCM_SESSION_CACHE_MS;
+  const defaultSessionCacheMs = process.env.NODE_ENV === 'production' ? 5000 : 0;
+  const sessionCacheMs = (rawSessionCacheMs === undefined || rawSessionCacheMs === '')
+    ? defaultSessionCacheMs
+    : Math.max(0, Number.parseInt(rawSessionCacheMs, 10) || 0);
+  const SESSION_CACHE_MAX = 10000;
+  const sessionCache = new Map();
+
+  function sendPublicEntry(req, res, entry, sendJson, extraHeaders = {}) {
+    if (typeof sendResponse === 'function') {
+      sendResponse(req, res, entry, { headers: extraHeaders });
+      return;
+    }
+    sendJson(res, 200, entry.rawBuf.toString('utf8'), extraHeaders);
+  }
+
+  function sessionCacheGet(key) {
+    if (sessionCacheMs <= 0) return undefined;
+    const hit = sessionCache.get(key);
+    if (!hit) return undefined;
+    if (hit.exp <= Date.now()) {
+      sessionCache.delete(key);
+      return undefined;
+    }
+    sessionCache.delete(key);
+    sessionCache.set(key, hit);
+    return hit.value;
+  }
+
+  function sessionCacheSet(key, kind, userId, value, expiresAt) {
+    if (sessionCacheMs <= 0 || !value) return;
+    const now = Date.now();
+    const exp = Math.min(now + sessionCacheMs, Number(expiresAt) || (now + sessionCacheMs));
+    if (exp <= now) return;
+    if (sessionCache.has(key)) sessionCache.delete(key);
+    while (sessionCache.size >= SESSION_CACHE_MAX) {
+      const oldest = sessionCache.keys().next().value;
+      if (oldest === undefined) break;
+      sessionCache.delete(oldest);
+    }
+    sessionCache.set(key, { value, exp, kind, userId: Number(userId) || 0 });
+  }
+
+  function evictSessionToken(kind, token, { broadcast = true } = {}) {
+    const t = String(token || '').trim();
+    if (!t) return;
+    sessionCache.delete(`${kind}:${t}`);
+    if (broadcast) bus.notify('session', `${kind}:t:${t}`);
+  }
+
+  function evictSessionsByUser(kind, userId, { broadcast = true } = {}) {
+    const uid = Number(userId) || 0;
+    if (uid <= 0) return;
+    for (const [k, v] of sessionCache.entries()) {
+      if (v.kind === kind && v.userId === uid) sessionCache.delete(k);
+    }
+    if (broadcast) bus.notify('session', `${kind}:u:${uid}`);
+  }
+
+  function getSessionCacheStats() {
+    return { size: sessionCache.size, max: SESSION_CACHE_MAX, ttl_ms: sessionCacheMs };
+  }
   const rateLimitDetailed = typeof checkRateLimitInfo === 'function'
     ? checkRateLimitInfo
     : (key, bucket, maxReq, windowMs) => {
@@ -1178,6 +1246,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     const cookies = parseCookies(req);
     const token = String(cookies.nn_admin_sid || '').trim();
     if (!token || token.length < 20) return null;
+    const cacheKey = `a:${token}`;
+    const cached = sessionCacheGet(cacheKey);
+    if (cached !== undefined) return cached;
     const row = await db.qGet(
       `SELECT s.token, s.expires_at, u.id, u.username, u.display_name, u.role, u.allowed_stars, u.disabled
        FROM admin_sessions s
@@ -1191,7 +1262,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return null;
     }
     const allowed = safeJsonParse(row.allowed_stars, []);
-    return {
+    const adminObj = {
       id: Number(row.id),
       username: String(row.username),
       display_name: String(row.display_name),
@@ -1199,12 +1270,17 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       allowed_stars: Array.isArray(allowed) ? allowed : [],
       token: String(row.token),
     };
+    sessionCacheSet(cacheKey, 'a', adminObj.id, adminObj, row.expires_at);
+    return adminObj;
   }
 
   async function getMemberFromReq(req) {
     const cookies = parseCookies(req);
     const token = String(cookies.nn_member_sid || '').trim();
     if (!token || token.length < 20) return null;
+    const cacheKey = `m:${token}`;
+    const cached = sessionCacheGet(cacheKey);
+    if (cached !== undefined) return cached;
     const row = await db.qGet(
       `SELECT s.token, s.expires_at,
               u.id, u.username, u.username_lower, u.display_name,
@@ -1220,7 +1296,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     if (Number(row.disabled) || Number(row.expires_at) < Date.now()) {
       return null;
     }
-    return {
+    const memberObj = {
       id: Number(row.id),
       username: String(row.username),
       username_lower: String(row.username_lower || row.username.toLowerCase()),
@@ -1238,6 +1314,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       updated_at: Number(row.updated_at) || 0,
       token: String(row.token),
     };
+    sessionCacheSet(cacheKey, 'm', memberObj.id, memberObj, row.expires_at);
+    return memberObj;
   }
 
   const privacyCache = new SnapshotCache('privacy', 2);
@@ -1304,6 +1382,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   const kevinContributors = createKevinContributorsService({ db, beijingDayStr });
 
   function invalidatePrivacyState(opts = {}) {
+    const broadcast = opts.broadcast !== false;
+    const notifyServer = opts.notifyServer !== false;
     // ihu考试与每日一考排行榜缓存：匿名榜、禁用会员、hidden_uids 等隐私状态变化时同步失效，
     // 清除在途 single-flight 并递增 epoch，避免旧昵称/记录回填缓存
     globalThis.__nnQuizTestLbCache?.clear();
@@ -1315,19 +1395,19 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     if (opts.cosmeticsOnly) {
       privacyCache.delete('members');
       globalThis.__nnCoinLbCache?.clear();
-      if (opts.clearHome !== false) invalidateHomeCache();
-      notifyPrivacyChange({ cosmeticsOnly: true });
+      if (opts.clearHome !== false) invalidateHomeCache({ broadcast });
+      if (notifyServer) notifyPrivacyChange({ cosmeticsOnly: true, broadcast });
       return;
     }
     globalThis.__nnCoinLbCache?.clear();
     if (opts.displayUid) {
       privacyCache.delete('members');
-      invalidateHomeCache(); // Public pulse and support notes contain projected cosmetics.
+      invalidateHomeCache({ broadcast }); // Public pulse and support notes contain projected cosmetics.
     } else {
       privacyCache.clear();
-      if (opts.clearHome) invalidateHomeCache();
+      if (opts.clearHome) invalidateHomeCache({ broadcast });
     }
-    notifyPrivacyChange(opts);
+    if (notifyServer) notifyPrivacyChange({ ...opts, broadcast });
   }
 
   // ---------- 内存算术验证码（上限 5000，5 分钟 TTL） ----------
@@ -1484,7 +1564,22 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
     const fname = `${Date.now().toString(36)}-${crypto.randomBytes(6).toString('hex')}${info.ext}`;
     fs.writeFileSync(path.join(uploadsDir, fname), buf);
-    mediaPipeline.enqueue(fname);
+    if (mediaMode === 'worker') {
+      const nowMs = Date.now();
+      Promise.resolve()
+        .then(() => db.qRun(
+          `INSERT INTO media_jobs (filename, status, attempts, created_at, updated_at)
+           VALUES (?, 'pending', 0, ?, ?)
+           ON CONFLICT (filename) DO UPDATE SET status='pending', attempts=0, updated_at=EXCLUDED.updated_at`,
+          fname, nowMs, nowMs
+        ))
+        .then(() => db.qRun("SELECT pg_notify('nncm_media_job', ?)", fname))
+        .catch((err) => {
+          if (log) log(`[media-job] enqueue failed filename=${fname} code=${errorCode(err)}`);
+        });
+    } else {
+      mediaPipeline.enqueue(fname);
+    }
     return { url: `/uploads/${fname}`, bytes: buf.length, ct: info.ct };
   }
 
@@ -1791,7 +1886,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         notes: latestNotes,
       },
     };
-    return { payload:JSON.stringify(home), until:overview.validUntil };
+    return { entry: buildResponseEntry(home, { precompress }), until: overview.validUntil };
   }
 
   async function buildStarDetail(slug) {
@@ -1857,7 +1952,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       notes,
       siblings: allStars,
     };
-    return { detail, until:overview.validUntil };
+    return { detail, entry: buildResponseEntry(detail, { precompress }), until: overview.validUntil };
   }
 
   // 流式写入 MP3 至磁盘（仅占几十 KB 缓冲内存，边写边校验魔数与 8MB 上限）
@@ -1999,8 +2094,14 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   }
 
   function invalidateInteractionsCache(slug) {
-    if (slug) interactionsTotalsCache.delete(String(slug).toLowerCase());
-    else interactionsTotalsCache.clear();
+    if (slug) {
+      const clean = String(slug).toLowerCase();
+      interactionsTotalsCache.delete(clean);
+      edge.unlink(`cosmos-star-${clean}`);
+    } else {
+      interactionsTotalsCache.clear();
+      edge.clearPrefix('cosmos-star-');
+    }
     kevinContributors.invalidate(slug);
   }
 
@@ -2495,7 +2596,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   }
 
   // 启动 10 秒后检查数据库持久化记录：仅当配置了启用的定点 UP 主且距上次同步已满 2 小时时自动补扫
-  const biliBootTimer = setTimeout(async () => {
+  const biliBootTimer = biliSyncInApi ? setTimeout(async () => {
     try {
       const [upCntRow, meta] = await Promise.all([
         db.qGet('SELECT COUNT(*) AS c FROM bili_watch_ups WHERE enabled = 1').catch(() => ({ c: 0 })),
@@ -2508,8 +2609,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         await syncBiliClips({}, 'boot');
       }
     } catch {}
-  }, 10000);
-  const biliSyncTimer = setInterval(() => { syncBiliClips({}, 'auto'); }, BILI_SYNC_INTERVAL_MS);
+  }, 10000) : null;
+  const biliSyncTimer = biliSyncInApi ? setInterval(() => { syncBiliClips({}, 'auto'); }, BILI_SYNC_INTERVAL_MS) : null;
 
   // 定期清理孤儿上传文件（数据库不再引用且超过宽限期的 /uploads/* 文件及 /uploads/bili_cache/* 封面缓存）
   async function cleanupOrphanUploads(minAgeMs = 3600 * 1000) {
@@ -2774,22 +2875,87 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   const homeCache = new SnapshotCache('home',1,3000);
   const starCache = new SnapshotCache('star',16,3000);
   const siteNoticeCache = new SnapshotCache('site_notice',1,3000);
-  async function getSiteNotice() {
+  let homeDebounceTimer = null;
+
+  async function getSiteNoticeBundle() {
     try {
       return await siteNoticeCache.get('current', 15000, async () => {
         const row = await db.qGet("SELECT value FROM meta WHERE key = 'site_notice'");
         const parsed = row && row.value ? safeJsonParse(row.value, null) : null;
-        return normalizeSiteNotice(parsed);
+        const notice = normalizeSiteNotice(parsed);
+        const publicEntry = buildResponseEntry({ notice: publicSiteNotice(notice) }, { precompress });
+        edge.write('cosmos-site-notice', publicEntry);
+        return { notice, publicEntry };
       });
     } catch {
-      return normalizeSiteNotice(null);
+      const notice = normalizeSiteNotice(null);
+      return { notice, publicEntry: buildResponseEntry({ notice: publicSiteNotice(notice) }, { precompress }) };
     }
   }
-  function invalidateHomeCache() {
+  async function getSiteNotice() {
+    return (await getSiteNoticeBundle()).notice;
+  }
+
+  function scheduleDebouncedHomeInvalidate() {
+    if (homeDebounceTimer) return;
+    homeDebounceTimer = setTimeout(() => {
+      homeDebounceTimer = null;
+      homeCache.clear();
+      edge.unlink('cosmos-home');
+    }, 3000);
+    homeDebounceTimer.unref?.();
+  }
+
+  function invalidateStarEngagement(starSlug, { broadcast = true } = {}) {
+    const clean = String(starSlug || '').trim().toLowerCase();
+    if (clean) {
+      starCache.deletePrefix(clean + '/');
+      invalidateInteractionsCache(clean);
+      edge.unlink(`cosmos-star-${clean}`);
+    }
+    scheduleDebouncedHomeInvalidate();
+    if (broadcast && clean) bus.notify('star', clean);
+  }
+
+  function invalidateHomeCache({ broadcast = true } = {}) {
+    if (homeDebounceTimer) {
+      clearTimeout(homeDebounceTimer);
+      homeDebounceTimer = null;
+    }
     homeCache.clear();
     starCache.clear(); // sibling navigation also uses the roster
     siteNoticeCache.clear();
     kevinContributors.invalidate();
+    edge.unlink('cosmos-home');
+    edge.unlink('cosmos-site-notice');
+    edge.clearPrefix('cosmos-star-');
+    if (broadcast) bus.notify('home', '');
+  }
+
+  function handleInvalidation(msg) {
+    if (!msg || typeof msg !== 'object') return;
+    const scope = String(msg.scope || '');
+    const key = String(msg.key || '');
+    if (scope === 'home') {
+      try { mediaPipeline.syncIndex(true); } catch {}
+      invalidateHomeCache({ broadcast: false });
+      return;
+    }
+    if (scope === 'star') {
+      invalidateStarEngagement(key, { broadcast: false });
+      return;
+    }
+    if (scope === 'session') {
+      if (key.startsWith('m:t:')) evictSessionToken('m', key.slice(4), { broadcast: false });
+      else if (key.startsWith('a:t:')) evictSessionToken('a', key.slice(4), { broadcast: false });
+      else if (key.startsWith('m:u:')) evictSessionsByUser('m', Number(key.slice(4)), { broadcast: false });
+      else if (key.startsWith('a:u:')) evictSessionsByUser('a', Number(key.slice(4)), { broadcast: false });
+      else sessionCache.clear();
+      return;
+    }
+    if (scope === 'privacy') {
+      invalidatePrivacyState({ clearHome: true, broadcast: false, notifyServer: false });
+    }
   }
 
   // 小课堂首次访问时建表并种子初始化。并发请求共享同一次初始化，失败后可重试。
@@ -3805,7 +3971,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         'INSERT INTO member_wallets (member_id, balance, total_earned, total_spent, updated_at) VALUES (?, 0, 0, 0, ?) ON CONFLICT (member_id) DO NOTHING',
         member.id, Date.now()
       );
-      const todayKey = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+      const todayKey = beijingDayStr();
       const [wallet, transactions, claimToday] = await Promise.all([
         db.qGet('SELECT balance, total_earned, total_spent, updated_at FROM member_wallets WHERE member_id = ?', member.id),
         db.qAll('SELECT id, delta, balance_after, kind, title, created_at FROM member_wallet_transactions WHERE member_id = ? ORDER BY id DESC LIMIT 50', member.id),
@@ -3832,11 +3998,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 429, { error: '操作过于频繁，请稍后再试' });
         return true;
       }
-      const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
-      }).formatToParts(new Date());
-      const part = (key) => parts.find((x) => x.type === key)?.value || '';
-      const dayKey = part('year') + '-' + part('month') + '-' + part('day');
+      const dayKey = beijingDayStr();
       const referenceKey = 'daily-checkin:' + dayKey;
       const nowMs = Date.now();
       const result = await db.withTx(async (tx) => {
@@ -4277,6 +4439,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const token = String(cookies.nn_member_sid || '').trim();
       if (token && token.length >= 20) {
         try { await db.qRun('DELETE FROM member_sessions WHERE token = ?', token); } catch {}
+        evictSessionToken('m', token);
       }
       const cookie = buildCookie('nn_member_sid', '', 0, req);
       sendJson(res, 200, { ok: true }, { 'Set-Cookie': cookie });
@@ -4453,6 +4616,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const nextHash = await hashPassword(pCheck.password);
       await db.qRun('UPDATE member_users SET password_hash = ?, updated_at = ? WHERE id = ?', nextHash, Date.now(), member.id);
       await db.qRun('DELETE FROM member_sessions WHERE member_id = ? AND token <> ?', member.id, member.token);
+      evictSessionsByUser('m', member.id);
       sendJson(res, 200, { ok: true });
       return true;
     }
@@ -4472,6 +4636,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         return true;
       }
       await db.qRun('DELETE FROM member_users WHERE id = ?', member.id);
+      evictSessionsByUser('m', member.id);
       invalidatePrivacyState({ clearHome: true });
       const cookie = buildCookie('nn_member_sid', '', 0, req);
       sendJson(res, 200, { ok: true }, { 'Set-Cookie': cookie });
@@ -4595,6 +4760,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 200, { ok: false, status: 'expired' });
         return true;
       }
+      evictSessionsByUser('m', member.id);
       invalidatePrivacyState({ clearHome: true });
       sendJson(res, 200, { ok: true, status: 'bound', member: sanitizeMember(updatedMember.member) });
       return true;
@@ -4624,6 +4790,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
                    leaderboard_visibility, profile_public, created_at, last_login_at`,
         Date.now(), member.id
       );
+      evictSessionsByUser('m', member.id);
       invalidatePrivacyState({ clearHome: true });
       sendJson(res, 200, { ok: true, member: sanitizeMember(updated) });
       return true;
@@ -4779,6 +4946,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 200, { ok: false, status: 'expired' });
         return true;
       }
+      evictSessionsByUser('m', codeRow.member_id);
       const clearResetCookie = buildCookie('nn_reset_tok', '', 0, req, '/api/member/password/reset');
       sendJson(res, 200, { ok: true, status: 'reset', username: String(codeRow.username) }, { 'Set-Cookie': clearResetCookie });
       return true;
@@ -4807,26 +4975,50 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
                    leaderboard_visibility, profile_public, created_at, last_login_at`,
         vis, profilePublic, Date.now(), member.id
       );
+      evictSessionsByUser('m', member.id);
       invalidatePrivacyState({ displayUid: updated?.huya_uid, clearHome: true });
       sendJson(res, 200, { ok: true, member: sanitizeMember(updated) });
       return true;
     }
 
     // ===== 公开接口 =====
+    if (pathname === '/api/cosmos/visit' && req.method === 'POST') {
+      if (!verifySameOriginPost(req, res, sendJson)) return true;
+      if (!checkRateLimit(ip, 'cosmos_visit', 30, 60 * 1000)) {
+        sendJson(res, 429, { error: 'too many requests' });
+        return true;
+      }
+      recordSiteVisit(req, ip).catch(() => {});
+      if (res && typeof res.writeHead === 'function' && typeof res.end === 'function') {
+        res.writeHead(204, { 'Cache-Control': 'no-store' });
+        res.end();
+      } else {
+        sendJson(res, 204, '');
+      }
+      return true;
+    }
+
     if (pathname === '/api/cosmos/site-notice' && req.method === 'GET') {
-      const notice = publicSiteNotice(await getSiteNotice());
-      sendJson(res, 200, { notice }, { 'Cache-Control': 'public, max-age=15' });
+      const hit = siteNoticeCache.getSync('current');
+      const bundle = hit || await getSiteNoticeBundle();
+      sendPublicEntry(req, res, bundle.publicEntry, sendJson, { 'Cache-Control': 'public, max-age=15' });
       return true;
     }
 
     if (pathname === '/api/cosmos/home' && req.method === 'GET') {
-      const visit = recordSiteVisit(req, ip).catch(() => {});
+      recordSiteVisit(req, ip).catch(() => {});
       const day = beijingDayStr(Date.now());
-      const { payload } = await homeCache.get(day, 8000, async () => {
-        await visit;
-        return buildCosmosHome();
-      }, { stale:172000, hardUntil:liveExpiry });
-      sendJson(res, 200, payload);
+      const cached = homeCache.getSync(day);
+      if (cached) {
+        sendPublicEntry(req, res, cached.entry, sendJson);
+        return true;
+      }
+      const { entry } = await homeCache.get(day, 8000, async () => {
+        const built = await buildCosmosHome();
+        edge.write('cosmos-home', built.entry);
+        return built;
+      }, { stale: 172000, hardUntil: liveExpiry });
+      sendPublicEntry(req, res, entry, sendJson);
       return true;
     }
 
@@ -5033,12 +5225,20 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     if (ms && req.method === 'GET') {
       recordSiteVisit(req, ip).catch(() => {});
       const slug = ms[1].toLowerCase();
-      const entry = await starCache.get(beijingDayStr(Date.now()) + '/' + slug, 30000,
-        () => buildStarDetail(slug), { hardUntil:liveExpiry });
+      const dayKey = beijingDayStr(Date.now());
+      const cacheKey = slug + '/' + dayKey;
+      const isInteractionStar = INTERACTION_STARS.has(slug);
+      let entry = starCache.getSync(cacheKey);
+      if (entry === undefined) {
+        entry = await starCache.get(cacheKey, 30000, async () => {
+          const built = await buildStarDetail(slug);
+          if (built && !isInteractionStar) edge.write(`cosmos-star-${slug}`, built.entry);
+          return built;
+        }, { hardUntil: liveExpiry });
+      }
       const detail = entry?.detail;
       if (!detail) { sendJson(res, 404, { error: 'star not found' }); return true; }
-      if (INTERACTION_STARS.has(slug)) {
-        const dayKey = beijingDayStr(Date.now());
+      if (isInteractionStar) {
         const member = await getMemberFromReq(req);
         const [{ interactions, myWallLikes }, contributors] = await Promise.all([
           buildStarInteractions(slug, detail, req, member, dayKey),
@@ -5047,10 +5247,17 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         const notes = member && member.id > 0
           ? detail.notes.map((n) => ({ ...n, liked: myWallLikes.has(Number(n.id)) }))
           : detail.notes;
-        sendJson(res, 200, { ...detail, notes, interactions, contributors }, { 'Cache-Control': 'private, no-store' });
+        const payloadObj = { ...detail, notes, interactions, contributors };
+        if (!String(req.headers?.cookie || '').trim()) {
+          const pubEntry = buildResponseEntry(payloadObj, { precompress });
+          edge.write(`cosmos-star-${slug}`, pubEntry);
+          sendPublicEntry(req, res, pubEntry, sendJson, { 'Cache-Control': 'private, no-store' });
+          return true;
+        }
+        sendJson(res, 200, payloadObj, { 'Cache-Control': 'private, no-store' });
         return true;
       }
-      sendJson(res, 200, detail);
+      sendPublicEntry(req, res, entry.entry, sendJson);
       return true;
     }
 
@@ -5342,8 +5549,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           return true;
         }
         if (!result.already) {
-          invalidateHomeCache();
-          invalidateInteractionsCache(note.star_slug);
+          invalidateStarEngagement(note.star_slug);
         }
         sendJson(res, 200, { ok: true, likes: result.likes, liked: true, already: result.already }, { 'Cache-Control': 'private, no-store' });
         return true;
@@ -5356,8 +5562,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 404, { error: '留言不存在' }, { 'Cache-Control': 'private, no-store' });
         return true;
       }
-      invalidateHomeCache();
-      invalidateInteractionsCache(note.star_slug);
+      invalidateStarEngagement(note.star_slug);
       sendJson(res, 200, { ok: true, likes: Math.max(0, Number(upd.likes) || 0), liked: true, already: false }, { 'Cache-Control': 'private, no-store' });
       return true;
     }
@@ -5372,9 +5577,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const id = Number(md[1]);
       const col = md[2] === 'download' ? 'downloads' : 'likes';
       await db.qRun(`UPDATE gallery_items SET ${col} = ${col} + 1 WHERE id = ? AND status = 'approved'`, id);
-      const r = await db.qGet(`SELECT ${col} AS v FROM gallery_items WHERE id = ?`, id);
-      invalidateHomeCache();
-      sendJson(res, 200, { ok: true, value: Number(r && r.v) || 0 });
+      const r = await db.qGet('SELECT * FROM gallery_items WHERE id = ?', id);
+      const value = Number(r && (r[col] ?? r.v)) || 0;
+      invalidateStarEngagement(r && r.star_slug ? r.star_slug : '');
+      sendJson(res, 200, { ok: true, value });
       return true;
     }
 
@@ -5415,6 +5621,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const admin = await getAdminFromReq(req);
       if (admin) {
         await db.qRun('DELETE FROM admin_sessions WHERE token = ?', admin.token);
+        evictSessionToken('a', admin.token);
       }
       sendJson(res, 200, { ok: true }, { 'Set-Cookie': buildCookie('nn_admin_sid', '', 0, req) });
       return true;
@@ -5932,6 +6139,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       if (nextDisabled === 1) {
         await db.qRun('DELETE FROM member_sessions WHERE member_id = ?', targetId);
       }
+      evictSessionsByUser('m', targetId);
       await addAudit(admin, 'update_member', 'member_user', targetId, `${target.username}: ${details.join(',') || 'noop'}`);
       invalidatePrivacyState({ clearHome: true });
       sendJson(res, 200, { ok: true, member: { ...sanitizeMember(updated), disabled: Number(updated.disabled) === 1 } });
@@ -6588,6 +6796,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         return true;
       }
       await db.qRun('UPDATE admin_users SET password_hash = ? WHERE id = ?', await hashPassword(newPw), admin.id);
+      evictSessionsByUser('a', admin.id);
       await addAudit(admin, 'change_password', 'admin_user', admin.id, '修改个人密码');
       sendJson(res, 200, { ok: true });
       return true;
@@ -6791,6 +7000,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         await db.qRun('UPDATE admin_users SET password_hash = ? WHERE id = ?', await hashPassword(String(body.reset_password)), targetId);
         await db.qRun('DELETE FROM admin_sessions WHERE admin_id = ?', targetId);
       }
+      evictSessionsByUser('a', targetId);
       await addAudit(admin, 'update_admin', 'admin_user', targetId, target.username);
       sendJson(res, 200, { ok: true });
       return true;
@@ -7041,8 +7251,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   }
 
   function close() {
-    clearTimeout(biliBootTimer);
-    clearInterval(biliSyncTimer);
+    if (homeDebounceTimer) { clearTimeout(homeDebounceTimer); homeDebounceTimer = null; }
+    if (biliBootTimer) clearTimeout(biliBootTimer);
+    if (biliSyncTimer) clearInterval(biliSyncTimer);
     clearInterval(orphanCleanTimer);
     clearInterval(memberCleanTimer);
   }
@@ -7058,5 +7269,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     getMemberPrivacyMap,
     getReplayHmacSecret,
     invalidatePrivacyState,
+    invalidateStarEngagement,
+    handleInvalidation,
+    getSessionCacheStats,
   };
 }
