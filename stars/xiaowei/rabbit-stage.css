@@ -1,14 +1,6 @@
 /* Xiaowei · 0609 Twin Rabbit Hole Theater + Moonlit Meadow + Underground Burrow
    Scoped with --xwr-* custom properties so it never collides with --xw-* cosmetics or --xwt-* base tokens. */
 
-@font-face {
-  font-family: 'XW-Allura';
-  src: url('/stars/xiaowei/assets/Allura-Regular.ttf') format('truetype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
 :root {
   --xwr-bg: #fcf7f9;
   --xwr-bg-deep: #f3e4ec;
@@ -441,7 +433,9 @@ html[data-theme="light"] body:not(.fusion-cheer) #menu footer {
   border-top-color: var(--xwr-line);
 }
 html[data-theme="light"] body:not(.fusion-cheer) #menu #themeToggle,
-html[data-theme="light"] body:not(.fusion-cheer) #menu #sound {
+html[data-theme="light"] body:not(.fusion-cheer) #menu #sound,
+html[data-theme="light"] body:not(.fusion-cheer) #menu #memberBtn,
+html[data-theme="light"] body:not(.fusion-cheer) #menu #memberLogout {
   border-color: var(--xwr-line);
   background: var(--xwr-accent-soft);
   color: var(--xwr-ink);
@@ -464,8 +458,12 @@ html[data-theme="dark"] body:not(.home):not(.fusion-cheer) #menu footer {
 }
 html[data-theme="dark"] body #menu #themeToggle,
 html[data-theme="dark"] body #menu #sound,
+html[data-theme="dark"] body #menu #memberBtn,
+html[data-theme="dark"] body #menu #memberLogout,
 html[data-theme="dark"] body:not(.home):not(.fusion-cheer) #menu #themeToggle,
-html[data-theme="dark"] body:not(.home):not(.fusion-cheer) #menu #sound {
+html[data-theme="dark"] body:not(.home):not(.fusion-cheer) #menu #sound,
+html[data-theme="dark"] body:not(.home):not(.fusion-cheer) #menu #memberBtn,
+html[data-theme="dark"] body:not(.home):not(.fusion-cheer) #menu #memberLogout {
   border-color: rgba(248, 212, 230, 0.22);
   background: rgba(255, 255, 255, 0.08);
   color: #fbf2f6;
@@ -730,7 +728,7 @@ body.home section.xwr-burrow {
   fill: var(--xwr-gold);
 }
 .xwr-script {
-  font-family: 'XW-Allura', XW-Signature, Georgia, serif;
+  font-family: 'XW-Signature', Georgia, serif;
   font-size: clamp(58px, 5.4vw, 86px);
   font-weight: 400;
   line-height: 0.9;
@@ -1824,7 +1822,7 @@ body:not(.home) section > h1::after {
 }
 .xwr-archive-info h1 {
   margin: 0 0 6px;
-  font-family: 'XW-Allura', XW-Signature, Georgia, serif;
+  font-family: 'XW-Signature', Georgia, serif;
   font-size: clamp(46px, 4.8vw, 68px);
   font-weight: 400;
   line-height: 0.96;

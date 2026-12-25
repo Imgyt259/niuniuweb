@@ -598,3 +598,26 @@ test('cloud-save resets busy on 409 recovery and in-flight account switch, skips
  assert.match(legacyApp,/\$\('#pin13'\)\.onclick = async \(\) => \{\s*if \(cloudGuard\(\)\) return;/);
  assert.match(legacyApp,/\$\('#lock13'\)\.onclick = async \(\) => \{\s*if \(cloudGuard\(\)\) return;/);
 });
+
+test('rabbit-stage guards legacy slideshow timer, reuses subset font, lazy-loads wing/card images, and cleans up timers/rAF',()=>{
+ const rsJs=read('stars/xiaowei/rabbit-stage.js');
+ const rsCss=read('stars/xiaowei/rabbit-stage.css');
+ // Legacy app.js schedule() must bail out when XiaoweiRabbitStage is active
+ assert.match(app,/function schedule\(\)\{\s*clearTimeout\(timer\);\s*if\(window\.XiaoweiRabbitStage\)return;/);
+ // Avoid 240KB Allura-Regular.ttf; reuse existing XW-Signature subset font
+ assert.doesNotMatch(rsCss,/Allura-Regular\.ttf/);
+ assert.doesNotMatch(rsCss,/XW-Allura/);
+ assert.match(rsCss,/font-family:\s*'XW-Signature'/);
+ // Lazy-load wing cards & room 2 card preview; avoid eager wing downloads and raw original slide preloads
+ assert.doesNotMatch(rsJs,/class="xwr-wing-card[\s\S]{0,260}loading="eager"/);
+ assert.match(rsJs,/class="xwr-wing-card[\s\S]{0,260}loading="lazy"/);
+ assert.match(rsJs,/class="xwr-card-foil"[\s\S]{0,160}loading="lazy"/);
+ assert.match(rsJs,/let slideReqId = 0/);
+ assert.match(rsJs,/reqId !== slideReqId/);
+ assert.doesNotMatch(rsJs,/pre\.src\s*=\s*asset\(item\.file\)/);
+ // Cleanup flip timers on unmount and cancel rAF on document.hidden
+ assert.match(rsJs,/clearTimeout\(flipTimer1\)/);
+ assert.match(rsJs,/clearTimeout\(flipTimer2\)/);
+ assert.match(rsJs,/cancelAnimationFrame\(starRaf\);\s*starRaf = 0;/);
+ assert.match(rsJs,/cancelAnimationFrame\(meadowRaf\);\s*meadowRaf = 0;/);
+});

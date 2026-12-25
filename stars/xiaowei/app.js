@@ -560,6 +560,7 @@
   menu.onclick=e=>{if(e.target===menu || e.target.closest('a'))openMenu(false)};
   function schedule(){
     clearTimeout(timer);
+    if(window.XiaoweiRabbitStage)return;
     if(route==='home' && !painting && !pendingFrame && menu.hidden && !paused && !readingCredit && !document.hidden)
       timer=setTimeout(()=>change(1),5500);
   }

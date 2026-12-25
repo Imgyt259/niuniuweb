@@ -4,6 +4,7 @@
   'use strict';
 
   const asset = (name) => '/stars/xiaowei/assets/' + name;
+  const thumbUrl = (file) => (window.XiaoweiPhotoQuality ? window.XiaoweiPhotoQuality.thumb(asset(file)) : asset(file));
   const pad = (n) => String(n).padStart(2, '0');
   const reduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
@@ -74,8 +75,11 @@
   let hostRoot = null;
   let context = null;
   let slideIdx = 0;
+  let slideReqId = 0;
   let paused = false;
   let autoTimer = 0;
+  let flipTimer1 = 0;
+  let flipTimer2 = 0;
   let flipping = false;
   let starRaf = 0;
   let meadowRaf = 0;
@@ -173,8 +177,6 @@
     const stats = readLocalStats();
     const cardPct = Math.round((stats.cardsOwned / 69) * 100);
     const { esc } = ctx;
-
-    const thumbUrl = (file) => (window.XiaoweiPhotoQuality ? window.XiaoweiPhotoQuality.thumb(asset(file)) : asset(file));
 
     return `
       <div class="xwr-home" data-twin="${mode}">
@@ -279,7 +281,7 @@
                     const idx = (slideIdx + offset) % cfg.slides.length;
                     const s = cfg.slides[idx];
                     return `<button class="xwr-wing-card${wingSlot === 1 ? ' is-staggered' : ''}" type="button" data-xwr-wing="${wingSlot}" data-xwr-slide="${idx}" aria-label="切至主画框：${esc(s.title)}">
-                      <img src="${esc(asset(s.file))}" alt="${esc(s.title)}" loading="eager" decoding="async">
+                      <img src="${esc(thumbUrl(s.file))}" alt="${esc(s.title)}" loading="lazy" decoding="async">
                       <span class="xwr-wing-vignette" aria-hidden="true"></span>
                       <span class="xwr-wing-cap">
                         <small>${esc(s.code.split('·')[0].trim())}</small>
@@ -363,7 +365,7 @@
                 </div>
                 <div class="xwr-card-preview">
                   <a class="xwr-card-foil" href="#/cards" aria-label="前往抽小卡">
-                    <img src="${esc(thumbUrl('frame-1.webp'))}" alt="0609 小卡预览" decoding="async">
+                    <img src="${esc(thumbUrl('frame-1.webp'))}" alt="0609 小卡预览" loading="lazy" decoding="async">
                   </a>
                   <div>
                     <p class="xwr-room-desc">每日签到按累计天数 × 7 领取抽卡次数，支持整册导出保存。</p>
@@ -478,7 +480,15 @@
       card.setAttribute('aria-label', '切至主画框：' + s.title);
       const wingImg = card.querySelector('img');
       if (wingImg) {
-        applyHeroImage(wingImg, s.file, '(max-width: 1260px) 240px, 300px', 'low');
+        wingImg.loading = 'lazy';
+        const hiddenByLayout = typeof window.innerWidth === 'number' && (window.innerWidth <= 860 || (slot === 1 && window.innerWidth <= 1260));
+        if (hiddenByLayout) {
+          wingImg.removeAttribute?.('srcset');
+          wingImg.removeAttribute?.('sizes');
+          wingImg.src = thumbUrl(s.file);
+        } else {
+          applyHeroImage(wingImg, s.file, '(max-width: 1260px) 240px, 300px', 'low');
+        }
         wingImg.alt = s.title;
       }
       const sm = card.querySelector('.xwr-wing-cap small');
@@ -510,18 +520,21 @@
     paintWingCards(slides);
 
     if (img) {
+      const reqId = ++slideReqId;
       img.classList.remove('is-fading');
       if (instant || reduced.matches) {
         applyHeroImage(img, item.file);
         img.alt = item.title;
       } else {
         const pre = new Image();
-        pre.src = asset(item.file);
+        applyHeroImage(pre, item.file);
         const reveal = () => {
-          if (!mounted || !img.isConnected) return;
+          if (!mounted || !img.isConnected || reqId !== slideReqId) return;
           applyHeroImage(img, item.file);
           img.alt = item.title;
-          requestAnimationFrame(() => img.classList.remove('is-fading'));
+          requestAnimationFrame(() => {
+            if (mounted && img.isConnected && reqId === slideReqId) img.classList.remove('is-fading');
+          });
         };
         img.classList.add('is-fading');
         if (typeof pre.decode === 'function') {
@@ -562,7 +575,6 @@
     if (burrowTitle) burrowTitle.textContent = cfg.burrowTitle;
     if (burrowLead) burrowLead.textContent = cfg.burrowLead;
 
-    const thumbUrl = (file) => (window.XiaoweiPhotoQuality ? window.XiaoweiPhotoQuality.thumb(asset(file)) : asset(file));
     hostRoot.querySelectorAll('.xwr-film-dot').forEach((btn, i) => {
       const s = cfg.slides[i];
       if (!s) return;
@@ -576,6 +588,8 @@
   function triggerMagicFlip() {
     if (flipping || !hostRoot) return;
     flipping = true;
+    clearTimeout(flipTimer1);
+    clearTimeout(flipTimer2);
     const cord = hostRoot.querySelector('#xwrCord');
     const iris = hostRoot.querySelector('#xwrIris');
     const nextPref = getMode() === 'dark' ? 'light' : 'dark';
@@ -583,10 +597,13 @@
     cord?.classList.add('is-pulled');
     if (!reduced.matches) iris?.classList.add('is-closing');
 
-    setTimeout(() => {
+    flipTimer1 = setTimeout(() => {
+      flipTimer1 = 0;
+      if (!mounted) return;
       window.XiaoweiTheme?.setPref(nextPref);
       iris?.classList.remove('is-closing');
-      setTimeout(() => {
+      flipTimer2 = setTimeout(() => {
+        flipTimer2 = 0;
         cord?.classList.remove('is-pulled');
         flipping = false;
       }, 200);
@@ -663,6 +680,11 @@
           scheduleAuto();
         } else {
           clearTimeout(autoTimer);
+          autoTimer = 0;
+          if (starRaf) {
+            cancelAnimationFrame(starRaf);
+            starRaf = 0;
+          }
         }
       }, { threshold: 0.05 });
       io.observe(theater);
@@ -675,6 +697,11 @@
         scheduleAuto();
       } else {
         clearTimeout(autoTimer);
+        autoTimer = 0;
+        if (starRaf) {
+          cancelAnimationFrame(starRaf);
+          starRaf = 0;
+        }
       }
     };
     document.addEventListener('visibilitychange', onVis);
@@ -1178,7 +1205,12 @@
     if (window.IntersectionObserver) {
       const io = new IntersectionObserver((entries) => {
         meadowVisible = Boolean(entries[0]?.isIntersecting);
-        if (meadowVisible) kick();
+        if (meadowVisible) {
+          kick();
+        } else if (meadowRaf) {
+          cancelAnimationFrame(meadowRaf);
+          meadowRaf = 0;
+        }
       }, { threshold: 0.02 });
       io.observe(theater);
       observers.push(io);
@@ -1187,7 +1219,12 @@
     }
 
     const onVis = () => {
-      if (!document.hidden && meadowVisible) kick();
+      if (!document.hidden && meadowVisible) {
+        kick();
+      } else if (document.hidden && meadowRaf) {
+        cancelAnimationFrame(meadowRaf);
+        meadowRaf = 0;
+      }
     };
     const onTheme = () => {
       if (mounted) renderFrame(performance.now(), true);
@@ -1355,8 +1392,14 @@
 
   function unmount() {
     mounted = false;
+    ++slideReqId;
     clearTimeout(autoTimer);
     autoTimer = 0;
+    clearTimeout(flipTimer1);
+    clearTimeout(flipTimer2);
+    flipTimer1 = 0;
+    flipTimer2 = 0;
+    flipping = false;
     if (starRaf) cancelAnimationFrame(starRaf);
     if (meadowRaf) cancelAnimationFrame(meadowRaf);
     starRaf = 0;
