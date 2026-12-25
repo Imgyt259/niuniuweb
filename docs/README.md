@@ -11,7 +11,7 @@
 | 首页、分站与导航 | 8 个分站共享同一域名与后端。首页、房间数据与分站数量不同 | [分站清单](../stars/README.md)、[分站待修清单](STAR-TECH-DEBT.md)、[开发流程](DEVELOPMENT.md) |
 | 登录、虎牙绑定、隐私 | 会员会话全站共用，后台管理员有独立的权限和会话 | [公共接口](API.md)、[前端会员组件](../public/assets/member-ui.js) |
 | 投稿与管理 | 留言、梗、切片和图片走同一套投稿防线和后台治理；切片使用独立分级限流与定点 UP 主白名单同步 | [投稿接入](API.md)、[后台与定点采集指南](ADMIN-GUIDE.md)、[后台脚本](../public/assets/admin.js) |
-| 钱包、考试、投票、存档 | 已有共享账本与部分站点专属能力。游客本机进度不自动等于会员云存档 | [牛币与考试](COIN-OPERATIONS.md)、[乔乔周选](qiaoqiao-week.md)、[乔乔说明](../stars/qiaoqiao/README.md) |
+| 钱包、考试、投票、存档 | 已有共享账本与部分站点专属能力。游客本机进度不自动等于会员云存档 | [牛币与考试](COIN-OPERATIONS.md)、[乔乔周选](qiaoqiao-week.md)、[乔乔说明](../stars/qiaoqiao/README.md)、[小唯云存档契约](API.md#小唯会员云存档) |
 | 数据与采集 | API 和采集器共用 PostgreSQL。写入、隐私及查询预算必须一并评估 | [数据模型](DATABASE.md)、[负载说明](../deploy/phase-one-scale.md) |
 | 部署 | 当前标准脚本会重建 API 和采集器。纯文档无需发布应用 | [运维手册](../deploy/ops-README.md)、[维护者核对表](PR-REVIEW.md) |
 

@@ -15,6 +15,7 @@ import {
 // 牛牛宇宙 · NIUNIU COSMOS 社区后端模块（PostgreSQL 16 异步连接池 + 本地图片/视频上传托管 + 多水友管理员 RBAC 协作）
 import crypto from 'node:crypto';
 import { readPet, actOnPet, insertSubmission, grantDailyQuizReward } from './qiaoqiao-pet.mjs';
+import { readXiaoweiSave, actOnXiaoweiSave } from './xiaowei-save.mjs';
 import { weeklyBallot } from './qiaoqiao-week.mjs';
 import { createGuideHandler, postgresGuides } from './liaoliao-guides.mjs';
 import fs from 'node:fs';
@@ -4279,6 +4280,40 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       } catch (err) {
         if (!err.petStatus) throw err;
         sendJson(res, err.petStatus, { error: err.message });
+      }
+      return true;
+    }
+
+    if (pathname === '/api/member/xiaowei-save') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      if (req.method !== 'GET' && req.method !== 'POST') {
+        sendJson(res, 405, { error: 'method not allowed' });
+        return true;
+      }
+      const ipBucket = req.method === 'GET' ? 'xiaowei_save_read_ip' : 'xiaowei_save_write_ip';
+      if (!checkRateLimit(ip, ipBucket, 120, 60000)) {
+        sendJson(res, 429, { error: '请稍后再操作' });
+        return true;
+      }
+      const member = await getMemberFromReq(req);
+      if (!member) {
+        sendJson(res, 401, { error: '请先登录水友账号' });
+        return true;
+      }
+      if (req.method === 'GET') {
+        sendJson(res, 200, await readXiaoweiSave(db, member.id));
+        return true;
+      }
+      if (!checkRateLimit('m:' + member.id, 'xiaowei_save', 120, 60000)) {
+        sendJson(res, 429, { error: '请稍后再操作' });
+        return true;
+      }
+      const body = await readJsonBody(req, 8192, { destroyOnLimit: false });
+      try {
+        sendJson(res, 200, await actOnXiaoweiSave(db, member.id, body));
+      } catch (err) {
+        if (!err.saveStatus) throw err;
+        sendJson(res, err.saveStatus, { error: err.message });
       }
       return true;
     }

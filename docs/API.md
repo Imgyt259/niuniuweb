@@ -64,6 +64,7 @@ window.addEventListener('nn-member-change', event => {
 | 钱包、商城、认证考试 | `GET /api/member/wallet`、`GET /api/member/shop`、`POST /api/member/exam/start`、`POST /api/member/exam/submit` 等见[牛币与考试](COIN-OPERATIONS.md)。奖励、余额、流水在服务端核验 |
 | 鲤鱼炫鱼塘天气 | `GET/POST /api/member/liyuxuan-weather-consent`，见[鱼塘天气授权](#鲤鱼炫鱼塘天气授权) |
 | 乔乔宠物与投票 | `GET/POST /api/member/qiaoqiao-pet`、`GET/POST /api/member/qiaoqiao-week`，见[宠物说明](../stars/qiaoqiao/README.md)和[周选](qiaoqiao-week.md) |
+| 小唯会员云存档 | `GET/POST /api/member/xiaowei-save`，见[小唯会员云存档](#小唯会员云存档) |
 | 乔乔每日一考 | `GET /api/member/quiz-question`、`POST /api/member/quiz-question/answer`、`GET /api/member/quiz-leaderboard`，详见下节。不要混用已废弃的 `/api/member/daily-quiz/*` |
 | 乔乔 ihu考试 | `POST /api/member/quiz-test/start`、`POST /api/member/quiz-test/answer`、`POST /api/member/quiz-test/end`、`GET /api/member/quiz-test/leaderboard`，仅登录会员可答、服务端私有题库出题与判题，详见下节 |
 | 了了小课堂 | `GET/POST /api/liaoliao/guides`，见 [liaoliao-guides.mjs](../liaoliao-guides.mjs)。支持草稿、送审与审核发布流 |
@@ -81,6 +82,23 @@ window.addEventListener('nn-member-change', event => {
 - 读取会话前按 IP 限流，GET 和 POST 分别为每分钟 60 次。登录会员的写入还受上述会员限额约束，任一限额触发都返回 429。
 - JSON 或参数格式错误返回 400，未登录写入 401，跨站写入 403，方法不支持 405，编号与会话不符 409，写入请求体超过 1024 字节返回 413。读取失败时客户端应暂停同步。账户切换后重新查询，不能沿用旧账户授权。
 - [授权表](changes/2026-12-23-liyuxuan-weather.md)只保存开启授权的会员编号。浏览器自行查询属地和天气，接口不接收或下发位置、IP 或天气数据。
+
+### 小唯会员云存档
+
+供 `/star/xiaowei` 的签到护照、69 款小卡卡册、豆奶便利店与秘密发现册同步使用。领域逻辑在 [xiaowei-save.mjs](../xiaowei-save.mjs)，路由在 [cosmos.mjs](../cosmos.mjs)，复用主站会员会话，响应头均为 `private, no-store`。游客不写库，继续由浏览器本地存储管理。
+
+- `GET /api/member/xiaowei-save`：无参数；需登录会员（游客返回 401）。返回 `memberId`、`revision`、`schemaVersion`、北京时间日序号 `today` / `todayKey`、衍生字段（`signed`、`streak`、`limit`、`left`、`totalCards`、`milkUsed`）与当前 `state`（空档返回默认值且 `revision: 0`）。
+- `POST /api/member/xiaowei-save`：要求同源登录，JSON 上限 8192 字节，必传当前会员 `memberId`（防跨标签切号串写，缺失或非法返回 400，与会话不符返回 409）与 `action`：
+  - `create` / `import`：仅空档（`revision === 0`）可执行，重复调用返回 409；`import` 对 `legacy` 做日期区间（2026-12-19 至今日）、理论抽卡/持卡上限与解锁条件自洽校验，拒绝伪造进度与未揭晓卡；
+  - `checkin`：按北京时间当日签到（幂等），自动重算连续天数与 `week`/`month` 里程碑；
+  - `milk`：传 `flavor`（0–7）与 `scene`（0–4），每日限领 1 盒，服务端核验解锁条件并在未签到时原子补签；
+  - `pat`：摸软软计数 +1（满 9 次自动解锁秘密发现册猫爪卡 #2）；
+  - `secret`：传 `id`（0/1/3/4；#1 必传 `pin: "0609"`），不支持跳过 `pat` 直接解锁 #2；
+  - `draw` / `reveal`：校验今日已签到、配额 `7 × dates.length` 与无未揭晓 `pending` 后由服务端 `crypto.randomInt` 抽卡并签发 `ticket`；`reveal` 校验 `ticket` 核销 `pending`；
+  - `forge`：传 5 张同级（R/SR/SSR/UR）非锁定且扣除后余量 ≥ 1 的 `ids`，原子合成 1 张上级卡进入 `pending`；
+  - `binder`：更新卡册排列 `order`（1–69 全排列）、册皮 `skin`（0–2）、首页封面卡 `pin`（0 或已拥有卡号）与 `locks`。
+- 限流与错误码：查会话前按 IP 分开限流，GET 与 POST 均为每分钟 120 次；登录会员写操作另受每分钟 120 次限流，超限返回 429。畸形 JSON 或非法参数 400，未登录 401，跨站写入 403，非 GET/POST 返回 405，账号切换/状态冲突/条件不满足 409，请求体超 8192 字节返回 413。
+- 兼容与回退：新增路由与[独立单表](changes/2026-12-25-xiaowei-cloud-save.md)，旧前端无感知；新前端遇旧后端（404）自动降级为本机模式。回归见 `tests/xiaowei-save.test.mjs`。
 
 ### 现有契约示例 · 乔乔每日一考
 
