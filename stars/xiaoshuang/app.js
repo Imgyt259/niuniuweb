@@ -107,7 +107,57 @@
     openLightbox: openLightbox,
   });
 
+  function showLoadError(msg) {
+    if (liveEl) {
+      liveEl.classList.remove('is-on');
+      liveEl.textContent = '暂时离线';
+    }
+    if (!view) return;
+    if (window.NNCore && typeof window.NNCore.showNetError === 'function') {
+      view.textContent = '';
+      window.NNCore.showNetError(view, msg, loadStar);
+      return;
+    }
+    view.textContent = '';
+    var box = document.createElement('div');
+    box.className = 'xs-loading';
+    box.setAttribute('role', 'alert');
+    var p = document.createElement('p');
+    p.textContent = msg;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'xs-btn xs-btn-sky';
+    btn.textContent = '重新加载';
+    btn.addEventListener('click', loadStar);
+    box.appendChild(p);
+    box.appendChild(btn);
+    view.appendChild(box);
+  }
+
+  function loadStar() {
+    if (view && !state.data) {
+      view.textContent = '';
+      var loading = document.createElement('div');
+      loading.className = 'xs-loading';
+      loading.textContent = '正在翻开小爽的晴空樱花日记…';
+      view.appendChild(loading);
+    }
+    fetch('/api/cosmos/star/' + SLUG, { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        if (!d || !d.star) throw new Error('invalid');
+        state.data = d;
+        render();
+      })
+      .catch(function () {
+        showLoadError('日记加载失败，请检查网络后重试');
+      });
+  }
+
   window.addEventListener('hashchange', function () { state.route = parseRoute(); render(); window.scrollTo({ top: 0, behavior: 'instant' }); });
   state.route = parseRoute();
-  fetch('/api/cosmos/star/' + SLUG, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { state.data = d; render(); }).catch(function () {});
+  loadStar();
 })();

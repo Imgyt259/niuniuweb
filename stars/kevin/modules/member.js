@@ -35,7 +35,7 @@ export function members(d,changed) {
   import('/assets/member-ui.js').then(() => {
     window.NNMemberUI.init({ mount:'#memberNavSlot', onAuthChange:update })
     document.addEventListener('visibilitychange',() => {
-      if (!document.hidden) window.NNMemberUI.refresh()
+      if (!document.hidden) (window.NNMemberUI.ready ? window.NNMemberUI.ready() : window.NNMemberUI.refresh())
     })
   }).catch(() => { /* 公共登录组件不可用时保留到主页的入口。 */ })
 }
@@ -75,9 +75,19 @@ export async function record(d,epoch,kind,id) {
   if (!account || d.epoch !== epoch) return
   // POST 不返回账号 ID。会话过期或在别的标签切换时不要错误归档。
   try {
-    const res = await fetch('/api/member/me',{cache:'no-store',signal:AbortSignal.timeout?.(8000)})
-    if (!res.ok || d.epoch !== epoch) return
-    const state = await res.json()
+    let state = null
+    const memberUI = window.NNMemberUI
+    if (memberUI && typeof memberUI.ready === 'function') {
+      state = await memberUI.ready()
+      if (!state || state.ok === false || d.epoch !== epoch) return
+    } else if (memberUI && typeof memberUI.getState === 'function' && memberUI.getState().loaded) {
+      state = memberUI.getState()
+      if (!state || state.ok === false || d.epoch !== epoch) return
+    } else {
+      const res = await fetch('/api/member/me',{cache:'no-store',signal:AbortSignal.timeout?.(8000)})
+      if (!res.ok || d.epoch !== epoch) return
+      state = await res.json()
+    }
     if (d.epoch !== epoch) return
     if (!state.logged_in || state.member?.id !== account.id) {
       window.NNMemberUI?.refresh()

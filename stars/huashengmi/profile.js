@@ -570,20 +570,48 @@ window.HuashengmiProfile = (() => {
 
   let identityReqSeq = 0;
 
-  async function resolveIdentity() {
+  async function resolveIdentity(opts = {}) {
     const seq = ++identityReqSeq;
+    const force = Boolean(opts && opts.force);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 4000);
     try {
-      const res = await fetch('/api/member/me', {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        signal: controller.signal
-      });
-      if (seq !== identityReqSeq) return getSnapshot();
-      if (res.ok) {
-        const data = await res.json();
+      let ok = false;
+      let data = null;
+      const memberUI = window.NNMemberUI;
+      if (!force && memberUI && (typeof memberUI.ready === 'function' || typeof memberUI.getState === 'function')) {
+        let uiState = null;
+        if (typeof memberUI.ready === 'function') {
+          uiState = await memberUI.ready();
+        } else {
+          const cur = memberUI.getState();
+          if (cur && cur.loaded) uiState = cur;
+        }
         if (seq !== identityReqSeq) return getSnapshot();
+        if (uiState && typeof uiState.logged_in === 'boolean') {
+          if (uiState.ok !== false) {
+            ok = true;
+            data = uiState;
+          } else {
+            state.identityStatus = 'error';
+            return getSnapshot();
+          }
+        }
+      }
+      if (!ok) {
+        const res = await fetch('/api/member/me', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        if (seq !== identityReqSeq) return getSnapshot();
+        if (res.ok) {
+          data = await res.json();
+          ok = true;
+        }
+      }
+      if (seq !== identityReqSeq) return getSnapshot();
+      if (ok && data) {
         if (data && data.logged_in && data.member && data.member.id != null) {
           const m = data.member;
           const nextScope = 'u_' + String(m.id);

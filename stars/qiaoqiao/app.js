@@ -2373,7 +2373,12 @@
   setInterval(() => {
     if (!document.hidden) refresh();
   }, 90000);
+  let lastVisRefreshAt = Date.now();
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) refresh();
+    if (document.hidden) return;
+    const now = Date.now();
+    if (now - lastVisRefreshAt < 15000) return;
+    lastVisRefreshAt = now;
+    refresh();
   });
 })();

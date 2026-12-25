@@ -671,7 +671,7 @@
             const error = await response.json();
             if (key !== account) return;
             cloudNote(error.error || '操作未完成，正在刷新。');
-            if (response.status === 409) identityCheck();
+            if (response.status === 409) identityCheck(true);
             return;
           }
           throw Error('cloud unavailable');
@@ -757,22 +757,35 @@
     }
     return '';
   }
-  function identityCheck() {
+  function identityCheck(force = false) {
     if (!identityRequest)
-      identityRequest = loadIdentity().finally(() => {
+      identityRequest = loadIdentity(force).finally(() => {
         identityRequest = null;
       });
     return identityRequest;
   }
-  async function loadIdentity() {
+  async function loadIdentity(force = false) {
     try {
-      const response = await fetch('/api/member/me', {
-        cache: 'no-store',
-        credentials: 'same-origin',
-        signal: AbortSignal.timeout(6500),
-      });
-      if (!response.ok) throw Error();
-      const who = await response.json();
+      let who = null;
+      const memberUI = window.NNMemberUI;
+      if (!force && memberUI) {
+        if (typeof memberUI.ready === 'function') {
+          who = await memberUI.ready();
+        } else if (typeof memberUI.getState === 'function') {
+          const st = memberUI.getState();
+          if (st && st.loaded) who = st;
+        }
+        if (who && who.ok === false) throw Error();
+      }
+      if (!who || typeof who.logged_in !== 'boolean') {
+        const response = await fetch('/api/member/me', {
+          cache: 'no-store',
+          credentials: 'same-origin',
+          signal: AbortSignal.timeout(6500),
+        });
+        if (!response.ok) throw Error();
+        who = await response.json();
+      }
       if (who.logged_in === true && Number.isSafeInteger(who.member?.id) && who.member.id > 0) {
         switchPet('member.' + who.member.id, who.member.display_name || who.member.username || '已登录会员');
         await syncPet();
@@ -1275,7 +1288,10 @@
         .then(async (response) => {
           if (!response.ok) throw Error();
           await identityRequest;
-          await identityCheck();
+          if (window.NNMemberUI && typeof window.NNMemberUI.refresh === 'function') {
+            await window.NNMemberUI.refresh({ force: true, broadcast: true, reason: 'logout' });
+          }
+          await identityCheck(true);
         })
         .catch(() => cloudNote('未能退出，请重试。'))
         .finally(() => (b.disabled = false));
@@ -1284,7 +1300,7 @@
     if (d.cloud === 'retry') {
       notice = '';
       const account = key;
-      identityCheck().then(() => {
+      identityCheck(true).then(() => {
         if (key === account && cloud && !syncFailed) cloudNote('已经同步到最新进度。');
       });
       return;

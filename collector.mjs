@@ -12,6 +12,7 @@ import { createDbPool, initPgSchema } from './db.mjs';
 import { loadRoomsConfig } from './config-loader.mjs';
 import { R } from './jce.mjs';
 import * as rollupMod from './rollup.mjs';
+import * as partitionsMod from './migrate-phase3-partitions.mjs';
 
 const { formatYmd, isVerificationChat, rollupDay } = rollupMod;
 
@@ -1563,8 +1564,26 @@ function getRoomKeywordsMapForDay(dayStr) {
   return map.size ? map : undefined;
 }
 
-// ---------- 分批清理 ----------
+// ---------- 分批清理与分区生命周期 ----------
 let cleaning = false;
+let lastFrozenPartitionDay = '';
+
+async function detectPartitionedTables() {
+  if (typeof partitionsMod === 'undefined' || !partitionsMod || typeof partitionsMod.getTableRelkinds !== 'function') {
+    return new Set();
+  }
+  try {
+    const relkinds = await partitionsMod.getTableRelkinds(db);
+    const out = new Set();
+    for (const [tbl, kind] of Object.entries(relkinds || {})) {
+      if (kind === 'p') out.add(tbl);
+    }
+    return out;
+  } catch {
+    return new Set();
+  }
+}
+
 async function deleteInChunks(sql, cutoff, chunkLimit = 5000) {
   let total = 0;
   while (running) {
@@ -1587,21 +1606,84 @@ async function cleanup() {
       ? rollupMod.dayBoundsMs(finalizedDay)
       : null;
 
-    let c1 = 0;
-    let c2 = 0;
-    if (finalizedBounds && Number.isFinite(finalizedBounds.end)) {
-      const safeRawCutoff = Math.min(rawCutoff, finalizedBounds.end);
-      c1 = await deleteInChunks('DELETE FROM chats WHERE id IN (SELECT id FROM chats WHERE ts < ? LIMIT 5000)', safeRawCutoff, 5000);
-      c2 = await deleteInChunks('DELETE FROM gifts WHERE id IN (SELECT id FROM gifts WHERE ts < ? LIMIT 5000)', safeRawCutoff, 5000);
-    } else {
-      log('[cleanup] skipped raw chats/gifts purge: finalized_day watermark missing');
+    const partitioned = await detectPartitionedTables();
+    let ensuredCount = 0;
+    let droppedPartitions = [];
+    let frozenPartitions = [];
+
+    if (partitioned.size > 0) {
+      const partTables = [...partitioned];
+      const ensured = await partitionsMod.ensureDailyPartitions(db, now, {
+        daysAhead: 3,
+        tables: partTables,
+        tryLock: true,
+        log: (m) => log(`[cleanup:partitions] ${m}`),
+      });
+      ensuredCount = Array.isArray(ensured && ensured.created) ? ensured.created.length : 0;
+
+      if (finalizedBounds && Number.isFinite(finalizedBounds.end)) {
+        droppedPartitions = await partitionsMod.dropExpiredPartitions(db, now, {
+          keepDays: KEEP_CHAT_DAYS,
+          keepDaysByTable: {
+            chats: KEEP_CHAT_DAYS,
+            gifts: KEEP_CHAT_DAYS,
+            online_samples: KEEP_SAMPLE_DAYS,
+            exp_samples: KEEP_CHAT_DAYS,
+          },
+          finalizedDay,
+          tables: partTables,
+          tryLock: true,
+          log: (m) => log(`[cleanup:partitions] ${m}`),
+        });
+      } else {
+        log('[cleanup] skipped partition drop: finalized_day watermark missing');
+      }
+
+      const todayStr = typeof rollupMod.formatYmd === 'function' ? rollupMod.formatYmd(now) : formatBeijingYmd(now);
+      const todayBounds = typeof rollupMod.dayBoundsMs === 'function' ? rollupMod.dayBoundsMs(todayStr) : null;
+      const yesterdayStr = todayBounds
+        ? (typeof rollupMod.formatYmd === 'function' ? rollupMod.formatYmd(todayBounds.start - DAY_MS) : formatBeijingYmd(todayBounds.start - DAY_MS))
+        : '';
+      if (yesterdayStr && lastFrozenPartitionDay !== yesterdayStr && typeof partitionsMod.freezeClosedPartitions === 'function') {
+        const freezeRes = await partitionsMod.freezeClosedPartitions(db, now, {
+          tables: partTables,
+          log: (m) => log(`[cleanup:partitions] ${m}`),
+        });
+        frozenPartitions = Array.isArray(freezeRes && freezeRes.frozen) ? freezeRes.frozen : [];
+        lastFrozenPartitionDay = yesterdayStr;
+      }
     }
 
-    const c3 = await deleteInChunks('DELETE FROM online_samples WHERE id IN (SELECT id FROM online_samples WHERE ts < ? LIMIT 5000)', now - KEEP_SAMPLE_DAYS * DAY_MS, 5000);
-    const c3b = await deleteInChunks('DELETE FROM exp_samples WHERE id IN (SELECT id FROM exp_samples WHERE ts < ? LIMIT 5000)', now - KEEP_CHAT_DAYS * DAY_MS, 5000);
+    let c1 = 0;
+    let c2 = 0;
+    const needLegacyChats = !partitioned.has('chats');
+    const needLegacyGifts = !partitioned.has('gifts');
+    if (needLegacyChats || needLegacyGifts) {
+      if (finalizedBounds && Number.isFinite(finalizedBounds.end)) {
+        const safeRawCutoff = Math.min(rawCutoff, finalizedBounds.end);
+        if (needLegacyChats) {
+          c1 = await deleteInChunks('DELETE FROM chats WHERE id IN (SELECT id FROM chats WHERE ts < ? LIMIT 5000)', safeRawCutoff, 5000);
+        }
+        if (needLegacyGifts) {
+          c2 = await deleteInChunks('DELETE FROM gifts WHERE id IN (SELECT id FROM gifts WHERE ts < ? LIMIT 5000)', safeRawCutoff, 5000);
+        }
+      } else {
+        log('[cleanup] skipped raw chats/gifts purge: finalized_day watermark missing');
+      }
+    }
+
+    const c3 = !partitioned.has('online_samples')
+      ? await deleteInChunks('DELETE FROM online_samples WHERE id IN (SELECT id FROM online_samples WHERE ts < ? LIMIT 5000)', now - KEEP_SAMPLE_DAYS * DAY_MS, 5000)
+      : 0;
+    const c3b = !partitioned.has('exp_samples')
+      ? await deleteInChunks('DELETE FROM exp_samples WHERE id IN (SELECT id FROM exp_samples WHERE ts < ? LIMIT 5000)', now - KEEP_CHAT_DAYS * DAY_MS, 5000)
+      : 0;
     const c4 = await deleteInChunks('DELETE FROM live_sessions WHERE id IN (SELECT id FROM live_sessions WHERE end_ts IS NOT NULL AND end_ts < ? LIMIT 2000)', now - KEEP_SESSION_DAYS * DAY_MS, 2000);
     const c5 = await deleteInChunks('DELETE FROM users WHERE uid IN (SELECT uid FROM users WHERE last_seen > 0 AND last_seen < ? LIMIT 5000)', now - KEEP_USER_DAYS * DAY_MS, 5000);
-    log(`[cleanup] removed chats=${c1} gifts=${c2} samples=${c3} exps=${c3b} sessions=${c4} users=${c5} finalized=${finalizedDay || 'none'}`);
+    const partSummary = partitioned.size > 0
+      ? ` partitions_created=${ensuredCount} partitions_dropped=${droppedPartitions.length} partitions_frozen=${frozenPartitions.length}`
+      : '';
+    log(`[cleanup] removed chats=${c1} gifts=${c2} samples=${c3} exps=${c3b} sessions=${c4} users=${c5}${partSummary} finalized=${finalizedDay || 'none'}`);
   } catch (e) {
     log(`[cleanup] error: ${errorCode(e)}`);
   } finally {

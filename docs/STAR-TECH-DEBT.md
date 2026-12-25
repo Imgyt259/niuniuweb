@@ -11,7 +11,7 @@
 
 | 优先级 | 文件与位置 | 已知问题 | 验收标准 |
 | :---: | :--- | :--- | :--- |
-| **高** | `stars/liaoliao/index.html`（L18–89） | 首屏加载 39 个独立 CSS + 28 个独立 JS（70+ HTTP 请求），移动端首屏开销大 | 将增量编号补丁文件（`layout84`~`air988` 等）合理合并，大幅减少首屏请求数 |
+| **发布期已收口** | `stars/liaoliao/index.html`（L18–89） | 源码保持零构建原样；发布期 `deploy/build-dist.mjs` 自动将 67 个本地 CSS/JS 合并压缩为 5 个带内容哈希的 `.br/.gz` 产物 | 后续源码侧可按需逐步整理补丁文件 |
 | **部分解决** | `stars/liaoliao/ambience.js`、`home.js`、`christmas.js`、`games.js` | `ambience.js`、`home.js`、`pet.js`、`christmas.js` 已补齐 `document.hidden` / `visibilitychange` 暂停与恢复；`games.js` 仍待后续清理 | 补齐剩余 `games.js` 后台暂停逻辑，实现全站后台零空转 |
 | **低** | `stars/liaoliao/index.html`（L212）、`scenes.css`、`journal.css`、`day.js`、`app.js` | 页脚链接硬编码线上域名 `https://nncm.top/`；部分资源手写 `?v=2/5/7`；残留 `window.Bangbang*` 历史命名与未用结构 | 返回主站改用相对路径 `/`；受控资源统一用 `__V_CSS__` / `__V_JS__` 或换文件名；按需清理历史死代码 |
 
@@ -80,4 +80,4 @@
 
 | 优先级 | 文件与位置 | 已知问题 | 验收标准 |
 | :---: | :--- | :--- | :--- |
-| **部分解决** | `stars/xiaoshuang/index.html`、`app.js` | `style.css` 与 `app.js` 已补齐 `?v=__V_CSS__` / `?v=__V_JS__`；`app.js:112` 空 `.catch()` 降级提示、顶栏 `/data#/room/31460449` 入口与未用 `<dialog id="submitDialog">` 仍待认领完善 | 认领改版时补齐失败提示与房间数据入口 |
+| **部分解决** | `stars/xiaoshuang/index.html`、`app.js` | `style.css` 与 `app.js` 已补齐 `?v=__V_CSS__` / `?v=__V_JS__`，`app.js` 已补齐可见离线错误提示与重试按钮；顶栏 `/data#/room/31460449` 入口与未用 `<dialog id="submitDialog">` 仍待认领完善 | 认领改版时补齐房间数据入口 |

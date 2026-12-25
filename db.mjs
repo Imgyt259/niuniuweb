@@ -234,7 +234,7 @@ export function createDbPool(opts = {}) {
 
 export async function initPgSchema(db, opts = {}) {
   const skipHeavyIndexes = Boolean(opts.skipHeavyIndexes);
-  await db.pool.query('CREATE EXTENSION IF NOT EXISTS pg_trgm');
+  await db.pool.query('CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public');
 
   // ===== 1. 虎牙直播采集与数据分析表 =====
   await db.pool.query(`
@@ -701,7 +701,6 @@ export async function initPgSchema(db, opts = {}) {
       created_at BIGINT NOT NULL,
       UNIQUE (member_id, item_id)
     );
-    CREATE INDEX IF NOT EXISTS idx_member_cosmetics_member_category ON member_cosmetics(member_id, category, equipped);
 
     CREATE TABLE IF NOT EXISTS member_exam_attempts (
       id TEXT PRIMARY KEY,
@@ -718,8 +717,6 @@ export async function initPgSchema(db, opts = {}) {
       expires_at BIGINT NOT NULL,
       completed_at BIGINT NOT NULL DEFAULT 0
     );
-    CREATE INDEX IF NOT EXISTS idx_member_exam_history ON member_exam_attempts(member_id, started_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_member_exam_pending ON member_exam_attempts(member_id, status, started_at DESC);
 
     -- 每日一考：每日题目按北京时间日期定题（同一天所有用户同一题，零点自动换新）
     CREATE TABLE IF NOT EXISTS member_daily_quiz_questions (
@@ -740,7 +737,6 @@ export async function initPgSchema(db, opts = {}) {
       answered_at BIGINT NOT NULL,
       PRIMARY KEY (actor_key, day_key)
     );
-    CREATE INDEX IF NOT EXISTS idx_daily_quiz_answers_correct ON member_daily_quiz_answers(correct, member_id);
 
     -- 每日一考·积分榜：刷新换题模式下每次答题累计积分（答对 +1、答错 -1）
     -- 与 member_daily_quiz_answers（一天一题）分开：这里按 actor_key 累计净积分，可重答、可负分
@@ -753,7 +749,6 @@ export async function initPgSchema(db, opts = {}) {
       wrong_count INTEGER NOT NULL DEFAULT 0,
       updated_at BIGINT NOT NULL
     );
-    CREATE INDEX IF NOT EXISTS idx_quiz_scores_rank ON member_quiz_scores(score DESC, updated_at ASC);
 
     -- ihu考试：一轮 = 私有题库中除去当日每日一考题目外的全部单选/多选题；题目顺序与选项打乱由 seed 派生，服务端逐题判题并计时
     -- status: active 进行中 / completed 答完全部题目（可上榜）/ ended 提前结束 / abandoned 重开新轮或过期
@@ -775,9 +770,6 @@ export async function initPgSchema(db, opts = {}) {
       created_at BIGINT NOT NULL,
       finished_at BIGINT NOT NULL DEFAULT 0
     );
-    CREATE INDEX IF NOT EXISTS idx_quiz_test_rounds_actor ON member_quiz_test_rounds(actor_key, status, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_quiz_test_rounds_best ON member_quiz_test_rounds(member_id, right_count DESC, duration_ms ASC, finished_at ASC, id ASC) WHERE status = 'completed' AND member_id IS NOT NULL;
-    CREATE INDEX IF NOT EXISTS idx_quiz_test_rounds_cleanup ON member_quiz_test_rounds(created_at) WHERE status <> 'completed' OR member_id IS NULL;
 
     CREATE TABLE IF NOT EXISTS media_jobs (
       id BIGSERIAL PRIMARY KEY,
@@ -827,64 +819,86 @@ export async function initPgSchema(db, opts = {}) {
   `);
 
   // ===== 3. 轻索引（始终建立） =====
-  await db.pool.query(`
-    CREATE INDEX IF NOT EXISTS idx_daily_room_stats_room ON daily_room_stats(room_id, day);
-    CREATE INDEX IF NOT EXISTS idx_room_minute_stats_ts ON room_minute_stats(bucket_ts, room_id);
-    CREATE INDEX IF NOT EXISTS idx_daily_room_user_stats_day_uid ON daily_room_user_stats(day, uid);
-    CREATE INDEX IF NOT EXISTS idx_daily_room_user_stats_room_day ON daily_room_user_stats(room_id, day);
-    CREATE INDEX IF NOT EXISTS idx_online_room_ts ON online_samples(room_id, ts);
-    CREATE INDEX IF NOT EXISTS idx_online_samples_ts ON online_samples(ts);
-    CREATE INDEX IF NOT EXISTS idx_exp_room_ts ON exp_samples(room_id, ts);
-    CREATE INDEX IF NOT EXISTS idx_exp_samples_ts ON exp_samples(ts);
-    CREATE INDEX IF NOT EXISTS idx_exp_samples_room_ts_id ON exp_samples(room_id, ts, id);
-    CREATE INDEX IF NOT EXISTS idx_sessions_room_start ON live_sessions(room_id, start_ts);
-    CREATE INDEX IF NOT EXISTS idx_live_sessions_open ON live_sessions(room_id, id DESC) WHERE end_ts IS NULL;
-    CREATE INDEX IF NOT EXISTS idx_star_checkins_star_voter ON star_checkins(star_slug, voter_key, day_key DESC);
-    CREATE INDEX IF NOT EXISTS idx_star_votes_star_voter ON star_votes(star_slug, voter_key);
-    CREATE INDEX IF NOT EXISTS idx_clips_bvid ON clips(star_slug, bvid);
-    CREATE INDEX IF NOT EXISTS idx_clips_star_status ON clips(star_slug, status, featured DESC, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_clips_source_status_created ON clips(source, status, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_clips_up_mid ON clips(up_mid) WHERE up_mid <> '';
-    CREATE INDEX IF NOT EXISTS idx_bili_watch_ups_enabled ON bili_watch_ups(enabled, id);
-    CREATE INDEX IF NOT EXISTS idx_gallery_star_kind_status ON gallery_items(star_slug, kind, status, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_memes_star_status ON memes(star_slug, status, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_wall_star_status ON wall_notes(star_slug, status, pinned DESC, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_daily_songs_star ON daily_songs(star_slug, active DESC, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_admin_sessions_exp ON admin_sessions(expires_at);
-    CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_banned_ips_exp ON banned_ips(expires_at);
-    CREATE INDEX IF NOT EXISTS idx_site_daily_visits_day ON site_daily_visits(day);
-    CREATE INDEX IF NOT EXISTS idx_community_contributors_sort ON community_contributors(sort_order ASC, id ASC);
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_member_users_huya_active ON member_users(huya_uid) WHERE huya_uid IS NOT NULL AND disabled = 0;
-    CREATE INDEX IF NOT EXISTS idx_member_users_ip_created ON member_users(ip_hash, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_member_sessions_exp ON member_sessions(expires_at);
-    CREATE INDEX IF NOT EXISTS idx_member_sessions_mid ON member_sessions(member_id);
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_member_huya_codes_active ON member_huya_codes(purpose, code) WHERE used_at = 0;
-    CREATE INDEX IF NOT EXISTS idx_member_huya_codes_member ON member_huya_codes(member_id, purpose, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_member_huya_codes_reset ON member_huya_codes(challenge_token_hash, created_at DESC) WHERE purpose = 'reset_pw' AND used_at = 0;
-    CREATE INDEX IF NOT EXISTS idx_member_wallets_rank ON member_wallets(balance DESC, total_earned DESC, updated_at ASC);
-    CREATE INDEX IF NOT EXISTS idx_member_wallet_tx_mid_id ON member_wallet_transactions(member_id, id DESC);
-    CREATE INDEX IF NOT EXISTS idx_member_exam_completed ON member_exam_attempts(member_id, completed_at DESC) WHERE status = 'completed';
-    CREATE INDEX IF NOT EXISTS idx_wall_star_member ON wall_notes(star_slug, member_id, created_at DESC) WHERE member_id > 0;
-    CREATE INDEX IF NOT EXISTS idx_wall_notes_ip_created ON wall_notes(ip_hash, created_at DESC) WHERE ip_hash <> '';
-    CREATE INDEX IF NOT EXISTS idx_clips_star_member ON clips(star_slug, member_id, created_at DESC) WHERE member_id > 0;
-    CREATE INDEX IF NOT EXISTS idx_gallery_star_member ON gallery_items(star_slug, member_id, created_at DESC) WHERE member_id > 0;
-    CREATE INDEX IF NOT EXISTS idx_memes_star_member ON memes(star_slug, member_id, created_at DESC) WHERE member_id > 0;
-    CREATE INDEX IF NOT EXISTS idx_media_jobs_pending ON media_jobs (created_at) WHERE status IN ('pending', 'retry');
-    CREATE INDEX IF NOT EXISTS idx_users_last_seen ON users(last_seen DESC);
-    CREATE INDEX IF NOT EXISTS idx_chats_verify_ts ON chats(ts ASC, id ASC) WHERE is_verify = 1;
-  `);
+  // 逐条按需建索引：先查 pg_indexes 跳过已存在索引，避免多语句隐式事务同时对
+  // chats/gifts/room_minute_stats 等多表加 ShareLock 与采集器并发写入死锁（40P01）。
+  const ensureIndexesIndividually = async (indexSpecs) => {
+    const existingRows = await db.qAll(
+      `SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()`
+    );
+    const existing = new Set(existingRows.map((r) => String(r.indexname || '').toLowerCase()));
+    for (const [name, sql] of indexSpecs) {
+      if (existing.has(name.toLowerCase())) continue;
+      await db.pool.query(sql);
+      existing.add(name.toLowerCase());
+    }
+  };
+
+  await ensureIndexesIndividually([
+    ['idx_daily_room_stats_room', 'CREATE INDEX IF NOT EXISTS idx_daily_room_stats_room ON daily_room_stats(room_id, day)'],
+    ['idx_room_minute_stats_ts', 'CREATE INDEX IF NOT EXISTS idx_room_minute_stats_ts ON room_minute_stats(bucket_ts, room_id)'],
+    ['idx_daily_room_user_stats_day_uid', 'CREATE INDEX IF NOT EXISTS idx_daily_room_user_stats_day_uid ON daily_room_user_stats(day, uid)'],
+    ['idx_daily_room_user_stats_room_day', 'CREATE INDEX IF NOT EXISTS idx_daily_room_user_stats_room_day ON daily_room_user_stats(room_id, day)'],
+    ['idx_online_room_ts', 'CREATE INDEX IF NOT EXISTS idx_online_room_ts ON online_samples(room_id, ts)'],
+    ['idx_online_samples_ts', 'CREATE INDEX IF NOT EXISTS idx_online_samples_ts ON online_samples(ts)'],
+    ['idx_exp_room_ts', 'CREATE INDEX IF NOT EXISTS idx_exp_room_ts ON exp_samples(room_id, ts)'],
+    ['idx_exp_samples_ts', 'CREATE INDEX IF NOT EXISTS idx_exp_samples_ts ON exp_samples(ts)'],
+    ['idx_exp_samples_room_ts_id', 'CREATE INDEX IF NOT EXISTS idx_exp_samples_room_ts_id ON exp_samples(room_id, ts, id)'],
+    ['idx_sessions_room_start', 'CREATE INDEX IF NOT EXISTS idx_sessions_room_start ON live_sessions(room_id, start_ts)'],
+    ['idx_live_sessions_open', 'CREATE INDEX IF NOT EXISTS idx_live_sessions_open ON live_sessions(room_id, id DESC) WHERE end_ts IS NULL'],
+    ['idx_star_checkins_star_voter', 'CREATE INDEX IF NOT EXISTS idx_star_checkins_star_voter ON star_checkins(star_slug, voter_key, day_key DESC)'],
+    ['idx_star_votes_star_voter', 'CREATE INDEX IF NOT EXISTS idx_star_votes_star_voter ON star_votes(star_slug, voter_key)'],
+    ['idx_clips_bvid', 'CREATE INDEX IF NOT EXISTS idx_clips_bvid ON clips(star_slug, bvid)'],
+    ['idx_clips_star_status', 'CREATE INDEX IF NOT EXISTS idx_clips_star_status ON clips(star_slug, status, featured DESC, created_at DESC)'],
+    ['idx_clips_source_status_created', 'CREATE INDEX IF NOT EXISTS idx_clips_source_status_created ON clips(source, status, created_at DESC)'],
+    ['idx_clips_up_mid', "CREATE INDEX IF NOT EXISTS idx_clips_up_mid ON clips(up_mid) WHERE up_mid <> ''"],
+    ['idx_bili_watch_ups_enabled', 'CREATE INDEX IF NOT EXISTS idx_bili_watch_ups_enabled ON bili_watch_ups(enabled, id)'],
+    ['idx_gallery_star_kind_status', 'CREATE INDEX IF NOT EXISTS idx_gallery_star_kind_status ON gallery_items(star_slug, kind, status, created_at DESC)'],
+    ['idx_memes_star_status', 'CREATE INDEX IF NOT EXISTS idx_memes_star_status ON memes(star_slug, status, created_at DESC)'],
+    ['idx_wall_star_status', 'CREATE INDEX IF NOT EXISTS idx_wall_star_status ON wall_notes(star_slug, status, pinned DESC, created_at DESC)'],
+    ['idx_daily_songs_star', 'CREATE INDEX IF NOT EXISTS idx_daily_songs_star ON daily_songs(star_slug, active DESC, created_at DESC)'],
+    ['idx_admin_sessions_exp', 'CREATE INDEX IF NOT EXISTS idx_admin_sessions_exp ON admin_sessions(expires_at)'],
+    ['idx_audit_created', 'CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC)'],
+    ['idx_banned_ips_exp', 'CREATE INDEX IF NOT EXISTS idx_banned_ips_exp ON banned_ips(expires_at)'],
+    ['idx_site_daily_visits_day', 'CREATE INDEX IF NOT EXISTS idx_site_daily_visits_day ON site_daily_visits(day)'],
+    ['idx_community_contributors_sort', 'CREATE INDEX IF NOT EXISTS idx_community_contributors_sort ON community_contributors(sort_order ASC, id ASC)'],
+    ['idx_member_users_huya_active', 'CREATE UNIQUE INDEX IF NOT EXISTS idx_member_users_huya_active ON member_users(huya_uid) WHERE huya_uid IS NOT NULL AND disabled = 0'],
+    ['idx_member_users_ip_created', 'CREATE INDEX IF NOT EXISTS idx_member_users_ip_created ON member_users(ip_hash, created_at DESC)'],
+    ['idx_member_sessions_exp', 'CREATE INDEX IF NOT EXISTS idx_member_sessions_exp ON member_sessions(expires_at)'],
+    ['idx_member_sessions_mid', 'CREATE INDEX IF NOT EXISTS idx_member_sessions_mid ON member_sessions(member_id)'],
+    ['idx_member_huya_codes_active', 'CREATE UNIQUE INDEX IF NOT EXISTS idx_member_huya_codes_active ON member_huya_codes(purpose, code) WHERE used_at = 0'],
+    ['idx_member_huya_codes_member', 'CREATE INDEX IF NOT EXISTS idx_member_huya_codes_member ON member_huya_codes(member_id, purpose, created_at DESC)'],
+    ['idx_member_huya_codes_reset', "CREATE INDEX IF NOT EXISTS idx_member_huya_codes_reset ON member_huya_codes(challenge_token_hash, created_at DESC) WHERE purpose = 'reset_pw' AND used_at = 0"],
+    ['idx_member_wallets_rank', 'CREATE INDEX IF NOT EXISTS idx_member_wallets_rank ON member_wallets(balance DESC, total_earned DESC, updated_at ASC)'],
+    ['idx_member_wallet_tx_mid_id', 'CREATE INDEX IF NOT EXISTS idx_member_wallet_tx_mid_id ON member_wallet_transactions(member_id, id DESC)'],
+    ['idx_member_cosmetics_member_category', 'CREATE INDEX IF NOT EXISTS idx_member_cosmetics_member_category ON member_cosmetics(member_id, category, equipped)'],
+    ['idx_member_exam_history', 'CREATE INDEX IF NOT EXISTS idx_member_exam_history ON member_exam_attempts(member_id, started_at DESC)'],
+    ['idx_member_exam_pending', 'CREATE INDEX IF NOT EXISTS idx_member_exam_pending ON member_exam_attempts(member_id, status, started_at DESC)'],
+    ['idx_member_exam_completed', "CREATE INDEX IF NOT EXISTS idx_member_exam_completed ON member_exam_attempts(member_id, completed_at DESC) WHERE status = 'completed'"],
+    ['idx_daily_quiz_answers_correct', 'CREATE INDEX IF NOT EXISTS idx_daily_quiz_answers_correct ON member_daily_quiz_answers(correct, member_id)'],
+    ['idx_quiz_scores_rank', 'CREATE INDEX IF NOT EXISTS idx_quiz_scores_rank ON member_quiz_scores(score DESC, updated_at ASC)'],
+    ['idx_quiz_test_rounds_actor', 'CREATE INDEX IF NOT EXISTS idx_quiz_test_rounds_actor ON member_quiz_test_rounds(actor_key, status, created_at DESC)'],
+    ['idx_quiz_test_rounds_best', "CREATE INDEX IF NOT EXISTS idx_quiz_test_rounds_best ON member_quiz_test_rounds(member_id, right_count DESC, duration_ms ASC, finished_at ASC, id ASC) WHERE status = 'completed' AND member_id IS NOT NULL"],
+    ['idx_quiz_test_rounds_cleanup', "CREATE INDEX IF NOT EXISTS idx_quiz_test_rounds_cleanup ON member_quiz_test_rounds(created_at) WHERE status <> 'completed' OR member_id IS NULL"],
+    ['idx_wall_star_member', 'CREATE INDEX IF NOT EXISTS idx_wall_star_member ON wall_notes(star_slug, member_id, created_at DESC) WHERE member_id > 0'],
+    ['idx_wall_notes_ip_created', "CREATE INDEX IF NOT EXISTS idx_wall_notes_ip_created ON wall_notes(ip_hash, created_at DESC) WHERE ip_hash <> ''"],
+    ['idx_clips_star_member', 'CREATE INDEX IF NOT EXISTS idx_clips_star_member ON clips(star_slug, member_id, created_at DESC) WHERE member_id > 0'],
+    ['idx_gallery_star_member', 'CREATE INDEX IF NOT EXISTS idx_gallery_star_member ON gallery_items(star_slug, member_id, created_at DESC) WHERE member_id > 0'],
+    ['idx_memes_star_member', 'CREATE INDEX IF NOT EXISTS idx_memes_star_member ON memes(star_slug, member_id, created_at DESC) WHERE member_id > 0'],
+    ['idx_media_jobs_pending', "CREATE INDEX IF NOT EXISTS idx_media_jobs_pending ON media_jobs (created_at) WHERE status IN ('pending', 'retry')"],
+    ['idx_users_last_seen', 'CREATE INDEX IF NOT EXISTS idx_users_last_seen ON users(last_seen DESC)'],
+    ['idx_chats_verify_ts', 'CREATE INDEX IF NOT EXISTS idx_chats_verify_ts ON chats(ts ASC, id ASC) WHERE is_verify = 1'],
+  ]);
 
   if (!skipHeavyIndexes) {
-    await db.pool.query(`
-      CREATE INDEX IF NOT EXISTS idx_chats_ts_room_uid_nv ON chats(ts DESC, room_id, uid) WHERE is_verify = 0;
-      CREATE INDEX IF NOT EXISTS idx_chats_room_ts_uid_nv ON chats(room_id, ts, uid) WHERE is_verify = 0;
-      CREATE INDEX IF NOT EXISTS idx_chats_uid_ts_nv ON chats(uid, ts DESC) WHERE is_verify = 0;
-      CREATE INDEX IF NOT EXISTS idx_chats_content_trgm_public ON chats USING GIN (content gin_trgm_ops) WHERE is_verify = 0;
-      CREATE INDEX IF NOT EXISTS idx_gifts_ts_room_uid_amt ON gifts(ts DESC, room_id, uid, amount_fen);
-      CREATE INDEX IF NOT EXISTS idx_gifts_room_ts ON gifts(room_id, ts);
-      CREATE INDEX IF NOT EXISTS idx_gifts_uid_ts ON gifts(uid, ts DESC);
-      CREATE INDEX IF NOT EXISTS idx_users_nick_trgm ON users USING GIN (nick gin_trgm_ops);
-    `);
+    await ensureIndexesIndividually([
+      ['idx_chats_ts_room_uid_nv', 'CREATE INDEX IF NOT EXISTS idx_chats_ts_room_uid_nv ON chats(ts DESC, room_id, uid) WHERE is_verify = 0'],
+      ['idx_chats_room_ts_uid_nv', 'CREATE INDEX IF NOT EXISTS idx_chats_room_ts_uid_nv ON chats(room_id, ts, uid) WHERE is_verify = 0'],
+      ['idx_chats_uid_ts_nv', 'CREATE INDEX IF NOT EXISTS idx_chats_uid_ts_nv ON chats(uid, ts DESC) WHERE is_verify = 0'],
+      ['idx_chats_content_trgm_public', 'CREATE INDEX IF NOT EXISTS idx_chats_content_trgm_public ON chats USING GIN (content gin_trgm_ops) WHERE is_verify = 0'],
+      ['idx_gifts_ts_room_uid_amt', 'CREATE INDEX IF NOT EXISTS idx_gifts_ts_room_uid_amt ON gifts(ts DESC, room_id, uid, amount_fen)'],
+      ['idx_gifts_room_ts', 'CREATE INDEX IF NOT EXISTS idx_gifts_room_ts ON gifts(room_id, ts)'],
+      ['idx_gifts_uid_ts', 'CREATE INDEX IF NOT EXISTS idx_gifts_uid_ts ON gifts(uid, ts DESC)'],
+      ['idx_users_nick_trgm', 'CREATE INDEX IF NOT EXISTS idx_users_nick_trgm ON users USING GIN (nick gin_trgm_ops)'],
+    ]);
   }
 }

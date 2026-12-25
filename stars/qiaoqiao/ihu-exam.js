@@ -38,9 +38,22 @@
   let memberBound = false; // nn-member-change 只绑定一次
 
   // ===== 登录态与账号切换 =====
-  // 乔乔站没有全局登录控件，这里直接查 /api/member/me 确认登录态；登录 / 退出 / 切号由 nn-member-change 通知
-  async function fetchMemberState() {
+  // 优先复用主站 NNMemberUI 单飞状态，不可用或强制刷新时回退 /api/member/me；登录 / 退出 / 切号由 nn-member-change 通知
+  async function fetchMemberState(force = false) {
     try {
+      const memberUI = window.NNMemberUI;
+      if (!force && memberUI) {
+        const uiState = typeof memberUI.ready === 'function'
+          ? await memberUI.ready()
+          : (typeof memberUI.getState === 'function' ? memberUI.getState() : null);
+        if (uiState && uiState.loaded && typeof uiState.logged_in === 'boolean') {
+          if (uiState.ok === false) return null;
+          return {
+            loggedIn: Boolean(uiState.logged_in),
+            member: uiState.member || null,
+          };
+        }
+      }
       const res = await fetch('/api/member/me', {
         credentials: 'same-origin',
         cache: 'no-store',

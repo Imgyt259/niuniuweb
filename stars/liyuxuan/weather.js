@@ -6,12 +6,14 @@
   const seasons = { spring: '春', summer: '夏', autumn: '秋', winter: '冬' };
   const skies = { sun: '晴', cloud: '多云', rain: '雨', snow: '雪' };
   const minute = 60000;
+  const CONSENT_POLL_MS = 300000;
+  const VIS_COOLDOWN_MS = 15000;
   const endpoint = '/api/member/liyuxuan-weather-consent';
   const guestKey = 'ly-weather-consent-v2:guest';
   const retryKey = id => 'ly-weather-pending-off:' + id;
   let account = null, checking = null, saving = null, consentError = '';
   let allowed = false, request = null, due = 0, failed = false;
-  let report = null, preview = null, timer = 0;
+  let report = null, preview = null, timer = 0, lastVisRefreshAt = Date.now();
   let guestBlocked = false, pendingOff = null, channel;
   try { channel = new BroadcastChannel('liyuxuan-weather-consent'); } catch (_) { /* Optional tab updates. */ }
 
@@ -49,8 +51,16 @@
     // The read-only preview can point to a release without the pond endpoint.
     // Only an explicit guest response may activate the browser's guest setting.
     if (change === undefined && [401, 404].includes(response.status)) {
-      const me = await fetch('/api/member/me', options);
-      if (me.ok && (await me.json()).logged_in === false) return { memberId: 'guest', enabled: guestConsent() };
+      const memberUI = window.NNMemberUI;
+      if (memberUI && (typeof memberUI.ready === 'function' || typeof memberUI.getState === 'function')) {
+        const uiState = typeof memberUI.ready === 'function' ? await memberUI.ready() : memberUI.getState();
+        if (uiState && uiState.loaded && uiState.ok !== false && uiState.logged_in === false) {
+          return { memberId: 'guest', enabled: guestConsent() };
+        }
+      } else {
+        const me = await fetch('/api/member/me', options);
+        if (me.ok && (await me.json()).logged_in === false) return { memberId: 'guest', enabled: guestConsent() };
+      }
     }
     if (!response.ok) throw Object.assign(Error('Preference unavailable'), { status: response.status });
     const state = await response.json();
@@ -264,15 +274,14 @@
     clearTimeout(timer);
     if (document.hidden) return;
     const now = Date.now();
-    const nextMinute = minute - now % minute + 30;
     const nextSync = allowed && !request && !preview && due > now ? due - now : Infinity;
-    timer = setTimeout(refresh, Math.min(nextMinute, nextSync));
+    timer = setTimeout(refresh, Math.min(CONSENT_POLL_MS, nextSync));
   }
 
   function refresh() {
     if (document.hidden) return;
     render(false);
-    // Recheck open member pages at minute boundaries and before every weather request.
+    // Recheck open member pages on the relaxed 5-minute poll boundary and before every weather request.
     if (account !== 'guest' || (allowed && !preview && !request && Date.now() >= due)) confirmConsent();
     else scheduleRefresh();
   }
@@ -323,7 +332,21 @@
       cancel();
     }
   }
-  document.addEventListener('visibilitychange', resume);
+  function onVisibilityChange() {
+    if (document.hidden) {
+      clearTimeout(timer);
+      cancel();
+      return;
+    }
+    const now = Date.now();
+    if (now - lastVisRefreshAt < VIS_COOLDOWN_MS) {
+      scheduleRefresh();
+      return;
+    }
+    lastVisRefreshAt = now;
+    confirmConsent();
+  }
+  document.addEventListener('visibilitychange', onVisibilityChange);
   window.addEventListener('nn-member-change', resume);
   window.addEventListener('online', () => { due = 0; resume(); });
   window.addEventListener('pagehide', () => {

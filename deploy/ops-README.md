@@ -57,7 +57,7 @@
 
 - 鲤鱼炫天气同步仅在 `/star/liyuxuan` 和 `/star/liyuxuan/` 的 CSP `connect-src` 增加 `https://get.geojs.io` 和 `https://api.open-meteo.com`。其他页面保留 `'self'`。先核对服务配额和使用条款，按[授权表变更记录](../docs/changes/2026-12-23-liyuxuan-weather.md)确认 API 和表已就绪，再加载配置并检查目标页与其他页的响应头，最后发布站内页面。回退时先撤回页面，单独恢复旧 Caddyfile 并重新加载，保留专表。
 - `/assets/*`、`/stars/*`：带 `?v=*` 返回 `public, max-age=31536000, immutable`；未带版本参数的 `/stars/*/assets/*` 返回 `max-age=86400`，其余返回 `max-age=300, must-revalidate`。
-- 静态预压缩与路径映射：镜像构建期由 [precompress-static.mjs](precompress-static.mjs) 预生成 `.br`/`.gz` 伴随文件；Caddy 挂载 `${NNCM_RELEASES_DIR:-/opt/niuniu/releases}:/srv/releases:ro`，经 `/srv/releases/current` 软链指向当前发布目录，对 `/assets/*`、`/stars/*` 启用 `file_server { precompressed br gzip }` 与 `log_skip @static_ok`（仅跳过正常静态命中，保留 404/探针日志）。
+- 静态编译、预压缩与路径映射：镜像采用两阶段构建（`builder` 阶段运行 [build-dist.mjs](build-dist.mjs) 调用开发依赖 `esbuild` + `lightningcss` 按站合并压缩 CSS/JS、生成 8 位 SHA-256 内容哈希并排除非运行文件，随后由 [precompress-static.mjs](precompress-static.mjs) 预生成 `.br`/`.gz` 伴随文件；运行镜像仅执行 `npm ci --omit=dev`，不含构建工具，贡献者本地 `node dev-preview.mjs` 保持零构建）。Caddy 挂载 `${NNCM_RELEASES_DIR:-/opt/niuniu/releases}:/srv/releases:ro`，经 `/srv/releases/current` 软链指向当前发布目录，对 `/assets/*`、`/stars/*` 启用 `file_server { precompressed br gzip }` 与 `log_skip @static_ok`（仅跳过正常静态命中，保留 404/探针日志）。
 - 匿名公共 GET 边缘微缓存：Caddy 以只读方式挂载 32 MiB `nncm_edge_cache` RAM `tmpfs`（`/run/nncm-edge-cache`），仅当请求为 `GET` 且**无 `Cookie` 与 `Authorization` 头**且对应快照存在时，直接以 `Cache-Control: public, max-age=0, must-revalidate`、`Vary: Accept-Encoding`、`precompressed br gzip` 返回预序列化快照（覆盖 `/api/cosmos/home`、`/api/cosmos/site-notice`、`/api/cosmos/star/<slug>`、`/api/overview?range=today`、`/api/digest`、`/api/consumers?range=7d`）；未命中或失效 `unlink` 后无缝回落至 `api:3210`。
 - 全局请求与传输加固：全站启用 `request_body { max_size 12MB }` 与 `Strict-Transport-Security "max-age=31536000; includeSubDomains"`；`/api/internal/*` 在 Caddy 层直接返回 `404`（仅本机环回可读 `/api/internal/metrics`）；`reverse_proxy api:3210` 配置 `transport http`（`keepalive 55s`、`keepalive_idle_conns_per_host 64`、`dial_timeout 2s`、`response_header_timeout 35s`），与 Node 侧 `keepAliveTimeout=75s`、`headersTimeout=76s`、`requestTimeout=35s` 对齐。
 - `/stars/qiaoqiao/quiz-bank.json` 与 `/stars/*` 下的非运行文件（`*.py`、`*build-*.mjs`、`*.md`、`*.sh`、`*.test.mjs`、`*.php`、`/.git*`、`*/.git*`）：Caddy 层直接返回 `404`。
@@ -180,9 +180,13 @@ docker stats --no-stream
 # Phase 2 在线并发索引建表与 30 天逐日限速回填（先 --dry-run 核对，均使用 CONCURRENTLY + 3s lock_timeout）
 docker compose exec api node migrate-phase2.mjs --dry-run --backfill-days=30
 docker compose exec api node migrate-phase2.mjs --backfill-days=30 --yield-ms=200
+# Phase 3 声明式按日分区迁移（先 --plan 核对，再 --expand 回填，最后短锁 --swap 保留 7 天 legacy 回退表）
+docker compose exec api node migrate-phase3-partitions.mjs --plan
+docker compose exec api node migrate-phase3-partitions.mjs --expand --backfill-days=30 --yield-ms=200
+docker compose exec api node migrate-phase3-partitions.mjs --swap --legacy-tag=$(date +%Y%m%d)
 ```
 
-采集器在数据库持续故障或停机排空失败时，会将未落库付费礼物与核验弹幕原子写入 `${DATA_DIR}/collector-spill.wal`（上限 64 MiB）并在下次启动自动重放；每次心跳落库后同步更新 `/tmp/collector.hb` 供轻量健康检查使用。
+采集器在数据库持续故障或停机排空失败时，会将未落库付费礼物与核验弹幕原子写入 `${DATA_DIR}/collector-spill.wal`（上限 64 MiB）并在下次启动自动重放；每次心跳落库后同步更新 `/tmp/collector.hb` 供轻量健康检查使用；检测到 4 张时序表已切换为声明式分区（`relkind = 'p'`）后自动预建未来 3 天分区、按 `finalized_day` 水位 O(1) `DROP TABLE` 过期分区并每日冻结昨日封口分区。
 
 ## 第一期运行指标
 

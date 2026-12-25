@@ -10,6 +10,7 @@
     "server": "node server.mjs",
     "start:api": "node server.mjs",
     "start:collector": "node collector.mjs",
+    "build:dist": "node deploy/build-dist.mjs",
     "test": "node --test"
   },
   "dependencies": {
@@ -21,5 +22,9 @@
   },
   "overrides": {
     "ws": "8.23.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "lightningcss": "^1.33.0"
   }
 }
