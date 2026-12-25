@@ -29,7 +29,7 @@ let order = 'new'
 let noteOrder = 'new'
 
 function heart(n) {
-  const done = liked.has(n.id)
+  const done = liked.has(n.id) || n.liked === true
   const total = count(n.likes)
   const label = done ? '已点赞' : '点赞'
   return `<button type="button" data-note="${n.id}" ${done || pending.has(n.id) ? 'disabled' : ''}
@@ -209,7 +209,8 @@ export function sortNotes(key,d) {
 export async function like(button,d) {
   const id = Number(button.dataset.note)
   const epoch = d.epoch
-  if (d.switching || pending.has(id) || liked.has(id) || !d.notes.some(n=>n.id === id)) return
+  const target = d.notes.find(n=>n.id === id)
+  if (d.switching || pending.has(id) || liked.has(id) || !target || target.liked === true) return
   pending.add(id)
   button.disabled = true
   const down = button.closest('.votes')?.querySelector('[data-vote="down"]')
@@ -221,7 +222,10 @@ export async function like(button,d) {
     if (!r.ok || !result.ok || count(result.likes) == null) return toast(result.error || '没有点赞成功')
     d.writeVersion++
     const n = d.notes.find(n=>n.id === id)
-    if (n) n.likes = result.likes
+    if (n) {
+      n.likes = result.likes
+      n.liked = true
+    }
     reloadLikes(d.account)
     liked.add(id)
     save(likeKey,[...liked].slice(-200))

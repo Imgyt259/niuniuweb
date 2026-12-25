@@ -253,6 +253,7 @@ function accountChanged(switched) {
   // Do not carry votes, daily choices or a personal response across an account change.
   d.epoch++
   d.myPostKind = 'all'
+  for (const note of d.notes) delete note.liked
   reloadLikes(d.account)
   replace('notes',notes)
   d.switching = true

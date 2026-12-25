@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import test from 'node:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCosmosService, STAR_ROSTER } from '../cosmos.mjs';
@@ -1104,4 +1104,128 @@ test('POST /api/cosmos/wall/:id/like deduplicates per logged-in member, syncs ac
   assert.equal(limited.status, 429);
   assert.equal(limited.headers.get('cache-control'), 'private, no-store');
   assert.equal(db.state.stats.qGet + db.state.stats.qAll + db.state.stats.qRun, 0, '429 must short-circuit before DB');
+});
+
+test('Kevin frontend community.js, ranks.js, and app.js honor server n.liked, contributors, and clear n.liked on account switch', async (t) => {
+  const store = new Map();
+  const prevDescriptors = new Map();
+  const setGlobal = (key, value) => {
+    prevDescriptors.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  };
+  const notesContainer = { id: 'notes', innerHTML: '' };
+  setGlobal('window', { isSecureContext: true });
+  setGlobal('location', { search: '', href: 'https://nncm.top/star/kevin' });
+  setGlobal('matchMedia', () => ({ matches: false }));
+  setGlobal('localStorage', {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); },
+  });
+  setGlobal('document', {
+    querySelector: (sel) => (sel === '#wishes, #notes' ? notesContainer : null),
+    getElementById: (id) => (id === 'notes' ? notesContainer : null),
+  });
+  let fetchCalls = [];
+  setGlobal('fetch', async (url, opts) => {
+    fetchCalls.push({ url, opts });
+    return {
+      ok: true,
+      async json() { return { ok: true, likes: 11, liked: true, already: false }; },
+    };
+  });
+  t.after(() => {
+    for (const [k, desc] of prevDescriptors.entries()) {
+      if (desc) Object.defineProperty(globalThis, k, desc);
+      else delete globalThis[k];
+    }
+  });
+
+  const community = await import('../stars/kevin/modules/community.js');
+  const ranksMod = await import('../stars/kevin/modules/ranks.js');
+
+  // 1. Device B with empty localStorage renders server-provided n.liked === true as disabled ♥
+  community.reloadLikes({ id: 101 });
+  const d = {
+    epoch: 1,
+    writeVersion: 0,
+    switching: false,
+    account: { id: 101, name: '虎牙阿丽丝', avatar: '', visibility: 'public' },
+    notesStatus: 'ready',
+    notes: [
+      { id: 501, nick: '水友A', content: '已经点过赞的留言', likes: 4, liked: true, created_at: 1700000000000 },
+      { id: 502, nick: '水友B', content: '还没点过赞的留言', likes: 10, liked: false, created_at: 1700000001000 },
+    ],
+    stickers: [{ id: 11, title: '表情包', image_url: '/uploads/s1.webp', downloads: 10, author_nick: '虎牙阿丽丝', created_at: 1700000000000 }],
+    wallpapers: [],
+    fanart: [],
+    memes: [],
+    clips: [],
+    terms: [],
+    quotes: [],
+    rank: { kind: 'sticker', period: 'all', people: true },
+    interactions: { checkin: { date: beijingDay(), love: 1, devil: 1, side: 'love', writable: true }, votes: {} },
+    contributors: {
+      boards: {
+        all: {
+          wish: [],
+          sticker: [{ name: '虎牙阿丽丝', visibility: 'public', score: 10, profile_public: true, work_ids: [11] }],
+          meme: [],
+          love: [{ name: '匿名水友', visibility: 'masked', score: 2 }],
+          devil: [],
+        },
+        week: { love: [], devil: [], meme: [] },
+        month: { love: [], devil: [], meme: [] },
+      },
+      me: {
+        member_id: 101,
+        stats: { wish: 5, sticker: 10, meme: 1, love: 2, devil: 0 },
+        counts: { wish: 1, sticker: 1, meme: 1 },
+        titles: ['sticker'],
+        posts: ['sticker:11'],
+      },
+    },
+  };
+
+  const html = community.notes(d);
+  assert.match(html, /data-note="501" disabled[\s\S]*?aria-pressed="true">♥ 4<\/button>/);
+  assert.match(html, /data-note="502" [\s\S]*?aria-pressed="false">♡ 10<\/button>/);
+
+  // 2. Clicking like on note 501 (server liked === true) short-circuits without calling fetch
+  fetchCalls = [];
+  const btn501 = { dataset: { note: '501' }, disabled: false, closest: () => null };
+  await community.like(btn501, d);
+  assert.equal(fetchCalls.length, 0, 'like() must not POST when target.liked === true');
+
+  // 3. Clicking like on note 502 calls POST and sets n.liked = true & updated likes
+  const btn502 = { dataset: { note: '502' }, disabled: false, closest: () => null };
+  await community.like(btn502, d);
+  assert.equal(fetchCalls.length, 1);
+  assert.equal(fetchCalls[0].url, '/api/cosmos/wall/502/like');
+  assert.equal(d.notes[1].likes, 11);
+  assert.equal(d.notes[1].liked, true);
+  assert.match(notesContainer.innerHTML, /data-note="502" disabled[\s\S]*?aria-pressed="true">♥ 11<\/button>/);
+
+  // 4. ranks.js renders contributors.boards (all-only for sticker, week/month/all for love) and passport renders me without [?]
+  const stickerBoardHtml = ranksMod.ranks(d);
+  assert.match(stickerBoardHtml, /虎牙阿丽丝 · 看作品/);
+  assert.doesNotMatch(stickerBoardHtml, /data-period="week"/, 'sticker people board must only expose all period');
+  d.rank = { kind: 'love', period: 'week', people: true };
+  const loveBoardHtml = ranksMod.ranks(d);
+  assert.match(loveBoardHtml, /data-period="week"/);
+  assert.match(loveBoardHtml, /data-period="month"/);
+  assert.match(loveBoardHtml, /data-period="all"/);
+
+  const passHtml = ranksMod.passport(d);
+  assert.match(passHtml, /斗图之王/);
+  assert.doesNotMatch(passHtml, /\[\?\]/, 'passport with complete contributors.me should not show [?]');
+
+  // 5. app.js accountChanged deletes note.liked before reloadLikes & replace('notes', notes)
+  const appSrc = readFileSync(new URL('../stars/kevin/app.js', import.meta.url), 'utf8');
+  const fnMatch = appSrc.match(/function accountChanged\(switched\)\s*\{([\s\S]*?)\n\}/);
+  assert.ok(fnMatch, 'accountChanged function must exist in stars/kevin/app.js');
+  const body = fnMatch[1];
+  const delIdx = body.indexOf('delete note.liked');
+  const replaceIdx = body.indexOf("replace('notes',notes)");
+  assert.ok(delIdx > 0 && replaceIdx > delIdx, 'accountChanged must delete note.liked before re-rendering notes');
 });
