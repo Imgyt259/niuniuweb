@@ -415,7 +415,117 @@ body.hp-lock { overflow: hidden; }
 .poster-links .poster-builder { color: color-mix(in srgb, var(--th) 68%, #2e2e35); font-weight: 650; }
 
 /* ==========================================================================
-   5. 全家福 · 横向纪念画卷
+   4b. 主播专区 · 星际探索模式（环形轮播）
+   --------------------------------------------------------------------------
+   唯一状态量是连续角度 theta，卡片位置/朝向/缩放/压暗/序号全部由 theta 纯函数推导。
+   卡片类名与海报模式完全独立（.ring-* 而非 .poster-*），避免继承
+   .poster-card 的 perspective transform、tilt 变量与 .rv 入场动画。
+   ========================================================================== */
+.ring-hud { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.ring-readout { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.ring-num { font-size: 40px; line-height: 1; font-weight: 700; color: var(--ink); letter-spacing: -.02em; }
+.ring-of { font-size: 14px; color: var(--ink-3); }
+.ring-cap { font-size: 12.5px; color: var(--ink-2); text-align: right; min-height: 1.5em; }
+.ring-hint { margin: 2px 0 0; font-size: 11.5px; color: var(--ink-3); text-align: center; }
+
+.ring-stage {
+  position: relative; height: var(--ring-stage-h, 600px); margin: 0;
+  overflow: hidden; touch-action: pan-y;           /* 纵向滚动让位给页面，横向拖动转环 */
+  perspective: var(--ring-persp, 1300px); perspective-origin: 50% 50%;
+  cursor: grab; -webkit-user-select: none; user-select: none;
+}
+.ring-stage.is-drag { cursor: grabbing; }
+.ring-rot { position: absolute; inset: 0; transform-style: preserve-3d; }
+
+.ring-card {
+  --th: #ff6a1a; --ring-meta: 0;
+  position: absolute; left: 50%; top: 50%;
+  width: var(--ring-card-w, 200px); height: var(--ring-card-h, 282px);
+  margin: calc(var(--ring-card-h, 282px) / -2) 0 0 calc(var(--ring-card-w, 200px) / -2);
+  border: 0; padding: 0; background: none; font: inherit; color: #fff; text-align: left;
+  will-change: transform, opacity; outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ring-lift { display: block; width: 100%; height: 100%; transition: transform 170ms var(--hp-e-out); }
+.ring-card.is-hover .ring-lift { transform: translateY(-8px); }
+
+.ring-glass {
+  position: relative; display: block; width: 100%; height: 100%;
+  border-radius: 18px; overflow: hidden; isolation: isolate; background: #14141b;
+  box-shadow: 0 18px 40px -18px rgba(18, 18, 28, .55);
+}
+.ring-art { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(155deg, color-mix(in srgb, var(--th) 34%, #0f0f16), #101018 72%); }
+/* 环形模式图片直接可见：不继承 .poster-img 的 opacity:0 + blur(14px)，
+   那个状态依赖 JS 加 .is-loaded，且 prefers-reduced-motion 兜底没覆盖它。 */
+.ring-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* 8 张卡同时跑 backdrop-filter / filter 在 3D 环里代价过高，环形模式下关掉 */
+.ring-card .poster-live, .ring-card .poster-room { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(10, 10, 16, .58); }
+.ring-card .poster-deco { filter: none; }
+.ring-card [data-theme] .poster-deco, .ring-card .poster-deco::before, .ring-card .poster-deco::after { filter: none; }
+
+.ring-top { position: absolute; left: 12px; right: 12px; top: 12px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+/* 环形卡比海报窄得多，状态胶囊与房间号必须禁止换行，否则窄卡上会折成竖排 */
+.ring-top .poster-live, .ring-top .poster-room { white-space: nowrap; flex: none; }
+.ring-top .poster-room { overflow: hidden; text-overflow: ellipsis; max-width: 52%; }
+.ring-no { position: absolute; right: 12px; bottom: 12px; z-index: 5; font-size: 11px; letter-spacing: .14em; color: rgba(255, 255, 255, .55); }
+.ring-meta { position: absolute; left: 14px; right: 40px; bottom: 12px; z-index: 5; opacity: var(--ring-meta, 0); pointer-events: none; }
+.ring-card.is-hover .ring-meta { opacity: 1; }
+.ring-name { display: block; font-family: var(--font-serif); font-size: 19px; font-weight: 900; letter-spacing: .04em; line-height: 1.1; color: #fff; text-shadow: 0 3px 18px rgba(0, 0, 0, .7); }
+.ring-tag { display: block; margin-top: 4px; font-size: 10.5px; letter-spacing: .06em; color: rgba(255, 255, 255, .78); }
+
+/* 压暗只作用于离焦的卡：正面卡不压，保证封面与主题美术可读 */
+.ring-dim { position: absolute; inset: 0; z-index: 6; background: #07060a; opacity: 0; pointer-events: none; }
+/* 主题美术压在图片之上（海报模式里它也在图片之上，靠 .poster-shade 提对比） */
+.ring-card .poster-shade {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--th) 20%, transparent) 0%, transparent 22%),
+    linear-gradient(180deg, rgba(8, 8, 14, 0) 48%, rgba(8, 8, 14, .58) 76%, rgba(8, 8, 14, .9) 100%);
+}
+.ring-card .poster-deco { z-index: 3; }
+.ring-glow {
+  position: absolute; inset: 0; z-index: 7; border-radius: inherit; opacity: 0; pointer-events: none;
+  border: 1.5px solid color-mix(in srgb, var(--th) 55%, #ffd9a3);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--th) 34%, transparent), inset 0 0 18px color-mix(in srgb, var(--th) 16%, transparent);
+}
+.ring-edge { position: absolute; inset: 0; z-index: 8; border-radius: inherit; opacity: 0; pointer-events: none; border: 2px solid #fff; transition: opacity 170ms linear; }
+.ring-card.is-hover .ring-edge { opacity: .85; }
+.ring-card:focus-visible .ring-edge { opacity: 1; }
+
+@media (max-width: 560px) {
+  .ring-num { font-size: 32px; }
+  .ring-cap { font-size: 11.5px; }
+  .ring-top { left: 6px; right: 6px; top: 6px; gap: 4px; }
+  .ring-top .poster-live { font-size: 9px; padding: 2px 6px; gap: 3px; }
+  .ring-top .poster-live i { width: 5px; height: 5px; }
+  /* 窄卡放不下「ROOM 30279668」全宽，隐藏房间号只留状态 */
+  .ring-top .poster-room { display: none; }
+  .ring-no { right: 6px; bottom: 6px; font-size: 9px; }
+  .ring-meta { left: 8px; right: 26px; bottom: 6px; }
+  /* 100px 宽的卡放不下两行 14px 的名字，压到一行并让位给星球 */
+  .ring-name { font-size: 12.5px; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ring-tag { margin-top: 2px; font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ring-glass { border-radius: 14px; }
+  .ring-hint { font-size: 11px; }
+  /* 模式切换与筛选条在窄屏各占一行 */
+  #worlds .head-row .filter-bar { width: 100%; }
+  #worldModeTabs, #worldFilterTabs { width: 100%; }
+}
+
+/* 减少动态效果：关掉悬停抬起与描边过渡，物理降级由 JS 处理 */
+@media (prefers-reduced-motion: reduce) {
+  .ring-lift, .ring-edge { transition: none; }
+  .ring-card.is-hover .ring-lift { transform: none; }
+  .ring-card .poster-live.is-live i { animation: none; }
+}
+
+/* ==========================================================================
+   5. 全家福 · 立体数字纪念册
+   --------------------------------------------------------------------------
+   入场机制改为「内容默认可见 + 动画作为渐进增强」：
+   折叠/立起/淡入全部挂在 .scroll-stage.is-anim 这个由 JS 添加的类上，
+   JS 未执行或中途报错时内容保持完整可见，不会出现整块空白。
+   （旧实现是 CSS 无条件写 clip-path: inset(0 97% 0 0) 与 opacity:0，
+     靠 IntersectionObserver 加 .in 解除，JS 一挂就永久空白。）
    ========================================================================== */
 .scroll-stage {
   position: relative; display: flex; align-items: stretch; border-radius: 26px; padding: 16px 12px;
@@ -436,8 +546,6 @@ body.hp-lock { overflow: hidden; }
     radial-gradient(1.3px 1.3px at 94% 30%, rgba(255, 255, 255, .5), transparent 100%);
   background-size: 260px 220px;
 }
-.scroll-stage.rv { opacity: 0; transform: translateY(20px); filter: none; }
-.scroll-stage.rv.in { opacity: 1; transform: none; }
 
 .scroll-roller {
   position: relative; flex: 0 0 28px; margin: -4px 3px; border-radius: 16px; z-index: 2;
@@ -448,9 +556,9 @@ body.hp-lock { overflow: hidden; }
 .scroll-roller i { position: absolute; left: 50%; width: 42px; height: 16px; margin-left: -21px; border-radius: 8px; background: linear-gradient(180deg, #f0d39b, #a9783d); box-shadow: 0 2px 5px rgba(0, 0, 0, .4); }
 .scroll-roller i:first-child { top: -8px; }
 .scroll-roller i:last-child { bottom: -8px; }
-.scroll-stage.rv .scroll-roller-l { transform: translateX(26px); }
-.scroll-stage.rv .scroll-roller-r { transform: translateX(-26px); }
-.scroll-stage.rv.in .scroll-roller-l, .scroll-stage.rv.in .scroll-roller-r { transform: none; }
+.scroll-stage.is-anim .scroll-roller-l { transform: translateX(26px); }
+.scroll-stage.is-anim .scroll-roller-r { transform: translateX(-26px); }
+.scroll-stage.is-anim.is-open .scroll-roller-l, .scroll-stage.is-anim.is-open .scroll-roller-r { transform: none; }
 
 .scroll-viewport { position: relative; flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; border-radius: 10px; padding: 4px 0; scrollbar-width: none; cursor: grab; }
 .scroll-viewport::-webkit-scrollbar { display: none; }
@@ -463,10 +571,15 @@ body.hp-lock { overflow: hidden; }
     repeating-linear-gradient(90deg, rgba(120, 90, 40, .05) 0 1px, transparent 1px 72px),
     radial-gradient(120% 130% at 28% 8%, #fbf3e0 0%, #f2e3c6 48%, #e7d2ab 100%);
   box-shadow: 0 16px 40px rgba(0, 0, 0, .45), inset 0 0 70px rgba(140, 95, 35, .22), inset 0 0 0 1px rgba(120, 85, 30, .25);
-  clip-path: inset(0 97% 0 0);
-  transition: clip-path 1.25s var(--hp-e-out);
 }
-.scroll-stage.in .scroll-paper { clip-path: inset(0 -2% 0 0); }
+/* Fold Open：纸面以左边缘为轴从侧面翻正，仅在 is-anim 下生效 */
+.scroll-stage.is-anim .scroll-paper {
+  transform-origin: left center;
+  transform: perspective(1800px) rotateY(-74deg);
+  opacity: .25;
+  transition: transform 1.15s var(--hp-e-out), opacity .7s var(--hp-e-out);
+}
+.scroll-stage.is-anim.is-open .scroll-paper { transform: perspective(1800px) rotateY(0deg); opacity: 1; }
 
 .scroll-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(120, 85, 30, .25); }
 .scroll-seal { display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: .16em; color: #fff; background: #a52a2f; padding: 4px 9px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0, 0, 0, .2); }
@@ -474,7 +587,7 @@ body.hp-lock { overflow: hidden; }
 .scroll-sub { font-size: 11.5px; color: #836c4c; letter-spacing: .14em; margin-left: auto; }
 
 /* 中央原版合影 + 四周星印落款（无顺序） */
-.scroll-body { position: relative; height: 372px; margin-top: 6px; }
+.scroll-body { position: relative; height: 372px; margin-top: 6px; perspective: 1400px; perspective-origin: 50% 42%; }
 .scroll-orbit { position: absolute; left: 50%; top: 50%; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%) rotate(-2deg); }
 .scroll-orbit.o1 { width: 520px; height: 330px; border: 1px dashed rgba(168, 120, 52, .30); }
 .scroll-orbit.o2 { width: 800px; height: 340px; border: 1px solid rgba(168, 120, 52, .16); box-shadow: inset 0 0 0 16px rgba(168, 120, 52, .025); transform: translate(-50%, -50%) rotate(1.5deg); }
@@ -485,10 +598,19 @@ body.hp-lock { overflow: hidden; }
   background: #fcf8ee; border: 1px solid rgba(120, 85, 30, .28); border-radius: 8px;
   box-shadow: 0 18px 34px -14px rgba(60, 40, 15, .55), 0 4px 10px rgba(60, 40, 15, .22), 0 0 0 6px rgba(255, 250, 238, .45);
   cursor: zoom-in; transition: transform .45s var(--hp-e-spring), box-shadow .35s;
-  opacity: 0;
 }
-.scroll-stage.in .scroll-photo { opacity: 1; transition: transform .45s var(--hp-e-spring), box-shadow .35s, opacity .6s var(--hp-e-out) .15s; }
-.scroll-photo:hover { transform: translate(-50%, -50%) rotate(0deg) scale(1.03); box-shadow: 0 24px 44px -16px rgba(60, 40, 15, .6), 0 0 0 6px rgba(255, 250, 238, .6); }
+/* Pop-up Card：合影从纸面立起（translateZ）+ 由平躺翻正，仅在 is-anim 下生效。
+   延迟只给入场用的 transform / opacity，不影响 hover 的 box-shadow。 */
+.scroll-stage.is-anim .scroll-photo {
+  transform: translate(-50%, -50%) rotate(-1.4deg) rotateX(-82deg) translateZ(0);
+  opacity: 0;
+  transition: transform .85s var(--hp-e-spring) .28s, opacity .5s var(--hp-e-out) .28s, box-shadow .35s;
+}
+.scroll-stage.is-anim.is-open .scroll-photo {
+  transform: translate(-50%, -50%) rotate(-1.4deg) rotateX(0deg) translateZ(46px);
+  opacity: 1;
+}
+.scroll-photo:hover { transform: translate(-50%, -50%) rotate(0deg) translateZ(46px) scale(1.03); box-shadow: 0 24px 44px -16px rgba(60, 40, 15, .6), 0 0 0 6px rgba(255, 250, 238, .6); }
 .scroll-photo img { display: block; width: 100%; height: auto; border-radius: 4px; background: #efe3c9; }
 .scroll-photo .sp-tape {
   position: absolute; left: 50%; top: -11px; width: 60px; height: 20px; margin-left: -30px; z-index: 2;
@@ -497,18 +619,29 @@ body.hp-lock { overflow: hidden; }
 }
 .scroll-photo .sp-cap { display: block; text-align: center; padding: 7px 0 8px; font-size: 10px; font-weight: 650; letter-spacing: .08em; color: #8a7355; }
 
-.scroll-members { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.scroll-members { position: absolute; inset: 0; z-index: 2; pointer-events: none; transform-style: preserve-3d; }
 .scroll-member {
   position: absolute; left: var(--sx, 50%); top: var(--sy, 50%); width: 88px;
   display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 3px 2px 4px; border-radius: 14px;
-  color: #2c2114; pointer-events: auto; opacity: 0;
-  transform: translate(-50%, -50%) rotate(var(--tilt, 0deg)) scale(.88);
+  color: #2c2114; pointer-events: auto;
+  transform: translate(-50%, -50%) rotate(var(--tilt, 0deg));
   transition: opacity .5s var(--hp-e-out), transform .65s var(--hp-e-spring), background .2s;
-  transition-delay: calc(340ms + var(--i, 0) * 62ms);
   --th: #b08a52;
 }
-.scroll-stage.in .scroll-member { opacity: 1; transform: translate(-50%, -50%) rotate(var(--tilt, 0deg)) scale(1); }
-.scroll-member:hover { background: rgba(255, 255, 255, .62); transform: translate(-50%, -50%) rotate(0deg) scale(1.12); z-index: 5; }
+/* Pop-up Card：成员逐层立起，从纸面平躺翻到各自的景深高度。
+   延迟只给入场用的 transform / opacity，不影响 hover 的 background（否则悬停反馈会滞后）。 */
+.scroll-stage.is-anim .scroll-member {
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(var(--tilt, 0deg)) rotateX(-80deg) translateZ(0) scale(.88);
+  transition: opacity .5s var(--hp-e-out) calc(520ms + var(--i, 0) * 62ms),
+              transform .65s var(--hp-e-spring) calc(520ms + var(--i, 0) * 62ms),
+              background .2s;
+}
+.scroll-stage.is-anim.is-open .scroll-member {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(var(--tilt, 0deg)) rotateX(0deg) translateZ(var(--sz, 26px)) scale(1);
+}
+.scroll-member:hover { background: rgba(255, 255, 255, .62); transform: translate(-50%, -50%) rotate(0deg) translateZ(var(--sz, 26px)) scale(1.12); z-index: 5; }
 .sm-avatar {
   position: relative; width: 50px; height: 50px; border-radius: 50%; padding: 2.5px;
   background: linear-gradient(145deg, color-mix(in srgb, var(--th, #b08a52) 78%, #fff), #fff 58%, color-mix(in srgb, var(--th, #b08a52) 50%, #e9d5a8));
@@ -526,15 +659,48 @@ body.hp-lock { overflow: hidden; }
 
 .scroll-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 2px; padding-top: 8px; border-top: 1px solid rgba(120, 85, 30, .2); }
 .scroll-endnote { font-family: var(--font-serif); font-size: 13.5px; color: #6c573b; letter-spacing: .12em; }
+/* Rubber Stamp：默认可见（不是 aria-hidden 装饰），可点击打卡。
+   入场用「从高处落下压印」而不是淡入，仅在 is-anim 下生效。 */
 .scroll-stamp {
   width: 48px; height: 48px; flex: none; border: 2.5px solid rgba(165, 42, 47, .78); color: rgba(165, 42, 47, .88);
   border-radius: 8px; display: grid; place-items: center; text-align: center; font-size: 10px; font-weight: 800; line-height: 1.22;
-  letter-spacing: .1em; transform: rotate(-9deg) scale(1.2); opacity: 0;
-  transition: transform .5s var(--hp-e-spring), opacity .4s;
-  transition-delay: 1.05s;
+  letter-spacing: .1em; transform: rotate(-9deg);
+  background: none; padding: 0; font-family: inherit; cursor: pointer;
+  transition: transform .5s var(--hp-e-spring), opacity .4s, background-color .25s, color .25s;
 }
-.scroll-stage.in .scroll-stamp { transform: rotate(-9deg) scale(1); opacity: 1; }
+.scroll-stage.is-anim .scroll-stamp {
+  transform: rotate(-9deg) scale(2.6); opacity: 0;
+  /* 延迟只给入场用的 transform / opacity。
+     若不限定，打卡时 background-color / color 也要等 1.05s 才变，反馈会滞后。 */
+  transition: transform .5s var(--hp-e-spring) 1.05s, opacity .4s 1.05s;
+}
+.scroll-stage.is-anim.is-open .scroll-stamp { transform: rotate(-9deg) scale(1); opacity: 1; }
+.scroll-stamp:hover { background: rgba(165, 42, 47, .08); }
+.scroll-stamp:focus-visible { outline: 2px solid #a52a2f; outline-offset: 3px; }
+/* 已打卡：盖上实心印，日期记录在 title 里 */
+.scroll-stamp.is-stamped { background: rgba(165, 42, 47, .9); color: #fff8ea; border-color: rgba(165, 42, 47, .95); }
+.scroll-stamp.is-stamping { animation: stampPress .42s var(--hp-e-spring); }
+@keyframes stampPress {
+  0% { transform: rotate(-9deg) scale(2.4); opacity: .35; }
+  55% { transform: rotate(-9deg) scale(.9); opacity: 1; }
+  100% { transform: rotate(-9deg) scale(1); opacity: 1; }
+}
+.scroll-stamp-wrap { display: inline-flex; align-items: center; gap: 10px; flex: none; }
+.scroll-stamp-note { font-size: 10.5px; color: #8a7355; letter-spacing: .06em; text-align: right; }
 .scroll-hint { margin-top: 10px; text-align: center; font-size: 11px; color: #94949c; letter-spacing: .1em; }
+
+/* Loupe Preview：合影上跟随指针的放大镜。
+   默认 display:none（不是 opacity:0），这样 JS 未执行时它不占位、也不是隐藏的可见区块；
+   只有 JS 判定 fine pointer 且非减少动效时才加 .is-enabled 显示。 */
+.scroll-loupe {
+  position: absolute; z-index: 9; width: 168px; height: 168px; border-radius: 50%; overflow: hidden;
+  pointer-events: none; opacity: 0; transition: opacity .2s var(--hp-e-out);
+  border: 3px solid #fcf8ee; box-shadow: 0 14px 30px -10px rgba(40, 25, 5, .6), 0 0 0 1px rgba(120, 85, 30, .35);
+  background: #efe3c9; display: none;
+}
+.scroll-loupe.is-enabled { display: block; }
+.scroll-loupe.is-on { opacity: 1; }
+.scroll-loupe img { position: absolute; display: block; max-width: none; }
 
 /* ==========================================================================
    6. 星光应援墙（主题色便签）
@@ -821,12 +987,20 @@ a.arch-planet:hover { transform: translateY(-2px); box-shadow: 0 7px 14px -7px c
 /* 减少动态效果 */
 @media (prefers-reduced-motion: reduce) {
   .rv, .poster-card.rv, .architect-card.rv, .star-note.rv { opacity: 1 !important; transform: none !important; filter: none !important; }
-  .scroll-stage .scroll-paper, .scroll-stage.rv .scroll-paper { clip-path: none; transition: none; }
-  .scroll-roller, .scroll-stamp { transform: none !important; opacity: 1 !important; transition: none !important; }
-  .scroll-member, .scroll-photo { opacity: 1 !important; transition: none !important; }
-  .scroll-member { transform: translate(-50%, -50%) rotate(var(--tilt, 0deg)) !important; }
-  .scroll-photo { transform: translate(-50%, -50%) rotate(-1.4deg) !important; }
-  .scroll-member { transition-delay: 0s !important; }
+  /* 画卷现在是「默认可见 + is-anim 渐进增强」，减少动效时只需整体关掉入场动画 */
+  .scroll-stage.is-anim .scroll-paper,
+  .scroll-stage.is-anim .scroll-photo,
+  .scroll-stage.is-anim .scroll-member,
+  .scroll-stage.is-anim .scroll-stamp,
+  .scroll-stage.is-anim .scroll-roller-l,
+  .scroll-stage.is-anim .scroll-roller-r {
+    transform: none !important; opacity: 1 !important; transition: none !important; transition-delay: 0s !important;
+  }
+  .scroll-stage.is-anim .scroll-member { transform: translate(-50%, -50%) rotate(var(--tilt, 0deg)) !important; }
+  .scroll-stage.is-anim .scroll-photo { transform: translate(-50%, -50%) rotate(-1.4deg) !important; }
+  .scroll-stage.is-anim .scroll-stamp { transform: rotate(-9deg) !important; }
+  .scroll-stamp.is-stamping { animation: none !important; }
+  .scroll-loupe { display: none !important; }
   .poster-art::after, .hp-wall-board::before { animation: none; }
   .poster-card, .architect-card { transition: box-shadow .2s, border-color .2s; }
   .hp-top, .hp-drawer, .hp-veil, .hp-panel { transition: none; }

@@ -37,6 +37,7 @@ window.addEventListener('nn-member-change', event => {
 | `POST /api/cosmos/submit/clip` | `star_slug`、`title`、`url`，可附时长、标签、作者与封面。同主播重复 BV/链接返回 `409`（不扣限流）；B 站 BV 链接未传封面时自动尝试补全封面与时长 |
 | `POST /api/cosmos/submit/gallery` | `star_slug`、`title`、`image_data` 或合规的 `image_url`，`kind` 可选 `wallpaper`、`sticker`、`fanart` |
 | `POST /api/cosmos/wall/<id>/like`、`POST /api/cosmos/gallery/<id>/{like,download}` | 给留言/图库点赞或记录下载计数。已有互动走原路由，不能改成再次投稿 |
+| `GET`/`POST /api/cosmos/family-stamp` | 全家福画卷每日打卡。`GET` 返回 `{ ok, date, stamped, bound }`（无会员与访客 Cookie 时直接返回未打卡，不查库、不种 Cookie）；`POST` 传 `{}` / `{ stamped: true }` 打卡、`{ stamped: false }` 取消打卡，并校验同源（跨站 `403`）、IP 封禁（`403`）、JSON 对象及布尔类型（`400`）与 `<= 1024B` 体积上限（`413`）；非 `GET`/`POST` 返回 `405`（`Allow: GET, POST`）。限流按 IP（读 120 次/分、写 60 次/分）与登录会员（写 60 次/分）分级返回 `429`。写入 `star_checkins` 的 `star_slug='family'` 维度：登录为 `m:<member_id>`（跨设备保留），未登录为 `v:<cookie>`。全部响应一律 `Cache-Control: private, no-store`；账号状态不进 `/api/cosmos/home` 公共快照。见[变更记录](changes/2026-12-25-family-stamp-checkin.md) |
 | `GET /api/admin/content`、`POST /api/admin/content/batch` | 后台全站统一检索分页（单页上限 50、页码上限 200）与批量操作（单批上限 100）。分站管理员自动限定在授权站点；物理删除与封 IP 仅总站长可用 |
 | `GET /api/admin/pending`、`POST /api/admin/moderate` | 管理员巡检及单条处理，按 `type`、`id`、`action` 识别操作；`delete` 与 `ban_ip_24h` 仅总站长可执行（分站管理员返回 `403`）。详见[后台与定点采集说明](ADMIN-GUIDE.md) |
 | `GET/POST /api/admin/bili/ups*`、`POST /api/admin/bili/sync`、`POST /api/admin/bili/blocked/remove` | 总站长专属：B 站定点 UP 主白名单解析、增删改查、手动同步与解除 BV 屏蔽（全站关键词搜索已彻底停用） |

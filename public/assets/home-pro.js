@@ -314,7 +314,10 @@
       var href = s.is_core ? (s.huya_url || '#') : ('/star/' + encodeURIComponent(s.slug));
       var ext = s.is_core ? ' target="_blank" rel="noopener noreferrer"' : '';
       var col = s.accent_color || s.card_accent_color || '#FF6A1A';
-      return '<a class="scroll-member" href="' + escHtml(href) + '"' + ext + ' title="' + escHtml(cn) + '" style="--th:' + escHtml(col) + ';--i:' + i + ';--sx:' + p.x + '%;--sy:' + p.y + '%;--tilt:' + p.tilt + 'deg">' +
+      /* --sz：成员在立体册里的景深高度。外圈（离中央合影远）的落款更靠近观察者，
+         形成前后分层；范围 14–44px，由 SCATTER 的横向位置推导，不用随机值。 */
+      var depth = 14 + Math.round(Math.abs(p.x - 50) / 50 * 30);
+      return '<a class="scroll-member" href="' + escHtml(href) + '"' + ext + ' title="' + escHtml(cn) + '" style="--th:' + escHtml(col) + ';--i:' + i + ';--sx:' + p.x + '%;--sy:' + p.y + '%;--tilt:' + p.tilt + 'deg;--sz:' + depth + 'px">' +
         '<span class="sm-avatar"><img src="' + escHtml(s.avatar_proxy || '/assets/logo.png') + '" alt="' + escHtml(cn) + '" loading="lazy" decoding="async"></span>' +
         '<span class="sm-name"' + (cn.length > 5 ? ' style="font-size:10.5px;letter-spacing:0"' : '') + '>' + escHtml(cn) + '</span></a>';
     }).join('');
@@ -510,6 +513,193 @@
     }
   });
 
+  /* ================= 全家福纪念册：入场（Fold Open + Pop-up Card） =================
+     默认可见，动画是渐进增强：is-anim 只在 JS 跑通后添加，
+     JS 失败或 IntersectionObserver 不可用时内容保持完整可见。 */
+  var scrollStage = document.getElementById('scrollStage');
+  var scrollOpened = false;
+  function openScrollStage() {
+    if (!scrollStage || scrollOpened) return;
+    scrollOpened = true;
+    scrollStage.classList.add('is-open');
+  }
+  function initScrollReveal() {
+    if (!scrollStage || scrollStage._rvInit) return;
+    scrollStage._rvInit = true;
+    if (reduceMotion) { openScrollStage(); return; }   // 减少动效：直接到位，不做入场
+    scrollStage.classList.add('is-anim');
+    if (!('IntersectionObserver' in window)) { openScrollStage(); return; }
+    var so = new IntersectionObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i].isIntersecting) { openScrollStage(); so.disconnect(); return; }
+      }
+    }, { threshold: 0.12, rootMargin: '0px 0px -5% 0px' });
+    so.observe(scrollStage);
+    /* 兜底：观察器 4 秒内没触发就强制展开，避免任何情况下长时间留白 */
+    setTimeout(openScrollStage, 4000);
+  }
+
+  /* ================= 全家福纪念册：盖章打卡（Rubber Stamp） =================
+     打卡状态以服务端 /api/cosmos/family-stamp 为准（登录账号跨设备保留，游客按浏览器 cookie 隔离）；
+     localStorage 仅在接口不可用时作为当日只读降级，不伪造服务端同步。 */
+  var scrollStamp = document.getElementById('scrollStamp');
+  var scrollStampNote = document.getElementById('scrollStampNote');
+  var STAMP_KEY = 'nncm_family_stamp_v1';
+  var STAMP_API = '/api/cosmos/family-stamp';
+  var stampState = { stamped: false, date: '', bound: false, loading: false };
+  var stampReqSeq = 0;
+  function localToday() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  /* 本机降级：接口不可用时（离线、本地预览只支持 GET）退回 localStorage 读取，
+     仅认可当天且 stamped === true 的记录，并在提示里写明「仅本机」。
+     写入一律走服务端，本机只做读降级，不做写降级——否则会出现两套状态。 */
+  function readLocal() {
+    try {
+      var v = JSON.parse(localStorage.getItem(STAMP_KEY) || 'null');
+      return (v && v.date === localToday() && v.stamped === true) ? v : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function clearLocal() {
+    try { localStorage.removeItem(STAMP_KEY); } catch (e) {}
+  }
+  function paintStamp(note) {
+    if (!scrollStamp) return;
+    var s = stampState;
+    scrollStamp.classList.toggle('is-stamped', s.stamped);
+    scrollStamp.setAttribute('aria-pressed', String(s.stamped));
+    if (scrollStampNote) {
+      scrollStampNote.textContent = note != null ? note
+        : (s.stamped ? ('已打卡 · ' + s.date + (s.bound ? '' : '（仅本机）')) : '');
+    }
+    scrollStamp.title = s.stamped ? ('已打卡 ' + s.date + '，点击取消') : '点击打卡盖章';
+    scrollStamp.disabled = s.loading;
+  }
+  function stampRequest(method, body) {
+    return fetch(STAMP_API, {
+      method: method,
+      credentials: 'same-origin',
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    }).then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) {
+        var err = new Error(d.error || ('HTTP ' + r.status));
+        err.status = r.status;
+        throw err;
+      });
+      return r.json();
+    });
+  }
+  function loadStamp() {
+    if (!scrollStamp) return;
+    var reqSeq = ++stampReqSeq;
+    stampState.loading = true;
+    paintStamp();
+    stampRequest('GET')
+      .then(function (d) {
+        if (reqSeq !== stampReqSeq) return;
+        stampState.stamped = !!d.stamped;
+        stampState.date = d.date || localToday();
+        stampState.bound = !!d.bound;
+        /* 服务端已是权威：无论已打卡还是未打卡，清掉本机残留避免旧降级状态残留 */
+        clearLocal();
+        stampState.loading = false;
+        paintStamp();
+      })
+      .catch(function () {
+        if (reqSeq !== stampReqSeq) return;
+        /* 接口不可用：退回本机当日状态，并明确标注仅本机 */
+        var v = readLocal();
+        stampState.stamped = !!v;
+        stampState.date = v ? v.date : localToday();
+        stampState.bound = false;
+        stampState.loading = false;
+        paintStamp(v ? ('已打卡 · ' + v.date + '（仅本机）') : '');
+      });
+  }
+  function playStampPress() {
+    if (reduceMotion) return;
+    scrollStamp.classList.remove('is-stamping');
+    void scrollStamp.offsetWidth;          // 强制重排，让动画能重播
+    scrollStamp.classList.add('is-stamping');
+  }
+  if (scrollStamp) {
+    scrollStamp.addEventListener('click', function () {
+      if (stampState.loading) return;
+      var reqSeq = ++stampReqSeq;
+      var want = !stampState.stamped;
+      var prev = stampState.stamped;
+      stampState.loading = true;
+      paintStamp();
+      stampRequest('POST', { stamped: want })
+        .then(function (d) {
+          if (reqSeq !== stampReqSeq) return;
+          stampState.stamped = !!d.stamped;
+          stampState.date = d.date || localToday();
+          stampState.bound = !!d.bound;
+          /* 服务端是权威状态：本机残留一律清掉，避免两套状态并存 */
+          clearLocal();
+          stampState.loading = false;
+          paintStamp();
+          if (stampState.stamped) playStampPress();
+        })
+        .catch(function (err) {
+          if (reqSeq !== stampReqSeq) return;
+          stampState.loading = false;
+          stampState.stamped = prev;
+          /* 失败不伪造成功：明确提示并保留重试入口（再点一次即可） */
+          paintStamp(err && err.status === 429 ? '操作太频繁，请稍后再试' : '打卡失败，请重试');
+        });
+    });
+    window.addEventListener('nn-member-change', function () {
+      stampReqSeq += 1;
+      stampState.loading = false;
+      loadStamp();
+    });
+    paintStamp();
+    loadStamp();
+  }
+
+  /* ================= 全家福纪念册：放大镜（Loupe Preview） =================
+     跟随指针在合影上放大局部。仅 fine pointer 且非减少动效时启用；
+     触摸设备不启用（没有 hover），点击仍走原有 lightbox。 */
+  (function () {
+    var btn = document.getElementById('scrollPhotoBtn');
+    var loupe = document.getElementById('scrollLoupe');
+    if (!btn || !loupe || !finePointer || reduceMotion) return;
+    var srcImg = btn.querySelector('img');
+    var bigImg = loupe.querySelector('img');
+    if (!srcImg || !bigImg) return;
+    loupe.classList.add('is-enabled');   // 默认 display:none，启用后才显示
+    var R = 84;            // 放大镜半径（px），与 CSS 的 168px 直径一致
+    var ZOOM = 2.6;
+    var on = false;
+    function place(e) {
+      var r = srcImg.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      var x = e.clientX - r.left, y = e.clientY - r.top;
+      if (x < 0 || y < 0 || x > r.width || y > r.height) { hide(); return; }
+      var lw = loupe.offsetWidth, lh = loupe.offsetHeight;
+      loupe.style.left = (x - lw / 2) + 'px';
+      loupe.style.top = (y - lh / 2) + 'px';
+      /* 让放大图里指针所指的点落在放大镜中心 */
+      var bw = r.width * ZOOM, bh = r.height * ZOOM;
+      bigImg.style.width = bw + 'px';
+      bigImg.style.height = bh + 'px';
+      bigImg.style.left = (lw / 2 - x * ZOOM) + 'px';
+      bigImg.style.top = (lh / 2 - y * ZOOM) + 'px';
+      if (!on) { on = true; loupe.classList.add('is-on'); }
+    }
+    function hide() { if (on) { on = false; loupe.classList.remove('is-on'); } }
+    btn.addEventListener('pointerenter', function (e) { if (e.pointerType === 'touch') return; place(e); });
+    btn.addEventListener('pointermove', function (e) { if (e.pointerType === 'touch') return; place(e); });
+    btn.addEventListener('pointerleave', hide);
+    btn.addEventListener('blur', hide);
+  })();
+
   /* ================= 全家福画卷：点击中央原版合影打开大图 ================= */
   var scrollPhotoBtn = document.getElementById('scrollPhotoBtn');
   if (scrollPhotoBtn) {
@@ -520,6 +710,7 @@
   }
 
   /* ================= 启动 ================= */
+  initScrollReveal();
   enhance(document);
   window.addEventListener('load', function () {
     movePill(activeLink);

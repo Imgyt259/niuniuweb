@@ -140,7 +140,7 @@
   </div>
   <nav class="hp-drawer-nav" aria-label="页面导览">
     <a href="#cosmosStage" data-drawer-close><i>01</i><span>星图首页</span><em>回到宇宙星图</em></a>
-    <a href="#worlds" data-drawer-close><i>02</i><span>主播专区</span><em>八座星球海报</em></a>
+    <a href="#worlds" data-drawer-close><i>02</i><span>主播专区</span><em>八座星球环绕</em></a>
     <a href="#family" data-drawer-close><i>03</i><span>全家福</span><em>全员纪念画卷</em></a>
     <a href="#cinema" data-drawer-close><i>04</i><span>切片与应援墙</span><em>B 站切片 · 星光便签</em></a>
     <a href="#builders" data-drawer-close><i>05</i><span>宇宙建造者</span><em>共建者与星球</em></a>
@@ -272,9 +272,13 @@
       <div class="head-row">
         <div>
           <h2 class="h1">主播专区</h2>
-          <div class="eyebrow">02 · 八座独立星球 · 一人一张主题人物海报</div>
+          <div class="eyebrow">02 · 八座独立星球 · 拖动环绕探索</div>
         </div>
         <div class="filter-bar">
+          <div class="seg-tabs" id="worldModeTabs" role="group" aria-label="浏览模式">
+            <button type="button" class="seg-tab active" data-wmode="ring" aria-pressed="true">星际探索</button>
+            <button type="button" class="seg-tab" data-wmode="grid" aria-pressed="false">海报</button>
+          </div>
           <div class="seg-tabs" id="worldFilterTabs" role="group" aria-label="主播筛选">
             <button type="button" class="seg-tab active" data-wfilter="all" aria-pressed="true">全部 8</button>
             <button type="button" class="seg-tab" data-wfilter="live" aria-pressed="false">直播中</button>
@@ -300,7 +304,7 @@
           <a class="btn btn-cta" href="/assets/niuniu-family.jpg" download="牛牛传媒全家福.jpg">保存壁纸</a>
         </div>
       </div>
-      <div class="scroll-stage" id="scrollStage" data-rv>
+      <div class="scroll-stage" id="scrollStage">
         <div class="scroll-roller scroll-roller-l" aria-hidden="true"><i></i><i></i></div>
         <div class="scroll-viewport" id="scrollViewport">
           <div class="scroll-paper">
@@ -316,12 +320,16 @@
                 <span class="sp-tape" aria-hidden="true"></span>
                 <img src="/assets/niuniu-family.jpg" alt="牛牛传媒全员全家福" loading="lazy" decoding="async" width="1080" height="1920">
                 <span class="sp-cap">原版合影 · 点击放大</span>
+                <span class="scroll-loupe" id="scrollLoupe" aria-hidden="true"><img src="/assets/niuniu-family.jpg" alt="" loading="lazy" decoding="async"></span>
               </button>
               <div class="scroll-members" id="scrollMembers" aria-live="polite"></div>
             </div>
             <div class="scroll-foot">
               <span class="scroll-endnote">愿每一颗星，都在自己的轨道上发光。</span>
-              <span class="scroll-stamp" aria-hidden="true">团魂<br>2026</span>
+              <span class="scroll-stamp-wrap">
+                <span class="scroll-stamp-note" id="scrollStampNote" aria-live="polite"></span>
+                <button type="button" class="scroll-stamp" id="scrollStamp" aria-pressed="false" title="点击打卡盖章">团魂<br>2026</button>
+              </span>
             </div>
           </div>
         </div>

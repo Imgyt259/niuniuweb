@@ -1941,6 +1941,57 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   const interactionsTotalsCache = new Map();
   const staticInteractionKeysCache = new Map();
 
+  /* ---------- 全家福画卷打卡 ----------
+     复用 star_checkins 表，用 star_slug = 'family' 作为不指向具体主播的维度，
+     不新建表、不加列、不迁移。主键 (star_slug, day_key, voter_key) 天然防重复。
+     读写都走 voter_key：登录为 m:<member_id>（跨设备保留），未登录为 v:<cookie>。
+
+     性能约束：
+     - 打卡状态是账号相关数据，不进 /api/cosmos/home 的公共快照缓存
+       （那是 8s TTL、所有人共用的响应，混进去会泄露状态或迫使缓存按身份拆分）。
+     - 状态读取单独走轻量接口，单次主键查询，不 JOIN、不扫描。
+     - 写入后只失效 family 这一个维度的计数缓存。 */
+  const FAMILY_SLUG = 'family';
+  const familyStampCache = new Map();   // voterKey -> { dayKey, stamped, exp }
+  const FAMILY_STAMP_TTL_MS = 5 * 1000;
+  let familyStampWriteSeq = 0;
+
+  function setFamilyStampCache(voterKey, dayKey, stamped) {
+    if (!voterKey) return;
+    /* 缓存按 voterKey 累积会无界增长：超过 500 条时清空旧项，保留最新写入。 */
+    if (familyStampCache.size >= 500 && !familyStampCache.has(voterKey)) {
+      familyStampCache.clear();
+    }
+    familyStampCache.set(voterKey, {
+      dayKey,
+      stamped: !!stamped,
+      exp: Date.now() + FAMILY_STAMP_TTL_MS,
+    });
+  }
+
+  function invalidateFamilyStamp(voterKey) {
+    familyStampWriteSeq += 1;
+    if (voterKey) familyStampCache.delete(voterKey);
+    else familyStampCache.clear();
+  }
+
+  async function getFamilyStamp(voterKey, dayKey) {
+    if (!voterKey) return false;
+    const now = Date.now();
+    const hit = familyStampCache.get(voterKey);
+    if (hit && hit.dayKey === dayKey && now < hit.exp) return hit.stamped;
+    const seq = familyStampWriteSeq;
+    const row = await db.qGet(
+      'SELECT 1 AS ok FROM star_checkins WHERE star_slug = ? AND day_key = ? AND voter_key = ?',
+      FAMILY_SLUG, dayKey, voterKey
+    );
+    const stamped = !!row;
+    if (familyStampWriteSeq === seq) {
+      setFamilyStampCache(voterKey, dayKey, stamped);
+    }
+    return stamped;
+  }
+
   function invalidateInteractionsCache(slug) {
     if (slug) interactionsTotalsCache.delete(String(slug).toLowerCase());
     else interactionsTotalsCache.clear();
@@ -4739,6 +4790,88 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         limit: url.searchParams.get('limit') || '24',
       });
       sendJson(res, 200, data);
+      return true;
+    }
+
+    /* ---------- 全家福画卷打卡 ----------
+       GET  读「我今天是否已打卡」——无 cookie 游客直接返回未打卡，不查库、不种 cookie；
+            已登录或已有访客 cookie 走单次主键查询，结果按 voterKey 缓存 5s。
+       POST 打卡 / 取消打卡——同源校验、IP 限流/封禁、请求体校验、按会员追加限流后主键写入。
+       响应一律 private, no-store：账号相关状态不能被中间层缓存。 */
+    if (pathname === '/api/cosmos/family-stamp') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const noStoreHeaders = { 'Cache-Control': 'private, no-store' };
+
+      if (req.method !== 'GET' && req.method !== 'POST') {
+        res.setHeader('Allow', 'GET, POST');
+        sendJson(res, 405, { error: '不支持的请求方法' }, { ...noStoreHeaders, Allow: 'GET, POST' });
+        return true;
+      }
+
+      const dayKey = beijingDayStr(Date.now());
+
+      if (req.method === 'GET') {
+        if (!checkRateLimit(ip, 'family_stamp_read_ip', 120, 60 * 1000)) {
+          sendJson(res, 429, { error: '操作太频繁啦，请稍后再试' }, noStoreHeaders);
+          return true;
+        }
+        const { voterKey } = await resolveVoter(req, false);
+        if (!voterKey) {
+          sendJson(res, 200, { ok: true, date: dayKey, stamped: false, bound: false }, noStoreHeaders);
+          return true;
+        }
+        const stamped = await getFamilyStamp(voterKey, dayKey);
+        sendJson(res, 200, { ok: true, date: dayKey, stamped, bound: voterKey.startsWith('m:') }, noStoreHeaders);
+        return true;
+      }
+
+      if (!checkRateLimit(ip, 'family_stamp_write_ip', 60, 60 * 1000)) {
+        sendJson(res, 429, { error: '操作太频繁啦，请稍后再试' }, noStoreHeaders);
+        return true;
+      }
+      if (!verifySameOriginPost(req, res, sendJson)) return true;
+      const { ban } = await checkIpBanned(ip);
+      if (ban) {
+        sendJson(res, 403, { error: '当前网络已被临时限制操作' }, noStoreHeaders);
+        return true;
+      }
+      const body = await readJsonBody(req, 1024, { destroyOnLimit: false });
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        sendJson(res, 400, { error: '请求体必须是 JSON 对象' }, noStoreHeaders);
+        return true;
+      }
+      if (body.stamped !== undefined && typeof body.stamped !== 'boolean') {
+        sendJson(res, 400, { error: '参数 stamped 必须为布尔值' }, noStoreHeaders);
+        return true;
+      }
+      const { voterKey, setCookie } = await resolveVoter(req, true);
+      if (voterKey.startsWith('m:') && !checkRateLimit(voterKey, 'family_stamp_write', 60, 60 * 1000)) {
+        sendJson(res, 429, { error: '操作太频繁啦，请稍后再试' }, noStoreHeaders);
+        return true;
+      }
+      const headers = {
+        ...noStoreHeaders,
+        ...(setCookie ? { 'Set-Cookie': setCookie } : {}),
+      };
+      const want = body.stamped !== false;   // 默认打卡；stamped:false 表示取消
+      let stamped;
+      if (want) {
+        await db.qRun(
+          `INSERT INTO star_checkins (star_slug, day_key, voter_key, side, created_at)
+           VALUES (?, ?, ?, 'love', ?) ON CONFLICT (star_slug, day_key, voter_key) DO NOTHING`,
+          FAMILY_SLUG, dayKey, voterKey, Date.now()
+        );
+        stamped = true;
+      } else {
+        await db.qRun(
+          'DELETE FROM star_checkins WHERE star_slug = ? AND day_key = ? AND voter_key = ?',
+          FAMILY_SLUG, dayKey, voterKey
+        );
+        stamped = false;
+      }
+      familyStampWriteSeq += 1;
+      setFamilyStampCache(voterKey, dayKey, stamped);
+      sendJson(res, 200, { ok: true, date: dayKey, stamped, bound: voterKey.startsWith('m:') }, headers);
       return true;
     }
 

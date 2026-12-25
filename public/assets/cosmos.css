@@ -308,7 +308,63 @@ button { cursor: pointer; }
   border: 2.5px solid #FFE09E;
   box-shadow: 0 0 0 6px rgba(255, 224, 158, 0.22), 0 12px 32px rgba(24, 42, 88, 0.28);
 }
-.star-node:hover .star-orb, .star-node.is-active .star-orb { transform: scale(1.13); }
+/* 原来的 :hover / .is-active 固定 scale(1.13) 改为由 --fd-scale 统一驱动：
+   焦点星 1.18，其余按距离退到 0.82。景深只在 .has-focus 时生效，其余情况仍为 1。 */
+.star-node { --fd-scale: 1; --fd-dim: 0; }
+.star-node .star-orb {
+  transform: scale(var(--fd-scale));
+  transition: transform .42s var(--t-smooth), box-shadow .42s var(--t-smooth);
+}
+.star-node.is-focus .star-orb {
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--star-col, #FF6A1A) 28%, transparent), 0 14px 34px rgba(24, 42, 88, .32);
+}
+/* 模糊只在离焦明显时启用（.is-blur），避免给 10 个星体同时挂 filter */
+.star-node.is-blur .star-orb { filter: blur(var(--fd-blur, 2px)); }
+.star-node::after {
+  content: ''; position: absolute; left: 50%; top: 31px; width: 62px; height: 62px; margin: -31px 0 0 -31px;
+  border-radius: 50%; pointer-events: none; z-index: -1;
+  background: #0b1430; opacity: var(--fd-dim, 0); transition: opacity .42s var(--t-smooth);
+}
+.star-node.is-core::after { width: 84px; height: 84px; margin: -42px 0 0 -42px; top: 42px; }
+.orrery-wrap.has-focus .orbit-track:not(.is-hot) { stroke-opacity: .5; transition: stroke-opacity .42s var(--t-smooth), stroke .25s, stroke-width .25s; }
+.orrery-wrap.has-focus .astro-outer, .orrery-wrap.has-focus .astro-inner { opacity: .55; transition: opacity .42s var(--t-smooth); }
+
+/* ---------- 景深转场（Zoom Into） ----------
+   ghost 是独立 fixed 合成层：星体自身的 transform 每帧被 positionNodes 改写，
+   不能直接在它上面做放大动画。 */
+.star-warp {
+  position: fixed; z-index: 9999; pointer-events: none; border-radius: 50%; overflow: hidden;
+  transform: translate(-50%, -50%) scale(1); opacity: 1;
+  border: 3px solid var(--warp-col, #FF6A1A);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--warp-col, #FF6A1A) 40%, transparent), 0 18px 44px rgba(9, 9, 11, .4);
+  background: rgba(255, 255, 255, .92);
+  transition: transform .6s cubic-bezier(.62, .02, .2, 1), opacity .6s ease-in, box-shadow .6s ease-out;
+  will-change: transform, opacity;
+}
+.star-warp img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.star-warp.is-on {
+  transform: translate(-50%, -50%) scale(26); opacity: 0;
+  box-shadow: 0 0 0 40px color-mix(in srgb, var(--warp-col, #FF6A1A) 0%, transparent), 0 0 0 rgba(9, 9, 11, 0);
+}
+/* 背景后退：舞台内容缩小并淡出，营造镜头推进 */
+.cosmos-stage > .cosmos-bg-wrap,
+.cosmos-stage > .cosmos-canvas,
+.cosmos-stage > .orrery-wrap,
+.cosmos-stage > .stage-corner-left,
+.cosmos-stage > .stage-corner-right,
+.cosmos-stage > .stage-bottom-dock,
+.cosmos-stage > .stage-horizon {
+  transition: transform .6s cubic-bezier(.62, .02, .2, 1), opacity .6s ease-in;
+}
+.cosmos-stage.is-warping > .cosmos-bg-wrap,
+.cosmos-stage.is-warping > .cosmos-canvas,
+.cosmos-stage.is-warping > .orrery-wrap,
+.cosmos-stage.is-warping > .stage-corner-left,
+.cosmos-stage.is-warping > .stage-corner-right,
+.cosmos-stage.is-warping > .stage-bottom-dock,
+.cosmos-stage.is-warping > .stage-horizon {
+  transform: scale(.72); opacity: 0; pointer-events: none;
+}
 .star-orb img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
 .star-live-ring {
   position: absolute; inset: -5px; border-radius: 50%; border: 2px solid rgba(52, 211, 153, 0.9);
@@ -1085,6 +1141,16 @@ a:hover > .ni-ico-d, button:hover > .ni-ico-d, a:hover .ni-ico-d { transform: tr
   html { scroll-behavior: auto; }
   .topbar *, .main-canvas *, dialog * { transition: none; }
   .twin-shell:hover .tw-art > img, .bili-card:hover .bc-thumb img, .cg-thumb:hover img { transform: none; }
+  /* 景深与转场：系统偏好减少动态效果时全部停用。
+     JS 侧 zoomInto() 也会跳过转场直接跳转，这里是 CSS 兜底。 */
+  .star-node .star-orb, .star-node::after,
+  .orrery-wrap.has-focus .orbit-track, .orrery-wrap.has-focus .astro-outer, .orrery-wrap.has-focus .astro-inner,
+  .cosmos-stage > .cosmos-bg-wrap, .cosmos-stage > .cosmos-canvas, .cosmos-stage > .orrery-wrap,
+  .cosmos-stage > .stage-corner-left, .cosmos-stage > .stage-corner-right,
+  .cosmos-stage > .stage-bottom-dock, .cosmos-stage > .stage-horizon,
+  .star-warp { transition: none !important; }
+  .star-node.is-blur .star-orb { filter: none !important; }
+  .star-warp { display: none !important; }
 }
 
 /* Equipped cosmetics; decorative only, no privacy changes. */
