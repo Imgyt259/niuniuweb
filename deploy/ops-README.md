@@ -171,13 +171,18 @@ curl -fsS http://127.0.0.1:3210/api/health
   2. 将高频跨日/全天指标改成按分钟或按房间的增量汇总表（`rollup`），前端直接读预聚合结果；
   3. 注意 `docker-compose.yml` 中 `postgres` 的 `command: -c work_mem=6MB` 优先级高于 `ALTER SYSTEM`，如需调整参数需改 compose 文件并重建 `postgres` 容器。
 
-### 3. 排查参考命令
+### 3. 排查参考命令与在线增量迁移
 ```bash
 # 查看活跃慢查询与连接状态
 docker exec niuniu-postgres-1 psql -U niuniu -d niuniu -c "SELECT pid, state, round(extract(epoch from (now()-query_start))::numeric, 1) AS sec, left(query, 120) AS query FROM pg_stat_activity WHERE state != 'idle' AND pid <> pg_backend_pid();"
 # 查看各容器实时 CPU / 内存
 docker stats --no-stream
+# Phase 2 在线并发索引建表与 30 天逐日限速回填（先 --dry-run 核对，均使用 CONCURRENTLY + 3s lock_timeout）
+docker compose exec api node migrate-phase2.mjs --dry-run --backfill-days=30
+docker compose exec api node migrate-phase2.mjs --backfill-days=30 --yield-ms=200
 ```
+
+采集器在数据库持续故障或停机排空失败时，会将未落库付费礼物与核验弹幕原子写入 `${DATA_DIR}/collector-spill.wal`（上限 64 MiB）并在下次启动自动重放；每次心跳落库后同步更新 `/tmp/collector.hb` 供轻量健康检查使用。
 
 ## 第一期运行指标
 
