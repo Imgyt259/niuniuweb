@@ -9,10 +9,16 @@ const { Pool, types } = pg;
 types.setTypeParser(20, (v) => (v === null ? null : Number(v)));
 types.setTypeParser(1700, (v) => (v === null ? null : Number(v)));
 
+const PG_SQL_CACHE_MAX = 1024;
+const pgSqlCache = new Map();
+
 /**
  * 将 SQL 中单引号字符串外的 `?` 占位符按顺序转换为 PostgreSQL 的 `$1, $2, ...`。
+ * 使用有界 Map（上限 1024）缓存热路径 SQL，避免每次请求重复扫描解析。
  */
 export function toPgSql(sql) {
+  const cached = pgSqlCache.get(sql);
+  if (cached !== undefined) return cached;
   let out = '';
   let idx = 0;
   let inSingle = false;
@@ -34,6 +40,12 @@ export function toPgSql(sql) {
       continue;
     }
     out += ch;
+  }
+  if (sql.length <= 32768) {
+    if (pgSqlCache.size >= PG_SQL_CACHE_MAX) {
+      pgSqlCache.delete(pgSqlCache.keys().next().value);
+    }
+    pgSqlCache.set(sql, out);
   }
   return out;
 }
@@ -320,6 +332,47 @@ export async function initPgSchema(db, opts = {}) {
       top_keyword TEXT NOT NULL DEFAULT '',
       updated_at BIGINT NOT NULL DEFAULT 0,
       PRIMARY KEY (day, room_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS room_minute_stats (
+      room_id TEXT NOT NULL,
+      bucket_ts BIGINT NOT NULL,
+      chats INTEGER NOT NULL DEFAULT 0,
+      gifts INTEGER NOT NULL DEFAULT 0,
+      revenue_fen BIGINT NOT NULL DEFAULT 0,
+      spend_fen BIGINT NOT NULL DEFAULT 0,
+      exp_delta_fen BIGINT NOT NULL DEFAULT 0,
+      peak_online INTEGER NOT NULL DEFAULT 0,
+      live_seconds SMALLINT NOT NULL DEFAULT 0,
+      PRIMARY KEY (room_id, bucket_ts)
+    );
+
+    CREATE TABLE IF NOT EXISTS daily_room_user_stats (
+      day TEXT NOT NULL,
+      room_id TEXT NOT NULL,
+      uid TEXT NOT NULL,
+      chats INTEGER NOT NULL DEFAULT 0,
+      gifts INTEGER NOT NULL DEFAULT 0,
+      spend_fen BIGINT NOT NULL DEFAULT 0,
+      output_fen BIGINT NOT NULL DEFAULT 0,
+      ticket_fen BIGINT NOT NULL DEFAULT 0,
+      prize_fen BIGINT NOT NULL DEFAULT 0,
+      PRIMARY KEY (day, room_id, uid)
+    );
+
+    CREATE TABLE IF NOT EXISTS rollup_watermarks (
+      name TEXT PRIMARY KEY,
+      last_id BIGINT NOT NULL DEFAULT 0,
+      last_ts BIGINT NOT NULL DEFAULT 0,
+      value_text TEXT NOT NULL DEFAULT '',
+      updated_at BIGINT NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS sliding_window_snapshots (
+      window_key TEXT PRIMARY KEY,
+      as_of_ts BIGINT NOT NULL,
+      payload_json JSONB NOT NULL,
+      updated_at BIGINT NOT NULL
     );
   `);
 
@@ -776,9 +829,18 @@ export async function initPgSchema(db, opts = {}) {
   // ===== 3. 轻索引（始终建立） =====
   await db.pool.query(`
     CREATE INDEX IF NOT EXISTS idx_daily_room_stats_room ON daily_room_stats(room_id, day);
+    CREATE INDEX IF NOT EXISTS idx_room_minute_stats_ts ON room_minute_stats(bucket_ts, room_id);
+    CREATE INDEX IF NOT EXISTS idx_daily_room_user_stats_day_uid ON daily_room_user_stats(day, uid);
+    CREATE INDEX IF NOT EXISTS idx_daily_room_user_stats_room_day ON daily_room_user_stats(room_id, day);
     CREATE INDEX IF NOT EXISTS idx_online_room_ts ON online_samples(room_id, ts);
+    CREATE INDEX IF NOT EXISTS idx_online_samples_ts ON online_samples(ts);
     CREATE INDEX IF NOT EXISTS idx_exp_room_ts ON exp_samples(room_id, ts);
+    CREATE INDEX IF NOT EXISTS idx_exp_samples_ts ON exp_samples(ts);
+    CREATE INDEX IF NOT EXISTS idx_exp_samples_room_ts_id ON exp_samples(room_id, ts, id);
     CREATE INDEX IF NOT EXISTS idx_sessions_room_start ON live_sessions(room_id, start_ts);
+    CREATE INDEX IF NOT EXISTS idx_live_sessions_open ON live_sessions(room_id, id DESC) WHERE end_ts IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_star_checkins_star_voter ON star_checkins(star_slug, voter_key, day_key DESC);
+    CREATE INDEX IF NOT EXISTS idx_star_votes_star_voter ON star_votes(star_slug, voter_key);
     CREATE INDEX IF NOT EXISTS idx_clips_bvid ON clips(star_slug, bvid);
     CREATE INDEX IF NOT EXISTS idx_clips_star_status ON clips(star_slug, status, featured DESC, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_clips_source_status_created ON clips(source, status, created_at DESC);
@@ -799,28 +861,29 @@ export async function initPgSchema(db, opts = {}) {
     CREATE INDEX IF NOT EXISTS idx_member_sessions_mid ON member_sessions(member_id);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_member_huya_codes_active ON member_huya_codes(purpose, code) WHERE used_at = 0;
     CREATE INDEX IF NOT EXISTS idx_member_huya_codes_member ON member_huya_codes(member_id, purpose, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_member_huya_codes_reset ON member_huya_codes(challenge_token_hash, created_at DESC) WHERE purpose = 'reset_pw' AND used_at = 0;
     CREATE INDEX IF NOT EXISTS idx_member_wallets_rank ON member_wallets(balance DESC, total_earned DESC, updated_at ASC);
     CREATE INDEX IF NOT EXISTS idx_member_wallet_tx_mid_id ON member_wallet_transactions(member_id, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_member_exam_completed ON member_exam_attempts(member_id, completed_at DESC) WHERE status = 'completed';
     CREATE INDEX IF NOT EXISTS idx_wall_star_member ON wall_notes(star_slug, member_id, created_at DESC) WHERE member_id > 0;
+    CREATE INDEX IF NOT EXISTS idx_wall_notes_ip_created ON wall_notes(ip_hash, created_at DESC) WHERE ip_hash <> '';
     CREATE INDEX IF NOT EXISTS idx_clips_star_member ON clips(star_slug, member_id, created_at DESC) WHERE member_id > 0;
     CREATE INDEX IF NOT EXISTS idx_gallery_star_member ON gallery_items(star_slug, member_id, created_at DESC) WHERE member_id > 0;
     CREATE INDEX IF NOT EXISTS idx_memes_star_member ON memes(star_slug, member_id, created_at DESC) WHERE member_id > 0;
     CREATE INDEX IF NOT EXISTS idx_media_jobs_pending ON media_jobs (created_at) WHERE status IN ('pending', 'retry');
+    CREATE INDEX IF NOT EXISTS idx_users_last_seen ON users(last_seen DESC);
+    CREATE INDEX IF NOT EXISTS idx_chats_verify_ts ON chats(ts ASC, id ASC) WHERE is_verify = 1;
   `);
 
   if (!skipHeavyIndexes) {
     await db.pool.query(`
-      CREATE INDEX IF NOT EXISTS idx_chats_ts_room_uid ON chats(ts DESC, room_id, uid);
-      CREATE INDEX IF NOT EXISTS idx_chats_room_ts_uid ON chats(room_id, ts, uid);
-      CREATE INDEX IF NOT EXISTS idx_chats_uid_ts ON chats(uid, ts DESC);
       CREATE INDEX IF NOT EXISTS idx_chats_ts_room_uid_nv ON chats(ts DESC, room_id, uid) WHERE is_verify = 0;
       CREATE INDEX IF NOT EXISTS idx_chats_room_ts_uid_nv ON chats(room_id, ts, uid) WHERE is_verify = 0;
       CREATE INDEX IF NOT EXISTS idx_chats_uid_ts_nv ON chats(uid, ts DESC) WHERE is_verify = 0;
-      CREATE INDEX IF NOT EXISTS idx_chats_content_trgm ON chats USING GIN (content gin_trgm_ops);
+      CREATE INDEX IF NOT EXISTS idx_chats_content_trgm_public ON chats USING GIN (content gin_trgm_ops) WHERE is_verify = 0;
       CREATE INDEX IF NOT EXISTS idx_gifts_ts_room_uid_amt ON gifts(ts DESC, room_id, uid, amount_fen);
       CREATE INDEX IF NOT EXISTS idx_gifts_room_ts ON gifts(room_id, ts);
       CREATE INDEX IF NOT EXISTS idx_gifts_uid_ts ON gifts(uid, ts DESC);
-      CREATE INDEX IF NOT EXISTS idx_users_last_seen ON users(last_seen DESC);
       CREATE INDEX IF NOT EXISTS idx_users_nick_trgm ON users USING GIN (nick gin_trgm_ops);
     `);
   }

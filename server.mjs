@@ -416,12 +416,33 @@ function roomBase(row) {
   };
 }
 
-async function buildRevenueMaps(from, to, paidGiftRows) {
+function summarizeAttributedByRoom(attributed, predicate = null) {
+  const byRoom = new Map();
+  for (let i = 0; i < attributed.length; i++) {
+    const a = attributed[i];
+    if (predicate && !predicate(a)) continue;
+    const rid = String(a.row.room_id);
+    let st = byRoom.get(rid);
+    if (!st) {
+      st = { outputFen: 0, spendFen: 0, ticketFen: 0, prizeFen: 0, directFen: 0 };
+      byRoom.set(rid, st);
+    }
+    st.outputFen += a.outputFen;
+    st.spendFen += a.spendFen;
+    if (a.kind === 'ticket') st.ticketFen += a.spendFen;
+    else if (a.kind === 'prize') st.prizeFen += a.outputFen;
+    else st.directFen += a.spendFen;
+  }
+  return byRoom;
+}
+
+async function buildRevenueMaps(from, to, paidGiftRows, preAttributed = null) {
   const [expStart, expMap] = await Promise.all([
     getExpFullStart(),
     computeExpRevenueMap(db, from, to),
   ]);
-  const giftOutMap = computeRoomOutputMap(paidGiftRows);
+  const attributed = Array.isArray(preAttributed) ? preAttributed : attributeGifts(paidGiftRows);
+  const giftOutMap = summarizeAttributedByRoom(attributed);
 
   let source = 'gift';
   let preGiftMap = null;
@@ -431,14 +452,8 @@ async function buildRevenueMaps(from, to, paidGiftRows) {
     source = 'exp';
   } else if (expStart != null && from < expStart && to > expStart) {
     source = 'hybrid';
-    const preRows = [];
-    const postRows = [];
-    for (const r of paidGiftRows) {
-      if (num(r.ts) < expStart) preRows.push(r);
-      else postRows.push(r);
-    }
-    preGiftMap = computeRoomOutputMap(preRows);
-    postGiftMap = computeRoomOutputMap(postRows);
+    preGiftMap = summarizeAttributedByRoom(attributed, (a) => num(a.row.ts) < expStart);
+    postGiftMap = summarizeAttributedByRoom(attributed, (a) => num(a.row.ts) >= expStart);
     postExpMap = await computeExpRevenueMap(db, expStart, to);
   }
 
@@ -464,7 +479,7 @@ async function buildRevenueMaps(from, to, paidGiftRows) {
     return { primaryFen: giftFen, giftFen, expFen, source: 'gift' };
   }
 
-  return { source, giftOutMap, expMap, resolveRoom };
+  return { source, giftOutMap, expMap, resolveRoom, _attributed: attributed };
 }
 
 function isClosedSingleDay(from, to) {
@@ -474,70 +489,414 @@ function isClosedSingleDay(from, to) {
   return to <= startOfDay(Date.now());
 }
 
-async function loadClosedDayRollupRows(from, to, roomId = null) {
-  if (!isClosedSingleDay(from, to)) return null;
-  const expStart = await getExpFullStart();
-  if (expStart != null && from < expStart && to > expStart) return null;
-  const dayStr = shYmd(from);
-  const rows = roomId
-    ? await qAll('SELECT * FROM daily_room_stats WHERE day = ? AND room_id = ?', dayStr, String(roomId))
-    : await qAll('SELECT * FROM daily_room_stats WHERE day = ?', dayStr);
-  if (!rows.length) return null;
-  const maxUpdated = rows.reduce((m, r) => Math.max(m, num(r.updated_at)), 0);
-  if (maxUpdated < to) return null;
-  const useExp = expStart != null && from >= expStart;
-  return { rows, source: useExp ? 'exp' : 'gift' };
+const SLIDING_SNAPSHOT_MAX_AGE_MS = 10 * 60 * 1000;
+
+function enumerateRollupWindow(from, to, now = Date.now()) {
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return null;
+  if (from !== startOfDay(from)) return null;
+  const todayStart = startOfDay(now);
+  const closedEnd = Math.min(to, todayStart);
+  if (closedEnd <= from) return null;
+  const hasPartialToday = to > todayStart;
+  if (!hasPartialToday && to !== startOfDay(to)) return null;
+  const closedDays = [];
+  for (let t = from; t < closedEnd; t += DAY_MS) {
+    closedDays.push(shYmd(t));
+    if (closedDays.length > 366) return null;
+  }
+  if (!closedDays.length) return null;
+  return {
+    closedDays,
+    closedEnd,
+    hasPartialToday,
+    todayStart,
+    isSingleClosedDay: closedDays.length === 1 && !hasPartialToday,
+  };
 }
 
-async function collectOverviewMaps(from, to) {
-  const rollup = await loadClosedDayRollupRows(from, to);
-  if (rollup) {
-    const chatMap = new Map();
-    const giftMap = new Map();
-    const activeMap = new Map();
-    const peakMap = new Map();
-    const liveMap = new Map();
-    const expMap = new Map();
-    const giftOutMap = new Map();
-    for (const r of rollup.rows) {
-      const rid = String(r.room_id);
-      const giftFen = num(r.revenue_fen);
-      const expFen = num(r.exp_revenue_fen);
-      chatMap.set(rid, { room_id: rid, c: num(r.chats), u: num(r.chat_users) });
-      giftMap.set(rid, { room_id: rid, c: num(r.gift_count), u: num(r.gift_users), fen: giftFen });
-      activeMap.set(rid, { room_id: rid, u: num(r.active_users) });
-      peakMap.set(rid, { room_id: rid, p: num(r.peak_online) });
-      liveMap.set(rid, { room_id: rid, sec: num(r.live_seconds) * 1000 });
-      giftOutMap.set(rid, { outputFen: giftFen });
-      if (expFen > 0) expMap.set(rid, { expRevenueFen: expFen });
+function inferSlidingSnapshotKey(from, to, now = Date.now()) {
+  const todayStart = startOfDay(now);
+  const tol = SLIDING_SNAPSHOT_MAX_AGE_MS;
+  const start7d = todayStart - 6 * DAY_MS;
+  const start30d = todayStart - 29 * DAY_MS;
+  if (from === start7d && Math.abs(to - now) <= tol) return 'overview:7d';
+  if (from === start30d && Math.abs(to - now) <= tol) return 'overview:30d';
+  const span = to - from;
+  if (to === start7d && span >= 6 * DAY_MS && span <= 7 * DAY_MS + tol) return 'overview:7d:prev';
+  if (to === start30d && span >= 29 * DAY_MS && span <= 30 * DAY_MS + tol) return 'overview:30d:prev';
+  return null;
+}
+
+async function loadSlidingWindowSnapshot(windowKey, from, to, now = Date.now()) {
+  if (!windowKey) return null;
+  let row;
+  try {
+    row = await qGet(
+      'SELECT window_key, as_of_ts, payload_json, updated_at FROM sliding_window_snapshots WHERE window_key = ?',
+      windowKey
+    );
+  } catch {
+    return null;
+  }
+  if (!row) return null;
+  const asOf = num(row.as_of_ts);
+  if (!(asOf > 0) || asOf < now - SLIDING_SNAPSHOT_MAX_AGE_MS) return null;
+  let payload;
+  try {
+    payload = typeof row.payload_json === 'string' ? JSON.parse(row.payload_json) : row.payload_json;
+  } catch {
+    return null;
+  }
+  if (!payload || typeof payload !== 'object' || !payload.rooms) return null;
+  const pFrom = num(payload.from);
+  const pTo = num(payload.to);
+  if (!(pFrom > 0) || !(pTo > pFrom)) return null;
+  const fromTol = windowKey.endsWith(':prev') ? DAY_MS : SLIDING_SNAPSHOT_MAX_AGE_MS;
+  if (Math.abs(pFrom - from) > fromTol || Math.abs(pTo - to) > SLIDING_SNAPSHOT_MAX_AGE_MS) {
+    return null;
+  }
+  const roomEntries = new Map();
+  if (Array.isArray(payload.rooms)) {
+    for (const r of payload.rooms) {
+      if (!r || r.room_id == null) continue;
+      roomEntries.set(String(r.room_id), r);
     }
-    const revMaps = {
-      source: rollup.source,
-      giftOutMap,
-      expMap,
-      resolveRoom(roomId) {
-        const rid = String(roomId);
-        const gOut = giftOutMap.get(rid);
-        const giftFen = gOut ? gOut.outputFen : 0;
-        const expInfo = expMap.get(rid);
-        const expFen = expInfo ? num(expInfo.expRevenueFen) : null;
-        if (rollup.source === 'exp' && expInfo) {
-          return { primaryFen: expFen, giftFen, expFen, source: 'exp' };
+  } else if (typeof payload.rooms === 'object') {
+    for (const [rid, r] of Object.entries(payload.rooms)) {
+      if (!r || typeof r !== 'object') continue;
+      roomEntries.set(String(rid), { room_id: rid, ...r });
+    }
+  }
+  if (!roomEntries.size) return null;
+  let hasFullMetrics = true;
+  for (const r of roomEntries.values()) {
+    if (r.chats === undefined || (r.revenue_fen === undefined && r.gift_revenue_fen === undefined)) {
+      hasFullMetrics = false;
+      break;
+    }
+  }
+  return { windowKey, asOf, payload, roomEntries, hasFullMetrics };
+}
+
+function buildMapsFromRollupRows(rows, source) {
+  const chatMap = new Map();
+  const giftMap = new Map();
+  const activeMap = new Map();
+  const peakMap = new Map();
+  const liveMap = new Map();
+  const expMap = new Map();
+  const giftOutMap = new Map();
+  const primaryMap = new Map();
+  for (const r of rows) {
+    const rid = String(r.room_id);
+    const giftFen = num(r.revenue_fen ?? r.gift_revenue_fen);
+    const expFen = num(r.exp_revenue_fen);
+    chatMap.set(rid, { room_id: rid, c: num(r.chats), u: num(r.chat_users ?? r.active_chatters) });
+    giftMap.set(rid, { room_id: rid, c: num(r.gift_count ?? r.gifts), u: num(r.gift_users ?? r.active_gifters), fen: giftFen });
+    activeMap.set(rid, { room_id: rid, u: num(r.active_users) });
+    peakMap.set(rid, { room_id: rid, p: num(r.peak_online) });
+    liveMap.set(rid, { room_id: rid, sec: num(r.live_seconds) * 1000 });
+    giftOutMap.set(rid, { outputFen: giftFen });
+    if (expFen > 0) expMap.set(rid, { expRevenueFen: expFen });
+    if (r.primary_fen != null) primaryMap.set(rid, num(r.primary_fen));
+  }
+  const revMaps = {
+    source,
+    giftOutMap,
+    expMap,
+    resolveRoom(roomId) {
+      const rid = String(roomId);
+      const gOut = giftOutMap.get(rid);
+      const giftFen = gOut ? gOut.outputFen : 0;
+      const expInfo = expMap.get(rid);
+      const expFen = expInfo ? num(expInfo.expRevenueFen) : null;
+      if (primaryMap.has(rid)) {
+        const primaryFen = primaryMap.get(rid);
+        const rmSource = source === 'hybrid'
+          ? 'hybrid'
+          : (source === 'exp' && expInfo ? 'exp' : 'gift');
+        return { primaryFen, giftFen, expFen, source: rmSource };
+      }
+      if (source === 'exp' && expInfo) {
+        return { primaryFen: expFen, giftFen, expFen, source: 'exp' };
+      }
+      return { primaryFen: giftFen, giftFen, expFen, source: 'gift' };
+    },
+  };
+  return { chatMap, giftMap, activeMap, peakMap, liveMap, expMap, revMaps };
+}
+
+async function loadClosedDayRollupRows(from, to, roomId = null, opts = {}) {
+  const win = enumerateRollupWindow(from, to);
+  if (!win) return null;
+  const expStart = await getExpFullStart();
+
+  // 单日闭环快路径（保持原有契约与单日 SQL）
+  if (win.isSingleClosedDay) {
+    if (expStart != null && from < expStart && to > expStart) return null;
+    const dayStr = win.closedDays[0];
+    const rows = roomId
+      ? await qAll('SELECT * FROM daily_room_stats WHERE day = ? AND room_id = ?', dayStr, String(roomId))
+      : await qAll('SELECT * FROM daily_room_stats WHERE day = ?', dayStr);
+    if (!rows.length) return null;
+    const maxUpdated = rows.reduce((m, r) => Math.max(m, num(r.updated_at)), 0);
+    if (maxUpdated < to) return null;
+    const useExp = expStart != null && from >= expStart;
+    return { rows, source: useExp ? 'exp' : 'gift' };
+  }
+
+  // 多日闭环 + 今日分钟增量路径
+  const dailyRows = roomId
+    ? await qAll('SELECT * FROM daily_room_stats WHERE day = ANY(?::text[]) AND room_id = ?', win.closedDays, String(roomId))
+    : await qAll('SELECT * FROM daily_room_stats WHERE day = ANY(?::text[])', win.closedDays);
+  if (!dailyRows || !dailyRows.length) return null;
+
+  const dayMaxUpdated = new Map();
+  const activeClosedDays = new Set();
+  for (const r of dailyRows) {
+    const d = String(r.day || '');
+    const upd = num(r.updated_at);
+    if (upd > (dayMaxUpdated.get(d) || 0)) dayMaxUpdated.set(d, upd);
+    if (num(r.chats) > 0 || num(r.gift_count) > 0) activeClosedDays.add(d);
+  }
+  for (const d of win.closedDays) {
+    const dEnd = shDayStartMs(d) + DAY_MS;
+    if ((dayMaxUpdated.get(d) || 0) < dEnd) return null;
+  }
+
+  let minuteRows = [];
+  if (win.hasPartialToday) {
+    try {
+      const mSql = roomId
+        ? `SELECT room_id,
+                  COALESCE(SUM(chats), 0)::bigint AS chats,
+                  COALESCE(SUM(gifts), 0)::bigint AS gift_count,
+                  COALESCE(SUM(revenue_fen), 0)::bigint AS revenue_fen,
+                  COALESCE(SUM(exp_delta_fen), 0)::bigint AS exp_revenue_fen,
+                  COALESCE(MAX(peak_online), 0)::bigint AS peak_online,
+                  COALESCE(SUM(live_seconds), 0)::bigint AS live_seconds,
+                  MAX(bucket_ts) AS max_bucket_ts
+           FROM room_minute_stats
+           WHERE bucket_ts >= ? AND bucket_ts < ? AND room_id = ?
+           GROUP BY room_id`
+        : `SELECT room_id,
+                  COALESCE(SUM(chats), 0)::bigint AS chats,
+                  COALESCE(SUM(gifts), 0)::bigint AS gift_count,
+                  COALESCE(SUM(revenue_fen), 0)::bigint AS revenue_fen,
+                  COALESCE(SUM(exp_delta_fen), 0)::bigint AS exp_revenue_fen,
+                  COALESCE(MAX(peak_online), 0)::bigint AS peak_online,
+                  COALESCE(SUM(live_seconds), 0)::bigint AS live_seconds,
+                  MAX(bucket_ts) AS max_bucket_ts
+           FROM room_minute_stats
+           WHERE bucket_ts >= ? AND bucket_ts < ?
+           GROUP BY room_id`;
+      minuteRows = roomId
+        ? await qAll(mSql, win.todayStart, to, String(roomId))
+        : await qAll(mSql, win.todayStart, to);
+    } catch {
+      return null;
+    }
+    const maxBucket = (minuteRows || []).reduce((m, r) => Math.max(m, num(r.max_bucket_ts)), 0);
+    if (to - win.todayStart > 2 * 60 * 1000) {
+      if (!minuteRows || !minuteRows.length || maxBucket < to - SLIDING_SNAPSHOT_MAX_AGE_MS) return null;
+    }
+  }
+
+  // 跨日精确去重人数：优先使用新鲜 5 分钟滑动窗口快照，否则从紧凑 daily_room_user_stats（+ 今日尾部）计算
+  const userCountByRoom = new Map();
+  const snapRooms = opts && opts.snapshot && opts.snapshot.roomEntries;
+  let gotUserCounts = false;
+  if (snapRooms && snapRooms.size > 0 && (!roomId || snapRooms.has(String(roomId)))) {
+    let allValid = true;
+    for (const [rid, rm] of snapRooms.entries()) {
+      if (rm.active_users == null) {
+        allValid = false;
+        break;
+      }
+      userCountByRoom.set(rid, {
+        chat_users: num(rm.chat_users ?? rm.active_chatters),
+        gift_users: num(rm.gift_users ?? rm.active_gifters),
+        active_users: num(rm.active_users),
+      });
+    }
+    if (allValid) gotUserCounts = true;
+  }
+
+  if (!gotUserCounts) {
+    try {
+      if (activeClosedDays.size > 0) {
+        const covRows = roomId
+          ? await qAll('SELECT DISTINCT day FROM daily_room_user_stats WHERE day = ANY(?::text[]) AND room_id = ?', win.closedDays, String(roomId))
+          : await qAll('SELECT DISTINCT day FROM daily_room_user_stats WHERE day = ANY(?::text[])', win.closedDays);
+        const covSet = new Set((covRows || []).map((r) => String(r.day || '')));
+        for (const d of activeClosedDays) {
+          if (!covSet.has(d)) return null;
         }
-        return { primaryFen: giftFen, giftFen, expFen, source: 'gift' };
-      },
-    };
-    return { chatMap, giftMap, activeMap, peakMap, liveMap, expMap, revMaps };
+      }
+      let uRows;
+      if (!win.hasPartialToday) {
+        uRows = roomId
+          ? await qAll(
+              `SELECT room_id,
+                      COUNT(DISTINCT CASE WHEN chats > 0 THEN uid END)::bigint AS chat_users,
+                      COUNT(DISTINCT CASE WHEN gifts > 0 THEN uid END)::bigint AS gift_users,
+                      COUNT(DISTINCT uid)::bigint AS active_users
+               FROM daily_room_user_stats
+               WHERE day = ANY(?::text[]) AND room_id = ? AND uid IS NOT NULL AND uid <> ''
+               GROUP BY room_id`,
+              win.closedDays, String(roomId)
+            )
+          : await qAll(
+              `SELECT room_id,
+                      COUNT(DISTINCT CASE WHEN chats > 0 THEN uid END)::bigint AS chat_users,
+                      COUNT(DISTINCT CASE WHEN gifts > 0 THEN uid END)::bigint AS gift_users,
+                      COUNT(DISTINCT uid)::bigint AS active_users
+               FROM daily_room_user_stats
+               WHERE day = ANY(?::text[]) AND uid IS NOT NULL AND uid <> ''
+               GROUP BY room_id`,
+              win.closedDays
+            );
+      } else {
+        const roomFilter = roomId ? ' AND room_id = ?' : '';
+        const uParams = roomId
+          ? [win.closedDays, String(roomId), win.todayStart, to, String(roomId), win.todayStart, to, String(roomId)]
+          : [win.closedDays, win.todayStart, to, win.todayStart, to];
+        uRows = await qAll(
+          `SELECT room_id,
+                  COUNT(DISTINCT CASE WHEN has_chat THEN uid END)::bigint AS chat_users,
+                  COUNT(DISTINCT CASE WHEN has_gift THEN uid END)::bigint AS gift_users,
+                  COUNT(DISTINCT uid)::bigint AS active_users
+           FROM (
+             SELECT room_id, uid, (chats > 0) AS has_chat, (gifts > 0) AS has_gift
+             FROM daily_room_user_stats
+             WHERE day = ANY(?::text[])${roomFilter}
+             UNION ALL
+             SELECT room_id, NULLIF(uid, '') AS uid, true AS has_chat, false AS has_gift
+             FROM chats
+             WHERE ts >= ? AND ts < ? AND ${VERIFY_SQL_NOT}${roomFilter}
+             UNION ALL
+             SELECT room_id, NULLIF(uid, '') AS uid, false AS has_chat, true AS has_gift
+             FROM gifts
+             WHERE ts >= ? AND ts < ?${roomFilter}
+           ) u
+           WHERE uid IS NOT NULL AND uid <> ''
+           GROUP BY room_id`,
+          ...uParams
+        );
+      }
+      for (const ur of (uRows || [])) {
+        userCountByRoom.set(String(ur.room_id), {
+          chat_users: num(ur.chat_users),
+          gift_users: num(ur.gift_users),
+          active_users: num(ur.active_users),
+        });
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  const aggByRoom = new Map();
+  const ensureRoom = (rid) => {
+    let st = aggByRoom.get(rid);
+    if (!st) {
+      st = {
+        room_id: rid,
+        revenue_fen: 0,
+        exp_revenue_fen: 0,
+        primary_fen: 0,
+        chats: 0,
+        gift_count: 0,
+        chat_users: 0,
+        gift_users: 0,
+        active_users: 0,
+        peak_online: 0,
+        live_seconds: 0,
+      };
+      aggByRoom.set(rid, st);
+    }
+    return st;
+  };
+
+  for (const r of dailyRows) {
+    const rid = String(r.room_id);
+    const st = ensureRoom(rid);
+    const giftFen = num(r.revenue_fen);
+    const expFen = num(r.exp_revenue_fen);
+    const dayStart = shDayStartMs(String(r.day || ''));
+    const dayUsesExp = expStart != null && dayStart >= expStart && expFen > 0;
+    st.revenue_fen += giftFen;
+    st.exp_revenue_fen += expFen;
+    st.primary_fen += dayUsesExp ? expFen : giftFen;
+    st.chats += num(r.chats);
+    st.gift_count += num(r.gift_count);
+    st.peak_online = Math.max(st.peak_online, num(r.peak_online));
+    st.live_seconds += num(r.live_seconds);
+  }
+
+  const todayUsesExp = expStart != null && win.todayStart >= expStart;
+  for (const r of (minuteRows || [])) {
+    const rid = String(r.room_id);
+    const st = ensureRoom(rid);
+    const giftFen = num(r.revenue_fen);
+    const expFen = num(r.exp_revenue_fen);
+    st.revenue_fen += giftFen;
+    st.exp_revenue_fen += expFen;
+    st.primary_fen += (todayUsesExp && expFen > 0) ? expFen : giftFen;
+    st.chats += num(r.chats);
+    st.gift_count += num(r.gift_count);
+    st.peak_online = Math.max(st.peak_online, num(r.peak_online));
+    st.live_seconds += num(r.live_seconds);
+  }
+
+  for (const [rid, uc] of userCountByRoom.entries()) {
+    const st = ensureRoom(rid);
+    st.chat_users = uc.chat_users;
+    st.gift_users = uc.gift_users;
+    st.active_users = uc.active_users;
+  }
+
+  let source = 'gift';
+  if (expStart != null && from >= expStart) source = 'exp';
+  else if (expStart != null && from < expStart && to > expStart) source = 'hybrid';
+
+  return { rows: [...aggByRoom.values()], source };
+}
+
+async function collectOverviewMaps(from, to, opts = {}) {
+  const wantAttributed = Boolean(opts && (opts.includeAttributed || typeof opts.onAttributed === 'function'));
+  let snapshot = null;
+  if (!wantAttributed) {
+    const snapKey = (opts && opts.snapshotKey) || inferSlidingSnapshotKey(from, to);
+    if (snapKey) {
+      snapshot = await loadSlidingWindowSnapshot(snapKey, from, to);
+      if (snapshot && snapshot.hasFullMetrics) {
+        const expStart = await getExpFullStart();
+        let source = (snapshot.payload && snapshot.payload.revenue_source) || 'gift';
+        if (!snapshot.payload || !snapshot.payload.revenue_source) {
+          if (expStart != null && from >= expStart) source = 'exp';
+          else if (expStart != null && from < expStart && to > expStart) source = 'hybrid';
+        }
+        return buildMapsFromRollupRows([...snapshot.roomEntries.values()], source);
+      }
+    }
+  }
+
+  const rollup = await loadClosedDayRollupRows(from, to, null, { snapshot });
+  if (rollup) {
+    return buildMapsFromRollupRows(rollup.rows, rollup.source);
   }
 
   const liveTo = Math.min(to, Date.now());
   const [{ chatMap, giftMap, activeMap }, paidGiftRows, peakRows, liveRows] = await Promise.all([
     roomAudience(db, from, to),
-    qAll(
-      `SELECT id, ts, room_id, uid, item_id, item_name, count, amount_fen, pay_id
-       FROM gifts WHERE ts >= ? AND ts < ? AND amount_fen > 0`,
-      from, to
-    ),
+    wantAttributed
+      ? queryPaidGifts('ts >= ? AND ts < ?', from, to)
+      : qAll(
+          `SELECT id, ts, room_id, uid, item_id, item_name, count, amount_fen, pay_id
+           FROM gifts WHERE ts >= ? AND ts < ? AND amount_fen > 0`,
+          from, to
+        ),
     qAll(
       `SELECT room_id, MAX(online) AS p FROM online_samples WHERE ts >= ? AND ts < ? GROUP BY room_id`,
       from, to
@@ -553,8 +912,14 @@ async function collectOverviewMaps(from, to) {
     const out = revMaps.giftOutMap.get(String(rid));
     gf.fen = out ? out.outputFen : 0;
   }
+  if (opts && typeof opts.onAttributed === 'function') {
+    opts.onAttributed(revMaps._attributed);
+  }
 
-  return { chatMap, giftMap, activeMap, peakMap, liveMap, expMap: revMaps.expMap, revMaps };
+  const outMaps = { chatMap, giftMap, activeMap, peakMap, liveMap, expMap: revMaps.expMap, revMaps };
+  if (opts && opts.includeAttributed) outMaps._attributed = revMaps._attributed;
+  delete revMaps._attributed;
+  return outMaps;
 }
 
 function computeTotals(maps, roomRows) {
@@ -605,11 +970,12 @@ function rangeKey(range) {
 }
 
 const overviewCache = new SnapshotCache('overviewBase', 24);
-function overviewSnapshot(range) {
+function overviewSnapshot(range, opts = {}) {
   const ttl = range.closed ? 600000 : range.key === 'today' ? 30000 : 45000;
+  const snapshotKey = range.key === '7d' ? 'overview:7d' : (range.key === '30d' ? 'overview:30d' : null);
   return overviewCache.get(rangeKey(range),ttl,async () => {
     const generated_at = range.closed || range.key === 'custom' ? Date.now() : range.to;
-    const maps = await collectOverviewMaps(range.from, range.to);
+    const maps = await collectOverviewMaps(range.from, range.to, { snapshotKey, onAttributed: opts && opts.onAttributed });
     return { range, maps, generated_at };
   }, { sourceTime:value => value.generated_at });
 }
@@ -670,8 +1036,9 @@ async function buildOverview(requestedRange, opts) {
 
   if (opts && opts.compare) {
     const pr = prevRange(range);
+    const prevSnapKey = range.key === '7d' ? 'overview:7d:prev' : (range.key === '30d' ? 'overview:30d:prev' : null);
     // The parent snapshot owns the comparison. Avoid retaining sliding millisecond keys.
-    const prevTotals = computeTotals(await collectOverviewMaps(pr.from, pr.to), roomRows);
+    const prevTotals = computeTotals(await collectOverviewMaps(pr.from, pr.to, { snapshotKey: prevSnapKey }), roomRows);
     const prev = {
       revenue: prevTotals.revenue,
       chats: prevTotals.chats,
@@ -693,7 +1060,7 @@ async function buildOverview(requestedRange, opts) {
   return out;
 }
 
-async function buildTrend(roomId, range) {
+async function buildTrend(roomId, range, preAttributed = null) {
   const { from, to } = range;
   const isHour = range.key === 'today' || range.key === 'yesterday';
   let start;
@@ -717,6 +1084,120 @@ async function buildTrend(roomId, range) {
     else d.setDate(d.getDate() + 1);
   }
   const expStart = await getExpFullStart();
+
+  // 多日趋势快路径：闭环自然日直接读 daily_room_stats（<= 30 行），今日尾部优先读 room_minute_stats
+  if (!isHour && buckets.length >= 2) {
+    const todayStart = startOfDay(Date.now());
+    const closedIdx = [];
+    const closedDays = [];
+    let openStart = null;
+    let openBucketIdx = -1;
+    let aligned = from === start;
+    if (aligned) {
+      for (let i = 0; i < buckets.length; i++) {
+        const bt = buckets[i].t;
+        if (bt + DAY_MS <= todayStart && bt + DAY_MS <= to) {
+          closedIdx.push(i);
+          closedDays.push(shYmd(bt));
+        } else if (bt === todayStart && openBucketIdx === -1) {
+          openStart = bt;
+          openBucketIdx = i;
+        } else {
+          aligned = false;
+          break;
+        }
+      }
+    }
+    if (aligned && closedDays.length >= 1) {
+      try {
+        const dailyRows = await qAll(
+          'SELECT day, revenue_fen, exp_revenue_fen, chats, updated_at FROM daily_room_stats WHERE room_id = ? AND day = ANY(?::text[])',
+          String(roomId), closedDays
+        );
+        const byDay = new Map();
+        for (const r of (dailyRows || [])) byDay.set(String(r.day), r);
+        let allFinalized = true;
+        for (let k = 0; k < closedDays.length; k++) {
+          const dayStr = closedDays[k];
+          const r = byDay.get(dayStr);
+          const dayEnd = buckets[closedIdx[k]].t + DAY_MS;
+          if (!r || num(r.updated_at) < dayEnd) {
+            allFinalized = false;
+            break;
+          }
+        }
+        if (allFinalized) {
+          for (let k = 0; k < closedDays.length; k++) {
+            const idx = closedIdx[k];
+            const bt = buckets[idx].t;
+            const r = byDay.get(closedDays[k]);
+            const giftFen = num(r.revenue_fen);
+            const expFen = num(r.exp_revenue_fen);
+            const useExp = expStart != null && bt >= expStart && expFen > 0;
+            const fen = useExp ? expFen : giftFen;
+            buckets[idx].revenue = fen > 0 ? round2(fen / 100) : 0;
+            buckets[idx].chats = num(r.chats);
+          }
+          if (openBucketIdx === -1) {
+            return buckets;
+          }
+          // 今日尾部单桶：优先查 room_minute_stats，否则仅对今日单天查原表
+          let filledToday = false;
+          try {
+            const mRow = await qGet(
+              `SELECT COALESCE(SUM(chats), 0)::bigint AS chats,
+                      COALESCE(SUM(revenue_fen), 0)::bigint AS revenue_fen,
+                      COALESCE(SUM(exp_delta_fen), 0)::bigint AS exp_revenue_fen,
+                      MAX(bucket_ts) AS max_bucket_ts
+               FROM room_minute_stats
+               WHERE room_id = ? AND bucket_ts >= ? AND bucket_ts < ?`,
+              String(roomId), openStart, to
+            );
+            const maxBucket = num(mRow && mRow.max_bucket_ts);
+            if (to - openStart <= 2 * 60 * 1000 || (maxBucket > 0 && maxBucket >= to - SLIDING_SNAPSHOT_MAX_AGE_MS)) {
+              const giftFen = num(mRow && mRow.revenue_fen);
+              const expFen = num(mRow && mRow.exp_revenue_fen);
+              const useExp = expStart != null && openStart >= expStart && expFen > 0;
+              const fen = useExp ? expFen : giftFen;
+              buckets[openBucketIdx].revenue = fen > 0 ? round2(fen / 100) : 0;
+              buckets[openBucketIdx].chats = num(mRow && mRow.chats);
+              filledToday = true;
+            }
+          } catch {}
+          if (filledToday) return buckets;
+          // 仅对今日单桶回退原表（跳过 6–29 天历史扫描）
+          const todayUseExp = expStart != null && openStart >= expStart;
+          const [todayChatRow, todayExpMap, todayPaid] = await Promise.all([
+            qGet(
+              `SELECT COUNT(*) AS c FROM chats WHERE room_id = ? AND ts >= ? AND ts < ? AND ${VERIFY_SQL_NOT}`,
+              roomId, openStart, to
+            ),
+            todayUseExp ? computeExpRevenueMap(db, openStart, to) : Promise.resolve(new Map()),
+            Array.isArray(preAttributed)
+              ? Promise.resolve(null)
+              : queryPaidGifts('room_id = ? AND ts >= ? AND ts < ?', roomId, openStart, to),
+          ]);
+          let todayFen = 0;
+          const expInfo = todayExpMap.get(String(roomId));
+          if (todayUseExp && expInfo) {
+            todayFen = num(expInfo.expRevenueFen);
+          } else if (Array.isArray(preAttributed)) {
+            for (const a of preAttributed) {
+              if (a.outputFen > 0 && num(a.row.ts) >= openStart && num(a.row.ts) < to) todayFen += a.outputFen;
+            }
+          } else if (todayPaid && todayPaid.length) {
+            for (const a of attributeGifts(todayPaid)) {
+              if (a.outputFen > 0) todayFen += a.outputFen;
+            }
+          }
+          buckets[openBucketIdx].revenue = todayFen > 0 ? round2(todayFen / 100) : 0;
+          buckets[openBucketIdx].chats = num(todayChatRow && todayChatRow.c);
+          return buckets;
+        }
+      } catch {}
+    }
+  }
+
   const bucketFen = new Array(buckets.length).fill(0);
   const expWindowFrom = expStart != null ? Math.max(from, expStart) : null;
   let usedExpBuckets = false;
@@ -746,19 +1227,22 @@ async function buildTrend(roomId, range) {
     }
   }
   const giftCutoff = usedExpBuckets ? expWindowFrom : to;
+  const reuseAttr = Array.isArray(preAttributed);
   const [paidTrendGifts, chatTrend] = await Promise.all([
-    from < giftCutoff ? queryPaidGifts('room_id = ? AND ts >= ? AND ts < ?', roomId, from, giftCutoff) : Promise.resolve([]),
+    (!reuseAttr && from < giftCutoff) ? queryPaidGifts('room_id = ? AND ts >= ? AND ts < ?', roomId, from, giftCutoff) : Promise.resolve([]),
     qAll(
       `SELECT FLOOR((ts - ?)::double precision / ?)::integer AS b, COUNT(*) AS c
        FROM chats WHERE room_id = ? AND ts >= ? AND ts < ? AND ${VERIFY_SQL_NOT} GROUP BY b`,
       start, span, roomId, from, to
     ),
   ]);
-  if (paidTrendGifts.length) {
-    const attrTrend = attributeGifts(paidTrendGifts);
+  if (from < giftCutoff) {
+    const attrTrend = reuseAttr ? preAttributed : (paidTrendGifts.length ? attributeGifts(paidTrendGifts) : []);
     for (const a of attrTrend) {
       if (a.outputFen <= 0) continue;
-      const i = Math.floor((num(a.row.ts) - start) / span);
+      const ats = num(a.row.ts);
+      if (reuseAttr && (ats < from || ats >= giftCutoff)) continue;
+      const i = Math.floor((ats - start) / span);
       if (i >= 0 && i < buckets.length) bucketFen[i] += a.outputFen;
     }
   }
@@ -790,8 +1274,8 @@ async function queryPaidGifts(whereSql, ...params) {
   );
 }
 
-async function computeRoomStats(roomId, from, to, prePaidRows = null) {
-  if (!Array.isArray(prePaidRows)) {
+async function computeRoomStats(roomId, from, to, prePaidRows = null, preAttributed = null) {
+  if (!Array.isArray(prePaidRows) && !Array.isArray(preAttributed)) {
     const rollup = await loadClosedDayRollupRows(from, to, roomId);
     if (rollup && rollup.rows.length) {
       const r = rollup.rows[0];
@@ -799,11 +1283,12 @@ async function computeRoomStats(roomId, from, to, prePaidRows = null) {
       const rawExpFen = num(r.exp_revenue_fen);
       const expFen = rawExpFen > 0 ? rawExpFen : null;
       const useExp = rollup.source === 'exp' && expFen != null;
+      const primaryFen = r.primary_fen != null ? num(r.primary_fen) : (useExp ? expFen : giftFen);
       return {
-        revenue: round2((useExp ? expFen : giftFen) / 100),
+        revenue: round2(primaryFen / 100),
         gift_revenue: round2(giftFen / 100),
         exp_revenue: expFen != null ? round2(expFen / 100) : null,
-        revenue_source: useExp ? 'exp' : 'gift',
+        revenue_source: rollup.source === 'hybrid' ? 'hybrid' : (useExp ? 'exp' : 'gift'),
         chats: num(r.chats),
         chat_users: num(r.chat_users),
         gift_users: num(r.gift_users),
@@ -845,7 +1330,7 @@ async function computeRoomStats(roomId, from, to, prePaidRows = null) {
       liveTo, liveTo, from, roomId, liveTo, from
     ),
   ]);
-  const revMaps = await buildRevenueMaps(from, to, paidRoomGifts);
+  const revMaps = await buildRevenueMaps(from, to, paidRoomGifts, preAttributed);
   const rv = revMaps.resolveRoom(roomId);
 
   return {
@@ -902,7 +1387,7 @@ async function buildRoomDetail(roomId, range, opts) {
   }
 
   const [baseStats, rawGifterCounts, rawTopChatters, rawRecentGifts, rawRecentChats, trend, startedAt, retentionDays] = await Promise.all([
-    computeRoomStats(roomId, from, to, paidRoomGifts),
+    computeRoomStats(roomId, from, to, paidRoomGifts, attributed),
     qAll(
       `SELECT uid, MAX(NULLIF(nick, '')) AS nick, COALESCE(MAX(NULLIF(avatar, '')), '') AS avatar, COUNT(*) AS cnt
        FROM gifts WHERE room_id = ? AND ts >= ? AND ts < ? AND uid IS NOT NULL AND uid <> ''
@@ -942,7 +1427,7 @@ async function buildRoomDetail(roomId, range, opts) {
        ORDER BY c.ts DESC, c.id DESC LIMIT 65`,
       roomId, from, to
     ),
-    buildTrend(roomId, range),
+    buildTrend(roomId, range, attributed),
     getCollectionStartedAt(),
     getRetentionDays(),
   ]);
@@ -1243,7 +1728,13 @@ async function buildUserDetail(uid, range, opts = {}) {
   const roomId = opts.roomId || null;
   const chatLimit = clampInt(opts.chatLimit, 50, 1, 200);
   const giftLimit = clampInt(opts.giftLimit, 30, 1, 100);
-  const chatBeforeId = parsePositiveInt(opts.chatBeforeId);
+  let chatBeforeId = parsePositiveInt(opts.chatBeforeId);
+  let chatBeforeTs = parsePositiveInt(opts.chatBeforeTs);
+  if (!chatBeforeId && typeof opts.chatBeforeId === 'string' && opts.chatBeforeId.includes(':')) {
+    const [tsPart, idPart] = opts.chatBeforeId.split(':');
+    chatBeforeTs = parsePositiveInt(tsPart);
+    chatBeforeId = parsePositiveInt(idPart);
+  }
   const giftBeforeId = parsePositiveInt(opts.giftBeforeId);
   const chatQ = Array.from(String(opts.chatQ == null ? '' : opts.chatQ).trim()).slice(0, 40).join('');
 
@@ -1279,8 +1770,18 @@ async function buildUserDetail(uid, range, opts = {}) {
   const chatParams = [...baseParams];
   let chatExtraSql = ` AND ${VERIFY_SQL_NOT}`;
   if (chatBeforeId) {
-    chatExtraSql += ' AND id < ?';
-    chatParams.push(chatBeforeId);
+    let cursorTs = chatBeforeTs;
+    if (!cursorTs) {
+      const cRow = await qGet('SELECT ts FROM chats WHERE id = ?', chatBeforeId);
+      if (cRow && num(cRow.ts) > 0) cursorTs = num(cRow.ts);
+    }
+    if (cursorTs) {
+      chatExtraSql += ' AND ts <= ? AND (ts, id) < (?, ?)';
+      chatParams.push(cursorTs, cursorTs, chatBeforeId);
+    } else {
+      chatExtraSql += ' AND id < ?';
+      chatParams.push(chatBeforeId);
+    }
   }
   if (chatQ) {
     chatExtraSql += ' AND content ILIKE ?';
@@ -1299,7 +1800,7 @@ async function buildUserDetail(uid, range, opts = {}) {
     qAll(
       `SELECT id, ts, room_id, content FROM chats
        WHERE uid = ? AND ts >= ? AND ts < ?${roomSql}${chatExtraSql}
-       ORDER BY id DESC LIMIT ?`, ...chatParams
+       ORDER BY ts DESC, id DESC LIMIT ?`, ...chatParams
     ),
     qAll(`SELECT room_id, COUNT(*) AS cnt FROM chats WHERE uid = ? AND ts >= ? AND ts < ? AND ${VERIFY_SQL_NOT} GROUP BY room_id`, id, from, to),
     qAll('SELECT room_id, COUNT(*) AS cnt FROM gifts WHERE uid = ? AND ts >= ? AND ts < ? GROUP BY room_id', id, from, to),
@@ -1460,6 +1961,7 @@ async function buildUserDetail(uid, range, opts = {}) {
     chats,
     has_more_chats: hasMoreChats,
     next_chat_before: slicedChats.length ? num(slicedChats[slicedChats.length - 1].id) : null,
+    next_chat_before_ts: slicedChats.length ? num(slicedChats[slicedChats.length - 1].ts) : null,
   };
 }
 
@@ -1751,16 +2253,41 @@ async function buildHighlights(range, opts = {}) {
     params.push(roomId);
   }
 
-  const [allRoomsRaw, bucketRows] = await Promise.all([
-    getRooms(),
-    qAll(
+  async function loadHighlightBuckets() {
+    if (range.from % 60000 === 0) {
+      try {
+        const cov = await qGet('SELECT MIN(bucket_ts) AS min_ts, MAX(bucket_ts) AS max_ts FROM room_minute_stats');
+        const minTs = num(cov && cov.min_ts);
+        const maxTs = num(cov && cov.max_ts);
+        const expectedMax = Math.min(range.to, Date.now());
+        if (minTs > 0 && minTs <= range.from + 60000 && maxTs >= expectedMax - SLIDING_SNAPSHOT_MAX_AGE_MS) {
+          const rows = await qAll(
+            `SELECT room_id,
+                    FLOOR((bucket_ts - ?)::double precision / ?)::integer AS b,
+                    SUM(chats)::bigint AS c
+             FROM room_minute_stats
+             WHERE bucket_ts >= ? AND bucket_ts < ?${roomWhere}
+             GROUP BY room_id, b
+             ORDER BY room_id ASC, b ASC`,
+            ...params
+          );
+          if (rows && rows.length) return rows;
+        }
+      } catch {}
+    }
+    return qAll(
       `SELECT room_id, FLOOR((ts - ?)::double precision / ?)::integer AS b, COUNT(*) AS c
        FROM chats
        WHERE ts >= ? AND ts < ?${roomWhere} AND ${VERIFY_SQL_NOT}
        GROUP BY room_id, b
        ORDER BY room_id ASC, b ASC`,
       ...params
-    ),
+    );
+  }
+
+  const [allRoomsRaw, bucketRows] = await Promise.all([
+    getRooms(),
+    loadHighlightBuckets(),
   ]);
   const allRooms = allRoomsRaw.map(roomBase);
   const roomMap = new Map(allRooms.map((r) => [String(r.room_id), r]));
@@ -2227,12 +2754,24 @@ async function buildDigest(rawDate) {
   const dayStart = shDayStartMs(dateStr);
   const isToday = dateStr === todayStr;
   const dayEnd = isToday ? now : dayStart + DAY_MS;
+  let preAttributedDayGifts = null;
   const [startedAt, earliest, allRoomsRaw, snapshot] = await Promise.all([
     getCollectionStartedAt(),
     qGet('SELECT MIN(day) AS d FROM daily_room_stats'),
     getRooms(),
-    isToday ? overviewSnapshot({ key:'today',from:dayStart,to:now,closed:false,label:'今天' })
-      : collectOverviewMaps(dayStart,Math.min(dayEnd,now)).then(maps => ({ maps, generated_at:now })),
+    isToday
+      ? overviewSnapshot(
+          { key:'today',from:dayStart,to:now,closed:false,label:'今天' },
+          { onAttributed: (attr) => { preAttributedDayGifts = attr; } }
+        )
+      : collectOverviewMaps(dayStart, Math.min(dayEnd, now), { includeAttributed: true })
+          .then((maps) => {
+            if (Array.isArray(maps._attributed)) {
+              preAttributedDayGifts = maps._attributed;
+              delete maps._attributed;
+            }
+            return { maps, generated_at: now };
+          }),
   ]);
   const { maps } = snapshot;
   const cutoff = isToday ? snapshot.generated_at : dayEnd;
@@ -2342,7 +2881,7 @@ async function buildDigest(rawDate) {
          GROUP BY c.uid, u.nick, u.avatar ORDER BY cnt DESC LIMIT 10`,
         dayStart, cutoff
       ),
-      queryPaidGifts('ts >= ? AND ts < ?', dayStart, cutoff),
+      Array.isArray(preAttributedDayGifts) ? Promise.resolve(null) : queryPaidGifts('ts >= ? AND ts < ?', dayStart, cutoff),
       qAll(`SELECT content FROM chats WHERE ts >= ? AND ts < ? AND ${VERIFY_SQL_NOT} ORDER BY ts DESC LIMIT 4500`, dayStart, cutoff),
       buildHighlights(
         { key: 'custom', from: dayStart, to: Math.min(cutoff, now), label: dateStr, closed: !isToday },
@@ -2384,7 +2923,7 @@ async function buildDigest(rawDate) {
       topChatter = topChattersPool[0] || null;
     }
 
-    const dayAttributed = attributeGifts(dayPaidGifts);
+    const dayAttributed = Array.isArray(preAttributedDayGifts) ? preAttributedDayGifts : attributeGifts(dayPaidGifts);
     const singleCandidates = [];
     const digestByUid = new Map();
     for (const a of dayAttributed) {
@@ -2748,12 +3287,25 @@ async function buildLotteryDiscover(range) {
 // ---------- 健康检查 ----------
 const healthCache = new SnapshotCache('health', 1);
 const healthRespCache = new SnapshotCache('healthResp', 1);
+async function getApproxUsersCount() {
+  try {
+    const est = await qGet(
+      `SELECT GREATEST(reltuples::bigint, 0) AS n
+       FROM pg_class
+       WHERE relname = 'users' AND relnamespace = current_schema()::regnamespace`
+    );
+    const n = num(est && est.n);
+    if (n > 0) return { c: n };
+  } catch {}
+  return qGet('SELECT COUNT(*) AS c FROM users');
+}
+
 async function buildHealth() {
   const [heartbeatStr, [roomsRow,usersRow,sizeRow,startedAt,retentionDays]] = await Promise.all([
     qGet("SELECT value FROM meta WHERE key = 'collector_heartbeat'").then(row => row?.value),
     healthCache.get('details',60000,() => Promise.all([
       qGet('SELECT COUNT(*) AS c FROM rooms'),
-      qGet('SELECT COUNT(*) AS c FROM users'),
+      getApproxUsersCount(),
       qGet('SELECT pg_database_size(current_database()) AS b'),
       getCollectionStartedAt(), getRetentionDays(),
     ])),
@@ -4486,16 +5038,18 @@ const server = http.createServer(async (req, res) => {
       const group = String(url.searchParams.get('group') || 'all').trim() || 'all';
       const sort = url.searchParams.get('sort') === 'output' ? 'output' : 'spend';
       const chatBeforeId = url.searchParams.get('chat_before_id');
+      const chatBeforeTs = url.searchParams.get('chat_before_ts');
       const giftBeforeId = url.searchParams.get('gift_before_id');
       const chatLimit = url.searchParams.get('chat_limit');
       const giftLimit = url.searchParams.get('gift_limit');
       const chatQ = url.searchParams.get('q');
-      const canCacheLedger = !chatBeforeId && !giftBeforeId && !chatQ;
+      const canCacheLedger = !chatBeforeId && !chatBeforeTs && !giftBeforeId && !chatQ;
       const computeLedger = async () => {
         if (!room) {
           const user_detail = await buildUserDetail(vctx.selfHuyaUid, range, {
             roomId: null,
             chatBeforeId,
+            chatBeforeTs,
             giftBeforeId,
             chatLimit,
             giftLimit,
@@ -4514,6 +5068,7 @@ const server = http.createServer(async (req, res) => {
           buildUserDetail(vctx.selfHuyaUid, range, {
             roomId: room,
             chatBeforeId,
+            chatBeforeTs,
             giftBeforeId,
             chatLimit,
             giftLimit,
@@ -4614,6 +5169,7 @@ const server = http.createServer(async (req, res) => {
       const detail = await runAnalysis(() => buildUserDetail(uid, range, {
         roomId: room,
         chatBeforeId: url.searchParams.get('chat_before_id'),
+        chatBeforeTs: url.searchParams.get('chat_before_ts'),
         giftBeforeId: url.searchParams.get('gift_before_id'),
         chatLimit: url.searchParams.get('chat_limit'),
         giftLimit: url.searchParams.get('gift_limit'),
