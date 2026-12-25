@@ -20,6 +20,7 @@ import { readXiaoweiSave, actOnXiaoweiSave } from './xiaowei-save.mjs';
 import { weeklyBallot } from './qiaoqiao-week.mjs';
 import { createGuideHandler, postgresGuides } from './liaoliao-guides.mjs';
 import { createKevinContributorsService } from './kevin-contributors.mjs';
+import { isVerificationChat } from './rollup.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1318,12 +1319,69 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     return memberObj;
   }
 
-  const privacyCache = new SnapshotCache('privacy', 2);
+  const privacyCache = new SnapshotCache('privacy', 4);
   async function getRevenuePolicy() {
     return privacyCache.get('policy', PRIVACY_CACHE_TTL_MS, async () => {
       const row = await db.qGet("SELECT value FROM meta WHERE key = 'privacy_revenue_policy'");
       return row?.value === 'bound_members' ? 'bound_members' : 'admin_only';
     }).catch(() => 'admin_only');
+  }
+
+  async function getHiddenUidSet() {
+    return privacyCache.get('hidden', PRIVACY_CACHE_TTL_MS, async () => {
+      const rows = await db.qAll('SELECT uid FROM hidden_uids');
+      return new Set((rows || []).map((r) => String(r.uid)));
+    }).catch(() => new Set());
+  }
+
+  async function attachWallNoteCosmetics(rawNotes) {
+    if (!Array.isArray(rawNotes) || !rawNotes.length) return [];
+    const candidateIds = new Set();
+    for (const r of rawNotes) {
+      const mid = Number(r && r.member_id) || 0;
+      if (Number(r && r.member_verified) === 1 && mid > 0) candidateIds.add(mid);
+    }
+    const cosByMemberId = new Map();
+    if (candidateIds.size > 0) {
+      const [privacyMap, hiddenUids] = await Promise.all([
+        getMemberPrivacyMap(),
+        getHiddenUidSet(),
+      ]);
+      const eligibleIds = [];
+      for (const pref of privacyMap.values()) {
+        if (!pref || !candidateIds.has(pref.id)) continue;
+        if (!pref.huya_uid || !pref.profile_public || pref.leaderboard_visibility !== 'public') continue;
+        if (hiddenUids.has(pref.huya_uid)) continue;
+        eligibleIds.push(pref.id);
+      }
+      if (eligibleIds.length > 0) {
+        const rows = await db.qAll(
+          'SELECT member_id, item_id, category FROM member_cosmetics WHERE member_id = ANY(?::bigint[]) AND equipped = 1',
+          eligibleIds
+        );
+        for (const c of (rows || [])) {
+          const mid = Number(c.member_id) || 0;
+          if (!(mid > 0)) continue;
+          let list = cosByMemberId.get(mid);
+          if (!list) {
+            list = [];
+            cosByMemberId.set(mid, list);
+          }
+          list.push({ item_id: c.item_id, category: c.category });
+        }
+      }
+    }
+    return rawNotes.map((r) => {
+      const { member_id, ...rest } = r;
+      const mid = Number(member_id) || 0;
+      let cosmetics;
+      if (member_id !== undefined) {
+        cosmetics = (Number(r.member_verified) === 1 && mid > 0) ? (cosByMemberId.get(mid) || []) : [];
+      } else {
+        cosmetics = Array.isArray(r.cosmetics) ? r.cosmetics : [];
+      }
+      return { ...rest, cosmetics };
+    });
   }
 
   async function getMemberPrivacyMap() {
@@ -1704,11 +1762,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         ORDER BY created_at DESC LIMIT 9
       `),
       db.qAll(`
-        SELECT id, star_slug, nick, content, pinned, likes, member_verified, created_at, COALESCE((SELECT json_agg(json_build_object('item_id',c.item_id,'category',c.category))
-            FROM member_cosmetics c JOIN member_users u ON u.id=c.member_id
-            WHERE c.member_id=wall_notes.member_id AND c.equipped=1 AND u.disabled=0
-              AND wall_notes.member_verified=1 AND u.profile_public=1 AND u.leaderboard_visibility='public' AND u.huya_uid IS NOT NULL AND u.huya_uid <> ''
-              AND NOT EXISTS (SELECT 1 FROM hidden_uids h WHERE h.uid=u.huya_uid)), '[]'::json) AS cosmetics
+        SELECT id, star_slug, nick, content, pinned, likes, member_verified, created_at, member_id
         FROM wall_notes WHERE status = 'approved'
         ORDER BY pinned DESC, created_at DESC LIMIT 12
       `),
@@ -1762,7 +1816,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       ...mediaPipeline.attachGalleryVariants(r),
       star: starNameMap.get(r.star_slug) || null,
     }));
-    const latestNotes = latestNotesRaw.map((r) => ({ ...r, star: starNameMap.get(r.star_slug) || null }));
+    const latestNotesDecorated = await attachWallNoteCosmetics(latestNotesRaw);
+    const latestNotes = latestNotesDecorated.map((r) => ({ ...r, star: starNameMap.get(r.star_slug) || null }));
 
     const T = (overview && overview.totals) || {};
     let topRoomRaw = null;
@@ -1913,11 +1968,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         ORDER BY created_at DESC LIMIT 120
       `, cleanSlug),
       db.qAll(`
-        SELECT id, nick, content, pinned, likes, member_verified, created_at, COALESCE((SELECT json_agg(json_build_object('item_id',c.item_id,'category',c.category))
-            FROM member_cosmetics c JOIN member_users u ON u.id=c.member_id
-            WHERE c.member_id=wall_notes.member_id AND c.equipped=1 AND u.disabled=0
-              AND wall_notes.member_verified=1 AND u.profile_public=1 AND u.leaderboard_visibility='public' AND u.huya_uid IS NOT NULL AND u.huya_uid <> ''
-              AND NOT EXISTS (SELECT 1 FROM hidden_uids h WHERE h.uid=u.huya_uid)), '[]'::json) AS cosmetics
+        SELECT id, nick, content, pinned, likes, member_verified, created_at, member_id
         FROM wall_notes WHERE star_slug = ? AND status = 'approved'
         ORDER BY pinned DESC, created_at DESC LIMIT 100
       `, cleanSlug),
@@ -1925,7 +1976,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     ]);
 
     const star = serializeStarProfile(row, byRoom.get(String(row.room_id)));
-    const notes = rawNotes.map((n) => ({
+    const decoratedNotes = await attachWallNoteCosmetics(rawNotes);
+    const notes = decoratedNotes.map((n) => ({
       ...n,
       member_verified: Number(n.member_verified) === 1 ? 1 : 0,
     }));
@@ -2715,7 +2767,46 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
   }
   const BOT_UA_RE = /bot|spider|crawl|slurp|curl|wget|python|go-http-client|uptime|monitor|lighthouse|pingdom|datadog|axios|node-fetch|postman/i;
   let siteVisitCache = { day: '', total_uv: 0, today_uv: 0, total_pv: 0, loaded_at: 0 };
+  let siteVisitMetaSeeded = false;
+  let siteVisitSeedFlight = null;
   const visitDebounce = new Map();
+
+  async function readSiteVisitMetaRows() {
+    const rows = await db.qAll("SELECT key, value FROM meta WHERE key IN ('site_uv_total', 'site_pv_total')");
+    if (!Array.isArray(rows) || rows.length < 2) return null;
+    let uv = null;
+    let pv = null;
+    for (const r of rows) {
+      if (r && r.key === 'site_uv_total') uv = Number(r.value);
+      else if (r && r.key === 'site_pv_total') pv = Number(r.value);
+    }
+    if (!Number.isFinite(uv) || !Number.isFinite(pv)) return null;
+    siteVisitMetaSeeded = true;
+    return { uv: Math.max(0, uv), pv: Math.max(0, pv) };
+  }
+
+  async function ensureSiteVisitMetaSeeded() {
+    if (siteVisitSeedFlight) return siteVisitSeedFlight;
+    siteVisitSeedFlight = (async () => {
+      const existing = await readSiteVisitMetaRows();
+      if (existing) return existing;
+      const totRow = await db.qGet('SELECT COUNT(*) AS uv, COALESCE(SUM(visits), 0) AS pv FROM site_visitors');
+      const uv = Math.max(0, Number(totRow && totRow.uv) || 0);
+      const pv = Math.max(0, Number(totRow && totRow.pv) || 0);
+      try {
+        await db.qRun(
+          "INSERT INTO meta (key, value) VALUES ('site_uv_total', ?), ('site_pv_total', ?) ON CONFLICT (key) DO NOTHING",
+          String(uv), String(pv)
+        );
+        const confirmed = await readSiteVisitMetaRows();
+        if (confirmed) return confirmed;
+      } catch {}
+      return { uv, pv };
+    })().finally(() => {
+      siteVisitSeedFlight = null;
+    });
+    return siteVisitSeedFlight;
+  }
 
   async function getSiteVisitStats(force = false) {
     const day = beijingDayStr();
@@ -2728,15 +2819,17 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       };
     }
     try {
-      const [totRow, dayRow] = await Promise.all([
-        db.qGet('SELECT COUNT(*) AS uv, COALESCE(SUM(visits), 0) AS pv FROM site_visitors'),
+      const [totals, dayRow] = await Promise.all([
+        siteVisitMetaSeeded
+          ? readSiteVisitMetaRows().then((m) => m || ensureSiteVisitMetaSeeded())
+          : ensureSiteVisitMetaSeeded(),
         db.qGet('SELECT COUNT(*) AS uv FROM site_daily_visits WHERE day = ?', day),
       ]);
       siteVisitCache = {
         day,
-        total_uv: Number(totRow && totRow.uv) || 0,
+        total_uv: Number(totals && totals.uv) || 0,
         today_uv: Number(dayRow && dayRow.uv) || 0,
-        total_pv: Number(totRow && totRow.pv) || 0,
+        total_pv: Number(totals && totals.pv) || 0,
         loaded_at: nowMs,
       };
     } catch {}
@@ -2787,6 +2880,27 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           day, vHash
         ),
       ]);
+      // 原子递增 meta 计数器（若尚未种子化，则一次性由 site_visitors 种子化且不重复 +1）
+      try {
+        const alreadySeeded = siteVisitMetaSeeded || Boolean(await readSiteVisitMetaRows());
+        if (alreadySeeded) {
+          if (rTot && rTot.is_new) {
+            await db.qRun(
+              `UPDATE meta
+               SET value = (COALESCE(NULLIF(value, ''), '0')::bigint + 1)::text
+               WHERE key IN ('site_uv_total', 'site_pv_total')`
+            );
+          } else {
+            await db.qRun(
+              `UPDATE meta
+               SET value = (COALESCE(NULLIF(value, ''), '0')::bigint + 1)::text
+               WHERE key = 'site_pv_total'`
+            );
+          }
+        } else {
+          await ensureSiteVisitMetaSeeded();
+        }
+      } catch {}
       if (siteVisitCache.day !== day) {
         await getSiteVisitStats(true);
       } else if (siteVisitCache.loaded_at > 0) {
@@ -4711,22 +4825,45 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         sendJson(res, 200, { ok: false, status: 'expired' });
         return true;
       }
-      const re = buildHuyaCodeRegex('bind', codeRow.code);
-      const match = await db.qGet(
-        `SELECT c.uid,
-                COALESCE(NULLIF(u.nick, ''), NULLIF(c.nick, ''), '虎牙水友') AS nick,
-                COALESCE(NULLIF(u.avatar, ''), c.avatar, '') AS avatar
-         FROM chats c
-         LEFT JOIN users u ON u.uid = c.uid
-         WHERE c.uid ~ '^[1-9][0-9]{4,20}$'
-           AND c.ts >= ? AND c.ts <= ?
-           AND c.content ~ ?
-         ORDER BY c.ts ASC, c.id ASC
-         LIMIT 1`,
-        Number(codeRow.created_at) - 10000,
-        Number(codeRow.expires_at) + 15000,
-        re
-      );
+      const rawCode = String(codeRow.code || '').trim();
+      const re = buildHuyaCodeRegex('bind', rawCode);
+      const fromTs = Number(codeRow.created_at) - 10000;
+      const toTs = Number(codeRow.expires_at) + 15000;
+      const isNumericCode = /^\d{4,6}$/.test(rawCode);
+      const canonicalPhrase = `${isNumericCode ? '牛牛认证' : '牛牛暗号'} ${rawCode}`;
+      const alwaysVerifyIndexed = isNumericCode || isVerificationChat(rawCode);
+      let match = null;
+      if (isVerificationChat(canonicalPhrase)) {
+        match = await db.qGet(
+          `SELECT c.uid,
+                  COALESCE(NULLIF(u.nick, ''), NULLIF(c.nick, ''), '虎牙水友') AS nick,
+                  COALESCE(NULLIF(u.avatar, ''), c.avatar, '') AS avatar
+           FROM chats c
+           LEFT JOIN users u ON u.uid = c.uid
+           WHERE c.is_verify = 1
+             AND c.uid ~ '^[1-9][0-9]{4,20}$'
+             AND c.ts >= ? AND c.ts <= ?
+             AND c.content ~ ?
+           ORDER BY c.ts ASC, c.id ASC
+           LIMIT 1`,
+          fromTs, toTs, re
+        );
+      }
+      if (!match && !alwaysVerifyIndexed) {
+        match = await db.qGet(
+          `SELECT c.uid,
+                  COALESCE(NULLIF(u.nick, ''), NULLIF(c.nick, ''), '虎牙水友') AS nick,
+                  COALESCE(NULLIF(u.avatar, ''), c.avatar, '') AS avatar
+           FROM chats c
+           LEFT JOIN users u ON u.uid = c.uid
+           WHERE c.uid ~ '^[1-9][0-9]{4,20}$'
+             AND c.ts >= ? AND c.ts <= ?
+             AND c.content ~ ?
+           ORDER BY c.ts ASC, c.id ASC
+           LIMIT 1`,
+          fromTs, toTs, re
+        );
+      }
       if (!match) {
         sendJson(res, 200, { ok: true, status: 'pending', expires_at: Number(codeRow.expires_at) });
         return true;
@@ -6470,10 +6607,39 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         normalized.push({ type: t, tbl: tableMap[t], id });
       }
 
-      // 先全量查出并鉴权，任一越权项则整批拒绝
+      // 按表分桶批量查出并鉴权（<= 4 次 SELECT），任一越权项则整批拒绝
+      const byTable = new Map();
+      for (const entry of normalized) {
+        let bucket = byTable.get(entry.tbl);
+        if (!bucket) {
+          bucket = [];
+          byTable.set(entry.tbl, bucket);
+        }
+        bucket.push(entry);
+      }
+      const fetchedGroups = await Promise.all(
+        [...byTable.entries()].map(async ([tbl, entries]) => {
+          const rowMap = new Map();
+          if (entries.length === 1) {
+            const row = await db.qGet(`SELECT * FROM ${tbl} WHERE id = ?`, entries[0].id);
+            if (row) rowMap.set(Number(row.id), row);
+          } else {
+            const wantedIds = new Set(entries.map((e) => e.id));
+            const rows = await db.qAll(`SELECT * FROM ${tbl} WHERE id = ANY(?::bigint[])`, [...wantedIds]);
+            for (const r of (rows || [])) {
+              const rid = Number(r && r.id);
+              if (wantedIds.has(rid)) rowMap.set(rid, r);
+            }
+          }
+          return [tbl, rowMap];
+        })
+      );
+      const rowsByTable = new Map(fetchedGroups);
+
       const loaded = [];
       for (const entry of normalized) {
-        const row = await db.qGet(`SELECT * FROM ${entry.tbl} WHERE id = ?`, entry.id);
+        const rowMap = rowsByTable.get(entry.tbl);
+        const row = rowMap ? rowMap.get(entry.id) : null;
         if (!row) continue;
         if (!canManageStar(admin, row.star_slug)) {
           sendJson(res, 403, { error: `无权操作主播 ${row.star_slug} 的内容，已中止整批操作` });
@@ -6486,24 +6652,76 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         return true;
       }
 
+      const loadedByTable = new Map();
+      const clipBvids = [];
+      const seenBvid = new Set();
+      for (const item of loaded) {
+        let ids = loadedByTable.get(item.tbl);
+        if (!ids) {
+          ids = [];
+          loadedByTable.set(item.tbl, ids);
+        }
+        ids.push(item.id);
+        if (item.tbl === 'clips' && item.row.bvid) {
+          const k = `${item.row.star_slug}\0${item.row.bvid}`;
+          if (!seenBvid.has(k)) {
+            seenBvid.add(k);
+            clipBvids.push({ star_slug: item.row.star_slug, bvid: item.row.bvid });
+          }
+        }
+      }
+
       const nowMs = Date.now();
       await db.withTx(async (tx) => {
-        for (const { tbl, id, row } of loaded) {
+        for (const [tbl, ids] of loadedByTable.entries()) {
           if (action === 'approve') {
-            await tx.qRun(`UPDATE ${tbl} SET status = 'approved' WHERE id = ?`, id);
-            if (tbl === 'clips' && row.bvid) {
-              await tx.qRun('DELETE FROM bili_blocked WHERE star_slug = ? AND bvid = ?', row.star_slug, row.bvid);
+            if (ids.length === 1) {
+              await tx.qRun(`UPDATE ${tbl} SET status = 'approved' WHERE id = ?`, ids[0]);
+            } else {
+              await tx.qRun(`UPDATE ${tbl} SET status = 'approved' WHERE id = ANY(?::bigint[])`, ids);
             }
           } else if (action === 'takedown') {
-            await tx.qRun(`UPDATE ${tbl} SET status = 'rejected' WHERE id = ?`, id);
-            if (tbl === 'clips' && row.bvid) {
-              await tx.qRun('INSERT INTO bili_blocked (star_slug, bvid, created_at) VALUES (?, ?, ?) ON CONFLICT (star_slug, bvid) DO NOTHING', row.star_slug, row.bvid, nowMs);
+            if (ids.length === 1) {
+              await tx.qRun(`UPDATE ${tbl} SET status = 'rejected' WHERE id = ?`, ids[0]);
+            } else {
+              await tx.qRun(`UPDATE ${tbl} SET status = 'rejected' WHERE id = ANY(?::bigint[])`, ids);
             }
           } else if (action === 'delete') {
-            await tx.qRun(`DELETE FROM ${tbl} WHERE id = ?`, id);
-            if (tbl === 'clips' && row.bvid) {
-              await tx.qRun('INSERT INTO bili_blocked (star_slug, bvid, created_at) VALUES (?, ?, ?) ON CONFLICT (star_slug, bvid) DO NOTHING', row.star_slug, row.bvid, nowMs);
+            if (ids.length === 1) {
+              await tx.qRun(`DELETE FROM ${tbl} WHERE id = ?`, ids[0]);
+            } else {
+              await tx.qRun(`DELETE FROM ${tbl} WHERE id = ANY(?::bigint[])`, ids);
             }
+          }
+        }
+        if (clipBvids.length === 1) {
+          const { star_slug, bvid } = clipBvids[0];
+          if (action === 'approve') {
+            await tx.qRun('DELETE FROM bili_blocked WHERE star_slug = ? AND bvid = ?', star_slug, bvid);
+          } else {
+            await tx.qRun(
+              'INSERT INTO bili_blocked (star_slug, bvid, created_at) VALUES (?, ?, ?) ON CONFLICT (star_slug, bvid) DO NOTHING',
+              star_slug, bvid, nowMs
+            );
+          }
+        } else if (clipBvids.length > 1) {
+          const starsArr = clipBvids.map((x) => x.star_slug);
+          const bvidsArr = clipBvids.map((x) => x.bvid);
+          if (action === 'approve') {
+            await tx.qRun(
+              `DELETE FROM bili_blocked b
+               USING unnest(?::text[], ?::text[]) AS u(star_slug, bvid)
+               WHERE b.star_slug = u.star_slug AND b.bvid = u.bvid`,
+              starsArr, bvidsArr
+            );
+          } else {
+            await tx.qRun(
+              `INSERT INTO bili_blocked (star_slug, bvid, created_at)
+               SELECT u.star_slug, u.bvid, ?
+               FROM unnest(?::text[], ?::text[]) AS u(star_slug, bvid)
+               ON CONFLICT (star_slug, bvid) DO NOTHING`,
+              nowMs, starsArr, bvidsArr
+            );
           }
         }
       });
