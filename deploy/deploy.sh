@@ -72,19 +72,29 @@ check_container() {
     *) fail "unexpected container state $state" ;;
   esac
 }
-# Leave the old writer running if the new API cannot start.
+# Recreate and verify collector before touching api + caddy so api never serves
+# new ?v= HTML while caddy is waiting on collector and still mounted on old assets.
+compose up -d --no-deps --no-build --pull never --force-recreate collector
+collector=$(compose ps -q collector)
+[[ -n $collector ]] || fail 'collector container missing'
+started=$(docker inspect -f '{{.State.StartedAt}}' "$collector")
+deadline=$((SECONDS+150))
+until check_container "$collector"; do
+  (( SECONDS < deadline )) || fail 'collector startup timed out; api and caddy unchanged'
+  sleep 3
+done
 compose up -d --no-deps --no-build --pull never --force-recreate api
 api=$(compose ps -q api)
 [[ -n $api ]] || fail 'API container missing'
 deadline=$((SECONDS+90))
 until check_container "$api"; do
-  (( SECONDS < deadline )) || fail 'API startup timed out; collector unchanged'
+  (( SECONDS < deadline )) || fail 'API startup timed out; caddy unchanged, inspect collector and roll back'
   sleep 3
 done
-compose up -d --no-deps --no-build --pull never --force-recreate collector
-collector=$(compose ps -q collector)
-[[ -n $collector ]] || fail 'collector container missing'
-started=$(docker inspect -f '{{.State.StartedAt}}' "$collector")
+# Switch caddy immediately once api is healthy to eliminate the immutable cache skew window.
+compose up -d --no-deps --no-build --pull never caddy
+proxy=$(compose ps -q caddy)
+[[ -n $proxy && $(docker inspect -f '{{.State.Status}}' "$proxy") == running ]] || fail 'proxy not running'
 deadline=$((SECONDS+150))
 first=0
 ready=0
@@ -100,11 +110,8 @@ while (( SECONDS < deadline )); do
   fi
   sleep 3
 done
-((ready)) || fail 'readiness timed out; inspect api and collector, then explicitly roll back'
+((ready)) || fail 'readiness timed out; inspect api, collector, and caddy, then explicitly roll back'
 check_container "$api" && check_container "$collector" || fail 'application not healthy'
-compose up -d --no-deps --no-build --pull never caddy
-proxy=$(compose ps -q caddy)
-[[ -n $proxy && $(docker inspect -f '{{.State.Status}}' "$proxy") == running ]] || fail 'proxy not running'
 mv -f -- "$settings" .env
 trap - EXIT
 keep_releases=${KEEP_RELEASES:-5}

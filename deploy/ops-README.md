@@ -10,7 +10,7 @@
 ├── releases/            # 从目标镜像提取的只读前端快照，保留在 src 之外
 ├── pgdata/              # PostgreSQL 16 持久化数据目录
 ├── data/                # 上传文件（uploads/，含 bili_cache/、previews/、thumbs/）、持久化配置（config.json）、私有题库（exam-private/）及历史归档
-├── backups/             # PostgreSQL 逻辑热备（niuniu-*.sql.gz，默认保留 7 天）
+├── backups/             # PostgreSQL 逻辑热备（niuniu-*.dump，兼容清理旧版 niuniu-*.sql.gz，默认保留 7 天）
 └── caddy/
     ├── data/            # Caddy 证书与状态
     └── config/          # Caddy 配置缓存
@@ -57,7 +57,8 @@
 
 - 鲤鱼炫天气同步仅在 `/star/liyuxuan` 和 `/star/liyuxuan/` 的 CSP `connect-src` 增加 `https://get.geojs.io` 和 `https://api.open-meteo.com`。其他页面保留 `'self'`。先核对服务配额和使用条款，按[授权表变更记录](../docs/changes/2026-12-23-liyuxuan-weather.md)确认 API 和表已就绪，再加载配置并检查目标页与其他页的响应头，最后发布站内页面。回退时先撤回页面，单独恢复旧 Caddyfile 并重新加载，保留专表。
 - `/assets/*`、`/stars/*`：带 `?v=*` 返回 `public, max-age=31536000, immutable`；未带版本参数的 `/stars/*/assets/*` 返回 `max-age=86400`，其余返回 `max-age=300, must-revalidate`。
-- `/stars/qiaoqiao/quiz-bank.json`：Caddy 层直接返回 `404`。
+- 全局请求与传输加固：全站启用 `request_body { max_size 12MB }` 与 `Strict-Transport-Security "max-age=31536000; includeSubDomains"`；`reverse_proxy api:3210` 配置 `transport http`（`keepalive 55s`、`keepalive_idle_conns_per_host 64`、`dial_timeout 2s`、`response_header_timeout 35s`），与 Node 侧 `keepAliveTimeout=75s`、`headersTimeout=76s`、`requestTimeout=35s` 对齐。
+- `/stars/qiaoqiao/quiz-bank.json` 与 `/stars/*` 下的非运行文件（`*.py`、`*build-*.mjs`、`*.md`、`*.sh`、`*.test.mjs`、`*.php`、`/.git*`、`*/.git*`）：Caddy 层直接返回 `404`。
 - `/stars/xiaowei/legacy/index.html`：特例反代至 `api:3210`，由 `server.mjs` 按固定白名单参数渲染 `public/xiaowei-frame.html`。
 - `/uploads/*`：Caddy 直接从 `/srv/uploads` 提供不可变静态直出（含 `bili_cache/`、`previews/`、`thumbs/`）。
 - 访问日志输出到 `/data/logs/access.log`（20 MiB 轮转，保留 10 份 / 72h），并自动对 IP 掩码与敏感查询参数/请求头脱敏。
@@ -87,8 +88,8 @@ docker compose restart collector
 
 1. 使用通过回归的干净提交，同步到服务器 src，保留 deploy/.env、数据和 src 外的 releases。核对部署磁盘空间，保存旧提交、运行镜像 ID、旧标签、Caddyfile、Compose 和 .env。确认旧标签指向正在运行的应用镜像，且镜像含 /app/public/assets 和 /app/stars。若只有 latest，先给运行中的镜像另加一个未占用的恢复标签。不要清理恢复镜像。
 2. 在 deploy 目录执行 `bash backup.sh pre-deploy`，确认成功。使用未占用的新标签执行 `bash deploy.sh <新标签>`。已有标签即拒绝，不能用相同命令覆盖旧镜像。新版本只构建一次 api 镜像，采集器共用该镜像。
-3. 脚本从目标镜像提取静态目录到 releases，先单独重建 API 并等待最多约 90 秒。API 未通过时保留原采集器。通过后切换采集器，检查两者的镜像 ID、运行状态、重启次数及 Docker 健康。采集验收最长等待约 150 秒，需在采集器启动后看到两个递增的健康心跳及新房间元数据写入。有直播时还需看到本轮新弹幕、礼物或在线样本。休播时仅验证房间元数据，不要求观众发言。该检查不能代替逐房数据对账。
-4. 应用通过后切换 Caddy 静态挂载，确认代理运行，再写回 .env 的 TAG 和 NNCM_STATIC_ROOT。复核域名下的页面、静态资源、接口、采集队列和实际直播数据。全程允许短时版本混用和服务中断。持续异常时停止后续操作并回退。
+3. 脚本从目标镜像提取静态目录到 releases，先单独重建采集器并等待 Docker 健康（最长约 150 秒；失败时保留原 API 与 Caddy 不动）。随后重建 API 并等待健康（最长约 90 秒；失败时保留原 Caddy 不动）。
+4. API 健康后立即切换 Caddy 静态挂载并确认代理运行（避免新版 HTML 与旧版静态文件在 `immutable` 缓存下产生长窗口错配），再执行 `check-release.mjs` 验收采集器启动后的两个递增健康心跳及新房间元数据写入（有直播时核验弹幕/礼物/在线样本，休播仅核验房间元数据，最长约 150 秒）。全部通过后原子写回 `.env` 的 `TAG` 与 `NNCM_STATIC_ROOT`。复核域名下的页面、静态资源、接口、采集队列和实际直播数据。持续异常时停止后续操作并回退。
 
 ## 回滚
 
@@ -106,17 +107,19 @@ cron（每天 03:30）：
 30 3 * * * /opt/niuniu/src/deploy/backup.sh >> /opt/niuniu/backups/backup.log 2>&1
 ```
 
-手工备份（带前缀）：`./backup.sh pre-deploy` → `/opt/niuniu/backups/niuniu-pre-deploy-YYYYMMDD-HHMM.sql.gz`。脚本使用 `pg_dump | gzip` 在线热备并校验压缩完整性，自动清理超期备份。
+手工备份（带前缀）：`./backup.sh pre-deploy` → `/opt/niuniu/backups/niuniu-pre-deploy-YYYYMMDD-HHMM.dump`。脚本在 PostgreSQL 容器内以低优先级（`nice -n 19 ionice -c 3`，不支持 `ionice` 时自动退回 `nice`）执行 `pg_dump -Fc -Z 1 --no-owner --no-acl --lock-wait-timeout=10000` 在线热备，并通过 `pg_restore -Fc -l` 校验目录完整性后原子落盘，同时清理超期的 `.dump` 及旧版 `.sql.gz`/`.db` 备份。
 
 ## 恢复
 
 ```bash
 cd /opt/niuniu/src/deploy
 docker compose stop collector api
-gunzip -c /opt/niuniu/backups/niuniu-YYYYMMDD-HHMM.sql.gz | docker exec -i niuniu-postgres-1 psql -U niuniu -d niuniu
+docker exec -i niuniu-postgres-1 pg_restore -U niuniu -d niuniu --clean --if-exists --no-owner --no-acl < /opt/niuniu/backups/niuniu-YYYYMMDD-HHMM.dump
 docker compose up -d
 curl -fsS http://127.0.0.1:3210/api/health
 ```
+
+旧版 `.sql.gz` 备份仍可沿用 `gunzip -c /opt/niuniu/backups/niuniu-YYYYMMDD-HHMM.sql.gz | docker exec -i niuniu-postgres-1 psql -U niuniu -d niuniu` 恢复。
 
 ## 迁移到新机
 
@@ -157,8 +160,8 @@ curl -fsS http://127.0.0.1:3210/api/health
   - `work_mem=24MB`：`external merge Disk: 13MB`，总耗时 `617.16 ms`（扫描 `57.01 ms`）
   - `work_mem=48MB`：`quicksort Memory: 31MB`，总耗时 `579.09 ms`（扫描 `54.54 ms`）
 - **当前生效配置**（以 [docker-compose.yml](docker-compose.yml) 为准）：
-  - PostgreSQL：`shared_buffers=256MB`、`effective_cache_size=1280MB`、`work_mem=6MB`、`maintenance_work_mem=64MB`、`max_connections=60`、`mem_limit: 1536m`；
-  - 其余容器限额：`api` `512m`、`collector` `384m`、`caddy` `512m`（`GOMEMLIMIT=400MiB`）。
+  - PostgreSQL：`shared_buffers=256MB`、`effective_cache_size=1280MB`、`work_mem=6MB`、`maintenance_work_mem=64MB`、`max_connections=60`、全局 `synchronous_commit=on`（采集器批写事务内显式 `SET LOCAL synchronous_commit=off`）、`lock_timeout=3s`、`idle_in_transaction_session_timeout=15s`、`shm_size: 512m`、`stop_grace_period: 60s`、`mem_limit: 1536m`；
+  - 其余容器限额：`api` `512m`（`NODE_OPTIONS=--max-old-space-size=320`、`UV_THREADPOOL_SIZE=6`、`VIPS_CONCURRENCY=1`、`MALLOC_ARENA_MAX=2`、`stop_grace_period: 15s`）、`collector` `384m`（`NODE_OPTIONS=--max-old-space-size=224`、`MALLOC_ARENA_MAX=2`、`stop_grace_period: 15s`）、`caddy` `512m`（`GOMEMLIMIT=400MiB`）。
   - 保持低 `work_mem`（`6MB`）的原因：临时排序文件已在 Linux 页缓存中，耗时主要在大量 `text` UID 的 CPU 排序本身；调大全局 `work_mem` 几乎无提速，反而在并发查询时增加 OOM 风险。
 - **以后并发再上来时的正确改法**（不要盲目调大全局 `work_mem`）：
   1. 用 `GROUP BY` / 哈希去重替代单查询内的 `COUNT(DISTINCT CASE WHEN ...)` 全量排序；
