@@ -122,6 +122,7 @@ let pendingUsers = new Map();
 let pendingOnline = new Map();
 let pendingSamples = [];
 let pendingExps = [];
+let pendingDrops = {};
 let flushErrors = 0;
 let activeFlush = null;
 let shutdownDrops = null;
@@ -136,18 +137,84 @@ function counts() {
 }
 setInterval(() => monitor.sample(counts(), writing?.counts || {}, writing?.since || pendingSince), 5000).unref();
 
-function enqueueUser(uid, nick, avatar, ts) {
+function isVerifyChat(c) {
+  return c.isVerify !== undefined ? Boolean(c.isVerify) : Boolean(isVerificationChat(c.content));
+}
+
+function recordDrop(type, n = 1) {
+  if (!n) return;
+  pendingDrops[type] = (pendingDrops[type] || 0) + n;
+  if (shutdownDrops) shutdownDrops[type] = (shutdownDrops[type] || 0) + n;
+}
+
+function evictOldestNonPriorityUser() {
+  for (const [k, v] of pendingUsers) {
+    if (!v.priority) {
+      pendingUsers.delete(k);
+      recordDrop('users');
+      return true;
+    }
+  }
+  return false;
+}
+
+function enqueueUser(uid, nick, avatar, ts, priority = false) {
   if (!uid) return;
   const prev = pendingUsers.get(uid);
   if (!prev) {
+    if (pendingUsers.size >= QUEUE_HARD_LIMIT) {
+      if (!evictOldestNonPriorityUser() && !priority) {
+        recordDrop('users');
+        return;
+      }
+    }
     queued();
-    pendingUsers.set(uid, { uid, nick: nick || '', avatar: avatar || '', firstTs: ts, lastTs: ts });
+    pendingUsers.set(uid, { uid, nick: nick || '', avatar: avatar || '', firstTs: ts, lastTs: ts, priority: Boolean(priority) });
     return;
   }
+  if (priority) prev.priority = true;
   if (nick && nick !== '匿名') prev.nick = nick;
   if (avatar) prev.avatar = avatar;
   if (ts < prev.firstTs) prev.firstTs = ts;
   if (ts > prev.lastTs) prev.lastTs = ts;
+}
+
+function enqueueChat(chat) {
+  const isVerify = isVerifyChat(chat);
+  chat.isVerify = isVerify ? 1 : 0;
+  if (pendingChats.length >= QUEUE_HARD_LIMIT) {
+    const idx = pendingChats.findIndex((c) => !isVerifyChat(c));
+    if (idx !== -1) {
+      pendingChats.splice(idx, 1);
+      recordDrop('chats');
+    } else if (!isVerify) {
+      recordDrop('chats');
+      return;
+    }
+  }
+  queued();
+  pendingChats.push(chat);
+}
+
+function mergePendingChats(failedBatch, currentPending, retryDrops) {
+  const combined = failedBatch.concat(currentPending);
+  let excess = combined.length - QUEUE_HARD_LIMIT;
+  if (excess <= 0) return { next: combined, retried: failedBatch.length };
+  const kept = [];
+  let dropped = 0;
+  let droppedFromBatch = 0;
+  for (let i = 0; i < combined.length; i++) {
+    const c = combined[i];
+    if (excess > 0 && !isVerifyChat(c)) {
+      excess--;
+      dropped++;
+      if (i < failedBatch.length) droppedFromBatch++;
+      continue;
+    }
+    kept.push(c);
+  }
+  if (dropped) retryDrops.chats = (retryDrops.chats || 0) + dropped;
+  return { next: kept, retried: failedBatch.length - droppedFromBatch };
 }
 
 async function batchInsertTx(tx, table, cols, rows, suffix = '') {
@@ -196,78 +263,147 @@ async function writeBatch() {
   const onlines = pendingOnline;
   const samples = pendingSamples;
   const exps = pendingExps;
+  const ingressDrops = pendingDrops;
   pendingChats = [];
   pendingGifts = [];
   pendingUsers = new Map();
   pendingOnline = new Map();
   pendingSamples = [];
   pendingExps = [];
+  pendingDrops = {};
+
+  const hasGifts = gifts.length > 0;
+  const hasOthers = Boolean(users.size || chats.length || onlines.size || samples.length || exps.length);
+  let giftsErr = null;
+  let othersErr = null;
 
   try {
-    await db.withTx(async (tx) => {
-      if (users.size) {
-        const uRows = [...users.values()].map((u) => [u.uid, u.nick, u.avatar, u.firstTs, u.lastTs]);
-        await batchInsertTx(
-          tx,
-          'users',
-          ['uid', 'nick', 'avatar', 'first_seen', 'last_seen'],
-          uRows,
-          ` ON CONFLICT(uid) DO UPDATE SET
-            nick = CASE WHEN EXCLUDED.nick <> '' AND EXCLUDED.nick <> '匿名' THEN EXCLUDED.nick ELSE users.nick END,
-            avatar = CASE WHEN EXCLUDED.avatar <> '' THEN EXCLUDED.avatar ELSE users.avatar END,
-            first_seen = CASE WHEN users.first_seen = 0 OR EXCLUDED.first_seen < users.first_seen THEN EXCLUDED.first_seen ELSE users.first_seen END,
-            last_seen = GREATEST(users.last_seen, EXCLUDED.last_seen)`
-        );
+    if (hasGifts) {
+      try {
+        await db.withTx(async (tx) => {
+          if (typeof tx.qRun === 'function') {
+            await tx.qRun('SET LOCAL synchronous_commit = off');
+          }
+          const gRows = gifts.map((g) => [g.room, g.ts, g.uid, g.uid ? '' : g.nick, g.itemId, g.itemName, g.count, g.amountFen, '', g.payId || '', g.templateType || 0]);
+          await batchInsertTx(tx, 'gifts', ['room_id', 'ts', 'uid', 'nick', 'item_id', 'item_name', 'count', 'amount_fen', 'avatar', 'pay_id', 'template_type'], gRows);
+        });
+      } catch (e) {
+        giftsErr = e;
       }
-      if (chats.length) {
-        const cRows = chats.map((c) => [c.room, c.ts, c.uid, c.uid ? '' : c.nick, c.content, '', isVerificationChat(c.content) ? 1 : 0]);
-        await batchInsertTx(tx, 'chats', ['room_id', 'ts', 'uid', 'nick', 'content', 'avatar', 'is_verify'], cRows);
-      }
-      if (gifts.length) {
-        const gRows = gifts.map((g) => [g.room, g.ts, g.uid, g.uid ? '' : g.nick, g.itemId, g.itemName, g.count, g.amountFen, '', g.payId || '', g.templateType || 0]);
-        await batchInsertTx(tx, 'gifts', ['room_id', 'ts', 'uid', 'nick', 'item_id', 'item_name', 'count', 'amount_fen', 'avatar', 'pay_id', 'template_type'], gRows);
-      }
-      for (const [room, online] of onlines.entries()) {
-        await tx.qRun('UPDATE rooms SET online = ? WHERE room_id = ?', online, room);
-      }
-      if (samples.length) {
-        await batchInsertTx(tx, 'online_samples', ['room_id', 'ts', 'online'], samples.map((s) => [s.room, s.ts, s.online]));
-      }
-      if (exps.length) {
-        await batchInsertTx(tx, 'exp_samples', ['room_id', 'ts', 'level', 'exp'], exps.map((ex) => [ex.room, ex.ts, ex.level, ex.exp]));
-      }
-    });
-    monitor.result(performance.now()-started,true);
-    flushErrors = 0;
-  } catch (e) {
-    flushErrors++;
-    if (flushErrors === 1) log('[flush] batch write failed code='+errorCode(e));
-    const retries = {}, drops = {};
-    function retry(type, batch, pending) {
-      if (pending.length + batch.length > QUEUE_HARD_LIMIT) {
-        drops[type] = batch.length;
-        return pending;
-      }
-      retries[type] = batch.length;
-      return batch.concat(pending);
     }
-    pendingChats = retry('chats',chats,pendingChats);
-    pendingGifts = retry('gifts',gifts,pendingGifts);
-    for (const [k,v] of users) {
-      if (pendingUsers.has(k)) continue;
-      if (pendingUsers.size >= QUEUE_HARD_LIMIT) drops.users = (drops.users || 0) + 1;
-      else { pendingUsers.set(k,v); retries.users = (retries.users || 0) + 1; }
+
+    if (hasOthers) {
+      try {
+        await db.withTx(async (tx) => {
+          if (typeof tx.qRun === 'function') {
+            await tx.qRun('SET LOCAL synchronous_commit = off');
+          }
+          if (users.size) {
+            const uRows = [...users.values()]
+              .sort((a, b) => (String(a.uid) < String(b.uid) ? -1 : String(a.uid) > String(b.uid) ? 1 : 0))
+              .map((u) => [u.uid, u.nick, u.avatar, u.firstTs, u.lastTs]);
+            await batchInsertTx(
+              tx,
+              'users',
+              ['uid', 'nick', 'avatar', 'first_seen', 'last_seen'],
+              uRows,
+              ` ON CONFLICT(uid) DO UPDATE SET
+                nick = CASE WHEN EXCLUDED.nick <> '' AND EXCLUDED.nick <> '匿名' THEN EXCLUDED.nick ELSE users.nick END,
+                avatar = CASE WHEN EXCLUDED.avatar <> '' THEN EXCLUDED.avatar ELSE users.avatar END,
+                first_seen = CASE WHEN users.first_seen = 0 OR EXCLUDED.first_seen < users.first_seen THEN EXCLUDED.first_seen ELSE users.first_seen END,
+                last_seen = GREATEST(users.last_seen, EXCLUDED.last_seen)`
+            );
+          }
+          if (chats.length) {
+            const cRows = chats.map((c) => [c.room, c.ts, c.uid, c.uid ? '' : c.nick, c.content, '', isVerifyChat(c) ? 1 : 0]);
+            await batchInsertTx(tx, 'chats', ['room_id', 'ts', 'uid', 'nick', 'content', 'avatar', 'is_verify'], cRows);
+          }
+          for (const [room, online] of onlines.entries()) {
+            await tx.qRun('UPDATE rooms SET online = ? WHERE room_id = ?', online, room);
+          }
+          if (samples.length) {
+            await batchInsertTx(tx, 'online_samples', ['room_id', 'ts', 'online'], samples.map((s) => [s.room, s.ts, s.online]));
+          }
+          if (exps.length) {
+            await batchInsertTx(tx, 'exp_samples', ['room_id', 'ts', 'level', 'exp'], exps.map((ex) => [ex.room, ex.ts, ex.level, ex.exp]));
+          }
+        });
+      } catch (e) {
+        othersErr = e;
+      }
     }
-    for (const [k,v] of onlines) {
-      if (!pendingOnline.has(k)) { pendingOnline.set(k,v); retries.online = (retries.online || 0) + 1; }
+
+    if (!giftsErr && !othersErr) {
+      monitor.result(performance.now()-started, true, {}, ingressDrops);
+      flushErrors = 0;
+    } else {
+      flushErrors++;
+      if (flushErrors === 1) {
+        const label = giftsErr && !othersErr ? 'gifts' : 'batch';
+        log(`[flush] ${label} write failed code=${errorCode(giftsErr || othersErr)}`);
+      }
+      const retries = {}, retryDrops = {};
+      function retry(type, batch, pending) {
+        if (!batch.length) return pending;
+        if (pending.length + batch.length > QUEUE_HARD_LIMIT) {
+          retryDrops[type] = (retryDrops[type] || 0) + batch.length;
+          return pending;
+        }
+        retries[type] = (retries[type] || 0) + batch.length;
+        return batch.concat(pending);
+      }
+      if (giftsErr) {
+        pendingGifts = gifts.concat(pendingGifts);
+        retries.gifts = gifts.length;
+      }
+      if (othersErr) {
+        if (chats.length) {
+          const merged = mergePendingChats(chats, pendingChats, retryDrops);
+          pendingChats = merged.next;
+          if (merged.retried) retries.chats = merged.retried;
+        }
+        for (const [k,v] of users) {
+          const cur = pendingUsers.get(k);
+          if (cur) {
+            if (v.priority) cur.priority = true;
+            if (v.firstTs < cur.firstTs) cur.firstTs = v.firstTs;
+            if ((!cur.nick || cur.nick === '匿名') && v.nick && v.nick !== '匿名') cur.nick = v.nick;
+            if (!cur.avatar && v.avatar) cur.avatar = v.avatar;
+            continue;
+          }
+          if (pendingUsers.size >= QUEUE_HARD_LIMIT) {
+            if (v.priority) {
+              for (const [ek, ev] of pendingUsers) {
+                if (!ev.priority) {
+                  pendingUsers.delete(ek);
+                  retryDrops.users = (retryDrops.users || 0) + 1;
+                  break;
+                }
+              }
+              pendingUsers.set(k, v);
+              retries.users = (retries.users || 0) + 1;
+            } else {
+              retryDrops.users = (retryDrops.users || 0) + 1;
+            }
+          } else {
+            pendingUsers.set(k, v);
+            retries.users = (retries.users || 0) + 1;
+          }
+        }
+        for (const [k,v] of onlines) {
+          if (!pendingOnline.has(k)) { pendingOnline.set(k,v); retries.online = (retries.online || 0) + 1; }
+        }
+        pendingSamples = retry('samples', samples, pendingSamples);
+        pendingExps = retry('exps', exps, pendingExps);
+      }
+      if (Object.values(retries).some(Boolean)) pendingSince = writing.since;
+      if (shutdownDrops) {
+        for (const [type,n] of Object.entries(retryDrops)) shutdownDrops[type] = (shutdownDrops[type] || 0) + n;
+      }
+      const totalDrops = { ...ingressDrops };
+      for (const [type,n] of Object.entries(retryDrops)) totalDrops[type] = (totalDrops[type] || 0) + n;
+      monitor.result(performance.now()-started, false, retries, totalDrops);
     }
-    pendingSamples = retry('samples',samples,pendingSamples);
-    pendingExps = retry('exps',exps,pendingExps);
-    if (Object.values(retries).some(Boolean)) pendingSince = writing.since;
-    if (shutdownDrops) {
-      for (const [type,n] of Object.entries(drops)) shutdownDrops[type] = (shutdownDrops[type] || 0) + n;
-    }
-    monitor.result(performance.now()-started,false,retries,drops);
   } finally {
     writing = null;
   }
@@ -388,9 +524,9 @@ function dispatch(state, uri, body, msgId) {
       const nick = toStr(u[2]) || '匿名';
       const avatar = toAvatar(u[4]);
       const content = toStr(m[3]);
-      enqueueUser(uid, nick, avatar, ts);
-      queued();
-      pendingChats.push({ room: state.room, ts, uid, nick, content });
+      const isVerify = Boolean(isVerificationChat(content));
+      enqueueUser(uid, nick, avatar, ts, isVerify);
+      enqueueChat({ room: state.room, ts, uid, nick, content, isVerify: isVerify ? 1 : 0 });
       state.statChats++;
     } else if (uri === 6501) {
       // 礼物: g[0]=iItemType, g[1]=strPayId, g[2]=数量, g[4]=uid, g[6]=nick, g[14]=avatar, g[16]=iTemplateType, g[20]=sPropsName, g[41]=lPayTotal(分)
@@ -406,7 +542,7 @@ function dispatch(state, uri, body, msgId) {
       const itemName = toStr(g[20]);
       const rawFen = Number(g[41] ?? 0);
       const amountFen = Number.isFinite(rawFen) ? rawFen : 0;
-      enqueueUser(uid, nick, avatar, ts);
+      enqueueUser(uid, nick, avatar, ts, true);
       queued();
       pendingGifts.push({ room: state.room, ts, uid, nick, itemId, itemName, count, amountFen, payId, templateType });
       state.statGifts++;
@@ -446,7 +582,7 @@ function dispatch(state, uri, body, msgId) {
       const payId = `guard:${uid}:${endTime}:${guardLevel}:${openDays}`;
       if (isRecentDupKey(state, payId)) return;
       const amountFen = unitFen * months;
-      enqueueUser(uid, nick, avatar, ts);
+      enqueueUser(uid, nick, avatar, ts, true);
       queued();
       pendingGifts.push({ room: state.room, ts, uid, nick, itemId, itemName: guardName, count: months, amountFen, payId, templateType: 1020001 });
       state.statGifts++;
@@ -487,7 +623,7 @@ function dispatch(state, uri, body, msgId) {
         amountFen = Math.round(fPayValue * 100);
       }
       if (amountFen > 0) {
-        enqueueUser(uid, nick, avatar, ts);
+        enqueueUser(uid, nick, avatar, ts, true);
         queued();
         pendingGifts.push({ room: state.room, ts, uid, nick, itemId, itemName, count: months, amountFen, payId, templateType: uri });
         state.statGifts++;
@@ -505,6 +641,10 @@ function dispatch(state, uri, body, msgId) {
       const exp = Number(base[2] ?? 0) || 0;
       if (exp > 0 && exp !== state.lastExp) {
         state.lastExp = exp;
+        if (pendingExps.length >= QUEUE_HARD_LIMIT) {
+          pendingExps.shift();
+          recordDrop('exps');
+        }
         queued();
         pendingExps.push({ room: state.room, ts: Date.now(), level, exp });
       }
@@ -517,6 +657,10 @@ function dispatch(state, uri, body, msgId) {
       pendingOnline.set(state.room, online);
       state.online = online;
       if (ts - state.lastSampleTs >= 10000) {
+        if (pendingSamples.length >= QUEUE_HARD_LIMIT) {
+          pendingSamples.shift();
+          recordDrop('samples');
+        }
         queued();
         pendingSamples.push({ room: state.room, ts, online });
         state.lastSampleTs = ts;
