@@ -19,6 +19,7 @@
 | 乔乔 ihu考试 | `member_quiz_test_rounds` | 一轮一行，`round_key` 唯一；`actor_key` 为登录会员 `m:<member_id>`（仅登录会员可参加，游客不写库），仅 `status = 'completed'` 且 `member_id` 非空的轮次进入排行榜；`seed` 派生题目与选项顺序，服务端判题并记录答对数与用时 |
 | 采集与聚合 | `rooms`、`users`、`chats`、`gifts`、`online_samples`、`exp_samples`、`live_sessions`、`daily_room_stats`、`meta` | `users` 是采集侧资料，不能当作会员账号。改表同步评估采集、汇总、清理、读接口 |
 | 访问与贡献 | `site_visitors`、`site_daily_visits`、`community_contributors` | 保护访问标识、隐藏信息和人工维护字段 |
+| 后台异步任务 | `media_jobs` | 持久化图片派生转码队列（`filename` 唯一，`status` 为 `pending`/`processing`/`retry`/`done`/`failed`，失败上限 2 次隔离毒丸），由独立 `jobs` 容器消费 |
 
 ## 改表时要交付什么
 
@@ -41,3 +42,4 @@
 | [2026-12-22 乔乔 ihu考试轮次表](changes/2026-12-22-qiaoqiao-ihu-exam.md) | 新增 `member_quiz_test_rounds` 表与 3 个索引 | 拟议（`fix/qiaoqiao-ihu-exam`） |
 | [2026-12-23 鲤鱼炫鱼塘天气授权](changes/2026-12-23-liyuxuan-weather.md) | 新增 `liyuxuan_weather_consents` 表，按会员编号保存开关 | 拟议（[PR #91](https://github.com/Soonkeira/niuniuweb/pull/91)） |
 | [2026-12-25 小唯站会员云存档](changes/2026-12-25-xiaowei-cloud-save.md) | 新增 `xiaowei_saves` 表，按会员编号保存签到护照、69 款小卡、豆奶便利店与秘密发现册进度 | 拟议（`feat/xiaowei-cloud-save-api`） |
+| [2026-12-25 媒体派生持久化任务队列表](changes/2026-12-25-media-jobs-queue.md) | 新增 `media_jobs` 表与部分索引 `idx_media_jobs_pending`，支撑独立 `jobs` 容器异步转码 | 拟议（`perf/phase-1-edge-cache-isolation`） |

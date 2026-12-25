@@ -48,7 +48,7 @@ test('P0-1: /api/member/shop/equip is rate-limited and uses cosmeticsOnly invali
 });
 
 test('P0-2: media-pipeline bounds animated pixels/frames and enqueues filenames without pinning Buffers', async () => {
-  assert.match(mediaSrc, /ANIM_MAX_TOTAL_PIXELS\s*=\s*32_000_000/);
+  assert.match(mediaSrc, /ANIM_MAX_TOTAL_PIXELS\s*=\s*16_000_000/);
   assert.match(mediaSrc, /ANIM_MAX_FRAMES\s*=\s*120/);
   assert.doesNotMatch(mediaSrc, /queue\.push\(\{\s*filename,\s*buf\s*\}\)/);
 
