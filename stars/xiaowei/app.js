@@ -206,7 +206,7 @@
     clearTimeout(toastTimer);
     toastTimer=setTimeout(()=>out.hidden=true,3200);
   }
-  const items=$('#items'), sound=$('#sound'), themeToggle=$('#themeToggle');
+  const items=$('#items'), sound=$('#sound'), themeToggle=$('#themeToggle'), memberBtn=$('#memberBtn'), memberLogout=$('#memberLogout');
   const icons={
     home:'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
     archive:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0',
@@ -286,6 +286,65 @@
     };
   }
   window.addEventListener('xw:themechange',updateThemeToggle);
+  let navigationId=0, activeFrame=null, pendingFrame=null, transition=null;
+  let memberSnapshot={logged_in:false,member:null};
+  function memberDisplayName(m){return String(m?.display_name||m?.huya_nick||m?.username||'水友').trim()||'水友';}
+  function memberPayload(){
+    return {
+      type:'xiaowei:member',
+      logged_in:Boolean(memberSnapshot.logged_in&&memberSnapshot.member?.id),
+      member:memberSnapshot.logged_in&&memberSnapshot.member?.id?{id:Number(memberSnapshot.member.id),name:memberDisplayName(memberSnapshot.member)}:null
+    };
+  }
+  function broadcastMember(target){
+    const msg=memberPayload();
+    if(target){try{target.postMessage(msg,location.origin)}catch{}return;}
+    for(const win of [activeFrame?.contentWindow,pendingFrame?.frame?.contentWindow]){
+      if(win)try{win.postMessage(msg,location.origin)}catch{}
+    }
+  }
+  function updateMemberUi(detail){
+    memberSnapshot={logged_in:Boolean(detail?.logged_in),member:detail?.member||null};
+    if(memberBtn){
+      const logged=Boolean(memberSnapshot.logged_in&&memberSnapshot.member?.id);
+      const label=logged?memberDisplayName(memberSnapshot.member):'水友登录 · 云存档';
+      memberBtn.classList.toggle('is-logged',logged);
+      memberBtn.title=logged?'当前账号：'+label+'（云存档已开启）':'登录牛牛宇宙水友账号，跨设备同步小卡与签到';
+      memberBtn.innerHTML=`${icon('M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0')}<span>${esc(label)}</span>`;
+      if(memberLogout)memberLogout.hidden=!logged;
+    }
+    broadcastMember();
+  }
+  updateMemberUi(memberSnapshot);
+  if(memberBtn){
+    memberBtn.onclick=()=>{
+      if(!menu.hidden)openMenu(false);
+      if(memberSnapshot.logged_in&&memberSnapshot.member?.id){
+        toast('已登录：'+memberDisplayName(memberSnapshot.member)+'（云存档同步中）');
+      }else if(window.NNMemberUI){
+        window.NNMemberUI.openModal('login');
+      }else{
+        toast('登录组件暂不可用，请刷新重试');
+      }
+    };
+  }
+  if(memberLogout){
+    memberLogout.onclick=async()=>{
+      if(!menu.hidden)openMenu(false);
+      memberLogout.disabled=true;
+      try{
+        await fetch('/api/member/logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
+      }catch{}
+      finally{
+        memberLogout.disabled=false;
+        if(window.NNMemberUI)await window.NNMemberUI.refresh();
+        else updateMemberUi({logged_in:false,member:null});
+        toast('已退出登录，切回本机存档');
+      }
+    };
+  }
+  window.addEventListener('nn-member-change',e=>updateMemberUi(e.detail));
+  if(window.NNMemberUI)window.NNMemberUI.init();
   const liquid=menu.querySelector('.liquid-bubble');
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   let settle,lastScroll=0,lastTick=performance.now(),lastWheel=-Infinity,programmed=false;
@@ -597,7 +656,6 @@
   }
   function submit(){return modules.renderSubmitPage(data,ui)}
   const legacyRoutes=new Set(['cards','cheer','club','wall']);
-  let navigationId=0, activeFrame=null, pendingFrame=null, transition=null;
   // Stage in the final DOM position. Reparenting an iframe would reload it.
   function stageFeature(mode){
     const frame=document.createElement('iframe');
@@ -763,9 +821,21 @@
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin)return;
     if(pendingFrame&&e.source===pendingFrame.frame.contentWindow&&e.data?.type==='xiaowei:ready'){
-      pendingFrame.finish(true);window.XiaoweiTheme?.broadcast();return;
+      pendingFrame.finish(true);window.XiaoweiTheme?.broadcast();broadcastMember(e.source);return;
     }
-    if(activeFrame&&e.source===activeFrame.contentWindow&&e.data?.type==='xiaowei:navigate'&&Object.hasOwn(pages,e.data.route))location.hash='#/'+e.data.route;
+    if(activeFrame&&e.source===activeFrame.contentWindow&&e.data?.type==='xiaowei:navigate'&&Object.hasOwn(pages,e.data.route)){location.hash='#/'+e.data.route;return;}
+    if((activeFrame&&e.source===activeFrame.contentWindow)||(pendingFrame&&e.source===pendingFrame.frame.contentWindow)){
+      if(e.data?.type==='xiaowei:open-login'){
+        if(!menu.hidden)openMenu(false);
+        if(window.NNMemberUI)window.NNMemberUI.openModal('login');
+        else toast('登录组件暂不可用，请刷新重试');
+        return;
+      }
+      if(e.data?.type==='xiaowei:member-refresh'){
+        window.NNMemberUI?.refresh();
+        return;
+      }
+    }
   });
   window.addEventListener('hashchange',navigate);
   navigate();

@@ -18,7 +18,7 @@ test('all four modes preserve the allowlisted frame URL; changed resources carry
   assert.match(app,/legacy\/index\.html\?mode='\+mode\+'&v=20261221-xw5/);
   assert.match(read('server.mjs'),/xwFramePath \+ '\?mode=' \+ mode \+ '&v=20261221-xw5'/);
   assert.match(read('dev-preview.mjs'),/mode=\(cards\|cheer\|club\|wall\)&v=20261221-xw5/);
-  for(const rel of ['stars/xiaowei/theme.js','stars/xiaowei/theme.css','stars/xiaowei/source-content.js','stars/xiaowei/photo-quality.js','stars/xiaowei/legacy/app.js','stars/xiaowei/legacy/universe.js','stars/xiaowei/legacy/universe.css','stars/xiaowei/legacy/embed.css','stars/xiaowei/legacy/embed.js','stars/xiaowei/legacy/cozy-home.css','stars/xiaowei/legacy/cozy-home.js']){
+  for(const rel of ['stars/xiaowei/theme.js','stars/xiaowei/theme.css','stars/xiaowei/source-content.js','stars/xiaowei/photo-quality.js','stars/xiaowei/legacy/cloud-save.js','stars/xiaowei/legacy/app.js','stars/xiaowei/legacy/universe.js','stars/xiaowei/legacy/universe.css','stars/xiaowei/legacy/embed.css','stars/xiaowei/legacy/embed.js','stars/xiaowei/legacy/cozy-home.css','stars/xiaowei/legacy/cozy-home.js']){
     const hash=crypto.createHash('sha256').update(read(rel).replace(/\r\n/g, '\n')).digest('hex').slice(0,12);
     assert.ok(frame.includes('/'+rel+'?v='+hash),rel);
   }
@@ -172,4 +172,86 @@ test('black-box QA fixes: XHS SVG icon, unified header/mobile layout, menu scrol
  assert.match(menuCss,/#viewer img\{width:auto;height:auto;max-width:82vw;max-height:82dvh/);
  assert.match(embedCss,/html\[data-embed="cards"\] #collector \.stack \.backside strong/);
  assert.doesNotMatch(voiceJs,/createElement\('main'\)/);
+});
+test('cloud-save integration: reuses member-ui, rejects cross-origin member messages, degrades on 404, and isolates switched accounts',async()=>{
+ const html=read('stars/xiaowei/index.html');
+ const cloudCode=read('stars/xiaowei/legacy/cloud-save.js');
+ assert.match(html,/\/assets\/member-ui\.js\?v=__V_MEMBER_UI_JS__/);
+ assert.match(html,/id="memberBtn"/);
+ assert.match(html,/id="memberLogout"/);
+ assert.match(app,/window\.NNMemberUI\.openModal\('login'\)/);
+ assert.match(app,/e\.origin!==location\.origin/);
+ assert.match(read('stars/xiaowei/legacy/cozy-home.css'),/:not\(#xwCloudBar\)/);
+ assert.ok(app.indexOf('let navigationId=0, activeFrame=null')>0 && app.indexOf('let navigationId=0, activeFrame=null')<app.indexOf('function broadcastMember'));
+
+ const listeners={};
+ const events=[];
+ const store=new Map([['gemini.dates',JSON.stringify([20445])]]);
+ let fetchHandler=async()=>({ok:false,status:404,json:async()=>({error:'not found'})});
+ const mkEl=()=>({isConnected:true,dataset:{},innerHTML:'',textContent:'',hidden:true,className:'',firstElementChild:null,classList:{add(){},remove(){}},setAttribute(){},addEventListener(){},prepend(child){this.firstElementChild=child;},scrollIntoView(){}});
+ const wonderland=mkEl(), notice=mkEl();
+ const win={
+   location:{origin:'https://preview.example',search:'?mode=cards',protocol:'https:'},
+   parent:{postMessage(){}},
+   XW:{get:(k,d)=>store.has(k)?JSON.parse(store.get(k)):d,signal:()=>undefined},
+   addEventListener:(t,fn)=>{(listeners[t] ||= []).push(fn)},
+ };
+ const doc={
+   readyState:'complete',
+   getElementById:id=>id==='wonderland'?wonderland:id==='notice10'?notice:null,
+   createElement:()=>mkEl(),
+   dispatchEvent:e=>events.push(e),
+   addEventListener(){},
+ };
+ const sandbox={
+   window:win,parent:win.parent,document:doc,location:win.location,URLSearchParams,CustomEvent:class{constructor(type,init){this.type=type;this.detail=init?.detail;}},
+   fetch:(...args)=>fetchHandler(...args),setTimeout:()=>0,clearTimeout(){},
+ };
+ vm.runInNewContext(cloudCode,sandbox);
+ const api=win.XiaoweiCloud;
+ assert.equal(api.status(),'guest');
+
+ // Cross-origin message must be ignored
+ for(const fn of listeners.message||[]) fn({origin:'https://evil.example',data:{type:'xiaowei:member',logged_in:true,member:{id:1,name:'evil'}}});
+ assert.equal(api.status(),'guest');
+
+ // Same-origin login against old backend (404) degrades gracefully to local mode
+ for(const fn of listeners.message||[]) fn({origin:'https://preview.example',data:{type:'xiaowei:member',logged_in:true,member:{id:1,name:'alpha'}}});
+ await new Promise(r=>setTimeout(r,10));
+ assert.equal(api.status(),'unavailable');
+ assert.equal(api.isActive(),false);
+
+ // Old cosmos.mjs falls through unmatched /api/member/* to admin auth 401 -> must degrade to unavailable without refresh loop
+ const posted=[];
+ win.parent.postMessage=msg=>posted.push(msg);
+ let saveCalls=0;
+ fetchHandler=async(url)=>{
+   if(String(url).includes('/api/member/xiaowei-save')){
+     saveCalls++;
+     return {ok:false,status:401,json:async()=>({error:'请先登录管理员账号'})};
+   }
+   return {ok:true,status:200,json:async()=>({logged_in:true,member:{id:99}})};
+ };
+ for(const fn of listeners.message||[]) fn({origin:'https://preview.example',data:{type:'xiaowei:member',logged_in:true,member:{id:99,name:'oldapi'}}});
+ await new Promise(r=>setTimeout(r,10));
+ assert.equal(api.status(),'unavailable');
+ assert.equal(saveCalls,1);
+ assert.equal(posted.some(m=>m?.type==='xiaowei:member-refresh'),false);
+ // Repeated member broadcast for same account in unavailable state must not re-fetch
+ for(const fn of listeners.message||[]) fn({origin:'https://preview.example',data:{type:'xiaowei:member',logged_in:true,member:{id:99,name:'oldapi'}}});
+ await new Promise(r=>setTimeout(r,10));
+ assert.equal(saveCalls,1);
+
+ // Empty cloud save (revision 0) + existing local dates enters needs_choice
+ fetchHandler=async()=>({ok:true,status:200,json:async()=>({memberId:2,revision:0,today:20446,todayKey:'2026-12-25',signed:false,streak:0,limit:0,left:0,totalCards:0,milkUsed:false,state:{dates:[],counts:Array(69).fill(0),used:{},pending:null,binder:{order:Array.from({length:69},(_,i)=>i+1),skin:0,pin:0,locks:[]},fridge:[],milkDay:-1,found:[],pats:0}})});
+ for(const fn of listeners.message||[]) fn({origin:'https://preview.example',data:{type:'xiaowei:member',logged_in:true,member:{id:2,name:'beta'}}});
+ await new Promise(r=>setTimeout(r,10));
+ assert.equal(api.status(),'needs_choice');
+ assert.equal(api.needsChoice(),true);
+
+ // Switching to guest clears cloud snapshot immediately and marks accountChanged
+ for(const fn of listeners.message||[]) fn({origin:'https://preview.example',data:{type:'xiaowei:member',logged_in:false,member:null}});
+ assert.equal(api.status(),'guest');
+ assert.equal(api.snapshot(),null);
+ assert.equal(events.at(-1).detail.accountChanged,true);
 });
