@@ -740,22 +740,33 @@ test('qiaoqiao/app.js 15s visibilitychange cooldown and liyuxuan/weather.js hidd
   assert.equal(consentFetches, 3, 'nn-member-change must refresh immediately');
 });
 
-test('home preloads only the active sky, omits removed planet atlas preload, and defaults to daytime even on dark devices', () => {
+test('home preloads only the active sky, omits removed planet atlas preload, and defaults to local-time auto phase', () => {
   const html = readRepo('public/cosmos.html');
   assert.doesNotMatch(html, /planets-ae675508\.webp/);
   assert.equal(fs.existsSync(path.join(ROOT, 'public/assets/planets-ae675508.webp')), false);
   const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-  for (const [mode, systemDark, night] of [
-    [null, true, false], ['light', true, false], ['dark', false, true],
-    ['system', false, false], ['system', true, true],
+  const makeFakeDate = (hour) => class FakeDate extends Date {
+    getHours() { return hour; }
+  };
+  for (const [mode, systemDark, hour, night, expectedPhase] of [
+    [null, true, 12, false, 'day'],
+    [null, true, 7, false, 'dawn'],
+    [null, true, 18, false, 'dusk'],
+    [null, false, 22, true, 'night'],
+    ['light', true, 22, false, 'day'],
+    ['dark', false, 12, true, 'night'],
+    ['system', false, 22, false, 'day'],
+    ['system', true, 12, true, 'night'],
   ]) {
     const classes = new Set();
     const preloads = [];
+    const dataset = {};
     vm.runInNewContext(script, {
+      Date: makeFakeDate(hour),
       localStorage: { getItem: () => mode },
       matchMedia: () => ({ matches: systemDark }),
       document: {
-        documentElement: { dataset: {}, classList: {
+        documentElement: { dataset, classList: {
           toggle: (name, on) => on && classes.add(name),
           contains: name => classes.has(name),
         } },
@@ -765,6 +776,7 @@ test('home preloads only the active sky, omits removed planet atlas preload, and
       location: { hash: '' }, window: {}, fetch: () => {},
     });
     assert.equal(classes.has('night'), night);
+    assert.equal(dataset.skyPhase, expectedPhase);
     assert.equal(preloads.length, 1);
     assert.match(preloads[0], night ? /deep-space-/ : /cloud-sky-/);
     assert.ok(fs.existsSync(path.join(ROOT, 'public', preloads[0])));

@@ -16,7 +16,10 @@
   try { raw = localStorage.getItem('nn-home-theme'); } catch (e) {}
   var mode = (raw === 'auto' || raw === 'light' || raw === 'dark' || raw === 'system') ? raw : 'auto';
   var sysDark = false;
-  try { sysDark = !!(window.matchMedia && matchMedia('(prefers-color-scheme:dark)').matches); } catch (e) {}
+  try {
+    var mm = typeof matchMedia === 'function' ? matchMedia : (window && window.matchMedia);
+    sysDark = !!(mm && mm('(prefers-color-scheme:dark)').matches);
+  } catch (e) {}
   var hour = new Date().getHours();
   var phase = mode === 'dark' ? 'night'
     : mode === 'light' ? 'day'
@@ -26,7 +29,7 @@
   document.documentElement.dataset.homeTheme = mode;
   document.documentElement.dataset.skyPhase = phase;
   document.documentElement.classList.toggle('night', isNight);
-  var tc = document.querySelector('meta[name="theme-color"]');
+  var tc = typeof document.querySelector === 'function' ? document.querySelector('meta[name="theme-color"]') : null;
   if (tc) tc.content = isNight ? '#101b31' : '#f5f5f7';
   var sky = document.createElement('link');
   sky.rel = 'preload';
