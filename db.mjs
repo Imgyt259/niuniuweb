@@ -737,6 +737,7 @@ export async function initPgSchema(db, opts = {}) {
       bound_at BIGINT NOT NULL DEFAULT 0,
       leaderboard_visibility TEXT NOT NULL DEFAULT 'anonymous',
       profile_public INTEGER NOT NULL DEFAULT 0,
+      home_star_slug TEXT NOT NULL DEFAULT '',
       disabled INTEGER NOT NULL DEFAULT 0,
       ip_hash TEXT NOT NULL DEFAULT '',
       created_at BIGINT NOT NULL,
@@ -919,7 +920,8 @@ export async function initPgSchema(db, opts = {}) {
           ('gallery_items', 'member_verified', 'INTEGER NOT NULL DEFAULT 0'),
           ('community_contributors', 'link_url_2', 'TEXT NOT NULL DEFAULT '''''),
           ('community_contributors', 'link_label_2', 'TEXT NOT NULL DEFAULT '''''),
-          ('chats', 'is_verify', 'SMALLINT NOT NULL DEFAULT 0')
+          ('chats', 'is_verify', 'SMALLINT NOT NULL DEFAULT 0'),
+          ('member_users', 'home_star_slug', 'TEXT NOT NULL DEFAULT ''''')
         ) AS t(tbl, col, def)
       LOOP
         IF NOT EXISTS (

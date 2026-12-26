@@ -8,7 +8,7 @@
 
 | 领域 | 现有表 | 归属与约束 |
 | --- | --- | --- |
-| 会员 | `member_users`、`member_sessions`、`member_huya_codes` | 服务端会话决定身份，绑定码、会话和密码资料不公开 |
+| 会员 | `member_users`、`member_sessions`、`member_huya_codes` | 服务端会话决定身份，绑定码、会话和密码资料不公开；`member_users.home_star_slug` 记录可选主星星球（默认 `''`），居民编号 `NN-xxxxxx` 由 `id` 确定性派生 |
 | 管理与审计 | `admin_users`、`admin_sessions`、`audit_logs`、`banned_ips`、`hidden_uids` | 与会员权限分离，检查站点授权、封禁及隐私策略 |
 | 主播与投稿 | `star_profiles`、`wall_notes`、`memes`、`clips`、`gallery_items`、`bili_blocked`、`bili_watch_ups`、`daily_songs` | 使用站点标识和已有状态机制，公共查询必须遵守审核结果；`bili_watch_ups` 仅由总站长配置定点 B 站 UP 主白名单，`clips.up_mid` 标记定点采集来源 |
 | 社区互动 | `star_checkins`、`star_clip_likes`、`star_votes`、`qiaoqiao_pets`、`qiaoqiao_ballots`、`xiaowei_saves` | 分清会员、站点、周期及重复提交的业务键 |
@@ -46,3 +46,4 @@
 | [2026-12-25 Phase 2 增量 Rollup 与在线并发索引迁移](changes/2026-12-25-phase2-pg-rollups.md) | 新增 4 张增量聚合/快照表、14 个轻量索引，提供独立并发迁移器 `migrate-phase2.mjs` 清理冗余 `chats` 全量索引并收缩全表 GIN | 拟议（`perf/phase-2-pg-rollups-collector-v2`） |
 | [2026-12-25 Phase 3 声明式按日分区与 O(1) 清理](changes/2026-12-25-phase3-daily-partitions.md) | 为 `chats`、`gifts`、`online_samples`、`exp_samples` 提供在线 `expand -> backfill -> swap -> rollback-swap` 声明式日分区迁移工具 `migrate-phase3-partitions.mjs`，`collector.mjs` 自动切换 O(1) `DROP TABLE` 清理与 `VACUUM (FREEZE, ANALYZE)` | 拟议（`perf/phase-3-partitions-frontend-compiler`） |
 | [2026-12-27 每日晚报永久记忆快照表与切片索引](changes/2026-12-27-daily-digest-snapshots.md) | 新增 `daily_digest_snapshots` 表保存已封口自然日完整晚报快照，并在 `clips` 上新增 `idx_clips_approved_effective_ts` 部分函数索引 | 拟议（`feat/daily-memory-snapshots`） |
+| [2026-12-27 居民身份证主星字段与考试纪念勋章扩展](changes/2026-12-27-resident-identity.md) | `member_users` 新增兼容列 `home_star_slug TEXT NOT NULL DEFAULT ''`，复用 `member_cosmetics` 承载 5 枚考试解锁纪念勋章 | 拟议（`feat/resident-identity-card`） |

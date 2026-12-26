@@ -70,7 +70,8 @@
         code: '', codeText: '', expiresAt: 0, rooms: [], collectorDegraded: false,
         msg: '', msgTone: '', countdownTimer: null
       },
-      privacy: { saving: false, msg: '', msgTone: '' }
+      privacy: { saving: false, msg: '', msgTone: '' },
+      resident: { loading: false, saving: false, exporting: false, error: '', msg: '', msgTone: '', profile: null, stars: [], seq: 0, memberId: 0, draftStar: null }
     },
     error: null, errorAt: 0, lastUpdated: 0, lastFetchAt: 0,
     categories: [], roomsIndex: null, roomsIndexAt: 0, roomsIndexLoading: false, roomsIndexError: false,
@@ -309,6 +310,7 @@
       (st && st.revenue_policy) || 'admin_only',
       m ? (m.id || '') : '',
       m ? (m.huya_uid || '') : '',
+      m ? (m.home_star_slug || '') : '',
       m ? (m.leaderboard_visibility || 'anonymous') : '',
       m ? (m.profile_public ? 1 : 0) : 0
     ].join('|');
@@ -377,6 +379,7 @@
     invalidateAuthDependentCaches();
     if (identityChanged) {
       resetMeBind();
+      resetMeResident();
       state.me.privacy.msg = '';
       state.me.privacy.msgTone = '';
     }
@@ -4744,8 +4747,9 @@
     } else if (state.route.name === 'me') {
       renderMeContent();
       var mUser = state.memberAuth && state.memberAuth.member;
-      if (state.memberAuth && state.memberAuth.logged_in && mUser && mUser.huya_uid) {
-        loadMeLedger(false);
+      if (state.memberAuth && state.memberAuth.logged_in && mUser) {
+        loadMeResidentProfile(false);
+        if (mUser.huya_uid) loadMeLedger(false);
       }
     }
   }
@@ -4775,6 +4779,532 @@
     B.collectorDegraded = false;
     B.msg = '';
     B.msgTone = '';
+  }
+  function resetMeResident() {
+    var R = state.me.resident;
+    R.seq++;
+    R.loading = false;
+    R.saving = false;
+    R.exporting = false;
+    R.error = '';
+    R.msg = '';
+    R.msgTone = '';
+    R.profile = null;
+    R.stars = [];
+    R.memberId = 0;
+    R.draftStar = null;
+  }
+  function residentNoFallback(member) {
+    if (!member) return '';
+    if (member.resident_no) return String(member.resident_no);
+    var id = Math.trunc(Number(member.id));
+    if (!isFinite(id) || id <= 0) return '';
+    return 'NN-' + String(id).padStart(6, '0');
+  }
+  function safeCanvasAvatarUrl(rawUrl) {
+    var s = String(rawUrl || '').trim();
+    if (!s) return '';
+    try {
+      var u = new URL(s);
+      if ((u.protocol === 'http:' || u.protocol === 'https:') &&
+          ['huyaimg.msstatic.com', 'diy-assets.msstatic.com', 'livewebbs2.msstatic.com', 'downhdlogo.yy.com', 'thirdwx.qlogo.cn', 'thirdqq.qlogo.cn'].indexOf(u.hostname) >= 0) {
+        return '/api/avatar?u=' + encodeURIComponent(u.href);
+      }
+    } catch (e) {}
+    return '';
+  }
+  function safeHexAccent(color) {
+    var s = String(color || '').trim();
+    return /^#[0-9a-fA-F]{6}$/.test(s) ? s : '#FF6A1A';
+  }
+  function loadMeResidentProfile(force) {
+    var auth = state.memberAuth || {};
+    var member = auth.member || null;
+    if (!auth.logged_in || !member) return;
+    var R = state.me.resident;
+    var mid = Number(member.id) || 0;
+    if (!force && R.memberId === mid && (R.profile || R.loading)) return;
+    var seq = ++R.seq;
+    R.memberId = mid;
+    R.loading = true;
+    R.error = '';
+    if (state.route.name === 'me') renderMeContent();
+    fetch('/api/member/resident-profile', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, body: j }; });
+      })
+      .then(function (res) {
+        if (seq !== R.seq) return;
+        R.loading = false;
+        if (!res.ok || !res.body || !res.body.profile) {
+          R.error = (res.body && res.body.error) || ('居民档案加载失败 (HTTP ' + res.status + ')');
+        } else {
+          R.profile = res.body.profile;
+          R.stars = Array.isArray(res.body.stars) ? res.body.stars : [];
+          R.draftStar = (R.profile.home_star && R.profile.home_star.slug) ? R.profile.home_star.slug : '';
+          R.error = '';
+        }
+        if (state.route.name === 'me') renderMeContent();
+      })
+      .catch(function () {
+        if (seq !== R.seq) return;
+        R.loading = false;
+        R.error = '居民档案加载失败，请稍后重试';
+        if (state.route.name === 'me') renderMeContent();
+      });
+  }
+  function saveMeHomeStar() {
+    var R = state.me.resident;
+    var auth = state.memberAuth || {};
+    var member = auth.member || null;
+    if (!auth.logged_in || !member || R.saving) return;
+    var sel = document.getElementById('meHomeStarSelect');
+    var slug = sel ? String(sel.value || '') : String(R.draftStar != null ? R.draftStar : (member.home_star_slug || ''));
+    R.draftStar = slug;
+    R.saving = true;
+    R.msg = '正在保存主星偏好…';
+    R.msgTone = 'info';
+    var seq = R.seq;
+    renderMeContent();
+    fetch('/api/member/resident-profile', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ home_star_slug: slug })
+    })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, body: j }; });
+      })
+      .then(function (res) {
+        if (seq !== R.seq) return;
+        R.saving = false;
+        if (!res.ok || !res.body || !res.body.ok) {
+          R.msg = (res.body && res.body.error) || '保存主星失败，请稍后重试';
+          R.msgTone = 'err';
+          renderMeContent();
+          return;
+        }
+        if (res.body.profile) R.profile = res.body.profile;
+        R.draftStar = String(res.body.home_star_slug || '');
+        R.msg = R.draftStar ? '主星星球已更新！' : '已清除主星设置';
+        R.msgTone = 'ok';
+        if (state.memberAuth && state.memberAuth.member) {
+          state.memberAuth.member.home_star_slug = R.draftStar;
+        }
+        if (window.NNMemberUI && typeof window.NNMemberUI.refresh === 'function') {
+          Promise.resolve(window.NNMemberUI.refresh()).catch(function () {}).finally(function () {
+            if (state.route.name === 'me') renderMeContent();
+          });
+        } else {
+          renderMeContent();
+        }
+      })
+      .catch(function () {
+        if (seq !== R.seq) return;
+        R.saving = false;
+        R.msg = '网络错误，保存主星失败';
+        R.msgTone = 'err';
+        renderMeContent();
+      });
+  }
+  function exportResidentCardPng() {
+    var R = state.me.resident;
+    var auth = state.memberAuth || {};
+    var member = auth.member || null;
+    if (!auth.logged_in || !member || R.exporting) return;
+    var profile = R.profile || {
+      resident_no: residentNoFallback(member),
+      display_name: member.huya_nick || member.display_name || member.username || '牛牛居民',
+      huya_bound: !!member.huya_uid,
+      huya_nick: member.huya_nick || '',
+      home_star: null,
+      passed_levels: [],
+      highest_level: null,
+      highest_certificate: '',
+      badges: []
+    };
+    R.exporting = true;
+    R.msg = '正在绘制居民身份证 PNG…';
+    R.msgTone = 'info';
+    var seq = R.seq;
+    renderMeContent();
+
+    function drawCard(avatarImg) {
+      if (seq !== R.seq) return;
+      try {
+        var W = 900;
+        var H = 540;
+        var dpr = 2;
+        var canvas = document.createElement('canvas');
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        var ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+
+        var sans = getComputedStyle(document.body).fontFamily || 'system-ui, -apple-system, sans-serif';
+        var accent = safeHexAccent(profile.home_star && profile.home_star.accent_color);
+        var residentNo = String(profile.resident_no || residentNoFallback(member) || 'NN-000000');
+        var displayName = String(profile.display_name || member.display_name || member.username || '牛牛居民');
+        var badges = Array.isArray(profile.badges) ? profile.badges : [];
+
+        // Outer ambient frame
+        ctx.fillStyle = '#F4F4F6';
+        ctx.fillRect(0, 0, W, H);
+
+        // Card shell
+        var pad = 22;
+        var cardW = W - pad * 2;
+        var cardH = H - pad * 2;
+        canvasRoundRect(ctx, pad, pad, cardW, cardH, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.strokeStyle = '#E4E4E7';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Clipped header gradient band
+        ctx.save();
+        canvasRoundRect(ctx, pad, pad, cardW, cardH, 24);
+        ctx.clip();
+
+        var headH = 112;
+        var grad = ctx.createLinearGradient(pad, pad, pad + cardW, pad + headH);
+        grad.addColorStop(0, '#18181B');
+        grad.addColorStop(0.62, '#27272A');
+        grad.addColorStop(1, accent);
+        ctx.fillStyle = grad;
+        ctx.fillRect(pad, pad, cardW, headH);
+
+        // Subtle accent stripe under header
+        ctx.fillStyle = accent;
+        ctx.fillRect(pad, pad + headH - 4, cardW, 4);
+
+        // Subtle geometric orbit rings on top-right
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(W - pad - 54, pad + 34, 72, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(W - pad - 54, pad + 34, 46, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Header text
+        ctx.fillStyle = 'rgba(255,255,255,0.78)';
+        ctx.font = '700 13px ' + sans;
+        ctx.fillText('NIUNIU COSMOS RESIDENT ID', pad + 34, pad + 44);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '700 22px ' + sans;
+        ctx.fillText('牛牛宇宙居民身份证', pad + 34, pad + 80);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = 'rgba(255,255,255,0.76)';
+        ctx.font = '600 12px ' + sans;
+        ctx.fillText('RESIDENT NO.', W - pad - 34, pad + 42);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 26px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.fillText(residentNo, W - pad - 34, pad + 80);
+        ctx.textAlign = 'left';
+
+        // Avatar circle
+        var avCx = pad + 88;
+        var avCy = pad + headH + 86;
+        var avR = 52;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(avCx, avCy, avR + 4, 0, Math.PI * 2);
+        ctx.fillStyle = accent;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(avCx, avCy, avR, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        if (avatarImg && avatarImg.naturalWidth > 0 && avatarImg.naturalHeight > 0) {
+          var sw = avatarImg.naturalWidth;
+          var sh = avatarImg.naturalHeight;
+          var side = Math.min(sw, sh);
+          var sx = (sw - side) / 2;
+          var sy = (sh - side) / 2;
+          ctx.drawImage(avatarImg, sx, sy, side, side, avCx - avR, avCy - avR, avR * 2, avR * 2);
+        } else {
+          ctx.fillStyle = '#F4F4F5';
+          ctx.fillRect(avCx - avR, avCy - avR, avR * 2, avR * 2);
+          ctx.fillStyle = '#18181B';
+          ctx.font = '800 40px ' + sans;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(firstChar(displayName), avCx, avCy + 2);
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'alphabetic';
+        }
+        ctx.restore();
+
+        // Name & verification line
+        var infoX = pad + 168;
+        var nameY = pad + headH + 66;
+        ctx.fillStyle = '#09090B';
+        ctx.font = '800 30px ' + sans;
+        ctx.fillText(truncText(ctx, displayName, 410), infoX, nameY);
+
+        var verifyTxt = profile.huya_bound
+          ? ('✓ 已绑定虎牙 · ' + (profile.huya_nick || displayName))
+          : '水友账号居民 · 未绑定虎牙';
+        ctx.fillStyle = profile.huya_bound ? '#047857' : '#52525B';
+        ctx.font = '600 14px ' + sans;
+        ctx.fillText(truncText(ctx, verifyTxt, 410), infoX, nameY + 28);
+
+        // Home Star pill
+        var starTxt = profile.home_star
+          ? ('主星星球 · ' + profile.home_star.name + (profile.home_star.badge_name ? (' (' + profile.home_star.badge_name + ')') : ''))
+          : '主星星球 · 宇宙漫游中';
+        ctx.font = '700 14px ' + sans;
+        var starPillW = Math.min(410, ctx.measureText(starTxt).width + 30);
+        canvasRoundRect(ctx, infoX, nameY + 44, starPillW, 32, 16);
+        ctx.fillStyle = '#F4F4F5';
+        ctx.fill();
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = '#18181B';
+        ctx.fillText(truncText(ctx, starTxt, starPillW - 24), infoX + 15, nameY + 65);
+
+        // Right-side certificate stamp
+        var stampW = 216;
+        var stampH = 112;
+        var stampX = W - pad - 34 - stampW;
+        var stampY = pad + headH + 34;
+        canvasRoundRect(ctx, stampX, stampY, stampW, stampH, 16);
+        ctx.fillStyle = profile.highest_certificate ? '#FFF7ED' : '#F8FAFC';
+        ctx.fill();
+        ctx.strokeStyle = profile.highest_certificate ? accent : '#CBD5E1';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = profile.highest_certificate ? '#9A3412' : '#64748B';
+        ctx.font = '700 11px ' + sans;
+        ctx.fillText('CERTIFICATION STAMP', stampX + 16, stampY + 26);
+
+        ctx.fillStyle = '#09090B';
+        ctx.font = '800 17px ' + sans;
+        ctx.fillText(truncText(ctx, profile.highest_certificate || '待认证居民', stampW - 32), stampX + 16, stampY + 58);
+
+        ctx.fillStyle = '#52525B';
+        ctx.font = '600 12px ' + sans;
+        var passedCnt = Array.isArray(profile.passed_levels) ? profile.passed_levels.length : 0;
+        ctx.fillText(passedCnt > 0 ? ('已通过 ' + passedCnt + ' 阶认证考试') : '前往 /exam 参与居民认证', stampX + 16, stampY + 86);
+
+        // Divider before badges row
+        var badgeSecY = pad + headH + 178;
+        ctx.strokeStyle = '#E4E4E7';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pad + 34, badgeSecY);
+        ctx.lineTo(W - pad - 34, badgeSecY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#71717A';
+        ctx.font = '700 12px ' + sans;
+        ctx.fillText('UNLOCKED BADGES · 已解锁纪念勋章 (' + badges.length + ')', pad + 34, badgeSecY + 28);
+
+        var bx = pad + 34;
+        var by = badgeSecY + 44;
+        var maxBx = W - pad - 34;
+        if (!badges.length) {
+          ctx.fillStyle = '#71717A';
+          ctx.font = '500 14px ' + sans;
+          ctx.fillText('暂未解锁纪念勋章 · 完成居民认证考试或在牛币商城兑换即可收集', bx, by + 24);
+        } else {
+          ctx.font = '700 13px ' + sans;
+          for (var i = 0; i < badges.length && i < 6; i++) {
+            var bg = badges[i];
+            var label = (bg.icon ? (bg.icon + ' ') : '') + (bg.name || bg.id);
+            var tw = Math.min(180, ctx.measureText(label).width + 26);
+            if (bx + tw > maxBx) {
+              if (i < badges.length) {
+                var moreTxt = '+' + (badges.length - i);
+                var mw = ctx.measureText(moreTxt).width + 20;
+                if (bx + mw <= maxBx) {
+                  canvasRoundRect(ctx, bx, by, mw, 34, 17);
+                  ctx.fillStyle = '#F4F4F5';
+                  ctx.fill();
+                  ctx.fillStyle = '#52525B';
+                  ctx.fillText(moreTxt, bx + 10, by + 22);
+                }
+              }
+              break;
+            }
+            canvasRoundRect(ctx, bx, by, tw, 34, 17);
+            ctx.fillStyle = bg.obtain_type === 'exam' ? '#FFF7ED' : '#F4F4F5';
+            ctx.fill();
+            ctx.strokeStyle = bg.obtain_type === 'exam' ? accent : '#D4D4D8';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            ctx.fillStyle = '#18181B';
+            ctx.fillText(truncText(ctx, label, tw - 18), bx + 13, by + 22);
+            bx += tw + 10;
+          }
+        }
+
+        // Footer
+        var footY = H - pad - 34;
+        ctx.strokeStyle = '#F4F4F5';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pad + 34, footY - 26);
+        ctx.lineTo(W - pad - 34, footY - 26);
+        ctx.stroke();
+
+        ctx.fillStyle = '#52525B';
+        ctx.font = '700 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.fillText('nncm.top  ·  NIUNIU COSMOS', pad + 34, footY);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#71717A';
+        ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.fillText('ISSUED ' + fmtShYMD(Date.now()) + '  ·  ' + residentNo, W - pad - 34, footY);
+        ctx.textAlign = 'left';
+
+        var triggerDownload = function (href, revoke) {
+          var a = document.createElement('a');
+          a.href = href;
+          a.download = 'nncm-resident-' + residentNo + '.png';
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(function () {
+            if (a.parentNode) a.parentNode.removeChild(a);
+            if (revoke) URL.revokeObjectURL(href);
+          }, 1500);
+          R.exporting = false;
+          R.msg = '已导出居民身份证 PNG（' + residentNo + '）';
+          R.msgTone = 'ok';
+          if (state.route.name === 'me') renderMeContent();
+        };
+
+        if (canvas.toBlob) {
+          canvas.toBlob(function (blob) {
+            if (blob) triggerDownload(URL.createObjectURL(blob), true);
+            else triggerDownload(canvas.toDataURL('image/png'), false);
+          }, 'image/png');
+        } else {
+          triggerDownload(canvas.toDataURL('image/png'), false);
+        }
+      } catch (err) {
+        R.exporting = false;
+        R.msg = '导出失败：' + (err && err.message ? err.message : 'Canvas 渲染异常');
+        R.msgTone = 'err';
+        if (state.route.name === 'me') renderMeContent();
+      }
+    }
+
+    var avatarSrc = profile.huya_bound ? safeCanvasAvatarUrl(member.huya_avatar) : '';
+    if (!avatarSrc) {
+      drawCard(null);
+      return;
+    }
+    var settled = false;
+    var img = new Image();
+    img.crossOrigin = 'anonymous';
+    var timer = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      drawCard(null);
+    }, 3500);
+    img.onload = function () {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      drawCard(img);
+    };
+    img.onerror = function () {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      drawCard(null);
+    };
+    img.src = avatarSrc;
+  }
+  function renderMeResidentCardHTML(member) {
+    var R = state.me.resident;
+    var profile = R.profile;
+    var residentNo = (profile && profile.resident_no) || residentNoFallback(member) || 'NN-000000';
+    var displayName = (profile && profile.display_name) || member.huya_nick || member.display_name || member.username || '牛牛居民';
+    var homeStar = profile && profile.home_star ? profile.home_star : null;
+    var accent = safeHexAccent(homeStar && homeStar.accent_color);
+    var certText = (profile && profile.highest_certificate) || '';
+    var badges = (profile && Array.isArray(profile.badges)) ? profile.badges : [];
+    var stars = Array.isArray(R.stars) ? R.stars : [];
+    var currentSlug = R.draftStar != null ? R.draftStar : (homeStar ? homeStar.slug : String(member.home_star_slug || ''));
+
+    var starOptions = '<option value="">未选择（宇宙漫游中）</option>' + stars.map(function (s) {
+      var label = s.name + (s.badge_name ? (' · ' + s.badge_name) : '');
+      return '<option value="' + esc(s.slug) + '"' + (currentSlug === s.slug ? ' selected' : '') + '>' + esc(label) + '</option>';
+    }).join('');
+
+    var badgePillsHTML = badges.length
+      ? badges.map(function (bg) {
+          return '<span class="me-res-badge' + (bg.obtain_type === 'exam' ? ' is-exam' : '') + (bg.equipped ? ' is-equipped' : '') + '" title="' + esc(bg.subtitle || bg.name) + '">' +
+            '<span class="me-res-badge-ic" aria-hidden="true">' + esc(bg.icon || '✦') + '</span>' +
+            '<span>' + esc(bg.name) + '</span>' +
+            (bg.equipped ? '<em class="me-res-badge-eq">佩戴中</em>' : '') +
+          '</span>';
+        }).join('')
+      : '<span class="me-res-badge-empty">暂未解锁纪念勋章 · <a href="/exam">去参加居民认证考试 ↗</a></span>';
+
+    var certHTML = certText
+      ? '<span class="me-res-cert-stamp">' + esc(certText) + '</span>'
+      : '<a class="me-res-cert-link" href="/exam">待认证 · 去考试 ↗</a>';
+
+    return '<section class="card me-resident-card" style="--res-accent:' + esc(accent) + '">' +
+      '<div class="me-res-banner">' +
+        '<div class="me-res-banner-left">' +
+          '<span class="me-res-kicker mono">NIUNIU COSMOS RESIDENT ID</span>' +
+          '<h2 class="me-res-title">我的牛牛宇宙居民身份证</h2>' +
+        '</div>' +
+        '<div class="me-res-no-box">' +
+          '<span class="me-res-no-label mono">RESIDENT NO.</span>' +
+          '<strong class="me-res-no mono">' + esc(residentNo) + '</strong>' +
+        '</div>' +
+      '</div>' +
+      '<div class="me-res-body">' +
+        '<div class="me-res-identity">' +
+          avatarHTML(member.huya_avatar, displayName, 'av-64', false, member.cosmetics) +
+          '<div class="me-res-meta">' +
+            '<div class="me-res-name">' + esc(displayName) + (member.huya_uid ? verifiedDotHTML(true) : '') + '</div>' +
+            '<div class="me-res-tags">' +
+              '<span class="me-res-pill ' + (member.huya_uid ? 'is-bound' : 'is-unbound') + '">' + (member.huya_uid ? ('已绑定虎牙 · ' + esc(member.huya_nick || displayName)) : '未绑定虎牙') + '</span>' +
+              '<span class="me-res-pill is-star">' + (homeStar ? ('主星 · ' + esc(homeStar.name) + (homeStar.badge_name ? (' (' + esc(homeStar.badge_name) + ')') : '')) : '主星 · 未设置') + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="me-res-cert">' +
+            '<span class="me-res-cert-k mono">最高认证印章</span>' +
+            certHTML +
+          '</div>' +
+        '</div>' +
+        '<div class="me-res-badges-wrap">' +
+          '<div class="me-res-badges-head">' +
+            '<span class="me-res-sub-k">已解锁纪念勋章（' + badges.length + '）</span>' +
+            '<a class="me-res-inline-link" href="/wallet">在牛币中心佩戴与查看 ↗</a>' +
+          '</div>' +
+          '<div class="me-res-badges">' + badgePillsHTML + '</div>' +
+        '</div>' +
+        '<div class="me-res-controls">' +
+          '<div class="me-res-star-picker">' +
+            '<label class="me-res-picker-label" for="meHomeStarSelect">选择我的主星主播</label>' +
+            '<div class="me-res-picker-row">' +
+              '<select id="meHomeStarSelect" class="me-res-select"' + (R.saving || R.loading ? ' disabled' : '') + '>' + starOptions + '</select>' +
+              '<button type="button" class="btn btn-ink btn-sm" data-action="me-save-star"' + (R.saving || R.loading ? ' disabled' : '') + '>' + (R.saving ? '保存中…' : '保存主星') + '</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="me-res-actions">' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-action="me-export-id"' + (R.exporting ? ' disabled' : '') + '>' + (R.exporting ? '正在生成 PNG…' : '导出居民身份证 (PNG)') + '</button>' +
+            '<a class="btn btn-ghost btn-sm" href="/exam">居民认证考试 ↗</a>' +
+          '</div>' +
+        '</div>' +
+        (R.error ? '<div class="me-msg is-err">' + esc(R.error) + '</div>' : '') +
+        (R.msg ? '<div class="me-msg is-' + esc(R.msgTone || 'info') + '">' + esc(R.msg) + '</div>' : '') +
+      '</div>' +
+    '</section>';
   }
   function maybeVerifyMeBindOnFocus() {
     var B = state.me.bind;
@@ -5105,6 +5635,7 @@
       var leftSec = B.expiresAt ? Math.max(0, Math.ceil((B.expiresAt - Date.now()) / 1000)) : 0;
       var leftStr = pad2(Math.floor(leftSec / 60)) + ':' + pad2(leftSec % 60);
       content.innerHTML =
+        renderMeResidentCardHTML(member) +
         '<section class="card me-bind-card">' +
           '<div class="me-bind-head">' +
             '<div><h2 class="me-sec-t">第一步：绑定你的虎牙账号</h2>' +
@@ -5272,7 +5803,7 @@
       }
     }
 
-    content.innerHTML = heroHTML + privacyHTML +
+    content.innerHTML = heroHTML + renderMeResidentCardHTML(member) + privacyHTML +
       '<div class="sec-head" style="margin-top:18px"><div class="sec-left"><span class="sec-idx mono">[ME]</span><h2>我的近 30 天个人账本</h2><span class="sec-en mono">PERSONAL LEDGER</span></div><div class="seg">' + rangeBtns + '</div></div>' +
       ledgerBody;
   }
@@ -5280,8 +5811,9 @@
     var name = state.route && state.route.name;
     if (name === 'me') {
       var mUser = state.memberAuth && state.memberAuth.member;
-      if (state.memberAuth && state.memberAuth.logged_in && mUser && mUser.huya_uid) {
-        loadMeLedger(true);
+      if (state.memberAuth && state.memberAuth.logged_in && mUser) {
+        loadMeResidentProfile(true);
+        if (mUser.huya_uid) loadMeLedger(true);
       } else {
         renderMeContent();
       }
@@ -5618,6 +6150,8 @@
         renderMeContent();
         break;
       }
+      case 'me-save-star': saveMeHomeStar(); break;
+      case 'me-export-id': exportResidentCardPng(); break;
       case 'reload-me': loadMeLedger(true); break;
       case 'close-replay': closeReplayModal(); break;
       case 'replay-win': {
@@ -6032,6 +6566,8 @@
         state.consumers.sort = t.value || 'spend';
         state.consumers.page = 1;
         loadConsumers(true);
+      } else if (t.id === 'meHomeStarSelect') {
+        state.me.resident.draftStar = t.value || '';
       }
     });
     watchMemberDialog();

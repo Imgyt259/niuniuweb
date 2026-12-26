@@ -270,6 +270,153 @@ export const STAR_ROSTER = [
 export const STAR_BY_SLUG = new Map(STAR_ROSTER.map((s) => [s.slug, s]));
 export const STAR_BY_ROOM = new Map(STAR_ROSTER.map((s) => [s.room_id, s]));
 
+const RESIDENT_LEVEL_PRIORITY = Object.freeze(['graduate', 'star', 'planet', 'satellite', 'calf']);
+const RESIDENT_LEVEL_PROGRESSION = Object.freeze(['calf', 'satellite', 'planet', 'star', 'graduate']);
+
+export function formatResidentNo(memberId) {
+  if (memberId === null || memberId === '' || typeof memberId === 'boolean') return '';
+  const n = Number(memberId);
+  if (!Number.isFinite(n) || !Number.isInteger(n) || n <= 0) return '';
+  return 'NN-' + String(Math.trunc(n)).padStart(6, '0');
+}
+
+export function normalizeHomeStarSlug(rawSlug) {
+  if (rawSlug === null || rawSlug === undefined || rawSlug === '') return '';
+  if (typeof rawSlug !== 'string') return null;
+  const slug = rawSlug.trim().toLowerCase();
+  if (!slug) return '';
+  return STAR_BY_SLUG.has(slug) ? slug : null;
+}
+
+export const COSMETIC_CATALOG = Object.freeze([
+  { id: 'title-niuniu-veteran', category: 'title', obtain_type: 'shop', name: '牛牛老住户', subtitle: '在牛牛宇宙留下足迹', description: '专属会员称号，展示你的老住户身份。', price: 35, rarity: '普通', icon: '✦' },
+  { id: 'title-meme-scholar', category: 'title', obtain_type: 'shop', name: '名场面研究员', subtitle: '梗点捕捉能力认证', description: '献给认真补课、熟悉名场面的水友。', price: 75, rarity: '稀有', icon: '⌘' },
+  { id: 'title-cosmos-legend', category: 'title', obtain_type: 'shop', name: '牛牛宇宙传说', subtitle: '星际级收藏称号', description: '高阶收藏称号，彰显你的宇宙资历。', price: 160, rarity: '典藏', icon: '♛' },
+  { id: 'frame-golden-orbit', category: 'frame', obtain_type: 'shop', name: '鎏金轨道', subtitle: '暖金星环头像框', description: '多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。', price: 65, rarity: '普通', icon: '◎' },
+  { id: 'frame-nebula', category: 'frame', obtain_type: 'shop', name: '星云漫游', subtitle: '紫蓝星云头像框', description: '多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。', price: 115, rarity: '稀有', icon: '✧' },
+  { id: 'frame-supernova', category: 'frame', obtain_type: 'shop', name: '超新星', subtitle: '高亮爆发头像框', description: '多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。', price: 220, rarity: '典藏', icon: '✹' },
+  { id: 'badge-first-light', category: 'badge', obtain_type: 'shop', name: '初见星光', subtitle: '牛牛宇宙启程纪念', description: '记录你成为牛牛宇宙水友的第一枚勋章。', price: 25, rarity: '普通', icon: '★' },
+  { id: 'badge-exam-master', category: 'badge', obtain_type: 'shop', name: '名场面通关者', subtitle: '居民认证考试纪念勋章', description: '纪念你在牛牛宇宙居民认证考试中的成绩。', price: 65, rarity: '稀有', icon: '◆' },
+  { id: 'badge-double-core', category: 'badge', obtain_type: 'shop', name: '双核见证者', subtitle: '双核恒星特别纪念', description: '献给见证牛牛传媒双核故事的水友。', price: 120, rarity: '典藏', icon: '✪' },
+  { id: 'frame-egg', category: 'frame', obtain_type: 'shop', name: '铁蛋·紫焰', subtitle: '金紫珐琅蛋壳', description: '多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。', price: 80, rarity: '稀有', icon: '🥚' },
+  { id: 'frame-bull', category: 'frame', obtain_type: 'shop', name: '牛人·翡翠角', subtitle: '青金牛角星环', description: '多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。', price: 80, rarity: '稀有', icon: '🐮' },
+  { id: 'frame-dual', category: 'frame', obtain_type: 'shop', name: '蛋牛·双核共振', subtitle: '双阵营交错光环', description: '多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。', price: 240, rarity: '典藏', icon: '✦' },
+  { id: 'nick-egg', category: 'nickname', obtain_type: 'shop', name: '铁蛋紫金', subtitle: '紫金渐变昵称', description: '专属渐变字色与轻微流光，站内数据查询与应援同步展示。', price: 55, rarity: '稀有', icon: '🥚' },
+  { id: 'nick-bull', category: 'nickname', obtain_type: 'shop', name: '牛人翡翠', subtitle: '翡翠青绿昵称', description: '专属渐变字色与轻微流光，站内数据查询与应援同步展示。', price: 55, rarity: '稀有', icon: '🐮' },
+  { id: 'nick-rose', category: 'nickname', obtain_type: 'shop', name: '星河玫瑰', subtitle: '玫瑰紫蓝昵称', description: '专属渐变字色与轻微流光，站内数据查询与应援同步展示。', price: 85, rarity: '稀有', icon: '✦' },
+  { id: 'nick-dual', category: 'nickname', obtain_type: 'shop', name: '双核虹彩', subtitle: '双核炫彩昵称', description: '专属渐变字色与轻微流光，站内数据查询与应援同步展示。', price: 160, rarity: '典藏', icon: '✧' },
+  { id: 'nick-gold', category: 'nickname', obtain_type: 'shop', name: '恒星鎏金', subtitle: '金属金昵称', description: '专属渐变字色与轻微流光，站内数据查询与应援同步展示。', price: 110, rarity: '稀有', icon: '★' },
+  { id: 'frame-egg-crown', category: 'frame', obtain_type: 'shop', name: '铁蛋·冠冕', subtitle: '紫晶鎏金双层皇冠', description: '紫晶、金丝与星钻构成的典藏蛋壳星环。', price: 175, rarity: '典藏', icon: '♛' },
+  { id: 'frame-bull-crown', category: 'frame', obtain_type: 'shop', name: '牛人·翡翠王座', subtitle: '碧玉金角双层星环', description: '翡翠、香槟金和琉璃高光，牛系收藏款。', price: 175, rarity: '典藏', icon: '♜' },
+  { id: 'nick-aurora', category: 'nickname', obtain_type: 'shop', name: '蛋牛·极光流彩', subtitle: '晨金、紫晶与翡翠流光', description: '三色流光缓慢过渡，双核收藏昵称。', price: 180, rarity: '典藏', icon: '✦' },
+  { id: 'badge-cert-calf', category: 'badge', obtain_type: 'exam', exam_level: 'calf', name: '牛犊居民章', subtitle: '通过初级牛犊认证解锁', description: '通过初级牛犊认证考试自动解锁的居民纪念勋章。', price: 0, rarity: '普通', icon: '✦' },
+  { id: 'badge-cert-satellite', category: 'badge', obtain_type: 'exam', exam_level: 'satellite', name: '卫星通行章', subtitle: '通过卫星通行证考试解锁', description: '通过卫星通行证考试自动解锁的居民纪念勋章。', price: 0, rarity: '普通', icon: '◎' },
+  { id: 'badge-cert-planet', category: 'badge', obtain_type: 'exam', exam_level: 'planet', name: '行星通行章', subtitle: '通过行星通行证考试解锁', description: '通过行星通行证考试自动解锁的居民纪念勋章。', price: 0, rarity: '稀有', icon: '✧' },
+  { id: 'badge-cert-star', category: 'badge', obtain_type: 'exam', exam_level: 'star', name: '恒星通行章', subtitle: '通过恒星通行证考试解锁', description: '通过恒星通行证考试自动解锁的居民纪念勋章。', price: 0, rarity: '典藏', icon: '✹' },
+  { id: 'badge-cert-graduate', category: 'badge', obtain_type: 'exam', exam_level: 'graduate', name: '牛大研究生章', subtitle: '通过牛牛传媒研究生准入考试解锁', description: '通过牛牛传媒研究生准入考试自动解锁的最高荣誉纪念勋章。', price: 0, rarity: '典藏', icon: '♛' },
+].map((item) => Object.freeze(item)));
+
+export const COSMETIC_BY_ID = new Map(COSMETIC_CATALOG.map((item) => [item.id, item]));
+export const EXAM_BADGE_BY_LEVEL = new Map(
+  COSMETIC_CATALOG.filter((item) => item.obtain_type === 'exam' && item.exam_level).map((item) => [item.exam_level, item])
+);
+
+export function buildResidentCardSummary({ member, passedLevels = [], ownedBadges = [], equippedCosmetics = [] } = {}) {
+  const passedSet = new Set(
+    (Array.isArray(passedLevels) ? passedLevels : [])
+      .map((lv) => String(lv || ''))
+      .filter((lv) => Object.hasOwn(LEVELS, lv))
+  );
+  const orderedPassed = RESIDENT_LEVEL_PROGRESSION.filter((lv) => passedSet.has(lv));
+  const highestLevel = RESIDENT_LEVEL_PRIORITY.find((lv) => passedSet.has(lv)) || null;
+  const highestCert = highestLevel ? String(LEVELS[highestLevel].certificate || '') : '';
+  const normalizedHome = normalizeHomeStarSlug(member && member.home_star_slug ? String(member.home_star_slug) : '');
+  const star = normalizedHome ? STAR_BY_SLUG.get(normalizedHome) : null;
+  const seenBadges = new Set();
+  const badges = [];
+  for (const row of (Array.isArray(ownedBadges) ? ownedBadges : [])) {
+    const id = String((row && (row.item_id || row.id)) || '');
+    if (!id || seenBadges.has(id)) continue;
+    const item = COSMETIC_BY_ID.get(id);
+    if (!item || item.category !== 'badge') continue;
+    seenBadges.add(id);
+    badges.push({
+      id: item.id,
+      name: item.name,
+      subtitle: item.subtitle,
+      icon: item.icon,
+      rarity: item.rarity,
+      obtain_type: item.obtain_type,
+      exam_level: item.exam_level || null,
+      equipped: Boolean(row && row.equipped),
+    });
+  }
+  const seenEquipped = new Set();
+  const equipped = [];
+  for (const row of (Array.isArray(equippedCosmetics) ? equippedCosmetics : [])) {
+    const id = String((row && (row.item_id || row.id)) || '');
+    if (!id || seenEquipped.has(id)) continue;
+    const item = COSMETIC_BY_ID.get(id);
+    if (!item) continue;
+    seenEquipped.add(id);
+    equipped.push({
+      item_id: item.id,
+      category: item.category,
+      name: item.name,
+      icon: item.icon,
+      rarity: item.rarity,
+    });
+  }
+  return {
+    resident_no: formatResidentNo(member && member.id),
+    display_name: String((member && (member.huya_nick || member.display_name || member.username)) || '牛牛居民'),
+    huya_bound: Boolean(member && member.huya_uid),
+    huya_nick: String((member && member.huya_nick) || ''),
+    home_star: star
+      ? {
+          slug: star.slug,
+          name: star.name,
+          badge_name: star.badge_name,
+          accent_color: star.accent_color,
+        }
+      : null,
+    passed_levels: orderedPassed,
+    highest_level: highestLevel,
+    highest_certificate: highestCert,
+    badges,
+    equipped,
+  };
+}
+
+async function syncPassedExamBadges(db, memberId) {
+  const mid = Number(memberId);
+  if (!Number.isSafeInteger(mid) || mid <= 0) return [];
+  const passedRows = await db.qAll(
+    "SELECT DISTINCT level FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' AND score >= 80",
+    mid
+  );
+  const passedLevels = passedRows
+    .map((r) => String((r && r.level) || ''))
+    .filter((lv) => Object.hasOwn(LEVELS, lv));
+  if (!passedLevels.length) return [];
+  const existingRows = await db.qAll(
+    "SELECT item_id FROM member_cosmetics WHERE member_id = ? AND category = 'badge'",
+    mid
+  );
+  const ownedSet = new Set(existingRows.map((r) => String((r && r.item_id) || '')));
+  const nowMs = Date.now();
+  for (const lv of passedLevels) {
+    const badge = EXAM_BADGE_BY_LEVEL.get(lv);
+    if (!badge || ownedSet.has(badge.id)) continue;
+    await db.qRun(
+      "INSERT INTO member_cosmetics (member_id, item_id, category, equipped, created_at) VALUES (?, ?, 'badge', 0, ?) ON CONFLICT (member_id, item_id) DO NOTHING",
+      mid, badge.id, nowMs
+    );
+    ownedSet.add(badge.id);
+  }
+  return passedLevels;
+}
+
 const MAX_JSON_BODY = 12 * 1024 * 1024; // 12MB（支持最大 8MB 图片 base64 上传）
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const MAX_AUDIO_BYTES = 8 * 1024 * 1024; // 流式直写磁盘上限 8MB，避免 base64 展开爆内存
@@ -375,6 +522,7 @@ function sanitizeMember(row) {
     : 'anonymous';
   return {
     id: Number(row.id),
+    resident_no: formatResidentNo(row.id),
     username: String(row.username),
     display_name: String(row.display_name || row.username),
     huya_uid: huyaUid,
@@ -382,6 +530,7 @@ function sanitizeMember(row) {
     huya_avatar: String(row.huya_avatar || ''),
     bound: Boolean(huyaUid),
     bound_at: Number(row.bound_at) || 0,
+    home_star_slug: String(row.home_star_slug || ''),
     leaderboard_visibility: lbVis,
     profile_public: Number(row.profile_public) === 1,
     created_at: Number(row.created_at) || 0,
@@ -1291,6 +1440,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       `SELECT s.token, s.expires_at,
               u.id, u.username, u.username_lower, u.display_name,
               u.huya_uid, u.huya_nick, u.huya_avatar, u.bound_at,
+              u.home_star_slug,
               u.leaderboard_visibility, u.profile_public, u.disabled,
               u.created_at, u.last_login_at, u.updated_at
        FROM member_sessions s
@@ -1311,6 +1461,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       huya_nick: String(row.huya_nick || ''),
       huya_avatar: String(row.huya_avatar || ''),
       bound_at: Number(row.bound_at) || 0,
+      home_star_slug: String(row.home_star_slug || ''),
       leaderboard_visibility: ['anonymous', 'masked', 'public'].includes(String(row.leaderboard_visibility))
         ? String(row.leaderboard_visibility)
         : 'anonymous',
@@ -4154,17 +4305,22 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     // ===== 牛币商城：服务端扣款、库存与装扮管理 =====
-    const shopCatalog = [{"id":"title-niuniu-veteran","category":"title","name":"牛牛老住户","subtitle":"在牛牛宇宙留下足迹","description":"专属会员称号，展示你的老住户身份。","price":35,"rarity":"普通","icon":"✦"},{"id":"title-meme-scholar","category":"title","name":"名场面研究员","subtitle":"梗点捕捉能力认证","description":"献给认真补课、熟悉名场面的水友。","price":75,"rarity":"稀有","icon":"⌘"},{"id":"title-cosmos-legend","category":"title","name":"牛牛宇宙传说","subtitle":"星际级收藏称号","description":"高阶收藏称号，彰显你的宇宙资历。","price":160,"rarity":"典藏","icon":"♛"},{"id":"frame-golden-orbit","category":"frame","name":"鎏金轨道","subtitle":"暖金星环头像框","description":"多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。","price":65,"rarity":"普通","icon":"◎"},{"id":"frame-nebula","category":"frame","name":"星云漫游","subtitle":"紫蓝星云头像框","description":"多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。","price":115,"rarity":"稀有","icon":"✧"},{"id":"frame-supernova","category":"frame","name":"超新星","subtitle":"高亮爆发头像框","description":"多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。","price":220,"rarity":"典藏","icon":"✹"},{"id":"badge-first-light","category":"badge","name":"初见星光","subtitle":"牛牛宇宙启程纪念","description":"记录你成为牛牛宇宙水友的第一枚勋章。","price":25,"rarity":"普通","icon":"★"},{"id":"badge-exam-master","category":"badge","name":"名场面通关者","subtitle":"居民认证考试纪念勋章","description":"纪念你在牛牛宇宙居民认证考试中的成绩。","price":65,"rarity":"稀有","icon":"◆"},{"id":"badge-double-core","category":"badge","name":"双核见证者","subtitle":"双核恒星特别纪念","description":"献给见证牛牛传媒双核故事的水友。","price":120,"rarity":"典藏","icon":"✪"},{"id":"frame-egg","category":"frame","name":"铁蛋·紫焰","subtitle":"金紫珐琅蛋壳","description":"多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。","price":80,"rarity":"稀有","icon":"🥚"},{"id":"frame-bull","category":"frame","name":"牛人·翡翠角","subtitle":"青金牛角星环","description":"多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。","price":80,"rarity":"稀有","icon":"🐮"},{"id":"frame-dual","category":"frame","name":"蛋牛·双核共振","subtitle":"双阵营交错光环","description":"多层金属镶边、细密高光与星芒装饰，可在数据查询和应援中展示。","price":240,"rarity":"典藏","icon":"✦"},{"id":"nick-egg","category":"nickname","name":"铁蛋紫金","subtitle":"紫金渐变昵称","description":"专属渐变字色与轻微流光，站内数据查询与应援同步展示。","price":55,"rarity":"稀有","icon":"🥚"},{"id":"nick-bull","category":"nickname","name":"牛人翡翠","subtitle":"翡翠青绿昵称","description":"专属渐变字色与轻微流光，站内数据查询与应援同步展示。","price":55,"rarity":"稀有","icon":"🐮"},{"id":"nick-rose","category":"nickname","name":"星河玫瑰","subtitle":"玫瑰紫蓝昵称","description":"专属渐变字色与轻微流光，站内数据查询与应援同步展示。","price":85,"rarity":"稀有","icon":"✦"},{"id":"nick-dual","category":"nickname","name":"双核虹彩","subtitle":"双核炫彩昵称","description":"专属渐变字色与轻微流光，站内数据查询与应援同步展示。","price":160,"rarity":"典藏","icon":"✧"},{"id":"nick-gold","category":"nickname","name":"恒星鎏金","subtitle":"金属金昵称","description":"专属渐变字色与轻微流光，站内数据查询与应援同步展示。","price":110,"rarity":"稀有","icon":"★"},{"id":"frame-egg-crown","category":"frame","name":"铁蛋·冠冕","subtitle":"紫晶鎏金双层皇冠","description":"紫晶、金丝与星钻构成的典藏蛋壳星环。","price":175,"rarity":"典藏","icon":"♛"},{"id":"frame-bull-crown","category":"frame","name":"牛人·翡翠王座","subtitle":"碧玉金角双层星环","description":"翡翠、香槟金和琉璃高光，牛系收藏款。","price":175,"rarity":"典藏","icon":"♜"},{"id":"nick-aurora","category":"nickname","name":"蛋牛·极光流彩","subtitle":"晨金、紫晶与翡翠流光","description":"三色流光缓慢过渡，双核收藏昵称。","price":180,"rarity":"典藏","icon":"✦"}];
     if (pathname === '/api/member/shop' && req.method === 'GET') {
       const member = await getMemberFromReq(req);
       if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      try { await syncPassedExamBadges(db, member.id); } catch {}
       const owned = await db.qAll('SELECT item_id, category, equipped, created_at FROM member_cosmetics WHERE member_id = ? ORDER BY created_at DESC', member.id);
       const wallet = await db.qGet('SELECT balance FROM member_wallets WHERE member_id = ?', member.id);
       const ownedMap = new Map(owned.map((x) => [x.item_id, x]));
       sendJson(res, 200, {
         balance: Number(wallet && wallet.balance) || 0,
-        catalog: shopCatalog.map((item) => ({ ...item, owned: ownedMap.has(item.id), equipped: Boolean(ownedMap.get(item.id) && ownedMap.get(item.id).equipped) })),
-        inventory: owned.map((x) => ({ ...x, item: shopCatalog.find((item) => item.id === x.item_id) || null })),
+        catalog: COSMETIC_CATALOG
+          .filter((item) => item.obtain_type === 'shop')
+          .map((item) => ({ ...item, owned: ownedMap.has(item.id), equipped: Boolean(ownedMap.get(item.id) && ownedMap.get(item.id).equipped) })),
+        exam_badges: COSMETIC_CATALOG
+          .filter((item) => item.obtain_type === 'exam')
+          .map((item) => ({ ...item, owned: ownedMap.has(item.id), equipped: Boolean(ownedMap.get(item.id) && ownedMap.get(item.id).equipped) })),
+        inventory: owned.map((x) => ({ ...x, item: COSMETIC_BY_ID.get(x.item_id) || null })),
       });
       return true;
     }
@@ -4174,8 +4330,12 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
       if (!checkRateLimit(`m:${member.id}`, 'shop_redeem', 12, 60 * 60 * 1000)) { sendJson(res, 429, { error: '兑换太频繁，请稍后再试' }); return true; }
       const body = await readJsonBody(req);
-      const item = shopCatalog.find((x) => x.id === String(body.item_id || ''));
+      const item = COSMETIC_BY_ID.get(String(body.item_id || ''));
       if (!item) { sendJson(res, 400, { error: '奖励不存在或已下架' }); return true; }
+      if (item.obtain_type !== 'shop') {
+        sendJson(res, 400, { error: '该纪念勋章仅可通过居民认证考试解锁，不可用牛币兑换' });
+        return true;
+      }
       const nowMs = Date.now();
       const result = await db.withTx(async (tx) => {
         await tx.qRun('INSERT INTO member_wallets (member_id, balance, total_earned, total_spent, updated_at) VALUES (?, 0, 0, 0, ?) ON CONFLICT (member_id) DO NOTHING', member.id, nowMs);
@@ -4204,12 +4364,12 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         return true;
       }
       const body = await readJsonBody(req);
-      const item = shopCatalog.find((x) => x.id === String(body.item_id || ''));
+      const item = COSMETIC_BY_ID.get(String(body.item_id || ''));
       if (!item) { sendJson(res, 400, { error: '装扮不存在' }); return true; }
       const result = await db.withTx(async (tx) => {
         await tx.qGet('SELECT id FROM member_users WHERE id = ? FOR UPDATE', member.id);
         const owned = await tx.qGet('SELECT item_id, equipped FROM member_cosmetics WHERE member_id = ? AND item_id = ? FOR UPDATE', member.id, item.id);
-        if (!owned) return { error: '请先兑换这件奖励', status: 404 };
+        if (!owned) return { error: item.obtain_type === 'exam' ? '请先通过对应居民认证考试解锁这枚勋章' : '请先兑换这件奖励', status: 404 };
         if (body.equipped === false) {
           await tx.qRun('UPDATE member_cosmetics SET equipped = 0 WHERE member_id = ? AND item_id = ?', member.id, item.id);
         } else {
@@ -4387,6 +4547,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         let reward = 0;
         let rewardNote = '';
         let walletBalance = null;
+        let unlockedBadge = null;
         if (passed) {
           await tx.qRun(
             'INSERT INTO member_wallets (member_id, balance, total_earned, total_spent, updated_at) VALUES (?, 0, 0, 0, ?) ON CONFLICT (member_id) DO NOTHING',
@@ -4418,6 +4579,20 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
               member.id, g.amount, balance, 'exam', g.title, g.ref, nowMs
             );
           }
+          const examBadge = EXAM_BADGE_BY_LEVEL.get(attempt.level);
+          if (examBadge) {
+            await tx.qRun(
+              "INSERT INTO member_cosmetics (member_id, item_id, category, equipped, created_at) VALUES (?, ?, 'badge', 0, ?) ON CONFLICT (member_id, item_id) DO NOTHING",
+              member.id, examBadge.id, nowMs
+            );
+            unlockedBadge = {
+              id: examBadge.id,
+              name: examBadge.name,
+              subtitle: examBadge.subtitle,
+              icon: examBadge.icon,
+              rarity: examBadge.rarity,
+            };
+          }
           walletBalance = balance;
           if (grants.length === 2) rewardNote = '已发放首次通关及满分奖励';
           else if (grants.length === 1 && grants[0].ref === perfectRef) rewardNote = '首通奖励已领，本次补发首次满分差额';
@@ -4429,6 +4604,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
           attempt_id: attemptId, level: attempt.level, level_label: meta.label,
           certificate: passed ? meta.certificate : '', score, correct_count: correctCount,
           wrong_count: total - correctCount, total_count: total, reward, reward_note: rewardNote, passed, perfect,
+          ...(unlockedBadge ? { unlocked_badge: unlockedBadge } : {}),
           ...profile, review, completed_at: nowMs
         };
         if (walletBalance != null) resultPayload.wallet_balance = walletBalance;
@@ -4497,7 +4673,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
              ip_hash, created_at, last_login_at, updated_at
            ) VALUES (?, ?, ?, ?, NULL, '', '', 0, 'anonymous', 0, 0, ?, ?, ?, ?)
            RETURNING id, username, display_name, huya_uid, huya_nick, huya_avatar, bound_at,
-                     leaderboard_visibility, profile_public, created_at, last_login_at`,
+                     home_star_slug, leaderboard_visibility, profile_public, created_at, last_login_at`,
           uCheck.username, uCheck.username_lower, displayName, pwHash, ipHash, nowMs, nowMs, nowMs
         );
       } catch (e) {
@@ -4711,10 +4887,115 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       ]);
       sendJson(res, 200, {
         logged_in: Boolean(member),
-        member: member ? {...sanitizeMember(member), cosmetics:(await db.qAll('SELECT item_id, category FROM member_cosmetics WHERE member_id = ? AND equipped = 1', member.id)).filter(x=>shopCatalog.some(item=>item.id===x.item_id))} : null,
+        member: member ? {...sanitizeMember(member), cosmetics:(await db.qAll('SELECT item_id, category FROM member_cosmetics WHERE member_id = ? AND equipped = 1', member.id)).filter(x=>COSMETIC_BY_ID.has(x.item_id))} : null,
         is_super_admin: Boolean(admin && admin.role === 'super_admin'),
         is_admin: Boolean(admin),
         revenue_policy: policy,
+      });
+      return true;
+    }
+
+    if (pathname === '/api/member/resident-profile') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      if (req.method !== 'GET' && req.method !== 'POST') {
+        sendJson(res, 405, { error: 'method not allowed' }, { Allow: 'GET, POST' });
+        return true;
+      }
+      if (req.method === 'GET') {
+        if (!checkRateLimit(ip, 'resident_profile_read_ip', 120, 60 * 1000)) {
+          sendJson(res, 429, { error: '请求过于频繁，请稍后再试' });
+          return true;
+        }
+        const member = await getMemberFromReq(req);
+        if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+        let passedLevels = [];
+        try {
+          passedLevels = await syncPassedExamBadges(db, member.id);
+        } catch {
+          const passedRows = await db.qAll(
+            "SELECT DISTINCT level FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' AND score >= 80",
+            member.id
+          );
+          passedLevels = passedRows.map((r) => String((r && r.level) || ''));
+        }
+        const ownedCosmetics = await db.qAll(
+          'SELECT item_id, category, equipped, created_at FROM member_cosmetics WHERE member_id = ? ORDER BY created_at DESC',
+          member.id
+        );
+        const ownedBadges = ownedCosmetics.filter((x) => x.category === 'badge' || COSMETIC_BY_ID.get(x.item_id)?.category === 'badge');
+        const equippedCosmetics = ownedCosmetics.filter((x) => Number(x.equipped) === 1);
+        const profile = buildResidentCardSummary({
+          member,
+          passedLevels,
+          ownedBadges,
+          equippedCosmetics,
+        });
+        const stars = STAR_ROSTER.map((s) => ({
+          slug: s.slug,
+          name: s.name,
+          badge_name: s.badge_name,
+          accent_color: s.accent_color,
+          is_core: Boolean(s.is_core),
+        }));
+        sendJson(res, 200, { ok: true, profile, stars });
+        return true;
+      }
+
+      if (!verifySameOriginPost(req, res, sendJson)) return true;
+      if (!checkRateLimit(ip, 'resident_profile_write_ip', 60, 60 * 1000)) {
+        sendJson(res, 429, { error: '操作过于频繁，请稍后再试' });
+        return true;
+      }
+      const member = await getMemberFromReq(req);
+      if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      if (!checkRateLimit(`m:${member.id}`, 'resident_profile_write', 30, 60 * 1000)) {
+        sendJson(res, 429, { error: '保存过于频繁，请稍后再试' });
+        return true;
+      }
+      const body = await readJsonBody(req, 2048, { destroyOnLimit: false });
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        sendJson(res, 400, { error: '请求参数格式无效' });
+        return true;
+      }
+      const normalized = normalizeHomeStarSlug(body.home_star_slug);
+      if (normalized === null) {
+        sendJson(res, 400, { error: '所选主播星球无效' });
+        return true;
+      }
+      const nowMs = Date.now();
+      await db.qRun(
+        'UPDATE member_users SET home_star_slug = ?, updated_at = ? WHERE id = ?',
+        normalized, nowMs, member.id
+      );
+      evictSessionsByUser('m', member.id);
+      const updatedMember = { ...member, home_star_slug: normalized, updated_at: nowMs };
+      let passedLevels = [];
+      try {
+        passedLevels = await syncPassedExamBadges(db, member.id);
+      } catch {
+        const passedRows = await db.qAll(
+          "SELECT DISTINCT level FROM member_exam_attempts WHERE member_id = ? AND status = 'completed' AND score >= 80",
+          member.id
+        );
+        passedLevels = passedRows.map((r) => String((r && r.level) || ''));
+      }
+      const ownedCosmetics = await db.qAll(
+        'SELECT item_id, category, equipped, created_at FROM member_cosmetics WHERE member_id = ? ORDER BY created_at DESC',
+        member.id
+      );
+      const ownedBadges = ownedCosmetics.filter((x) => x.category === 'badge' || COSMETIC_BY_ID.get(x.item_id)?.category === 'badge');
+      const equippedCosmetics = ownedCosmetics.filter((x) => Number(x.equipped) === 1);
+      const profile = buildResidentCardSummary({
+        member: updatedMember,
+        passedLevels,
+        ownedBadges,
+        equippedCosmetics,
+      });
+      sendJson(res, 200, {
+        ok: true,
+        resident_no: formatResidentNo(member.id),
+        home_star_slug: normalized,
+        profile,
       });
       return true;
     }
@@ -4889,7 +5170,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
              SET huya_uid = ?, huya_nick = ?, huya_avatar = ?, bound_at = ?, updated_at = ?
              WHERE id = ?
              RETURNING id, username, display_name, huya_uid, huya_nick, huya_avatar, bound_at,
-                       leaderboard_visibility, profile_public, created_at, last_login_at`,
+                       home_star_slug, leaderboard_visibility, profile_public, created_at, last_login_at`,
             String(match.uid), String(match.nick || '虎牙水友'), String(match.avatar || ''), nowMs, nowMs, member.id
           );
           return { member: row };
@@ -4932,7 +5213,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
              leaderboard_visibility = 'anonymous', profile_public = 0, updated_at = ?
          WHERE id = ?
          RETURNING id, username, display_name, huya_uid, huya_nick, huya_avatar, bound_at,
-                   leaderboard_visibility, profile_public, created_at, last_login_at`,
+                   home_star_slug, leaderboard_visibility, profile_public, created_at, last_login_at`,
         Date.now(), member.id
       );
       evictSessionsByUser('m', member.id);
@@ -5117,7 +5398,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
          SET leaderboard_visibility = ?, profile_public = ?, updated_at = ?
          WHERE id = ?
          RETURNING id, username, display_name, huya_uid, huya_nick, huya_avatar, bound_at,
-                   leaderboard_visibility, profile_public, created_at, last_login_at`,
+                   home_star_slug, leaderboard_visibility, profile_public, created_at, last_login_at`,
         vis, profilePublic, Date.now(), member.id
       );
       evictSessionsByUser('m', member.id);

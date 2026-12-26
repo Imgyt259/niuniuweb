@@ -6,7 +6,8 @@
 
 | 操作 | 入口 | 接入限制 |
 | --- | --- | --- |
-| 获取当前身份 | `GET /api/member/me` | 检查 `logged_in`、`member`、`is_admin` 和 `is_super_admin`。游客可返回 200 且 `member` 为空，不能用 HTTP 200 判断已登录 |
+| 获取当前身份 | `GET /api/member/me` | 检查 `logged_in`、`member`（含派生 `resident_no` 与 `home_star_slug`、`cosmetics`）、`is_admin` 和 `is_super_admin`。游客可返回 200 且 `member` 为空，不能用 HTTP 200 判断已登录；不额外查询考试记录表 |
+| 居民身份证档案 | `GET/POST /api/member/resident-profile` | 专用居民身份聚合与主星偏好读写（`private, no-store`）。不开放公开 `/u/:id` 页面，详见[居民身份证与考试纪念勋章](#居民身份证与考试纪念勋章) |
 | 注册、登录、退出 | `POST /api/member/register`、`POST /api/member/login`、`POST /api/member/logout` | 优先调用 [member-ui.js](../public/assets/member-ui.js)，沿用站点会话、验证码和密码重置 |
 | 绑定与隐私 | `POST /api/member/huya/bind/start`、`POST /api/member/huya/bind/verify`、`POST /api/member/huya/unbind`、`POST /api/member/privacy` | 使用主站绑定流程，沿用隐私选项及隐藏名单，不自行收集身份凭证 |
 | 管理员 | `POST /api/admin/login`、`GET /api/admin/me`、`POST /api/admin/logout` | 仅后台使用，服务端检查管理员及授权站点。会员登录不能代替管理权限 |
@@ -153,8 +154,20 @@ window.addEventListener('nn-member-change', event => {
 | 路径 | 契约 |
 | --- | --- |
 | POST `/api/member/exam/start` | 已登录；`level,password`；研究生新开必须提供 `paper:A/B/C`。续考使用原等级密码，返回原试卷而非重抽；其他等级返回 409。只回传题目、选项、空数和分值。 |
-| POST `/api/member/exam/submit` | 本人 attempt_id、对应级别 password、answers；新版研究生另附 candidate（name、room）。服务端计分，重复交卷只返原结果；403/429 密码拒绝或限流，503 未配置。 |
+| POST `/api/member/exam/submit` | 本人 attempt_id、对应级别 password、answers；新版研究生另附 candidate（name、room）。服务端计分，通关同事务幂等授予对应等级考试纪念勋章并在响应中附带 `unlocked_badge`，重复交卷只返原结果；403/429 密码拒绝或限流，503 未配置。 |
 | POST `/api/member/exam/review` | 本人已完成 attempt_id、对应级别 password，才可读取红笔试卷；UUID 格式错误 400，未找到本人记录 404；查库前每会员 20 次/小时、每 IP 60 次/小时。 |
 | GET `/api/member/exam/history` | 本人摘要；不含答案及卷面身份字段；graduate_available 仅在独立密码与题库均配置有效时为 true。 |
 
 评分、私有题库与发布配置参见 [牛币与考试](COIN-OPERATIONS.md)；不新增表或字段。
+
+### 居民身份证与考试纪念勋章
+
+供 `/data#/me` 与 `/wallet` 的居民身份档案展示、主星星球设置、考试纪念勋章联动及浏览器端 Canvas 2D PNG 导出使用（纯前端绘图，无服务端出图，不设公开 `/u/:id` 路由）。领域规则与路由在 [cosmos.mjs](../cosmos.mjs)，数据库迁移记录见 [2026-12-27-resident-identity.md](changes/2026-12-27-resident-identity.md)。
+
+- `GET /api/member/me`：`member` 新增派生字段 `resident_no`（`'NN-' + String(id).padStart(6, '0')`）与 `home_star_slug`（默认 `''`），均由既有会话查询直接产出，不新增额外 SQL 查询；`member.cosmetics` 同步支持已装备的考试纪念勋章。
+- `GET /api/member/resident-profile`（`Cache-Control: private, no-store`）：每 IP 每分钟 120 次限流（429），需登录会员（游客 401）。先幂等补发本人历史已通过考试对应的纪念勋章，再返回 `{ ok: true, profile: { resident_no, display_name, huya_bound, huya_nick, home_star, passed_levels, highest_level, highest_certificate, badges, equipped }, stars }`。
+- `POST /api/member/resident-profile`（`Cache-Control: private, no-store`）：校验同源（跨站 403）、每 IP 每分钟 60 次与每会员每分钟 30 次限流（429）、需登录会员（401）、JSON 请求体上限 2048 字节（超限 413、畸形 JSON 400）。校验 `home_star_slug`（留空 `''` 清空主星，非空须命中 `STAR_BY_SLUG`，非法值返回 400），更新 `member_users.home_star_slug` 后立即调用 `evictSessionsByUser('m', member.id)` 清理本槽并跨槽广播失效（不清全局统计与首页缓存），返回 `{ ok: true, resident_no, home_star_slug, profile }`。
+- `GET /api/member/shop`：先安全调用幂等补发，保留原有 20 款商城商品在 `catalog`（均标 `obtain_type: 'shop'`），新增 `exam_badges`（5 款 `obtain_type: 'exam'` 考试纪念勋章及 `owned` / `equipped` 状态），`inventory` 映射完整 `COSMETIC_BY_ID`。
+- `POST /api/member/shop/redeem`：若 `item_id` 对应 `obtain_type !== 'shop'`（考试勋章），直接返回 `400` 拒绝兑换，不进入钱包事务、不扣牛币。
+- `POST /api/member/shop/equip`：支持佩戴或卸下已拥有的考试纪念勋章（未解锁返回 404），沿用同类互斥与 `invalidatePrivacyState({ cosmeticsOnly: true, clearHome: true })`。
+- 回归见 `tests/resident-identity.test.mjs`。
