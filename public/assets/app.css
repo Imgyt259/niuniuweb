@@ -897,7 +897,9 @@ img{max-width:100%}
 .dg-mast{border-bottom:1px solid var(--line); display:flex; align-items:flex-end; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:0 0 24px}
 .dg-mast-k{font-family:var(--mono); font-size:10.5px; letter-spacing:.14em; color:var(--accent-text); font-weight:700}
 .dg-mast-t{font-size:34px; font-weight:650; letter-spacing:-.02em; color:#09090B; line-height:1.15; margin-top:8px}
-.dg-mast-r{text-align:right; font-family:var(--mono); font-size:11.5px; color:var(--text-2); display:flex; flex-direction:column; gap:3px}
+.dg-mast-r{text-align:right; font-family:var(--mono); font-size:11.5px; color:var(--text-2); display:flex; flex-direction:column; gap:4px; align-items:flex-end}
+.dg-edition-badge{display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; color:var(--muted); background:var(--surface-2)}
+.dg-edition-badge.is-snap{color:var(--accent-text); background:var(--accent-soft)}
 .dg-kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; padding:16px 0; border-bottom:1px solid var(--line); padding-block:24px}
 .dg-kpi{display:flex; flex-direction:column; gap:2px}
 .dg-kpi-k{font-size:11px; color:var(--muted)}
@@ -921,6 +923,16 @@ img{max-width:100%}
 .dg-subsec-t{color:var(--text); letter-spacing:.02em}
 .dg-hl-list{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px}
 .dg-hl-item{border-radius:10px; display:flex; flex-direction:column; gap:6px; border:0; background:var(--surface-2); padding:16px}
+.dg-hl-archived{margin-top:auto; display:inline-flex; align-items:center; justify-content:center; height:30px; padding:0 10px; border-radius:8px; font-size:12px; color:var(--muted); background:rgba(0,0,0,.04)}
+.dg-clip-list{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px}
+.dg-clip-item{display:flex; flex-direction:column; gap:8px; padding:14px 16px; border-radius:12px; background:var(--surface-2); color:var(--text); text-decoration:none; border:1px solid transparent; transition:border-color .16s ease, background-color .16s ease, transform .16s ease}
+.dg-clip-item:hover{border-color:var(--accent-line); background:#fff; transform:translateY(-1px)}
+.dg-clip-top{display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:11.5px}
+.dg-clip-star{font-weight:700; color:var(--accent-text)}
+.dg-clip-dur{font-family:var(--mono); color:var(--muted); font-size:11px}
+.dg-clip-title{font-size:13.5px; font-weight:650; line-height:1.45; color:var(--text); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+.dg-clip-meta{margin-top:auto; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:11.5px; color:var(--muted)}
+.dg-clip-cta{color:var(--accent-text); font-weight:600; white-space:nowrap}
 .dg-board{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 16px}
 .dg-b-row{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px dashed var(--line); font-size:12.5px; padding-block:12px}
 .dg-b-l{display:flex; align-items:center; gap:7px; min-width:0}
@@ -932,8 +944,9 @@ img{max-width:100%}
   .dg-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .dg-awards{grid-template-columns:1fr}
   .dg-hl-list{grid-template-columns:1fr}
+  .dg-clip-list{grid-template-columns:1fr}
   .dg-board{grid-template-columns:1fr}
-  .dg-mast-r{text-align:left}
+  .dg-mast-r{text-align:left; align-items:flex-start}
 }
 
 /* ---------- Consumer Spending (#/gifters & #/gifter/<uid>) ---------- */

@@ -3263,6 +3263,9 @@
       var gifterTop = AW.top_gifter;
       var kws = Array.isArray(AW.hot_keywords) ? AW.hot_keywords : [];
       var hls = Array.isArray(d.highlights) ? d.highlights : [];
+      var clips = Array.isArray(d.clips) ? d.clips.filter(function (c) {
+        return c && typeof c.url === 'string' && /^https?:\/\//i.test(c.url.trim());
+      }) : [];
       var rks = Array.isArray(d.ranking) ? d.ranking : [];
 
       var pBehind = num(B.behind && B.behind.share_pct);
@@ -3317,12 +3320,36 @@
       if (hls.length) {
         hlSec = '<div class="dg-subsec"><div class="dg-subsec-h"><span class="dg-subsec-t">当日高光名场面 Top ' + hls.length + '</span><a class="hl-link" href="#/highlights">去高光雷达看全部<svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></a></div>' +
           '<div class="dg-hl-list">' + hls.map(function (ev) {
+            var canReplay = !!(ev.replay_token && ev.replay_available !== false);
+            var replayAct = canReplay
+              ? '<button type="button" class="btn btn-sm btn-ghost" style="margin-top:auto" data-action="open-replay" data-room="' + esc(ev.room_id) + '" data-ts="' + esc(String(ev.ts)) + '" data-token="' + esc(ev.replay_token) + '">回放弹幕</button>'
+              : '<span class="dg-hl-archived">弹幕已归档</span>';
             return '<div class="dg-hl-item">' +
               '<div class="hl-name-row" style="justify-content:space-between"><b>' + esc(ev.nick) + '</b><span class="hl-mult" style="height:21px;font-size:11px">' + num(ev.multiplier).toFixed(1) + '×</span></div>' +
               '<div class="mono" style="font-size:11px;color:var(--muted)">' + esc(fmtClock(ev.ts)) + ' · 峰值 ' + fmtInt(ev.count) + ' 条/分</div>' +
               (ev.keywords && ev.keywords.length ? '<div class="hl-kws">' + ev.keywords.slice(0, 2).map(function (k) { return '<span class="hl-kw">#' + esc(cleanKw(k.text)) + '</span>'; }).join('') + '</div>' : '') +
-              '<button type="button" class="btn btn-sm btn-ghost" style="margin-top:auto" data-action="open-replay" data-room="' + esc(ev.room_id) + '" data-ts="' + esc(String(ev.ts)) + '" data-token="' + esc(ev.replay_token || '') + '">回放弹幕</button>' +
+              replayAct +
             '</div>';
+          }).join('') + '</div></div>';
+      }
+
+      var clipSec = '';
+      if (clips.length) {
+        clipSec = '<div class="dg-subsec"><div class="dg-subsec-h"><span class="dg-subsec-t">当日精选切片 Top ' + clips.length + '</span><span class="mono" style="font-size:11px;color:var(--muted)">收录自牛牛放映厅</span></div>' +
+          '<div class="dg-clip-list">' + clips.map(function (c) {
+            var href = String(c.url || '').trim();
+            var starLabel = c.star_name || c.star_slug || '牛牛宇宙';
+            var metaParts = [];
+            if (num(c.play_count) > 0) metaParts.push(fmtInt(c.play_count) + ' 播放');
+            if (c.author_nick) metaParts.push(c.author_nick);
+            return '<a class="dg-clip-item" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' +
+              '<div class="dg-clip-top">' +
+                '<span class="dg-clip-star">' + esc(starLabel) + '</span>' +
+                (c.duration ? '<span class="dg-clip-dur">' + esc(c.duration) + '</span>' : '') +
+              '</div>' +
+              '<div class="dg-clip-title">' + esc(c.title || '当日精选切片') + '</div>' +
+              '<div class="dg-clip-meta"><span>' + esc(metaParts.join(' · ') || '精选推荐') + '</span><span class="dg-clip-cta">观看 ↗</span></div>' +
+            '</a>';
           }).join('') + '</div></div>';
       }
 
@@ -3338,10 +3365,15 @@
       var firstKpiHTML = revHidden
         ? ('<div class="dg-kpi"><span class="dg-kpi-k">全站送礼次数</span><span class="dg-kpi-v is-rev">' + fmtInt(T.gift_count) + '</span><span class="dg-kpi-s">送礼 ' + fmtInt(T.gift_users) + ' 人</span></div>')
         : ('<div class="dg-kpi"><span class="dg-kpi-k">全宇宙总流水</span><span class="dg-kpi-v is-rev">¥' + money(T.revenue) + '</span><span class="dg-kpi-s">共 ' + fmtInt(T.gift_count) + ' 次送礼</span></div>');
+      var editionBadge = d.is_today
+        ? '<span class="dg-edition-badge">实时滚动版</span>'
+        : (d.source === 'snapshot'
+            ? '<span class="dg-edition-badge is-snap">永久记忆快照</span>'
+            : '<span class="dg-edition-badge">' + (d.source === 'rollup' ? '长期归档版' : '完整日结版') + '</span>');
       body = '<article class="dg-paper" aria-label="牛牛每日晚报">' +
         '<header class="dg-mast">' +
           '<div><div class="dg-mast-k">NIUNIU UNIVERSE DAILY · 10 STREAMERS</div><div class="dg-mast-t">牛牛每日晚报</div></div>' +
-          '<div class="dg-mast-r"><span><b>' + esc(d.date) + '</b> · ' + esc(weekdayZh(d.date)) + '</span><span>' + (d.is_today ? '实时滚动版' : (d.source === 'rollup' ? '长期归档版' : '完整日结版')) + '</span></div>' +
+          '<div class="dg-mast-r"><span><b>' + esc(d.date) + '</b> · ' + esc(weekdayZh(d.date)) + '</span>' + editionBadge + '</div>' +
         '</header>' +
         '<div class="dg-kpis">' +
           firstKpiHTML +
@@ -3351,7 +3383,7 @@
         '</div>' +
         bvsHTML +
         '<div class="dg-awards">' + aw1 + aw2 + aw3 + aw4 + aw5 + aw6 + '</div>' +
-        hlSec + boardSec +
+        hlSec + clipSec + boardSec +
         '<footer class="dg-foot"><span>NNCM.TOP · 牛牛宇宙实时数据站</span><span>生成于 ' + esc(fmtDTShort(d.generated_at || Date.now())) + '</span></footer>' +
       '</article>';
     }
@@ -3384,9 +3416,15 @@
     try {
       var W = 750;
       var hls = Array.isArray(d.highlights) ? d.highlights.slice(0, 3) : [];
-      // 预留页脚，按实际高光行数和成绩单行数收紧画布。
+      var clips = Array.isArray(d.clips) ? d.clips.filter(function (c) {
+        return c && typeof c.url === 'string' && /^https?:\/\//i.test(c.url.trim());
+      }).slice(0, 3) : [];
+      // 预留页脚，按实际高光、精选切片与成绩单行数动态收紧画布。
       var boardRows = Math.ceil(Math.min(6, (d.ranking || []).length) / 2);
-      var H = 830 + (hls.length ? 30 + hls.length * 46 : 0) + boardRows * 28;
+      var H = 856
+        + (hls.length ? 34 + hls.length * 46 : 0)
+        + (clips.length ? 36 + clips.length * 48 : 0)
+        + boardRows * 28;
       var dpr = 2;
       var canvas = document.createElement('canvas');
       canvas.width = W * dpr;
@@ -3422,7 +3460,7 @@
 
       ctx.font = '700 12px ' + mono;
       ctx.fillStyle = '#E05206';
-      ctx.fillText('NIUNIU UNIVERSE DAILY  ·  10 STREAMERS', x0, y);
+      ctx.fillText('NIUNIU UNIVERSE MEMORY  ·  DAILY EDITION', x0, y);
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#52525B';
@@ -3431,14 +3469,17 @@
       ctx.textAlign = 'left';
 
       y += 40;
-      ctx.font = '650 36px ' + sans;
+      ctx.font = '650 32px ' + sans;
       ctx.fillStyle = '#1D1D1F';
-      ctx.fillText('牛牛每日晚报', x0, y);
+      ctx.fillText('牛牛每日宇宙记忆 · 晚报', x0, y);
 
       ctx.textAlign = 'right';
-      ctx.font = '500 13px ' + sans;
-      ctx.fillStyle = '#71717A';
-      ctx.fillText(d.is_today ? '实时滚动版 · nncm.top' : '历史归档版 · nncm.top', x1, y - 4);
+      ctx.font = '500 12.5px ' + sans;
+      ctx.fillStyle = d.source === 'snapshot' ? '#E05206' : '#71717A';
+      var posterEdition = d.is_today
+        ? '实时滚动版 · nncm.top'
+        : (d.source === 'snapshot' ? '永久记忆快照 · nncm.top' : '历史归档版 · nncm.top');
+      ctx.fillText(posterEdition, x1, y - 4);
       ctx.textAlign = 'left';
 
       y += 18;
@@ -3621,6 +3662,42 @@
         y += 8;
       }
 
+      // Top 3 featured clips if any
+      if (clips.length) {
+        y += 8;
+        ctx.font = '700 14px ' + sans;
+        ctx.fillStyle = '#1D1D1F';
+        ctx.fillText('当日精选切片 Top ' + clips.length, x0, y);
+        y += 14;
+        clips.forEach(function (c) {
+          canvasRoundRect(ctx, x0, y, cw, 40, 8);
+          ctx.fillStyle = '#FFF9F5';
+          ctx.fill();
+          ctx.strokeStyle = '#F7DFCE';
+          ctx.stroke();
+
+          var starTxt = '[' + (c.star_name || c.star_slug || '牛牛宇宙') + ']';
+          ctx.font = '700 12px ' + sans;
+          ctx.fillStyle = '#E05206';
+          ctx.fillText(truncText(ctx, starTxt, 110), x0 + 12, y + 25);
+
+          ctx.font = '600 12.5px ' + sans;
+          ctx.fillStyle = '#1D1D1F';
+          ctx.fillText(truncText(ctx, c.title || '当日精选切片', 355), x0 + 124, y + 25);
+
+          var rightMeta = [];
+          if (c.duration) rightMeta.push(c.duration);
+          if (num(c.play_count) > 0) rightMeta.push(fmtInt(c.play_count) + '播放');
+          ctx.textAlign = 'right';
+          ctx.font = '600 11.5px ' + mono;
+          ctx.fillStyle = '#71717A';
+          ctx.fillText(truncText(ctx, rightMeta.join(' · ') || '精选', 135), x1 - 12, y + 25);
+          ctx.textAlign = 'left';
+          y += 48;
+        });
+        y += 8;
+      }
+
       // Compact Top 6 Scoreboard
       var rks = (d.ranking || []).slice(0, 6);
       ctx.font = '700 14px ' + sans;
@@ -3652,7 +3729,7 @@
       ctx.fillRect(x0, fy, cw, 1);
       ctx.font = '600 11.5px ' + mono;
       ctx.fillStyle = '#52525B';
-      ctx.fillText('NNCM.TOP  ·  牛牛宇宙实时数据晚报', x0, fy + 22);
+      ctx.fillText('NNCM.TOP  ·  牛牛每日宇宙记忆晚报', x0, fy + 22);
       ctx.textAlign = 'right';
       ctx.fillText('GENERATED ' + fmtDTShort(Date.now()), x1, fy + 22);
       ctx.textAlign = 'left';

@@ -485,6 +485,12 @@ export async function initPgSchema(db, opts = {}) {
       payload_json JSONB NOT NULL,
       updated_at BIGINT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS daily_digest_snapshots (
+      day TEXT PRIMARY KEY,
+      payload_json JSONB NOT NULL,
+      created_at BIGINT NOT NULL
+    );
   `);
 
   // ===== 2. 牛牛宇宙 CMS 与水友协作表 =====
@@ -963,6 +969,7 @@ export async function initPgSchema(db, opts = {}) {
     ['idx_clips_star_status', 'CREATE INDEX IF NOT EXISTS idx_clips_star_status ON clips(star_slug, status, featured DESC, created_at DESC)'],
     ['idx_clips_source_status_created', 'CREATE INDEX IF NOT EXISTS idx_clips_source_status_created ON clips(source, status, created_at DESC)'],
     ['idx_clips_up_mid', "CREATE INDEX IF NOT EXISTS idx_clips_up_mid ON clips(up_mid) WHERE up_mid <> ''"],
+    ['idx_clips_approved_effective_ts', "CREATE INDEX IF NOT EXISTS idx_clips_approved_effective_ts ON clips((COALESCE(NULLIF(pub_ts, 0), created_at)) DESC) WHERE status = 'approved'"],
     ['idx_bili_watch_ups_enabled', 'CREATE INDEX IF NOT EXISTS idx_bili_watch_ups_enabled ON bili_watch_ups(enabled, id)'],
     ['idx_gallery_star_kind_status', 'CREATE INDEX IF NOT EXISTS idx_gallery_star_kind_status ON gallery_items(star_slug, kind, status, created_at DESC)'],
     ['idx_memes_star_status', 'CREATE INDEX IF NOT EXISTS idx_memes_star_status ON memes(star_slug, status, created_at DESC)'],

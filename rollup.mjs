@@ -195,6 +195,109 @@ export function resolveDigestSource({ isToday = false, hasRawDetail = false, has
   return 'none';
 }
 
+export const SNAPSHOT_SETTLE_DELAY_MS = 5 * 60 * 1000;
+
+export function shouldPersistDigestSnapshot(raw, { nowMs = Date.now(), todayStr = '', dayEndMs = null } = {}) {
+  if (!raw || raw.has_data !== true || raw.source !== 'live' || raw.is_today === true) return false;
+  const dateStr = typeof raw.date === 'string' ? raw.date.trim() : '';
+  if (!dateStr) return false;
+  const bounds = dayBoundsMs(dateStr);
+  if (!bounds) return false;
+  const effectiveToday = todayStr ? String(todayStr).trim() : formatYmd(nowMs);
+  if (!effectiveToday || dateStr >= effectiveToday) return false;
+  const resolvedEnd = (dayEndMs != null && Number.isFinite(Number(dayEndMs)) && Number(dayEndMs) > 0)
+    ? Number(dayEndMs)
+    : bounds.end;
+  return Number(nowMs) >= resolvedEnd + SNAPSHOT_SETTLE_DELAY_MS;
+}
+
+export function hydrateDigestSnapshot(storedPayload, { minDate = '', todayStr = '' } = {}) {
+  let parsed = storedPayload;
+  if (typeof parsed === 'string') {
+    try { parsed = JSON.parse(parsed); } catch { return null; }
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const resolvedToday = todayStr ? String(todayStr).trim() : formatYmd(Date.now());
+  const prevMin = parsed.available_range && parsed.available_range.min_date
+    ? String(parsed.available_range.min_date).trim()
+    : '';
+  const resolvedMin = minDate ? String(minDate).trim() : (prevMin || resolvedToday);
+  const { clips: _ignoredClips, ...rest } = parsed;
+  return {
+    ...rest,
+    is_today: false,
+    source: 'snapshot',
+    available_range: {
+      min_date: resolvedMin,
+      max_date: resolvedToday,
+    },
+  };
+}
+
+export function isDigestReplayAvailable(dateStr, { todayStr = '', retentionDays = 30, nowMs = Date.now() } = {}) {
+  const bounds = dayBoundsMs(dateStr);
+  if (!bounds) return false;
+  const effectiveToday = todayStr ? String(todayStr).trim() : formatYmd(nowMs);
+  if (effectiveToday && String(dateStr).trim() >= effectiveToday) return true;
+  const days = Math.max(1, Number(retentionDays) || 30);
+  const cutoff = Number(nowMs) - days * DAY_MS;
+  return bounds.end > cutoff;
+}
+
+function resolveStarDisplayName(starNameMap, slug) {
+  if (!slug) return '';
+  if (starNameMap instanceof Map) {
+    const val = starNameMap.get(slug);
+    if (typeof val === 'string' && val.trim()) return val.trim();
+    if (val && typeof val === 'object' && typeof val.name === 'string' && val.name.trim()) return val.name.trim();
+  } else if (starNameMap && typeof starNameMap === 'object') {
+    const val = starNameMap[slug];
+    if (typeof val === 'string' && val.trim()) return val.trim();
+    if (val && typeof val === 'object' && typeof val.name === 'string' && val.name.trim()) return val.name.trim();
+  }
+  return slug;
+}
+
+function safePublicClipUrl(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s || !/^https?:\/\//i.test(s)) return '';
+  return s;
+}
+
+function safePublicCoverUrl(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) return s;
+  if (/^\/uploads\/[a-zA-Z0-9._/-]+$/.test(s) && !s.includes('..')) return s;
+  return '';
+}
+
+export function normalizeDigestClips(rows, starNameMap = null) {
+  if (!Array.isArray(rows) || !rows.length) return [];
+  const out = [];
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    if (row.status !== undefined && String(row.status) !== 'approved') continue;
+    const url = safePublicClipUrl(row.url);
+    if (!url) continue;
+    const starSlug = String(row.star_slug ?? '').trim().toLowerCase();
+    const effectiveTs = Number(row.effective_ts ?? (Number(row.pub_ts) > 0 ? row.pub_ts : row.created_at)) || 0;
+    out.push({
+      id: Number(row.id) || 0,
+      star_slug: starSlug,
+      star_name: resolveStarDisplayName(starNameMap, starSlug),
+      title: String(row.title ?? '').trim(),
+      url,
+      cover_url: safePublicCoverUrl(row.cover_url),
+      duration: String(row.duration ?? '').trim(),
+      play_count: Math.max(0, Number(row.play_count) || 0),
+      author_nick: String(row.author_nick ?? '').trim(),
+      effective_ts: effectiveTs,
+    });
+  }
+  return out;
+}
+
 export function normalizeChatToken(raw) {
   let s = String(raw || '').trim();
   if (!s) return '';

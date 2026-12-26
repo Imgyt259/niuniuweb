@@ -13,22 +13,27 @@ import { loadRoomsConfig } from './config-loader.mjs';
 import {
   ATTR_LOOKBACK_MS,
   MAX_HIGHLIGHT_SPAN_MS,
+  SNAPSHOT_SETTLE_DELAY_MS,
   attrLookbackFrom,
   attributeGiftsInWindow,
   computeExpRevenueMap,
   extractTopKeywords,
   getExpFullStartMs,
   highlightSamples,
+  hydrateDigestSnapshot,
+  isDigestReplayAvailable,
   isVerificationChat,
   mergeHighlightSpikes,
   mergePaidGiftsForAttribution,
+  normalizeDigestClips,
   persistExpFullStartMs,
   resolveDigestSource,
   roomAudience,
   roomOutputMapFromAttributed,
+  shouldPersistDigestSnapshot,
   VERIFICATION_CHAT_SQL_REGEX,
 } from './rollup.mjs';
-import { createCosmosService } from './cosmos.mjs';
+import { createCosmosService, STAR_BY_SLUG } from './cosmos.mjs';
 import {
   aggregateConsumers,
   aggregateConsumerDetail,
@@ -136,6 +141,12 @@ function cachedRaw(key, ttlMs, computeFn, options) {
   return rawCache.get(key, ttlMs, () => runAnalysis(computeFn,options), {
     stale:Math.max(ttlMs * 10, 300000), graceMs: 200, sourceTime: value => value.generated_at,
   });
+}
+function invalidateDigestCaches({ broadcast = true } = {}) {
+  apiCache.deletePrefix('pub_digest:');
+  rawCache.deletePrefix('digest:');
+  edgeCache.unlink('digest');
+  if (broadcast && typeof invalidationBus !== 'undefined') invalidationBus.notify('digest', '');
 }
 
 // ---------- 个人账本短缓存（按用户隔离 + 单飞去重，避免冲掉 rawCache 热点） ----------
@@ -2794,7 +2805,27 @@ async function buildPk(roomIdA, roomIdB, range) {
   };
 }
 
-// ---------- 牛牛每日晚报（兼容实时明细与 daily_room_stats 长期归档） ----------
+async function queryDigestClips(dayStart, dayEnd) {
+  try {
+    const rows = await qAll(
+      `SELECT id, star_slug, title, url, cover_url, duration, play_count, author_nick,
+              COALESCE(NULLIF(pub_ts, 0), created_at) AS effective_ts
+       FROM clips
+       WHERE status = 'approved'
+         AND COALESCE(NULLIF(pub_ts, 0), created_at) >= ?
+         AND COALESCE(NULLIF(pub_ts, 0), created_at) < ?
+       ORDER BY featured DESC, play_count DESC, COALESCE(NULLIF(pub_ts, 0), created_at) DESC, id DESC
+       LIMIT 3`,
+      dayStart, dayEnd
+    );
+    return normalizeDigestClips(rows, STAR_BY_SLUG);
+  } catch (err) {
+    if (err instanceof AnalysisBusy) throw err;
+    return [];
+  }
+}
+
+// ---------- 牛牛每日晚报（兼容实时明细、永久记忆快照与 daily_room_stats 长期归档） ----------
 function bossStaffSummaryFromRooms(rooms) {
   const behind = { nick: 'DANK1NG', revenue: 0, chats: 0, live: 0 };
   const boss = { nick: 'Karsamzing苏弟', revenue: 0, chats: 0, live: 0 };
@@ -2851,6 +2882,27 @@ async function buildDigest(rawDate) {
   const dayStart = shDayStartMs(dateStr);
   const isToday = dateStr === todayStr;
   const dayEnd = isToday ? now : dayStart + DAY_MS;
+  const clipDayEnd = dayStart + DAY_MS;
+
+  if (!isToday) {
+    const snapRow = await qGet('SELECT payload_json FROM daily_digest_snapshots WHERE day = ?', dateStr);
+    if (snapRow && snapRow.payload_json && typeof hydrateDigestSnapshot === 'function') {
+      const [startedAtSnap, earliestRollup, earliestSnap, clips] = await Promise.all([
+        getCollectionStartedAt(),
+        qGet('SELECT MIN(day) AS d FROM daily_room_stats'),
+        qGet('SELECT MIN(day) AS d FROM daily_digest_snapshots'),
+        typeof queryDigestClips === 'function' ? queryDigestClips(dayStart, clipDayEnd) : Promise.resolve([]),
+      ]);
+      let minDateSnap = startedAtSnap ? shYmd(startedAtSnap) : todayStr;
+      if (earliestRollup && earliestRollup.d && String(earliestRollup.d) < minDateSnap) minDateSnap = String(earliestRollup.d);
+      if (earliestSnap && earliestSnap.d && String(earliestSnap.d) < minDateSnap) minDateSnap = String(earliestSnap.d);
+      const hydrated = hydrateDigestSnapshot(snapRow.payload_json, { minDate: minDateSnap, todayStr });
+      if (hydrated) {
+        return { ...hydrated, clips };
+      }
+    }
+  }
+
   const [rawChatProbe, rawGiftProbe] = !isToday
     ? await Promise.all([
         qGet(`SELECT 1 AS ok FROM chats WHERE ts >= ? AND ts < ? AND ${VERIFY_SQL_NOT} LIMIT 1`, dayStart, dayEnd),
@@ -2860,9 +2912,10 @@ async function buildDigest(rawDate) {
   const probedRawDetail = Boolean(rawChatProbe || rawGiftProbe);
 
   let preAttributedDayGifts = null;
-  const [startedAt, earliest, allRoomsRaw, snapshot, rollupRowsEarly, liveProbeEarly] = await Promise.all([
+  const [startedAt, earliest, earliestSnap, allRoomsRaw, snapshot, rollupRowsEarly, liveProbeEarly] = await Promise.all([
     getCollectionStartedAt(),
     qGet('SELECT MIN(day) AS d FROM daily_room_stats'),
+    qGet('SELECT MIN(day) AS d FROM daily_digest_snapshots'),
     getRooms(),
     isToday
       ? overviewSnapshot(
@@ -2894,6 +2947,7 @@ async function buildDigest(rawDate) {
   const minStartDate = startedAt ? shYmd(startedAt) : todayStr;
   let minDate = minStartDate;
   if (earliest && earliest.d && String(earliest.d) < minDate) minDate = String(earliest.d);
+  if (earliestSnap && earliestSnap.d && String(earliestSnap.d) < minDate) minDate = String(earliestSnap.d);
 
   const allRooms = allRoomsRaw.map(roomBase);
   const roomMap = new Map(allRooms.map((r) => [String(r.room_id), r]));
@@ -3213,7 +3267,9 @@ async function buildDigest(rawDate) {
   const longestLive = [...ranking].sort((a, b) => b.live_seconds - a.live_seconds).find((r) => r.live_seconds > 0) || null;
   const bossVsStaff = bossStaffSummaryFromRooms(ranking);
 
-  return {
+  const clips = typeof queryDigestClips === 'function' ? await queryDigestClips(dayStart, clipDayEnd) : [];
+
+  const built = {
     date: dateStr,
     is_today: isToday,
     has_data: true,
@@ -3240,6 +3296,28 @@ async function buildDigest(rawDate) {
     },
     highlights,
     ranking,
+  };
+
+  if (
+    typeof shouldPersistDigestSnapshot === 'function' &&
+    shouldPersistDigestSnapshot(built, { nowMs: now, todayStr, dayEndMs: dayStart + DAY_MS }) &&
+    typeof db !== 'undefined' && db && typeof db.qRun === 'function'
+  ) {
+    try {
+      await db.qRun(
+        'INSERT INTO daily_digest_snapshots (day, payload_json, created_at) VALUES (?, ?::jsonb, ?) ON CONFLICT (day) DO NOTHING',
+        dateStr,
+        JSON.stringify(built),
+        now
+      );
+    } catch (err) {
+      if (typeof log === 'function') log(`[digest-snapshot] persist failed day=${dateStr} code=${errorCode(err)}`);
+    }
+  }
+
+  return {
+    ...built,
+    clips,
   };
 }
 
@@ -3983,6 +4061,8 @@ const invalidationBus = createInvalidationBus(db.pool, (msg) => {
   if (scope === 'privacy') {
     invalidatePrivacyCaches({ broadcast: false });
     cosmos?.handleInvalidation(msg);
+  } else if (scope === 'digest') {
+    invalidateDigestCaches({ broadcast: false });
   } else {
     cosmos?.handleInvalidation(msg);
   }
@@ -3994,6 +4074,7 @@ cosmos = await createCosmosService({
   log,
   edgeCache,
   invalidationBus,
+  onDigestChange: () => invalidateDigestCaches({ broadcast: true }),
   sendResponse: sendEntry,
   getLiveOverviewToday: async () => {
     const range = getRange('today', '', '', false);
@@ -4618,13 +4699,31 @@ async function projectDigest(raw, vctx) {
       }
     : null;
 
+  const rawHighlights = Array.isArray(raw.highlights) ? raw.highlights : [];
+  let replayAvailable = true;
+  if (rawHighlights.length) {
+    const retentionDays = typeof getRetentionDays === 'function' ? await getRetentionDays() : 30;
+    const nowMs = Date.now();
+    const todayStr = typeof shYmd === 'function' ? shYmd(nowMs) : '';
+    replayAvailable = typeof isDigestReplayAvailable === 'function'
+      ? isDigestReplayAvailable(raw.date, { todayStr, retentionDays, nowMs })
+      : true;
+  }
   const highlights = await Promise.all(
-    (raw.highlights || []).map(async (ev) => ({
-      ...ev,
-      replay_token: await signReplayToken(ev.room_id, ev.ts),
-    }))
+    rawHighlights.map(async (ev) => {
+      if (!replayAvailable) {
+        const { replay_token: _ignoredToken, ...cleanEv } = ev;
+        return { ...cleanEv, replay_available: false };
+      }
+      return {
+        ...ev,
+        replay_available: true,
+        replay_token: await signReplayToken(ev.room_id, ev.ts),
+      };
+    })
   );
 
+  const clips = Array.isArray(raw.clips) ? raw.clips : [];
   const { _pools, ...rest } = raw;
 
   if (canSeeRevenue) {
@@ -4646,6 +4745,7 @@ async function projectDigest(raw, vctx) {
         top_gifter: topGifter,
       },
       highlights,
+      clips,
       ranking,
     };
   }
@@ -4693,6 +4793,7 @@ async function projectDigest(raw, vctx) {
       top_gifter: topGifter,
     },
     highlights,
+    clips,
     ranking,
   };
 }
@@ -5449,11 +5550,13 @@ server.headersTimeout = 76000;
 server.keepAliveTimeout = 75000;
 
 let shuttingDown = false;
+let digestSnapshotTimer = null;
 function shutdown(sig) {
   if (shuttingDown) return;
   shuttingDown = true;
   log(`[main] ${sig} received, closing http server`);
   clearInterval(rateCleanTimer);
+  if (digestSnapshotTimer) clearInterval(digestSnapshotTimer);
   server.close(async () => {
     try { if (typeof stopMetrics === 'function') stopMetrics(); } catch {}
     try { cosmos.close(); } catch {}
@@ -5473,6 +5576,24 @@ function shutdown(sig) {
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 
+async function ensureYesterdayDigestSnapshot() {
+  try {
+    const now = Date.now();
+    const todayStr = shYmd(now);
+    const todayStart = shDayStartMs(todayStr);
+    if (now < todayStart + SNAPSHOT_SETTLE_DELAY_MS) return;
+    const yesterdayStr = shYmd(todayStart - 1000);
+    const existing = await qGet('SELECT 1 AS ok FROM daily_digest_snapshots WHERE day = ?', yesterdayStr);
+    if (existing) return;
+    await runAnalysis(() => buildDigest(yesterdayStr), { long: false, optional: true });
+    log(`[digest-snapshot] ensured snapshot for ${yesterdayStr}`);
+  } catch (e) {
+    if (!(e instanceof AnalysisBusy)) {
+      log(`[digest-snapshot] ensure failed code=${errorCode(e)}`);
+    }
+  }
+}
+
 async function warmHotCaches() {
   try {
     const today = getRange('today', null, null, false);
@@ -5484,6 +5605,7 @@ async function warmHotCaches() {
     await getConsumersBaseCached(r7d, 'all', null, nickMap,true);
     const todayStr = shYmd(Date.now());
     await cachedRaw(`digest:${todayStr}:${todayStr}`, 30000, () => buildDigest(todayStr), {optional:true});
+    await ensureYesterdayDigestSnapshot();
     log('[cache] warmed raw hot caches (overview, consumersBase today/7d, digest)');
   } catch (e) {
     log(e instanceof AnalysisBusy ? '[cache] warm skipped: busy' : '[cache] warm failed code='+errorCode(e));
@@ -5494,5 +5616,7 @@ server.listen(PORT, HOST, () => {
   log(`[main] server listening on http://${HOST}:${PORT} db=postgresql pg_trgm=true`);
   warmRoomAvatars();
   setInterval(warmRoomAvatars, AVATAR_TTL_MS).unref();
+  digestSnapshotTimer = setInterval(ensureYesterdayDigestSnapshot, HOUR_MS);
+  digestSnapshotTimer.unref();
   setTimeout(warmHotCaches, 1500).unref();
 });

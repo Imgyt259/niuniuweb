@@ -677,9 +677,14 @@ function detectPlatform(urlStr) {
   return 'other';
 }
 
-export async function createCosmosService({ db, dataDir, log, getLiveOverviewToday, getLivePulse, getUserChatCountInRoom, checkRateLimit, checkRateLimitInfo, getClientIp, onHiddenUidsChange, onPrivacyStateChange, biliSyncOptions, edgeCache, invalidationBus, sendResponse }) {
+export async function createCosmosService({ db, dataDir, log, getLiveOverviewToday, getLivePulse, getUserChatCountInRoom, checkRateLimit, checkRateLimitInfo, getClientIp, onHiddenUidsChange, onPrivacyStateChange, onDigestChange, biliSyncOptions, edgeCache, invalidationBus, sendResponse }) {
   const edge = edgeCache || createEdgeCache('');
   const bus = invalidationBus || { notify() {}, close() {} };
+  function notifyDigestChange() {
+    if (typeof onDigestChange === 'function') {
+      try { onDigestChange(); } catch {}
+    }
+  }
   const precompress = String(process.env.NNCM_PRECOMPRESS ?? '1').trim() !== '0';
   const mediaMode = String(process.env.NNCM_MEDIA_MODE || 'inproc').trim().toLowerCase();
   const biliSyncInApi = String(process.env.NNCM_BILI_SYNC_IN_API ?? '1').trim() !== '0';
@@ -2627,6 +2632,9 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       });
       if (result.ok) {
         lastBiliSyncAt = result.synced_at || Date.now();
+        if ((Number(result.added) || 0) > 0 || (Number(result.updated) || 0) > 0) {
+          notifyDigestChange();
+        }
       }
       return result;
     } catch (e) {
@@ -5575,6 +5583,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, 'approved', ?, ?, ?, ?, 'manual', ?, ?, ?, ?) RETURNING id
       `, slug, title, platform, clipUrl, coverUrl, duration, tags, authorNick, bvid, description, playCount, pubTs, ipHash, memberId, memberVerified, Date.now());
       invalidateHomeCache();
+      notifyDigestChange();
       sendJson(res, 201, { ok: true, id: Number(info.lastInsertRowid), status: 'approved', member_verified: memberVerified, bvid, message: '名场面切片已发布，已立刻上架！' });
       return true;
     }
@@ -6346,6 +6355,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         }
         const targetHash = safeStr(item.ip_hash, 32);
         if (!targetHash) {
+          invalidateHomeCache();
+          if (type === 'clip') notifyDigestChange();
           sendJson(res, 400, { error: '该条历史投稿未记录来源标识，已下架内容但无法封禁 IP' });
           return true;
         }
@@ -6370,6 +6381,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       }
       await addAudit(admin, `moderate:${action}`, type, id, `${item.star_slug}: ${item.title || item.term || item.content || ''}`);
       invalidateHomeCache();
+      if (type === 'clip') notifyDigestChange();
       sendJson(res, 200, { ok: true });
       return true;
     }
@@ -6729,6 +6741,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const summary = loaded.slice(0, 5).map((x) => `${x.type}#${x.id}(${x.row.star_slug})`).join(', ');
       await addAudit(admin, `batch:${action}`, 'content', String(loaded.length), `count=${loaded.length} ${summary}${loaded.length > 5 ? '…' : ''}`);
       invalidateHomeCache();
+      if (loadedByTable.has('clips')) notifyDigestChange();
       sendJson(res, 200, { ok: true, affected: loaded.length });
       return true;
     }
@@ -6970,6 +6983,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         `, slug, title, platform, clipUrl, coverUrl, duration, tags, featured, admin.display_name || admin.username, bvid, description, playCount, pubTs, tsNow);
         await addAudit(admin, 'create_clip', 'clip', info.lastInsertRowid, `${slug}: ${title}`);
         invalidateHomeCache();
+        notifyDigestChange();
         sendJson(res, 201, { ok: true, id: Number(info.lastInsertRowid), bvid });
         return true;
       }
