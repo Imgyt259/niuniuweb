@@ -12,15 +12,26 @@
 <link rel="preconnect" href="https://huyaimg.msstatic.com">
 <script>
 (function () {
-  try {
-    var mode = localStorage.getItem('nn-home-theme');
-    if (mode === 'dark' || mode === 'light' || mode === 'system') document.documentElement.dataset.homeTheme = mode;
-    document.documentElement.classList.toggle('night', mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme:dark)').matches));
-  } catch (e) {}
+  var raw = null;
+  try { raw = localStorage.getItem('nn-home-theme'); } catch (e) {}
+  var mode = (raw === 'auto' || raw === 'light' || raw === 'dark' || raw === 'system') ? raw : 'auto';
+  var sysDark = false;
+  try { sysDark = !!(window.matchMedia && matchMedia('(prefers-color-scheme:dark)').matches); } catch (e) {}
+  var hour = new Date().getHours();
+  var phase = mode === 'dark' ? 'night'
+    : mode === 'light' ? 'day'
+    : mode === 'system' ? (sysDark ? 'night' : 'day')
+    : (hour >= 5 && hour <= 8 ? 'dawn' : hour >= 9 && hour <= 16 ? 'day' : hour >= 17 && hour <= 19 ? 'dusk' : 'night');
+  var isNight = phase === 'night';
+  document.documentElement.dataset.homeTheme = mode;
+  document.documentElement.dataset.skyPhase = phase;
+  document.documentElement.classList.toggle('night', isNight);
+  var tc = document.querySelector('meta[name="theme-color"]');
+  if (tc) tc.content = isNight ? '#101b31' : '#f5f5f7';
   var sky = document.createElement('link');
   sky.rel = 'preload';
   sky.as = 'image';
-  sky.href = document.documentElement.classList.contains('night') ? '/assets/deep-space-0a1cd4fd.webp' : '/assets/cloud-sky-a1de18b3.webp';
+  sky.href = isNight ? '/assets/deep-space-0a1cd4fd.webp' : '/assets/cloud-sky-a1de18b3.webp';
   document.head.appendChild(sky);
   var h = location.hash || '';
   if (/^#\/(room|highlights|arena|gifters|gifter|digest|me)\b/.test(h)) {
@@ -192,6 +203,7 @@
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         <span id="stageVisitTxt">累计访客统计中…</span>
       </div>
+      <div class="stage-festival-chip" id="stageFestivalChip" hidden></div>
     </div>
   </div>
 
@@ -279,7 +291,8 @@
           <div class="pb-duel" id="bossDuelBox"></div>
           <div class="pb-links">
             <a class="btn btn-cta" href="/data">进入数据中心<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg></a>
-            <div class="pb-mini-links"><a href="/data#/highlights">高光雷达</a><a href="/data#/digest">每日晚报</a><a href="/data#/gifters">欧非榜</a></div>
+            <a class="btn btn-outline pb-memory-btn" href="/data#/digest">每日宇宙记忆</a>
+            <div class="pb-mini-links"><a href="/data#/highlights">高光雷达</a><a href="/data#/gifters">欧非榜</a></div>
           </div>
         </div>
       </div>

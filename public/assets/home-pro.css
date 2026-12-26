@@ -1166,6 +1166,7 @@ a.arch-planet:hover { transform: translateY(-2px); box-shadow: 0 7px 14px -7px c
 .hp-topbar { background: #f9fbffda; backdrop-filter: blur(12px) saturate(130%); box-shadow: inset 0 -1px #ffffff75, 0 4px 24px #10234910; }
 .theme-cycle { width:36px; height:36px; flex:none; display:grid; place-items:center; border:1px solid #879bb539; border-radius:50%; color:inherit; background:#879bb512; }
 .theme-cycle svg { transition: transform .38s var(--space-ease); }
+[data-home-theme=auto] .theme-cycle svg { transform:rotate(90deg); }
 [data-home-theme=light] .theme-cycle svg { transform:rotate(180deg); }
 [data-home-theme=dark] .theme-cycle svg { transform:rotate(-35deg); }
 .theme-cycle:hover { background:#879bb52b; }
@@ -1760,4 +1761,108 @@ html:not(.night) .main-canvas { --ink-2:#40597a; --ink-3:#536786; }
   .main-canvas .sec .head-acts .btn { font-size:12px; padding-inline:10px; }
   .main-canvas .sec .head-acts { gap:6px; }
   .main-canvas .sec .seg-tab { min-height:34px; }
+}
+
+/* ---------- 四时段光照（晨光 dawn / 暮色 dusk，纯 CSS 光感叠层） ---------- */
+html[data-sky-phase="dawn"]:not(.night) .cosmos-stage { background: #f2c9b8; }
+html[data-sky-phase="dawn"]:not(.night) .cosmos-scrim {
+  background:
+    radial-gradient(ellipse 46% 50% at top left, rgba(255, 250, 244, .9), transparent 72%),
+    radial-gradient(ellipse 58% 46% at 78% 72%, rgba(255, 192, 152, .38), transparent 68%),
+    radial-gradient(ellipse 52% 40% at 24% 84%, rgba(255, 212, 184, .28), transparent 66%),
+    linear-gradient(180deg, rgba(255, 232, 214, .18) 0%, transparent 48%, rgba(255, 222, 198, .42) 86%, rgba(247, 235, 232, .7) 100%);
+}
+html[data-sky-phase="dawn"]:not(.night) .cosmos-stage .stage-horizon {
+  background: linear-gradient(transparent, #f7ebe8);
+}
+html[data-sky-phase="dawn"]:not(.night) .main-canvas {
+  background: linear-gradient(#f7ebe8, #e4ecf8 360px, #f4f9ff 900px, #eaf3ff 72%, #fafbff);
+}
+
+html[data-sky-phase="dusk"]:not(.night) .cosmos-stage { background: #d5b4c8; }
+html[data-sky-phase="dusk"]:not(.night) .cosmos-scrim {
+  background:
+    radial-gradient(ellipse 46% 52% at top left, rgba(255, 248, 242, .92), transparent 72%),
+    radial-gradient(ellipse 60% 48% at 76% 64%, rgba(255, 152, 92, .38), transparent 66%),
+    radial-gradient(ellipse 54% 46% at 86% 24%, rgba(140, 108, 210, .3), transparent 64%),
+    linear-gradient(180deg, rgba(118, 94, 186, .22) 0%, rgba(255, 168, 112, .14) 56%, rgba(244, 224, 218, .5) 88%, rgba(240, 232, 240, .76) 100%);
+}
+html[data-sky-phase="dusk"]:not(.night) .cosmos-stage .stage-horizon {
+  background: linear-gradient(transparent, #f0e8f0);
+}
+html[data-sky-phase="dusk"]:not(.night) .main-canvas {
+  background: linear-gradient(#f0e8f0, #dce7f7 380px, #f4f9ff 920px, #eaf3ff 72%, #fafbff);
+}
+
+/* ---------- 北京时间节日天象微标与轻氛围 ---------- */
+html[data-festival="newyear"] { --festival-accent: #f5a623; }
+html[data-festival="spring"] { --festival-accent: #e85d3f; }
+html[data-festival="midautumn"] { --festival-accent: #e0a938; }
+html[data-festival="winter"] { --festival-accent: #6db5ff; }
+
+.stage-festival-chip[hidden] { display: none; }
+.stage-festival-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin-top: 2px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: .04em;
+  line-height: 1.4;
+  color: #f4f8ff;
+  background: rgba(14, 28, 56, .76);
+  border: 1px solid color-mix(in srgb, var(--festival-accent, #f5a623) 56%, rgba(255, 255, 255, .3));
+  box-shadow: 0 4px 14px rgba(5, 10, 28, .28);
+}
+.stage-festival-chip::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--festival-accent, #f5a623);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--festival-accent, #f5a623) 26%, transparent);
+}
+html:not(.night) .stage-festival-chip {
+  color: var(--sky-ink);
+  background: rgba(255, 255, 255, .86);
+  border-color: color-mix(in srgb, var(--festival-accent, #f5a623) 42%, #ffffff);
+  box-shadow: var(--sky-shadow);
+}
+@media (max-width: 860px) {
+  .stage-festival-chip { font-size: 10.5px; padding: 2px 8px; }
+}
+
+/* ---------- 今日脉搏 · 每日宇宙记忆次入口 ---------- */
+.main-canvas .sec .pb-links { gap: 8px; }
+.main-canvas .sec .pb-links .pb-memory-btn {
+  white-space: nowrap;
+  border-color: color-mix(in srgb, var(--home-action) 28%, var(--home-line));
+}
+.main-canvas .sec .pb-links .pb-memory-btn:hover {
+  background: var(--home-soft);
+  border-color: color-mix(in srgb, var(--home-action) 46%, var(--home-line));
+  color: var(--ink);
+}
+.night .main-canvas .sec .pb-links .pb-memory-btn {
+  background: #253958;
+  color: #e8f1ff;
+  border-color: color-mix(in srgb, #ffb47e 34%, #486181);
+}
+.night .main-canvas .sec .pb-links .pb-memory-btn:hover {
+  background: #3b5d8c;
+  color: #fff;
+  border-color: #ffb47e88;
+}
+.main-canvas .sec .pb-links .pb-mini-links { flex-basis: 100%; }
+@media (max-width: 600px) {
+  .main-canvas .sec .pb-links .btn {
+    min-height: 36px;
+    padding-inline: 11px;
+    font-size: 12px;
+  }
 }

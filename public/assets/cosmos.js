@@ -2,6 +2,193 @@
 (function () {
   'use strict';
 
+  /* ---------- 四时段光照 + 北京时间节日天象（纯表驱动） ---------- */
+  var SKY_IMAGES = {
+    light: '/assets/cloud-sky-a1de18b3.webp',
+    night: '/assets/deep-space-0a1cd4fd.webp',
+  };
+
+  var SKY_PHASE_RULES = [
+    { phase: 'dawn', start: 5, end: 8 },
+    { phase: 'day', start: 9, end: 16 },
+    { phase: 'dusk', start: 17, end: 19 },
+  ];
+
+  function resolveSkyPhase(hour) {
+    var h = Number(hour);
+    if (!Number.isFinite(h)) return 'day';
+    h = ((Math.floor(h) % 24) + 24) % 24;
+    for (var i = 0; i < SKY_PHASE_RULES.length; i++) {
+      if (h >= SKY_PHASE_RULES[i].start && h <= SKY_PHASE_RULES[i].end) {
+        return SKY_PHASE_RULES[i].phase;
+      }
+    }
+    return 'night';
+  }
+
+  var THEME_MODE_RESOLVERS = {
+    auto: function (date) { return resolveSkyPhase(date.getHours()); },
+    light: function () { return 'day'; },
+    dark: function () { return 'night'; },
+    system: function (_date, systemDark) { return systemDark ? 'night' : 'day'; },
+  };
+
+  function resolveThemeState(mode, date, systemDark) {
+    var normalized = Object.prototype.hasOwnProperty.call(THEME_MODE_RESOLVERS, mode) ? mode : 'auto';
+    var d = date instanceof Date ? date : (date != null ? new Date(date) : new Date());
+    if (isNaN(d.getTime())) d = new Date();
+    var skyPhase = THEME_MODE_RESOLVERS[normalized](d, !!systemDark);
+    var isNight = skyPhase === 'night';
+    return {
+      mode: normalized,
+      skyPhase: skyPhase,
+      isNight: isNight,
+      preloadImage: isNight ? SKY_IMAGES.night : SKY_IMAGES.light,
+    };
+  }
+
+  var FESTIVAL_PRESETS = {
+    default: {
+      id: 'default',
+      label: '',
+      colors: ['#ffffff', '#ffffff', '#ffffff', '#ffe8be', '#ffe8be'],
+      vx: [-0.04, 0.04],
+      vy: [-0.15, -0.05],
+      r: [0.7, 2.6],
+      alpha: [0.28, 0.90],
+      sway: 0,
+      meteors: true,
+      accent: '',
+    },
+    newyear: {
+      id: 'newyear',
+      label: '元旦星雨',
+      colors: ['#fff6d6', '#ffd27d', '#ff9e6d', '#ffffff'],
+      vx: [-0.06, 0.06],
+      vy: [-0.18, -0.06],
+      r: [0.9, 2.5],
+      alpha: [0.35, 0.92],
+      sway: 0.04,
+      meteors: true,
+      accent: '#f5a623',
+    },
+    spring: {
+      id: 'spring',
+      label: '新春灯火',
+      colors: ['#ffcf70', '#ff8c42', '#ff5e5b', '#ffe8b6'],
+      vx: [-0.05, 0.05],
+      vy: [-0.26, -0.10],
+      r: [1.3, 3.0],
+      alpha: [0.38, 0.92],
+      sway: 0.14,
+      meteors: true,
+      accent: '#e85d3f',
+    },
+    midautumn: {
+      id: 'midautumn',
+      label: '中秋桂月',
+      colors: ['#fff4cc', '#ffd98a', '#f7c56b', '#ffffff'],
+      vx: [-0.05, 0.05],
+      vy: [-0.12, -0.03],
+      r: [0.9, 2.4],
+      alpha: [0.34, 0.88],
+      sway: 0.08,
+      meteors: true,
+      accent: '#e0a938',
+    },
+    winter: {
+      id: 'winter',
+      label: '冬日初雪',
+      colors: ['#ffffff', '#e8f4ff', '#d6ecff'],
+      vx: [-0.08, 0.08],
+      vy: [0.16, 0.42],
+      r: [1.0, 2.8],
+      alpha: [0.36, 0.90],
+      sway: 0.22,
+      meteors: false,
+      accent: '#6db5ff',
+    },
+  };
+
+  var FESTIVAL_CALENDAR = [
+    { id: 'newyear', kind: 'mmdd', ranges: [['01-01', '01-03']] },
+    {
+      id: 'spring',
+      kind: 'ymd',
+      ranges: [
+        ['2026-02-16', '2026-02-23'],
+        ['2027-02-05', '2027-02-12'],
+        ['2028-01-25', '2028-02-01'],
+        ['2029-02-12', '2029-02-19'],
+        ['2030-02-02', '2030-02-09'],
+      ],
+    },
+    {
+      id: 'midautumn',
+      kind: 'ymd',
+      ranges: [
+        ['2026-09-25', '2026-09-27'],
+        ['2027-09-15', '2027-09-17'],
+        ['2028-10-03', '2028-10-05'],
+        ['2029-09-22', '2029-09-24'],
+        ['2030-09-12', '2030-09-14'],
+      ],
+    },
+    { id: 'winter', kind: 'mmdd', ranges: [['12-21', '12-26']] },
+  ];
+
+  function resolveFestival(dateMs) {
+    var ms = dateMs instanceof Date ? dateMs.getTime() : (typeof dateMs === 'number' && Number.isFinite(dateMs) ? dateMs : Date.now());
+    var bjDate = new Date(ms + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    var mmdd = bjDate.slice(5);
+    for (var i = 0; i < FESTIVAL_CALENDAR.length; i++) {
+      var entry = FESTIVAL_CALENDAR[i];
+      var key = entry.kind === 'mmdd' ? mmdd : bjDate;
+      for (var j = 0; j < entry.ranges.length; j++) {
+        if (key >= entry.ranges[j][0] && key <= entry.ranges[j][1]) {
+          return FESTIVAL_PRESETS[entry.id];
+        }
+      }
+    }
+    return FESTIVAL_PRESETS.default;
+  }
+
+  window.NNHomeSky = {
+    resolveSkyPhase: resolveSkyPhase,
+    resolveThemeState: resolveThemeState,
+    resolveFestival: resolveFestival,
+    FESTIVAL_PRESETS: FESTIVAL_PRESETS,
+  };
+
+  var activeFestival = resolveFestival(Date.now());
+  function applyFestivalUi(preset) {
+    var rootEl = document.documentElement;
+    if (rootEl && rootEl.dataset) {
+      if (preset && preset.id && preset.id !== 'default') {
+        rootEl.dataset.festival = preset.id;
+        if (preset.accent && rootEl.style && rootEl.style.setProperty) {
+          rootEl.style.setProperty('--festival-accent', preset.accent);
+        }
+      } else {
+        delete rootEl.dataset.festival;
+        if (rootEl.style && rootEl.style.removeProperty) {
+          rootEl.style.removeProperty('--festival-accent');
+        }
+      }
+    }
+    var chip = document.getElementById('stageFestivalChip');
+    if (chip) {
+      if (preset && preset.id !== 'default' && preset.label) {
+        chip.textContent = preset.label;
+        chip.hidden = false;
+      } else {
+        chip.textContent = '';
+        chip.hidden = true;
+      }
+    }
+  }
+  applyFestivalUi(activeFestival);
+
   var stage = document.getElementById('cosmosStage');
   var bgWrap = document.getElementById('cosmosBgWrap');
   var canvas = document.getElementById('cosmosCanvas');
@@ -120,6 +307,10 @@
   var meteors = [];
   var nextMeteorAt = performance.now() + 2200;
 
+  function randRange(pair) {
+    return pair[0] + Math.random() * (pair[1] - pair[0]);
+  }
+
   function resizeCanvas() {
     if (!canvas || !stage) return;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -127,14 +318,22 @@
     canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
     if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     var cnt = cw < 720 ? 48 : 110;
+    var preset = activeFestival || FESTIVAL_PRESETS.default;
+    var palette = preset.colors && preset.colors.length ? preset.colors : FESTIVAL_PRESETS.default.colors;
     particles = [];
     for (var i = 0; i < cnt; i++) {
-      var warm = Math.random() < 0.4;
       particles.push({
-        x: Math.random() * cw, y: Math.random() * ch, r: 0.7 + Math.random() * 1.9,
-        baseA: 0.28 + Math.random() * 0.62, phase: Math.random() * Math.PI * 2,
-        tw: 0.0012 + Math.random() * 0.0026, vx: (Math.random() - 0.5) * 0.08, vy: -0.05 - Math.random() * 0.1,
-        col: warm ? '#ffe8be' : '#ffffff',
+        x: Math.random() * cw,
+        y: Math.random() * ch,
+        r: randRange(preset.r),
+        baseA: randRange(preset.alpha),
+        phase: Math.random() * Math.PI * 2,
+        tw: 0.0012 + Math.random() * 0.0026,
+        vx: randRange(preset.vx),
+        vy: randRange(preset.vy),
+        swayAmp: preset.sway ? preset.sway * (0.6 + Math.random() * 0.8) : 0,
+        swayFreq: 0.0008 + Math.random() * 0.0014,
+        col: palette[Math.floor(Math.random() * palette.length)],
       });
     }
     if (motionPaused) renderCanvas(performance.now(), 0);
@@ -152,13 +351,17 @@
   function renderCanvas(now, dt) {
     if (!ctx || !cw || !ch) return;
     ctx.clearRect(0, 0, cw, ch);
+    var step = dt * 0.06;
     for (var i = 0; i < particles.length; i++) {
       var p = particles[i];
       if (!motionPaused) {
-        p.x += p.vx * (dt * 0.06); p.y += p.vy * (dt * 0.06);
+        var driftX = p.vx + (p.swayAmp ? Math.sin(p.phase + now * p.swayFreq) * p.swayAmp : 0);
+        p.x += driftX * step;
+        p.y += p.vy * step;
         if (p.y < -6) { p.y = ch + 6; p.x = Math.random() * cw; }
+        else if (p.y > ch + 6) { p.y = -6; p.x = Math.random() * cw; }
         if (p.x < -6) p.x = cw + 6;
-        if (p.x > cw + 6) p.x = -6;
+        else if (p.x > cw + 6) p.x = -6;
       }
       var a = p.baseA * (0.55 + 0.45 * Math.sin(p.phase + now * p.tw));
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
@@ -167,7 +370,8 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-    if (!motionPaused && now >= nextMeteorAt && meteors.length < 2) spawnMeteor(now);
+    var allowMeteors = !activeFestival || activeFestival.meteors !== false;
+    if (!motionPaused && allowMeteors && now >= nextMeteorAt && meteors.length < 2) spawnMeteor(now);
     for (var m = meteors.length - 1; m >= 0; m--) {
       var mt = meteors[m];
       if (!motionPaused) {

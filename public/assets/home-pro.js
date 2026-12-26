@@ -55,22 +55,59 @@
   var drawerTimer;
   var themeBtn = document.getElementById('homeTheme');
   var root = document.documentElement;
-  var modes = ['light', 'dark', 'system'];
-  var systemTheme = window.matchMedia('(prefers-color-scheme:dark)');
-  if (systemTheme.addEventListener) systemTheme.addEventListener('change', themeLabel);
+  var modes = ['auto', 'light', 'dark', 'system'];
+  var modeLabels = {
+    auto: '按时段光照',
+    light: '云端白天',
+    dark: '深空夜晚',
+    system: '跟随系统',
+  };
+  var phaseLabels = { dawn: '晨光', day: '晴昼', dusk: '暮色', night: '深空' };
+  var systemTheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme:dark)') : { matches: false };
+  function fallbackResolveTheme(mode, date, systemDark) {
+    var m = modes.indexOf(mode) >= 0 ? mode : 'auto';
+    var h = (date instanceof Date ? date : new Date()).getHours();
+    var skyPhase = m === 'dark' ? 'night'
+      : m === 'light' ? 'day'
+      : m === 'system' ? (systemDark ? 'night' : 'day')
+      : (h >= 5 && h <= 8 ? 'dawn' : h >= 9 && h <= 16 ? 'day' : h >= 17 && h <= 19 ? 'dusk' : 'night');
+    var isNight = skyPhase === 'night';
+    return {
+      mode: m,
+      skyPhase: skyPhase,
+      isNight: isNight,
+      preloadImage: isNight ? '/assets/deep-space-0a1cd4fd.webp' : '/assets/cloud-sky-a1de18b3.webp',
+    };
+  }
+  function activeThemeMode() {
+    var cur = root.dataset ? root.dataset.homeTheme : '';
+    return modes.indexOf(cur) >= 0 ? cur : 'auto';
+  }
   function themeLabel() {
     if (!themeBtn || !root.dataset) return;
-    var dark = root.dataset.homeTheme === 'dark' || (root.dataset.homeTheme === 'system' && systemTheme.matches);
-    root.classList.toggle('night', dark);
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#101b31' : '#f5f5f7';
-    var index = modes.indexOf(root.dataset.homeTheme || 'light');
-    var labels = ['云端白天', '深空夜晚', '跟随系统'];
-    themeBtn.title = '当前' + labels[index] + '，切换到' + labels[(index + 1) % 3];
+    var resolver = (window.NNHomeSky && typeof window.NNHomeSky.resolveThemeState === 'function')
+      ? window.NNHomeSky.resolveThemeState
+      : fallbackResolveTheme;
+    var state = resolver(activeThemeMode(), new Date(), !!systemTheme.matches);
+    root.dataset.homeTheme = state.mode;
+    root.dataset.skyPhase = state.skyPhase;
+    root.classList.toggle('night', state.isNight);
+    var tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.content = state.isNight ? '#101b31' : '#f5f5f7';
+    var index = modes.indexOf(state.mode);
+    if (index < 0) index = 0;
+    var nextMode = modes[(index + 1) % modes.length];
+    var phaseText = state.mode === 'auto' && phaseLabels[state.skyPhase] ? ('（' + phaseLabels[state.skyPhase] + '）') : '';
+    themeBtn.title = '当前' + modeLabels[state.mode] + phaseText + '，切换到' + modeLabels[nextMode];
     themeBtn.setAttribute('aria-label', themeBtn.title);
   }
+  if (systemTheme.addEventListener) systemTheme.addEventListener('change', themeLabel);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && activeThemeMode() === 'auto') themeLabel();
+  });
   if (themeBtn) themeLabel();
   if (themeBtn) themeBtn.onclick = function () {
-    var next = modes[(modes.indexOf(root.dataset.homeTheme || 'light') + 1) % modes.length];
+    var next = modes[(modes.indexOf(activeThemeMode()) + 1) % modes.length];
     root.dataset.homeTheme = next;
     try { localStorage.setItem('nn-home-theme', next); } catch (_) {}
     themeLabel();
