@@ -1643,6 +1643,9 @@
     if (!VALID_LAYOUTS.has(nextLayout)) return;
     state.layout = nextLayout;
     applyLayoutToDom();
+    if (els.wallWrap && els.wallWrap.parentElement) {
+      els.wallWrap.parentElement.scrollTop = 0;
+    }
     if (state.qualityMode === 'auto') {
       applyQualityPolicyToPlayingTiles({ resetManual: false });
     }

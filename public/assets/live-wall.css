@@ -824,11 +824,10 @@ a:focus-visible {
 }
 
 .lw-wall-wrap {
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  min-block-size: 0;
 }
 
 .lw-wall-wrap:fullscreen {
@@ -912,24 +911,30 @@ a:focus-visible {
   display: grid;
   gap: 12px;
   inline-size: 100%;
-  flex: 1 1 auto;
-  min-block-size: 0;
-  align-content: center;
+  flex: 1 0 auto;
+  align-content: safe center;
 }
 
 .lw-grid[data-layout="1"] {
   grid-template-columns: minmax(0, 1fr);
-  place-items: center;
+  justify-items: center;
+  align-items: start;
+  align-content: safe center;
 }
 
 .lw-grid[data-layout="1"] .lw-tile {
-  max-block-size: calc(100dvh - var(--lw-topbar-h) - 42px);
-  max-inline-size: calc((100dvh - var(--lw-topbar-h) - 42px) * 16 / 9);
+  max-block-size: calc(100dvh - var(--lw-topbar-h) - 74px);
+  max-inline-size: calc((100dvh - var(--lw-topbar-h) - 74px) * 16 / 9);
+}
+
+.lw-shell.is-theater .lw-grid[data-layout="1"] .lw-tile {
+  max-block-size: calc(100dvh - var(--lw-topbar-h) - 36px);
+  max-inline-size: calc((100dvh - var(--lw-topbar-h) - 36px) * 16 / 9);
 }
 
 .lw-grid[data-layout="2"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-content: center;
+  align-content: safe center;
 }
 
 .lw-grid[data-layout="4"] {
