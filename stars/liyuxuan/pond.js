@@ -1081,10 +1081,6 @@
     g.restore();
   }
   function drawAnimals(g, now, dt) { if (!reduced) updateAnimals(dt, now); ducks.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (duck) { drawDuck(g, duck, now); }); dragonflies.forEach(function (d) { drawDragonfly(g, d, now); }); }
-  function smooth(t) {
-    t = clamp(t, 0, 1);
-    return t * t * (3 - 2 * t);
-  }
   // Each polyline is a pen stroke on a 100 × 100 grid. Its direction also
   // gives the final heading of the koi, independent of the installed fonts.
   var nameStrokes = [
@@ -1105,15 +1101,17 @@
     ]
   ];
   var opening = null;
-  var frames = 16, varieties = [0, 4, 3, 0, 1, 4];
+  var frames = 16, varieties = [4, 0, 3];
 
-  // Cache one tail-beat cycle of the pond's koi for the larger opening shoal.
-  function makeSheet() {
+  // Fish behind the light texture use half-size frames in their own colours.
+  var deepFrames = 6;
+  function makeSheet(rows, count, scale) {
     var sheet = document.createElement('canvas');
-    sheet.width = 128 * frames;
-    sheet.height = 64 * varieties.length;
+    sheet.width = 128 * count * scale;
+    sheet.height = 64 * rows.length * scale;
     var g = sheet.getContext('2d');
-    varieties.forEach(function (style, row) {
+    g.scale(scale, scale);
+    rows.forEach(function (style, row) {
       var koi = new Koi(style);
       koi.size = 25;
       koi.depth = 1;
@@ -1123,42 +1121,167 @@
       koi.visualSpeed = koi.vx = .95;
       koi.spineAngles.fill(0);
       koi.y = row * 64 + 31;
-      for (var frame = 0; frame < frames; frame++) {
+      for (var frame = 0; frame < count; frame++) {
         koi.x = frame * 128 + 76;
-        koi.draw(g, frame / frames * TAU / .0023);
+        koi.draw(g, frame / count * TAU / .0023);
       }
     });
     return sheet;
   }
 
+  function drawDeepFish(now) {
+    ctx.save();
+    for (var i = 0; i < opening.background.length; i++) {
+      var koi = opening.background[i];
+      var frame = Math.floor((now * .0023 + koi.phase) * deepFrames / TAU) % deepFrames;
+      var a = Math.cos(koi.heading) * dpr, b = Math.sin(koi.heading) * dpr;
+      var scale = koi.depth * koi.size / 25;
+      ctx.setTransform(a, b, -b, a, koi.x * dpr, koi.y * dpr);
+      ctx.globalAlpha = Math.min(1, (.48 + koi.depth * .45) / .93);
+      ctx.drawImage(opening.deepSheet, frame * 64, koi.index % styles.length * 32, 64, 32,
+        -76 * scale, -31 * scale, 128 * scale, 64 * scale);
+    }
+    ctx.restore();
+  }
+
   var gatherTime = 4200, holdTime = 2500, scatterTime = 1050, scatterDelay = 310;
   var openingDuration = gatherTime + holdTime + scatterDelay + scatterTime;
 
-  function makeShoal() {
+  // Each stroke has one approach curve followed by the actual pen path.
+  // Measure it once, so a turn or a short segment cannot change swim speed.
+  function strokePath(line, glyph, stroke, lead) {
+    var points = [];
+    for (var i = 0; i < line.length; i += 2) {
+      points.push({ x: line[i] - 50, y: line[i + 1] - 50 });
+    }
+    if (lead && glyph !== 0) points.reverse();
+    var first = points[0], second = points[1];
+    var angle = Math.atan2(second.y - first.y, second.x - first.x);
+    // Fan out across the water, approaching each stroke from upstream so
+    // short strokes don't fold back on themselves as the school turns.
+    var dx = Math.cos(angle), dy = Math.sin(angle);
+    var reach = rand(58, 104), side = (stroke % 2 ? 1 : -1) * rand(48, 106);
+    var sx = first.x - reach * dx - side * dy;
+    var sy = first.y - reach * dy + side * dx;
+    var mx = first.x - reach * .87 * dx - side * .27 * dy;
+    var my = first.y - reach * .87 * dy + side * .27 * dx;
+    if (lead) {
+      sx = [-42, 42, 51][glyph];
+      sy = [-78, -73, 76][glyph];
+      mx = sx + (glyph === 0 ? -34 : 28);
+      my = sy + (glyph === 2 ? -62 : 61);
+    }
+    var nx = first.x - 39 * dx, ny = first.y - 39 * dy;
+    var path = [], distance = 0;
+    function add(x, y) {
+      var prev = path[path.length - 1];
+      if (prev) {
+        var length = Math.hypot(x - prev.x, y - prev.y);
+        if (length < .01) return;
+        prev.angle = Math.atan2(y - prev.y, x - prev.x);
+        distance += length;
+      }
+      path.push({ x: x, y: y, at: distance, angle: 0 });
+    }
+    for (var j = 0; j <= 24; j++) {
+      var t = j / 24, v = 1 - t;
+      add(v ** 3 * sx + 3 * v * v * t * mx + 3 * v * t * t * nx + t ** 3 * first.x,
+        v ** 3 * sy + 3 * v * v * t * my + 3 * v * t * t * ny + t ** 3 * first.y);
+    }
+    var entry = distance;
+    for (var p = 1; p < points.length; p++) {
+      var start = path[path.length - 1];
+      add(points[p].x, points[p].y);
+      // Keep the endpoints at the original junctions. Only the middle of a
+      // brush stroke bows, most noticeably on 鱼's baseline and 炫's diagonals.
+      var span = distance - start.at;
+      var bow = span * (glyph === 2 ? .043 : glyph === 1 && lead ? .032 : .017);
+      start.bow = bow * (Math.cos(start.angle) < 0 ? 1 : -1);
+    }
+    return { path: path, entry: entry, length: distance - entry };
+  }
+
+  function sampleStroke(f, distance) {
+    var path = f.route.path, i = f.segment;
+    while (i < path.length - 2 && path[i + 1].at < distance) i++;
+    f.segment = i;
+    var a = path[i], b = path[i + 1];
+    var t = (distance - a.at) / (b.at - a.at);
+    f.x = a.x + (b.x - a.x) * t;
+    f.y = a.y + (b.y - a.y) * t;
+    f.angle = a.angle;
+    if (a.bow) {
+      var lift = 4 * a.bow * t * (1 - t);
+      f.x -= Math.sin(a.angle) * lift;
+      f.y += Math.cos(a.angle) * lift;
+      f.angle += Math.atan(4 * a.bow * (1 - 2 * t) / (b.at - a.at));
+    }
+    if (i < path.length - 2) {
+      f.angle += angleDelta(b.angle, a.angle) * smooth(1 - (b.at - distance) / Math.min(6, b.at - a.at));
+    }
+  }
+
+  function makeShoal(guides) {
     var shoal = [];
+    var leadStrokes = [14, 7, 5];
     nameStrokes.forEach(function (glyph, index) {
       glyph.forEach(function (line, stroke) {
-        var direction = Math.random() < .5 ? -1 : 1;
-        var delay = index * 120 + rand(0, 240);
-        for (var i = 2; i < line.length; i += 2) {
-          var x = line[i - 2], y = line[i - 1], dx = line[i] - x, dy = line[i + 1] - y;
-          var length = Math.hypot(dx, dy), count = Math.max(1, Math.round(length / 10));
-          var heading = Math.atan2(dy, dx) + (stroke % 2 ? Math.PI : 0);
-          for (var n = 0; n < count; n++) {
-            var t = (n + .5) / count;
-            shoal.push({
-              glyph: index - 1, x: x + dx * t - 50, y: y + dy * t - 50,
-              angle: heading, size: clamp(length / count * 1.48, 12, 17),
-              row: Math.floor(rand(0, varieties.length)), phase: rand(0, TAU),
-              reach: rand(105, 165), bend: direction * rand(.55, 1.4),
-              turn: direction * (Math.random() < .22 ? -1 : 1) * rand(1.12, 2.05),
-              delay: delay, arrive: gatherTime - rand(0, 640),
-              leave: gatherTime + holdTime + rand(0, scatterDelay)
-            });
-          }
+        var lead = stroke === leadStrokes[index];
+        var route = strokePath(line, index, stroke, lead);
+        var count = Math.max(1, Math.round(route.length / 10.4));
+        var order = stroke / (glyph.length - 1);
+        var delay = 780 + index * 155 + order * 380 + rand(0, 140);
+        var arrive = gatherTime - (2 - index) * 250 - (1 - order) * 610 - 225;
+        var bend = rand(.48, 1.06) * (stroke % 2 ? 1 : -1);
+        // Open the spacing at the ends and pack the middle a little tighter.
+        // Work in pen order, even for a leader swimming back along the stroke.
+        var step = route.length / count;
+        for (var n = 0; n < count; n++) {
+          var guide = lead && !n ? guides[index] : null;
+          var rank = n / Math.max(1, count - 1), colour = Math.random();
+          var u = 1 - (n + .5) / count;
+          var pen = lead && index !== 0 ? 1 - u : u;
+          var stop = route.entry + route.length * (u + .18 * u * (1 - u) * (1 - 2 * u));
+          var pressure = 1 - .33 * smooth((pen - .65) / .35) - .14 * smooth((.25 - pen) / .25);
+          var branch = count >= 4 ? (n % 4 < 2 ? 1 : -1) * (stroke % 2 ? 1 : -1) : 0;
+          var f = {
+            glyph: index - 1, guide: guide, route: route, stop: stop, segment: 0,
+            size: clamp(step * rand(1.19, 1.32), 10.4, 15.4) * (.72 + .28 * pressure),
+            width: pressure * [1.1, 1, .96][index], branch: branch,
+            row: colour < .65 ? 0 : colour < .9 ? 1 : 2,
+            depth: guide ? 0 : rand(.1, .84), pace: rand(.87, 1.13),
+            lane: guide ? 0 : rand(-4, 4),
+            beat: rand(0, TAU), lag: index * 2 + stroke * .8 - n * .48,
+            reach: rand(80, 122), bend: guide ? [-.72, -.62, .68][index] : bend + rand(-.18, .18),
+            delay: guide ? index * 160 : delay + n * 69,
+            arrive: guide ? arrive - 210 : arrive + rank * 215,
+            leave: gatherTime + holdTime + (guide ? index * 44 : scatterDelay * (.12 + .32 * index / 2 + .56 * rank)),
+            offsetX: 0, offsetY: 0, yaw: 0
+          };
+          sampleStroke(f, stop);
+          var corner = route.path[f.segment + 1];
+          if (f.segment + 2 < route.path.length && corner.at - stop < 8) f.width *= 1.18;
+          f.tx = f.x; f.ty = f.y; f.tangent = f.angle;
+          f.segment = 0;
+          shoal.push(f);
         }
       });
     });
+    // At crossings, give the long strokes priority and slim the other fish.
+    for (var i = 0; i < shoal.length; i++) {
+      var a = shoal[i];
+      for (var j = i + 1; j < shoal.length; j++) {
+        var b = shoal[j];
+        if (a.glyph !== b.glyph) break;
+        if (a.route === b.route) continue;
+        var dx = a.tx - b.tx, dy = a.ty - b.ty;
+        if (dx * dx + dy * dy < 44) {
+          var smaller = a.route.length < b.route.length ? a : b;
+          smaller.size = Math.min(smaller.size, 10.6);
+          smaller.width = Math.min(smaller.width, .88);
+        }
+      }
+    }
     return shoal;
   }
 
@@ -1166,6 +1289,11 @@
     document.body.classList.remove('ly-opening');
     if (!opening) return;
     clearTimeout(opening.timeout);
+    if (opening.last - opening.start >= gatherTime + holdTime) {
+      opening.guides.forEach(function (koi) { addWave(koi.x, koi.y, .58); });
+    }
+    last = 0;
+    opening.g.canvas.remove();
     opening = null;
     document.removeEventListener('keydown', skipKey);
     window.removeEventListener('wheel', finishOpening);
@@ -1177,59 +1305,423 @@
   function skipKey(e) {
     if (['Escape', 'Enter', ' ', 'Tab'].includes(e.key)) finishOpening();
   }
+  // Keep the full pond behind a transparent, short-lived shoal layer. Its
+  // backing store is capped independently of the main scene on large screens.
+  function sizeOpening() {
+    var layer = opening.g.canvas;
+    var ratio = Math.min(dpr, Math.sqrt(3200000 / (W * H)));
+    layer.width = Math.round(W * ratio);
+    layer.height = Math.round(H * ratio);
+    opening.vertical = H > W;
+    opening.unit = Math.min(Math.max(layer.width, layer.height) / 444,
+      Math.min(layer.width, layer.height) / 176);
+    opening.last = null;
+  }
+
   function startOpening() {
     if (reduced || !/^(?:#\/?(?:home)?(?:\?.*)?)?$/i.test(location.hash)) return finishOpening();
-    opening = { shoal: makeShoal(), sheet: makeSheet(), start: performance.now() };
+    var layer = document.createElement('canvas');
+    var g = layer.getContext('2d');
+    if (!g) return finishOpening();
+    layer.className = 'ly-shoal';
+    layer.setAttribute('aria-hidden', 'true');
+    var guides = fish.filter(function (koi) { return koi.style.pattern === 'gold'; }).slice(0, 3);
+    var shoal = makeShoal(guides), sheet = makeSheet(varieties, frames, 1);
+    var deepSheet = makeSheet(styles.map(function (_, i) { return i; }), deepFrames, .5);
+    // A tiny copy of two rows gives the close pass soft edges when enlarged.
+    var near = document.createElement('canvas');
+    near.width = deepFrames * 40;
+    near.height = 40;
+    var soft = near.getContext('2d');
+    soft.drawImage(deepSheet, 0, 0, deepSheet.width, 32, 0, 0, near.width, 20);
+    soft.drawImage(deepSheet, 0, 5 * 32, deepSheet.width, 32, 0, 20, near.width, 20);
+    opening = {
+      g: g, guides: guides, grid: new Int16Array(32 * 32), shoal: shoal, sheet: sheet,
+      deepSheet: deepSheet, near: near, caustic: makeCaustic(),
+      swimmers: fish.filter(function (koi) { return !guides.includes(koi); }),
+      background: orderedFish.filter(function (koi) { return !guides.includes(koi); }),
+      light: makeDepthLight(), glint: makeGlint(), start: performance.now()
+    };
+    sizeOpening();
+    scene.appendChild(layer);
     document.addEventListener('keydown', skipKey);
     window.addEventListener('wheel', finishOpening, { passive: true });
     window.addEventListener('hashchange', finishOpening);
   }
 
+  function smooth(t) {
+    t = clamp(t, 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  // Build the light shafts and the broken reflections at water resolution,
+  // independent of viewport size. Only the pond's slow pass moves this texture.
+  function makeDepthLight() {
+    var tile = document.createElement('canvas');
+    tile.width = 480;
+    tile.height = 320;
+    var g = tile.getContext('2d');
+    var depth = g.createRadialGradient(182, -22, 4, 218, 50, 316);
+    depth.addColorStop(0, 'rgba(47, 144, 153, .8)');
+    depth.addColorStop(.4, 'rgba(8, 67, 85, .88)');
+    depth.addColorStop(.75, 'rgba(3, 36, 54, .86)');
+    depth.addColorStop(1, 'rgba(1, 15, 33, .94)');
+    g.fillStyle = depth;
+    g.fillRect(0, 0, 480, 320);
+    g.save();
+    g.transform(1, 0, -.32, 1, 0, 0);
+    for (var i = 0; i < 18; i++) {
+      var x = 65 + i * 20 + rand(-9, 9), span = rand(6, 42);
+      var ray = g.createLinearGradient(x - span, 0, x + span, 0);
+      ray.addColorStop(0, 'rgba(150, 247, 226, 0)');
+      ray.addColorStop(.5, 'rgba(150, 247, 226, .07)');
+      ray.addColorStop(1, 'rgba(150, 247, 226, 0)');
+      g.fillStyle = ray;
+      g.fillRect(x - span, 0, 2 * span, 320);
+    }
+    g.restore();
+    // Intersecting caustics close to the surface taper into the deeper water.
+    for (var row = 0; row < 9; row++) {
+      var y = 4 + row * (4 + row * .68);
+      g.globalAlpha = .22 * (1 - row / 9);
+      g.strokeStyle = '#a9ffef';
+      g.lineWidth = rand(.45, 1.3);
+      g.beginPath();
+      for (var u = 0; u < 480; u += 3) {
+        var wave = Math.sin(u * .051 + row * 1.3) * 4 + Math.sin(u * .12 - row) * 2;
+        g.lineTo(u, y + wave + 5 * Math.sin(u * .021 + row * 2));
+      }
+      g.stroke();
+    }
+    for (var n = 0; n < 95; n++) {
+      g.globalAlpha = rand(.12, .58);
+      g.fillStyle = n % 4 ? '#b2f7ef' : '#ffdc93';
+      g.beginPath();
+      g.arc(rand(0, 480), rand(0, 285), rand(.21, .74), 0, TAU);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+    var shadow = g.createLinearGradient(0, 0, 0, 320);
+    shadow.addColorStop(0, 'rgba(2, 34, 51, 0)');
+    shadow.addColorStop(.54, 'rgba(2, 30, 47, .46)');
+    shadow.addColorStop(1, 'rgba(0, 16, 31, .64)');
+    g.fillStyle = shadow;
+    g.fillRect(0, 0, 480, 320);
+    return tile;
+  }
+
+  function drawDepthLight(elapsed) {
+    var fade = smooth((openingDuration - elapsed) / (scatterTime + scatterDelay));
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.drawImage(opening.light, W * (-.045 + .026 * Math.sin(elapsed * .00072)),
+      H * (-.034 + .016 * Math.cos(elapsed * .0011)), W * 1.09, H * 1.07);
+    var scale = opening.unit * W / opening.g.canvas.width;
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(scale, scale);
+    ctx.transform(1, 0, -.32, 1, 0, 0);
+    ctx.globalAlpha = fade * .085;
+    ctx.drawImage(opening.caustic, lightAxis(elapsed) - 44, -220, 88, 440);
+    ctx.restore();
+  }
+
+  // The same slant and centre drive the moving pool of light and the glints
+  // on the fish. Only the small, pre-painted strip moves on the pond layer.
+  function lightAxis(elapsed) {
+    return 92 * Math.sin(elapsed * .00087 - 1.72);
+  }
+
+  function makeCaustic() {
+    var tile = document.createElement('canvas');
+    tile.width = 88;
+    tile.height = 440;
+    var g = tile.getContext('2d');
+    g.strokeStyle = '#a2f4e7';
+    for (var i = 0; i < 72; i++) {
+      var x = 14 + 60 * (.5 + .5 * Math.sin(i * 2.4));
+      var y = 12 + i * 5.7;
+      var span = 9 + i % 7 * 2;
+      g.lineWidth = .55 + i % 3 * .45;
+      g.beginPath();
+      g.moveTo(x - span, y - 6);
+      g.quadraticCurveTo(x, y + 9 * Math.cos(i), x + span, y - 4);
+      if (i % 3 === 0) g.quadraticCurveTo(x, y, x - 6, y + 12);
+      g.stroke();
+    }
+    g.globalCompositeOperation = 'destination-in';
+    var mask = g.createRadialGradient(44, 200, 0, 44, 200, 44);
+    mask.addColorStop(0, '#fff');
+    mask.addColorStop(1, '#fff0');
+    g.translate(0, 200);
+    g.scale(1, 4.5);
+    g.translate(0, -200);
+    g.fillStyle = mask;
+    g.fillRect(0, 155, 88, 100);
+    return tile;
+  }
+
+  function drawNearFish(g, elapsed, vertical, edge) {
+    for (var i = 0; i < 2; i++) {
+      var progress = (elapsed - i * 580) / 3100;
+      if (progress <= 0 || progress >= 1) continue;
+      var side = i ? 1 : -1;
+      var along = side * (128 - 210 * progress);
+      var across = side * (edge - 5 - 14 * Math.sin(progress * Math.PI));
+      var frame = Math.floor(elapsed * .003 + i) % deepFrames;
+      g.save();
+      g.translate(vertical ? across : along, vertical ? along : across);
+      g.rotate((vertical ? Math.PI / 2 : 0) + (i ? Math.PI : 0) +
+        (vertical ? -1 : 1) * .21 * Math.cos(progress * Math.PI));
+      g.globalAlpha = .16 * Math.sin(Math.PI * progress);
+      g.drawImage(opening.near, frame * 40, i * 20, 40, 20, -38, -19, 76, 38);
+      g.restore();
+    }
+  }
+
+  // One pool of light sweeps the lettering in reading order. Cache the soft
+  // falloff rather than blurring individual fish or the full-size canvas.
+  function makeGlint() {
+    var tile = document.createElement('canvas');
+    tile.width = tile.height = 128;
+    var g = tile.getContext('2d');
+    var glow = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    glow.addColorStop(0, 'rgba(243, 236, 172, .52)');
+    glow.addColorStop(.3, 'rgba(129, 233, 206, .25)');
+    glow.addColorStop(1, 'rgba(84, 217, 212, 0)');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 128, 128);
+    return tile;
+  }
+
+  // A short acceleration alternates with a glide. The ripple in progress
+  // vanishes at both ends so the tip and the last fish keep their cues.
+  function placeSwimmer(f, elapsed, dt, vertical) {
+    var t = clamp((elapsed - f.delay) / (f.arrive - f.delay), 0, 1);
+    var out = Math.max(0, (elapsed - f.leave) / (f.guide ? openingDuration - f.leave : scatterTime));
+    f.alpha = smooth((elapsed - f.delay) / (f.guide ? 460 : 640));
+    if (!f.alpha || out >= 1) { f.alpha = 0; return; }
+    var cycle = (elapsed - f.delay) * .007 * f.pace + f.lag;
+    var pulse = .5 + .5 * Math.cos(cycle);
+    var envelope = t * (1 - t);
+    var travel = t * (.76 + t * (1.48 - 1.24 * t)) + .29 * envelope * envelope * Math.sin(cycle);
+    var remaining = 1 - travel;
+    var effort = clamp((1 - t) * 1.55 + 4 * out * (1 - out), 0, 1);
+    f.thrust = effort * (.26 + .74 * pulse);
+    f.beat += dt * (.0022 + .0076 * f.thrust) * f.pace;
+    f.length = f.size;
+    f.out = out;
+    var loose = Math.min(1, remaining * 3.8 + out * 2);
+    f.freedom = f.guide ? 0 : loose;
+    f.girth = 1 + (f.width - 1) * (1 - loose);
+    if (t < 1) {
+      var distanceIn = travel * f.stop;
+      sampleStroke(f, distanceIn);
+      // Pairs take opposite sides of the current. The offset and its slope
+      // both reach zero before the school turns onto the pen path.
+      if (distanceIn < f.route.entry) {
+        var u = distanceIn / f.route.entry;
+        var arc = 4 * u * (1 - u);
+        var wave = Math.sin(elapsed * .0044 + f.lag);
+        var fork = (f.branch * 7 + wave * 3) * arc;
+        f.x -= Math.sin(f.angle) * fork * arc;
+        f.y += Math.cos(f.angle) * fork * arc;
+        f.angle += Math.atan(8 * fork * (1 - 2 * u) / f.route.entry);
+      }
+      var depth = f.depth * (1 - smooth((travel - f.depth * .32) / .7));
+      f.length *= 1 + remaining * (f.guide ? 1.45 : .08) - depth * .62;
+      f.alpha *= 1 - depth * .92;
+    } else {
+      f.x = f.tx; f.y = f.ty; f.angle = f.tangent;
+    }
+    // Ease a little past the mark and drift back without turning around.
+    var settle = (elapsed - f.arrive + 190) / 760;
+    if (settle > 0 && settle < 1) {
+      var coast = 1.35 * Math.sin(Math.PI * settle) * (1 - settle);
+      f.x += Math.cos(f.tangent) * coast;
+      f.y += Math.sin(f.tangent) * coast;
+    }
+    var bend = vertical && f.guide && f.glyph === 1 ? -.42 : f.bend;
+    if (f.guide && elapsed > f.leave - 450) {
+      // Turn into the current just before peeling off, without moving the mark.
+      f.angle += bend * .38 * smooth((elapsed - f.leave + 450) / 450) * (1 - smooth(out * 2.5));
+    }
+    if (out > 0) {
+      var q = f.guide ? out * out * (2.68 - 1.68 * out) : out * out;
+      var distance = f.guide ? (vertical ? 26 : 39) : f.reach;
+      var cos = Math.cos(f.tangent), sin = Math.sin(f.tangent);
+      f.x += distance * q * (cos - sin * bend * q);
+      f.y += distance * q * (sin + cos * bend * q);
+      f.angle += Math.atan(2 * bend * q);
+      if (f.guide) {
+        var liveLength = f.guide.size * f.guide.depth * 4 * opening.g.canvas.width / (W * opening.unit);
+        f.length += (liveLength - f.length) * smooth(out);
+      } else {
+        f.length *= 1 - smooth(out) * (.44 + f.depth * .3);
+        f.alpha *= 1 - smooth((out - .17) / .83);
+      }
+    }
+    // A single swell passes through the lettering. Neighbours move together
+    // and the small motion dies out before the leaders turn away.
+    if (elapsed > gatherTime - 200 && elapsed < gatherTime + holdTime - 300) {
+      var breath = (elapsed - gatherTime + 200) / (holdTime - 100);
+      var swell = 4 * breath * (1 - breath);
+      f.y += swell * Math.sin(breath * TAU - f.glyph * .65 - f.tx * .016) * .86;
+    }
+    if (vertical) f.y += f.glyph * 118;
+    else f.x += f.glyph * 118;
+    var sway = Math.sin(elapsed * .0024 + f.lag);
+    var drift = Math.sin(f.beat) * .14 + sway * (.19 + remaining * 1.5) + f.lane * remaining;
+    f.x -= Math.sin(f.angle) * drift;
+    f.y += Math.cos(f.angle) * drift;
+    f.angle += Math.cos(f.beat) * .054 + sway * .04;
+  }
+
+  // One linked list per 20-unit cell, reused throughout the opening.
+  // Search only the surrounding nine cells and stop steering at the mark.
+  function steerSchool(shoal, dt) {
+    var grid = opening.grid;
+    grid.fill(-1);
+    for (var i = 0; i < shoal.length; i++) {
+      var f = shoal[i];
+      if (!f.alpha) continue;
+      // Reserve a perimeter so a diving fish near an edge cannot wrap a row.
+      f.cell = clamp(16 + Math.floor(f.y / 20), 1, 30) * 32 + clamp(16 + Math.floor(f.x / 20), 1, 30);
+      f.next = grid[f.cell];
+      grid[f.cell] = i;
+    }
+    var follow = 1 - Math.exp(-dt * .014);
+    for (var k = 0; k < shoal.length; k++) {
+      var a = shoal[k];
+      if (!a.alpha || !a.freedom) continue;
+      var x = 0, y = 0, align = 0;
+      for (var row = a.cell - 32; row <= a.cell + 32; row += 32) {
+        for (var cell = row - 1; cell <= row + 1; cell++) {
+          for (var j = grid[cell]; j >= 0; j = shoal[j].next) {
+            var b = shoal[j];
+            if (b === a) continue;
+            var dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
+            if (d2 >= 400) continue;
+            var weight = 1 - d2 / 400;
+            var force = d2 < 100 ? (10 / Math.sqrt(d2 + .1) - 1) * .62 : 0;
+            if (a.route === b.route) {
+              align += Math.sin(b.angle - a.angle) * weight;
+              if (d2 > 144) force -= weight * .14;
+            }
+            x += dx * force;
+            y += dy * force;
+          }
+        }
+      }
+      a.offsetX += (clamp(x, -5, 5) - a.offsetX) * follow;
+      a.offsetY += (clamp(y, -5, 5) - a.offsetY) * follow;
+      a.yaw += (clamp(align * .34, -.38, .38) - a.yaw) * follow;
+    }
+  }
+
+  function drawLeader(g, f, now, dt, opacity) {
+    var koi = f.guide, unit = opening.unit, layer = g.canvas;
+    var scale = unit * W / layer.width;
+    var angle = f.angle;
+    if (!f.placed || !dt) {
+      koi.heading = angle;
+      koi.spineAngles.fill(angle);
+      f.placed = true;
+    } else {
+      turnSpine(koi, angle, dt / 1000, f.thrust);
+    }
+    // Keep position and phase in pond coordinates for a continuous handoff.
+    koi.x = W / 2 + (f.x + .12 * f.length * Math.cos(koi.heading)) * scale;
+    koi.y = H / 2 + (f.y + .12 * f.length * Math.sin(koi.heading)) * scale;
+    koi.phase = f.beat - now * .0023;
+    koi.vx = Math.cos(koi.heading) * .78;
+    koi.vy = Math.sin(koi.heading) * .78;
+    koi.visualSpeed = .78;
+    f.radius = f.length * scale / 4;
+    f.opacity = opacity + (clamp(.48 + koi.depth * .45, .4, .96) - opacity) * smooth(f.out);
+    g.setTransform(layer.width / W, 0, 0, layer.height / H, 0, 0);
+    koi.draw(g, now, false, f);
+  }
+
   function drawOpening(now) {
     var elapsed = Math.max(0, now - opening.start);
     if (elapsed >= openingDuration) return finishOpening();
-    var vertical = H > W;
-    var unit = vertical ? Math.min(H / 408, W / 164) : Math.min(W / 408, H / 164);
-    ctx.save();
-    ctx.fillStyle = 'rgba(1, 28, 49, .58)';
-    ctx.globalAlpha = clamp(elapsed / 1300, 0, 1) * clamp((openingDuration - elapsed) / scatterTime, 0, 1);
-    ctx.fillRect(0, 0, W, H);
-    ctx.translate(W / 2, H / 2);
-    ctx.scale(unit, unit);
-    opening.shoal.forEach(function (f) {
-      var incoming = clamp((f.arrive - elapsed) / (f.arrive - f.delay), 0, 1);
-      var outgoing = Math.max(0, (elapsed - f.leave) / scatterTime);
-      var alpha = clamp((elapsed - f.delay) / 850, 0, 1) * clamp((1 - outgoing) * 1.8, 0, 1);
-      if (!alpha) return;
-      var radius = incoming * incoming * (3 - 2 * incoming);
-      var q = outgoing * outgoing - radius;
-      var beat = elapsed * .004 + f.phase;
-      var x = f.x + (vertical ? 0 : f.glyph * 114);
-      var y = f.y + (vertical ? f.glyph * 114 : 0);
-      var length = f.size * (1 + Math.abs(q) * .56);
-      var frame = Math.floor(beat / TAU * frames) % frames;
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(x, y);
-      ctx.rotate(f.angle);
-      if (incoming > 0) {
-        // Spiral in around the target. Follow the path tangent so each nose
-        // turns with the curve and aligns with the stroke as the radius shrinks.
-        var turn = f.turn * radius * (2 - radius);
-        ctx.rotate(turn);
-        ctx.translate(-f.reach * radius, 0);
-        ctx.rotate(Math.atan(2 * f.turn * radius * (1 - radius)));
-      } else {
-        ctx.translate(f.reach * q, f.reach * f.bend * q * q);
-        ctx.rotate(Math.atan(2 * f.bend * q));
+    var holding = elapsed >= gatherTime && elapsed < gatherTime + holdTime;
+    if (opening.last !== null && now - opening.last < 1000 / (holding ? 30 : 60) - 1) return;
+    var dt = opening.last === null ? 0 : Math.min(90, now - opening.last);
+    opening.last = now;
+    var g = opening.g, layer = g.canvas, unit = opening.unit, vertical = opening.vertical;
+    var cx = layer.width / 2, cy = layer.height / 2;
+    g.resetTransform();
+    g.clearRect(0, 0, layer.width, layer.height);
+    g.setTransform(unit, 0, 0, unit, cx, cy);
+    var sweep = (elapsed - gatherTime - 500) / 900;
+    var sweeping = sweep > 0 && sweep < 1;
+    var crest = -215 + 430 * sweep;
+    var light = lightAxis(elapsed);
+    if (sweeping) {
+      g.globalAlpha = .56 * Math.sin(Math.PI * sweep);
+      var width = vertical ? 220 : 122, height = vertical ? 122 : 220;
+      g.drawImage(opening.glint, (vertical ? 0 : crest) - width / 2,
+        (vertical ? crest : 0) - height / 2, width, height);
+    }
+
+    var shoal = opening.shoal;
+    for (var index = 0; index < shoal.length; index++) placeSwimmer(shoal[index], elapsed, dt, vertical);
+    if (!holding && (!opening.steeredAt || now - opening.steeredAt >= 32)) {
+      steerSchool(shoal, opening.steeredAt ? Math.min(80, now - opening.steeredAt) : dt);
+      opening.steeredAt = now;
+    }
+    var turnWeight = 1 - Math.exp(-dt * .025);
+    for (var i = 0; i < shoal.length; i++) {
+      var f = shoal[i];
+      if (!f.alpha) continue;
+      var x = f.x + f.offsetX * f.freedom, y = f.y + f.offsetY * f.freedom;
+      var length = f.length, heading = f.angle + f.yaw * f.freedom;
+      if (Math.abs(x) > cx / unit + length || Math.abs(y) > cy / unit + length) continue;
+      // Ease through pen corners even when several path samples fall in one frame.
+      if (!f.guide) {
+        if (f.bearing === undefined || !dt) f.bearing = heading;
+        var delta = heading - f.bearing;
+        if (Math.abs(delta) > Math.PI) delta = angleDelta(heading, f.bearing);
+        f.bearing += clamp(delta * turnWeight, -dt * .012, dt * .012);
+        heading = f.bearing;
       }
-      ctx.translate(0, Math.sin(beat) * .32);
-      ctx.rotate(Math.cos(beat) * .06);
-      ctx.drawImage(opening.sheet, frame * 128, f.row * 64, 128, 64,
-        -.64 * length, -.31 * length, 1.28 * length, .64 * length);
-      ctx.restore();
-    });
-    ctx.restore();
+      var a = Math.cos(heading) * unit, b = Math.sin(heading) * unit;
+      g.setTransform(a, b, -b, a, cx + x * unit, cy + y * unit);
+      var shine = sweeping ? Math.max(0, 1 - Math.abs((vertical ? y : x) - crest) / 52) : 0;
+      var lit = Math.max(0, 1 - Math.abs(x + y * .32 - light) / 44);
+      var opacity = f.alpha * (.84 + .1 * shine + .06 * lit);
+      if (f.guide || shine > 0) {
+        var halo = f.guide ? length * 2.6 : length * 1.8;
+        g.globalAlpha = opacity * (f.guide ? .58 * (1 - smooth(f.out)) : shine * .42);
+        g.drawImage(opening.glint, -halo / 2, -halo / 2, halo, halo);
+      }
+      g.globalAlpha = opacity;
+      var height = length * f.girth;
+      if (f.guide) {
+        drawLeader(g, f, now, dt, opacity);
+        if (!lit && !shine) continue;
+        a = Math.cos(f.guide.heading) * unit;
+        b = Math.sin(f.guide.heading) * unit;
+        g.setTransform(a, b, -b, a, cx + x * unit, cy + y * unit);
+      } else {
+        var frame = Math.floor(f.beat / TAU * frames) % frames;
+        g.drawImage(opening.sheet, frame * 128, f.row * 64, 128, 64,
+          -.64 * length, -.31 * height, 1.28 * length, .64 * height);
+      }
+      if (lit > 0 || shine > 0) {
+        var glimmer = Math.max(shine, lit) * Math.abs(.95 * a + .3 * b) / unit;
+        if (glimmer > .25) {
+          var roll = Math.sin(f.beat);
+          g.globalAlpha = opacity * glimmer * (.7 + .3 * roll) * (1 - f.out);
+          g.drawImage(opening.glint, -.12 * length, (-.13 + .05 * roll) * height, .54 * length, .23 * height);
+        }
+      }
+    }
+    if (elapsed < 3680) {
+      g.setTransform(unit, 0, 0, unit, cx, cy);
+      drawNearFish(g, elapsed, vertical, (vertical ? cx : cy) / unit);
+    }
   }
 
   function syncVisibility() {
@@ -1256,18 +1748,39 @@
     raf = null;
     if (document.hidden) return;
     var now = time - pausedTime;
-    var dt = last && now > last ? Math.min(.035, (now - last) / 1000) : .016;
+    if (opening) drawOpening(now);
+    var submerged = opening && now - opening.start < gatherTime + holdTime;
+    var elapsed = now - last;
+    // The shoal runs independently. Only slow the underlying pond during the opening.
+    if (opening && last && elapsed < 1000 / (submerged ? 10 : 30) - 1) {
+      raf = requestAnimationFrame(tick);
+      return;
+    }
+    var dt = last && elapsed > 0 ? Math.min(opening ? .1 : .035, elapsed / 1000) : .016;
     last = now;
     drawWater(ctx, now);
     habitat.underwater(ctx, reduced ? 0 : dt, pointer);
     senseBow();
-    if (!reduced) fish.forEach(function (f) { f.update(dt, now); });
-    orderedFish.forEach(function (f) { if (!f.leaping) f.draw(ctx, now); });
+    if (!reduced) {
+      var swimmers = opening ? opening.swimmers : fish;
+      var steps = opening && !submerged ? Math.max(1, Math.round(dt * 60)) : 1;
+      for (var step = 0; step < steps; step++) {
+        var at = now - (steps - step - 1) * dt * 1000 / steps;
+        for (var i = 0; i < swimmers.length; i++) swimmers[i].update(dt / steps, at);
+      }
+    }
+    if (submerged) drawDeepFish(now);
+    else {
+      var visibleFish = opening ? opening.background : orderedFish;
+      for (var j = 0; j < visibleFish.length; j++) {
+        if (!visibleFish[j].leaping) visibleFish[j].draw(ctx, now);
+      }
+    }
     habitat.surface(ctx, reduced ? 0 : dt);
     drawAnimals(ctx, now, dt);
     drawFood(ctx, dt);
     drawWaves(ctx, dt);
-    if (opening) drawOpening(now);
+    if (opening) drawDepthLight(now - opening.start);
     if (tow && !reduced && !tow.motion.paused && !tow.motion.moored) {
       if (mode === 'home') drawTow(dt);
       else drawBoard(dt);
@@ -1300,6 +1813,7 @@
   }
   function onResize() {
     resize();
+    if (opening) { last = 0; sizeOpening(); }
     if (reduced) clearStillFeedback();
   }
   function setMode(next) { mode = next || 'home'; }
