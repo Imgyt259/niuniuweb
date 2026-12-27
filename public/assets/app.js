@@ -199,8 +199,17 @@
     var arr = Array.from(s);
     return arr[0] || '·';
   }
+  var ICO_CHECK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="10" height="10" aria-hidden="true"><path d="M3.2 8.4l3 3 6.6-6.8"/></svg>';
+  var ICO_CLOSE = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+  function badgeIconSvg(bg) {
+    var id = String((bg && (bg.id || bg.item_id)) || '');
+    if (/crown|legend|graduate/.test(id)) return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M2.2 12.2L3.3 5l3 2.7L8 3.6l1.7 4.1 3-2.7 1.1 7.2H2.2z"/></svg>';
+    if (/orbit|planet|satellite/.test(id)) return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="3.1"/><ellipse cx="8" cy="8" rx="6.5" ry="2.5" transform="rotate(-24 8 8)"/></svg>';
+    if (/star|light|supernova/.test(id)) return '<svg viewBox="0 0 16 16" fill="currentColor" width="13" height="13" aria-hidden="true"><path d="M8 1.5l1.7 4.8L14.5 8l-4.8 1.7L8 14.5l-1.7-4.8L1.5 8l4.8-1.7L8 1.5z"/></svg>';
+    return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M8 1.8l5 2.2v4c0 3-2.1 5.1-5 6.2-2.9-1.1-5-3.2-5-6.2V4l5-2.2z"/><path d="M6 8l1.4 1.4L10.3 6.5"/></svg>';
+  }
   function verifiedDotHTML(verified) {
-    return verified ? '<span class="verified-dot" title="已绑定虎牙认证" aria-label="已认证">✓</span>' : '';
+    return verified ? '<span class="verified-dot" title="已绑定虎牙认证" aria-label="已认证">' + ICO_CHECK + '</span>' : '';
   }
   function cosmeticClass(items,category){
     var row=(Array.isArray(items)?items:[]).find(function(x){return x.category===category && (category==='frame'?/^frame-(golden-orbit|nebula|supernova|egg|bull|dual|egg-crown|bull-crown)$/:/^nick-(egg|bull|rose|dual|gold|aurora)$/).test(x.item_id)});
@@ -244,6 +253,14 @@
     var s = String(raw || '').trim();
     return /^(#|\/(?!\/)|https?:\/\/)/i.test(s) ? s : '';
   }
+  function isSameSiteNoticeTarget(href) {
+    if (!href || href.charAt(0) !== '/' || href.charAt(1) === '/') return false;
+    var parts = href.split('#');
+    var targetPath = parts[0].split('?')[0].replace(/\/+$/, '') || '/';
+    var curPath = String((location && location.pathname) || '/').replace(/\/+$/, '') || '/';
+    if (targetPath !== curPath) return false;
+    return !parts[1];
+  }
   function renderSiteNotice(notice) {
     var el = document.getElementById('siteNoticeBar');
     if (!el) return;
@@ -264,16 +281,19 @@
     }
     var tone = notice.tone === 'warn' || notice.tone === 'alert' ? notice.tone : 'info';
     var href = safeSiteNoticeUrl(notice.link);
+    var showLink = !!(href && !isSameSiteNoticeTarget(href));
     var isExt = /^https?:\/\//i.test(href);
     el.className = 'site-notice-bar is-' + tone;
     el.innerHTML =
       '<div class="wrap site-notice-in">' +
         '<div class="site-notice-body">' +
           '<span class="site-notice-tag">' + esc(notice.tag || '全站公告') + '</span>' +
-          '<span class="site-notice-text">' + esc(notice.text) + '</span>' +
-          (href ? ('<a class="site-notice-link" href="' + esc(href) + '"' + (isExt ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + esc(notice.link_text || '查看详情') + ' →</a>') : '') +
+          '<span class="site-notice-text" title="' + esc(notice.text) + '">' + esc(notice.text) + '</span>' +
         '</div>' +
-        (notice.dismissible !== false ? '<button type="button" class="site-notice-close" id="siteNoticeCloseBtn" aria-label="关闭公告" title="关闭公告">✕</button>' : '') +
+        '<div class="site-notice-acts">' +
+          (showLink ? ('<a class="site-notice-link" href="' + esc(href) + '"' + (isExt ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + esc(notice.link_text || '查看详情') + ' ↗</a>') : '') +
+          (notice.dismissible !== false ? '<button type="button" class="site-notice-close" id="siteNoticeCloseBtn" aria-label="关闭公告" title="关闭公告">' + ICO_CLOSE + '</button>' : '') +
+        '</div>' +
       '</div>';
     el.hidden = false;
     var btn = document.getElementById('siteNoticeCloseBtn');
@@ -1097,7 +1117,17 @@
      ============================================================ */
   function footerHTML() {
     var days = state.retentionDays || 60;
-    return '<footer class="foot"><span>数据来自虎牙直播间实时弹幕与礼物推送 · 明细滚动保留近 <span id="retainDays">' + days + '</span> 天</span><span class="mono">采集起始 <span id="collectStart">—</span></span></footer>';
+    return '<footer class="foot">' +
+      '<div class="foot-meta"><span>数据来自虎牙直播间实时弹幕与礼物推送 · 明细滚动保留近 <span id="retainDays">' + days + '</span> 天</span><span class="mono">采集起始 <span id="collectStart">—</span></span></div>' +
+      '<nav class="foot-nav" aria-label="主站快捷导航">' +
+        '<a href="/">星图首页</a>' +
+        '<a href="/live-wall">同屏直播</a>' +
+        '<a href="/wallet">牛币中心</a>' +
+        '<a href="/exam">居民认证考试</a>' +
+        '<a href="#/me">我的账本与居民证</a>' +
+        '<a href="/admin">协作后台</a>' +
+      '</nav>' +
+    '</footer>';
   }
   function pageHeadMeta() {
     var days = state.retentionDays || 60;
@@ -1306,6 +1336,32 @@
         '<aside class="overview-insights">' + shareChartHTML(f) + duelCardHTML(d) + '</aside>' +
       '</div>';
   }
+  var STAR_LINK_FALLBACK = {
+    '10188': { slug: 'dank1ng', is_core: 1 },
+    '116864': { slug: 'sudi', is_core: 1 },
+    '31460383': { slug: 'liaoliao', is_core: 0 },
+    '31442620': { slug: 'qiaoqiao', is_core: 0 },
+    '31456621': { slug: 'huashengmi', is_core: 0 },
+    '31461014': { slug: 'xiaowei', is_core: 0 },
+    '31460373': { slug: 'bangbang', is_core: 0 },
+    '25294100': { slug: 'liyuxuan', is_core: 0 },
+    '30279668': { slug: 'kevin', is_core: 0 },
+    '31460449': { slug: 'xiaoshuang', is_core: 0 },
+  };
+  function resolveRoomLinks(room) {
+    var rid = String((room && room.room_id) || room || '').trim();
+    var fb = STAR_LINK_FALLBACK[rid] || null;
+    var slug = (room && room.slug) ? String(room.slug) : (fb ? fb.slug : '');
+    var isCore = (room && room.is_core != null) ? Number(room.is_core) === 1 : (fb ? fb.is_core === 1 : (room && (room.group === 'boss_behind' || room.group === 'boss_niuniu')));
+    var starUrl = (room && typeof room.star_url === 'string' && room.star_url.indexOf('/star/') === 0)
+      ? room.star_url
+      : (slug && !isCore ? ('/star/' + encodeURIComponent(slug)) : '');
+    var huyaUrl = (room && typeof room.huya_url === 'string' && /^https:\/\/www\.huya\.com\//.test(room.huya_url))
+      ? room.huya_url
+      : (rid ? ('https://www.huya.com/' + encodeURIComponent(rid)) : '');
+    var liveWallUrl = rid ? ('/live-wall?rooms=' + encodeURIComponent(rid) + '&layout=1') : '/live-wall';
+    return { roomId: rid, slug: slug, isCore: isCore, starUrl: starUrl, huyaUrl: huyaUrl, liveWallUrl: liveWallUrl };
+  }
   function roleBadgeHTML(r) {
     if (!r || !r.role) return '';
     var cls = r.group === 'boss_behind' ? ' is-behind' : (r.group === 'boss_niuniu' ? ' is-boss' : '');
@@ -1419,17 +1475,25 @@
     var ariaTxt = revHidden
       ? ((r.nick || r.room_id) + '，' + statusMeta(r.live_status).label + '，弹幕 ' + fmtInt(r.chats) + ' 条，热度占比 ' + pct)
       : ((r.nick || r.room_id) + '，' + statusMeta(r.live_status).label + '，流水 ¥' + money(r.revenue) + '，弹幕 ' + fmtInt(r.chats) + '，占比 ' + pct);
-    return '<a class="rk-row" href="#/room/' + encodeURIComponent(r.room_id) + '" aria-label="' + esc(ariaTxt) + '">' +
-      '<span class="rk-idx mono' + rankCls + '">' + pad2(idx + 1) + '</span>' +
-      avatarHTML(r.avatar_proxy || r.avatar, r.nick, 'av-44') +
-      '<span class="rk-info">' +
-        '<span class="rk-name-line"><span class="rk-nick" title="' + esc(r.nick || '') + '">' + esc(r.nick || r.room_id) + '</span>' + roleBadgeHTML(r) + aw + statusPill(r.live_status) + '</span>' +
-        '<span class="rk-meta">' + metaLine + '<span class="rk-extra">' + extra + '</span></span>' +
-      '</span>' +
-      numsHTML +
-      '<span class="rk-share" aria-hidden="true">' + meterHTML(lit) + '<span class="rk-pct mono">' + pct + '</span></span>' +
-      '<span class="rk-chev" aria-hidden="true">' + IC.chevRight + '</span>' +
-    '</a>';
+    var rLk = resolveRoomLinks(r);
+    var quickBtns = '<div class="rk-quick">' +
+      (rLk.starUrl ? ('<a class="rk-qbtn" href="' + esc(rLk.starUrl) + '" title="进入 ' + esc(r.nick || r.room_id) + ' 专属星球">星球</a>') : '') +
+      '<a class="rk-qbtn" href="' + esc(rLk.liveWallUrl) + '" title="在同屏直播打开 ' + esc(r.nick || r.room_id) + '">同屏</a>' +
+    '</div>';
+    return '<div class="rk-item">' +
+      '<a class="rk-row" href="#/room/' + encodeURIComponent(r.room_id) + '" aria-label="' + esc(ariaTxt) + '">' +
+        '<span class="rk-idx mono' + rankCls + '">' + pad2(idx + 1) + '</span>' +
+        avatarHTML(r.avatar_proxy || r.avatar, r.nick, 'av-44') +
+        '<span class="rk-info">' +
+          '<span class="rk-name-line"><span class="rk-nick" title="' + esc(r.nick || '') + '">' + esc(r.nick || r.room_id) + '</span>' + roleBadgeHTML(r) + aw + statusPill(r.live_status) + '</span>' +
+          '<span class="rk-meta">' + metaLine + '<span class="rk-extra">' + extra + '</span></span>' +
+        '</span>' +
+        numsHTML +
+        '<span class="rk-share" aria-hidden="true">' + meterHTML(lit) + '<span class="rk-pct mono">' + pct + '</span></span>' +
+        '<span class="rk-chev" aria-hidden="true">' + IC.chevRight + '</span>' +
+      '</a>' +
+      quickBtns +
+    '</div>';
   }
   function universeGiftersHTML() {
     var G = state.gifters;
@@ -1768,13 +1832,21 @@
           '<div class="rh-growth"><span>较上期</span>' + growthHTML(g.revenue, false) + rhPrev + '</div>' +
           rhBasis +
         '</div>');
+    var rLinks = resolveRoomLinks(room);
+    var quickLinks =
+      (rLinks.starUrl ? ('<a class="rh-quick-btn is-primary" href="' + esc(rLinks.starUrl) + '"><span>进入专属星球 ↗</span></a>') : '') +
+      '<a class="rh-quick-btn" href="' + esc(rLinks.liveWallUrl) + '"><span>同屏观看</span></a>' +
+      (rLinks.huyaUrl ? ('<a class="rh-quick-btn" href="' + esc(rLinks.huyaUrl) + '" target="_blank" rel="noopener noreferrer"><span>虎牙直播间 ↗</span></a>') : '') +
+      '<button type="button" class="rh-quick-btn" data-action="room-to-highlights" data-room="' + esc(room.room_id) + '"><span>高光雷达</span></button>' +
+      '<button type="button" class="rh-quick-btn" data-action="room-to-pk" data-room="' + esc(room.room_id) + '"><span>双主播 PK</span></button>' +
+      '<button type="button" class="rh-quick-btn" data-action="room-jump-search">' + IC.search + '<span>搜本房弹幕 / 查已公开水友</span></button>';
     return '<section class="room-head" aria-labelledby="roomTitle">' +
         '<div class="rh-main">' +
           avatarHTML(room.avatar_proxy || room.avatar, room.nick, 'av-64') +
           '<div class="rh-text">' +
             '<div class="rh-titleline"><h1 class="rh-name" id="roomTitle">' + esc(room.nick || room.room_id) + '</h1>' + roleBadgeHTML(room) + statusPill(room.live_status) + '</div>' +
             '<div class="rh-meta mono">' + metaHTML + '</div>' +
-            '<div class="rh-quick-row"><button type="button" class="rh-quick-btn" data-action="room-jump-search">' + IC.search + '<span>搜本房弹幕 / 查已公开水友</span></button></div>' +
+            '<div class="rh-quick-row">' + quickLinks + '</div>' +
           '</div>' +
         '</div>' +
         rhRight +
@@ -2257,12 +2329,23 @@
       });
   }
   function paletteCommands() {
-    var cmds = RANGES.map(function (r) {
+    var cmds = [
+      { id: 'nav-home', kind: 'href', href: '/', label: '前往牛牛宇宙星图首页', sub: '全屏星图 · 主播专区 · 全家福 · 应援墙', hint: '首页', ic: 'arrowLeft', kw: 'home cosmos star 星图 首页 主站' },
+      { id: 'nav-livewall', kind: 'href', href: '/live-wall', label: '前往同屏直播影院', sub: '多路直连虎牙直播流与实时弹幕', hint: '同屏', ic: 'message', kw: 'live wall 同屏 直播 多屏' },
+      { id: 'nav-wallet', kind: 'href', href: '/wallet', label: '前往牛币中心与商城', sub: '每日签到 · 牛币账本 · 装扮商城', hint: '牛币', ic: 'gift', kw: 'wallet coin shop 牛币 签到 商城' },
+      { id: 'nav-exam', kind: 'href', href: '/exam', label: '前往居民认证考试中心', sub: '蛋牛联考 · 五级认证 · 勋章解锁', hint: '考试', ic: 'search', kw: 'exam quiz 考试 认证 勋章' },
+      { id: 'nav-me', kind: 'hash', hash: '#/me', label: '我的数据账本与居民身份证', sub: '虎牙绑定 · 主星设置 · 隐私公开开关', hint: '我的', ic: 'search', kw: 'me ledger resident 账本 隐私 居民证 主星' },
+      { id: 'nav-highlights', kind: 'hash', hash: '#/highlights', label: '高光名场面雷达', sub: '10 房弹幕密度尖峰与 ±60s 回放', hint: '高光', ic: 'message', kw: 'highlights 高光 雷达 名场面' },
+      { id: 'nav-arena', kind: 'hash', hash: '#/arena', label: '对决与作息矩阵', sub: '双主播 PK 与 24 小时勤奋热力图', hint: 'PK', ic: 'clock', kw: 'arena pk schedule 对决 作息' },
+      { id: 'nav-gifters', kind: 'hash', hash: '#/gifters', label: '牛牛欧非消费榜', sub: '盲盒爆率 · 欧皇与非酋账本', hint: '欧非', ic: 'gift', kw: 'gifters luck roi 欧非 消费榜' },
+      { id: 'nav-digest', kind: 'hash', hash: '#/digest', label: '牛牛每日晚报', sub: '10 人日结头版 · 历史快照 · PNG 战报', hint: '晚报', ic: 'calendar', kw: 'digest daily 晚报 记忆' },
+    ];
+    RANGES.forEach(function (r) {
       var cur = state.range === r[0];
-      return { id: 'range-' + r[0], kind: 'range', key: r[0], label: '切换范围：' + r[1], sub: '时间范围', hint: cur ? '当前' : '', ic: 'clock', kw: 'range 时间 范围 切换 ' + r[0] + ' ' + r[1] };
+      cmds.push({ id: 'range-' + r[0], kind: 'range', key: r[0], label: '切换范围：' + r[1], sub: '时间范围', hint: cur ? '当前' : '', ic: 'clock', kw: 'range 时间 范围 切换 ' + r[0] + ' ' + r[1] });
     });
     cmds.push({ id: 'refresh', kind: 'refresh', label: '刷新数据', sub: '重新请求当前视图', hint: '', ic: 'refresh', kw: 'refresh 刷新 更新 重新加载 重试' });
-    if (state.route.name === 'room') cmds.push({ id: 'back', kind: 'back', label: '返回总览', sub: '回到数据总览', hint: '', ic: 'arrowLeft', kw: 'back overview home 返回 总览 首页' });
+    if (state.route.name === 'room') cmds.push({ id: 'back', kind: 'back', label: '返回总览', sub: '回到数据总览', hint: '', ic: 'arrowLeft', kw: 'back overview home 返回 总览' });
     return cmds;
   }
   function paletteModel() {
@@ -2549,6 +2632,8 @@
       else if (c.kind === 'range') setRange(c.key);
       else if (c.kind === 'refresh') refreshCurrentView();
       else if (c.kind === 'back') go('#/');
+      else if (c.kind === 'hash' && c.hash) go(c.hash);
+      else if (c.kind === 'href' && c.href) window.location.href = c.href;
     }
   }
 
@@ -2651,6 +2736,10 @@
       var kws = (ev.keywords || []).map(function (k) {
         return '<span class="hl-kw">#' + esc(cleanKw(k.text)) + '<i>×' + fmtInt(k.count) + '</i></span>';
       }).join('');
+      var evLinks = resolveRoomLinks(ev);
+      var evStarAct = evLinks.starUrl
+        ? ('<a class="hl-sub-link" href="' + esc(evLinks.starUrl) + '">专属星球 ↗</a>')
+        : (evLinks.huyaUrl ? ('<a class="hl-sub-link" href="' + esc(evLinks.huyaUrl) + '" target="_blank" rel="noopener noreferrer">虎牙 ↗</a>') : '');
       return '<article class="card hl-card">' +
         '<div class="hl-top">' +
           avatarHTML(ev.avatar_proxy, ev.nick, 'av-36') +
@@ -2668,7 +2757,10 @@
         (kws ? '<div class="hl-kws">' + kws + '</div>' : '') +
         (ev.sample ? '<div class="hl-sample">“' + esc(ev.sample) + '”</div>' : '') +
         '<div class="hl-foot">' +
-          '<a class="hl-link" href="#/room/' + encodeURIComponent(ev.room_id) + '">查看房间看板<svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></a>' +
+          '<div class="hl-foot-links">' +
+            '<a class="hl-link" href="#/room/' + encodeURIComponent(ev.room_id) + '">房间看板<svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></a>' +
+            evStarAct +
+          '</div>' +
           '<button type="button" class="btn btn-ink btn-sm" data-action="open-replay" data-room="' + esc(ev.room_id) + '" data-ts="' + esc(String(ev.ts)) + '" data-token="' + esc(ev.replay_token || '') + '">回放弹幕 (±60s)</button>' +
         '</div>' +
       '</article>';
@@ -3044,12 +3136,22 @@
     if (revHidden && AR.pkMetric !== 'chats') AR.pkMetric = 'chats';
     var rmA = d && d.a && d.a.room;
     var rmB = d && d.b && d.b.room;
+    var linksA = resolveRoomLinks(rmA || AR.a);
+    var linksB = resolveRoomLinks(rmB || AR.b);
+    var pkDualLiveUrl = '/live-wall?rooms=' + encodeURIComponent(AR.a) + ',' + encodeURIComponent(AR.b) + '&layout=2';
+    var mkPkLinks = function (lk, rid) {
+      return '<div class="pk-slot-links">' +
+        '<a href="#/room/' + encodeURIComponent(rid) + '">数据看板</a>' +
+        (lk.starUrl ? ('<a href="' + esc(lk.starUrl) + '">专属星球 ↗</a>') : (lk.huyaUrl ? ('<a href="' + esc(lk.huyaUrl) + '" target="_blank" rel="noopener noreferrer">虎牙 ↗</a>') : '')) +
+      '</div>';
+    };
     var headerControls =
       '<div class="pk-controls">' +
         '<div class="pk-presets">' +
           '<button type="button" class="btn btn-sm' + (AR.a === '10188' && AR.b === '116864' ? ' btn-ink' : ' btn-ghost') + '" data-action="pk-preset" data-preset="boss">DANK1NG vs 苏弟</button>' +
           '<button type="button" class="btn btn-sm btn-ghost" data-action="pk-preset" data-preset="top2">' + (revHidden ? '当期热度前二' : '当期流水前二') + '</button>' +
           '<button type="button" class="btn btn-sm btn-ghost" data-action="pk-swap">互换左右</button>' +
+          '<a class="btn btn-sm btn-ghost" href="' + esc(pkDualLiveUrl) + '">同屏双开观看 ↗</a>' +
         '</div>' +
         '<span class="mono" style="font-size:11px;color:var(--muted)">' + esc(d && d.range ? d.range.label : state.range) + ' · 同周期横评</span>' +
       '</div>' +
@@ -3059,6 +3161,7 @@
           '<div class="pk-slot-body">' +
             '<select id="pkSelectA" class="hl-select" aria-label="选择左侧主播">' + mkOpts(AR.a, AR.b) + '</select>' +
             (rmA ? '<span class="pk-mobile-name">' + esc(rmA.nick || AR.a) + '</span><div class="hl-name-row">' + roleBadgeHTML(rmA) + statusPill(rmA.live_status, true) + '</div>' : '') +
+            mkPkLinks(linksA, AR.a) +
           '</div>' +
         '</div>' +
         '<div class="pk-vs">VS</div>' +
@@ -3067,6 +3170,7 @@
           '<div class="pk-slot-body">' +
             '<select id="pkSelectB" class="hl-select" aria-label="选择右侧主播">' + mkOpts(AR.b, AR.a) + '</select>' +
             (rmB ? '<span class="pk-mobile-name">' + esc(rmB.nick || AR.b) + '</span><div class="hl-name-row">' + roleBadgeHTML(rmB) + statusPill(rmB.live_status, true) + '</div>' : '') +
+            mkPkLinks(linksB, AR.b) +
           '</div>' +
         '</div>' +
       '</div>';
@@ -3289,11 +3393,18 @@
         '</div>' +
       '</div>';
 
+      var mkStarChip = function (obj) {
+        if (!obj) return '';
+        var lk = typeof resolveRoomLinks === 'function'
+          ? resolveRoomLinks(obj)
+          : { starUrl: (obj.star_url && String(obj.star_url).indexOf('/star/') === 0) ? obj.star_url : '' };
+        return lk.starUrl ? ('<a class="dg-star-chip" href="' + esc(lk.starUrl) + '">星球 ↗</a>') : '';
+      };
       var aw1 = '<div class="dg-aw"><div class="dg-aw-top"><span class="dg-aw-idx">' + (revHidden ? '01 · 今日热度王' : '01 · 今日销冠') + '</span><span class="dg-aw-badge is-hot">' + (revHidden ? 'TOP HEAT' : 'TOP REVENUE') + '</span></div>' +
-        (revTop ? ('<div class="dg-aw-who">' + avatarHTML(revTop.avatar_proxy, revTop.nick, 'av-36') + '<a class="dg-aw-name" href="#/room/' + encodeURIComponent(revTop.room_id) + '">' + esc(revTop.nick) + '</a></div><div class="dg-aw-val">' + (revHidden ? (fmtInt(revTop.chats) + ' 条') : ('¥' + money(revTop.revenue))) + '</div><div class="dg-aw-sub">' + esc(revTop.role || '') + (revHidden ? (' · 热度占比 ' + num(revTop.share_pct).toFixed(1) + '%') : (' · 弹幕 ' + fmtInt(revTop.chats) + ' 条')) + '</div>') : '<div class="dg-aw-sub">暂无记录</div>') + '</div>';
+        (revTop ? ('<div class="dg-aw-who">' + avatarHTML(revTop.avatar_proxy, revTop.nick, 'av-36') + '<a class="dg-aw-name" href="#/room/' + encodeURIComponent(revTop.room_id) + '">' + esc(revTop.nick) + '</a>' + mkStarChip(revTop) + '</div><div class="dg-aw-val">' + (revHidden ? (fmtInt(revTop.chats) + ' 条') : ('¥' + money(revTop.revenue))) + '</div><div class="dg-aw-sub">' + esc(revTop.role || '') + (revHidden ? (' · 热度占比 ' + num(revTop.share_pct).toFixed(1) + '%') : (' · 弹幕 ' + fmtInt(revTop.chats) + ' 条')) + '</div>') : '<div class="dg-aw-sub">暂无记录</div>') + '</div>';
 
       var aw2 = '<div class="dg-aw"><div class="dg-aw-top"><span class="dg-aw-idx">02 · 头号卷王</span><span class="dg-aw-badge">LONGEST LIVE</span></div>' +
-        (liveTop ? ('<div class="dg-aw-who">' + avatarHTML(liveTop.avatar_proxy, liveTop.nick, 'av-36') + '<a class="dg-aw-name" href="#/room/' + encodeURIComponent(liveTop.room_id) + '">' + esc(liveTop.nick) + '</a></div><div class="dg-aw-val">' + esc(fmtDur(liveTop.live_seconds)) + '</div><div class="dg-aw-sub">' + esc(liveTop.role || '') + (revHidden ? (' · 弹幕 ' + fmtInt(liveTop.chats) + ' 条') : (' · 流水 ¥' + money(liveTop.revenue))) + '</div>') : '<div class="dg-aw-sub">当日暂未开播</div>') + '</div>';
+        (liveTop ? ('<div class="dg-aw-who">' + avatarHTML(liveTop.avatar_proxy, liveTop.nick, 'av-36') + '<a class="dg-aw-name" href="#/room/' + encodeURIComponent(liveTop.room_id) + '">' + esc(liveTop.nick) + '</a>' + mkStarChip(liveTop) + '</div><div class="dg-aw-val">' + esc(fmtDur(liveTop.live_seconds)) + '</div><div class="dg-aw-sub">' + esc(liveTop.role || '') + (revHidden ? (' · 弹幕 ' + fmtInt(liveTop.chats) + ' 条') : (' · 流水 ¥' + money(liveTop.revenue))) + '</div>') : '<div class="dg-aw-sub">当日暂未开播</div>') + '</div>';
 
       var gifterClickable = gifterTop && gifterTop.uid && gifterTop.clickable !== false;
       var gifterNameHTML = gifterTop
@@ -3338,7 +3449,7 @@
 
       var clipSec = '';
       if (clips.length) {
-        clipSec = '<div class="dg-subsec"><div class="dg-subsec-h"><span class="dg-subsec-t">当日精选切片 Top ' + clips.length + '</span><span class="mono" style="font-size:11px;color:var(--muted)">收录自牛牛放映厅</span></div>' +
+        clipSec = '<div class="dg-subsec"><div class="dg-subsec-h"><span class="dg-subsec-t">当日精选切片 Top ' + clips.length + '</span><a class="hl-link" href="/#cinema">前往宇宙放映厅 ↗</a></div>' +
           '<div class="dg-clip-list">' + clips.map(function (c) {
             var href = String(c.url || '').trim();
             var starLabel = c.star_name || c.star_slug || '牛牛宇宙';
@@ -3361,7 +3472,11 @@
           var rightTxt = revHidden
             ? (fmtInt(r.chats) + '条 · ' + num(r.share_pct).toFixed(1) + '%')
             : ('¥' + money(r.revenue) + ' · ' + fmtInt(r.chats) + '条');
-          return '<div class="dg-b-row"><span class="dg-b-l"><span class="mono" style="color:var(--muted);width:18px">' + pad2(idx + 1) + '</span><a class="mtx-nick" style="max-width:160px" href="#/room/' + encodeURIComponent(r.room_id) + '">' + esc(r.nick) + '</a></span>' +
+          var rLk = typeof resolveRoomLinks === 'function'
+            ? resolveRoomLinks(r)
+            : { starUrl: (r && typeof r.star_url === 'string' && r.star_url.indexOf('/star/') === 0) ? r.star_url : '' };
+          var starChip = rLk.starUrl ? ('<a class="dg-star-chip" href="' + esc(rLk.starUrl) + '">星球 ↗</a>') : '';
+          return '<div class="dg-b-row"><span class="dg-b-l"><span class="mono" style="color:var(--muted);width:18px">' + pad2(idx + 1) + '</span><a class="mtx-nick" style="max-width:160px" href="#/room/' + encodeURIComponent(r.room_id) + '">' + esc(r.nick) + '</a>' + starChip + '</span>' +
             '<span class="dg-b-r">' + rightTxt + '</span></div>';
         }).join('') + '</div></div>';
 
@@ -3387,7 +3502,7 @@
         bvsHTML +
         '<div class="dg-awards">' + aw1 + aw2 + aw3 + aw4 + aw5 + aw6 + '</div>' +
         hlSec + clipSec + boardSec +
-        '<footer class="dg-foot"><span>NNCM.TOP · 牛牛宇宙实时数据站</span><span>生成于 ' + esc(fmtDTShort(d.generated_at || Date.now())) + '</span></footer>' +
+        '<footer class="dg-foot"><span>NNCM.TOP · 牛牛宇宙实时数据站</span><span class="dg-foot-links"><a href="/#cinema">宇宙放映厅 ↗</a><a href="/live-wall">同屏直播 ↗</a><span>生成于 ' + esc(fmtDTShort(d.generated_at || Date.now())) + '</span></span></footer>' +
       '</article>';
     }
 
@@ -4157,13 +4272,18 @@
                     return '<tr><td>' + esc(it.item_name) + kindBadgeHTML(it.kind, '') + '</td><td class="ta-r mono">×' + fmtInt(it.count) + '</td><td class="ta-r mono"><b>¥' + money(it.amount) + '</b></td></tr>';
                   }).join('') + '</tbody></table></div>'
               : '<div class="um-empty">' + (mode === 'output' ? '该主播下暂无开出记录（可能门票未即时开奖）' : '该主播下暂无投入记录') + '</div>';
-            inner = '<div class="cd-acc-body">' +
+                var cdRmLk = resolveRoomLinks(rm);
+                inner = '<div class="cd-acc-body">' +
               '<div class="cd-acc-tools">' +
                 '<div class="rk-modes">' +
                   '<button type="button" class="rk-mode' + (mode === 'spend' ? ' is-on' : '') + '" data-action="cd-room-mode" data-room="' + esc(rm.room_id) + '" data-mode="spend">投入明细 (' + (rm.spend_items || []).length + ')</button>' +
                   '<button type="button" class="rk-mode' + (mode === 'output' ? ' is-on' : '') + '" data-action="cd-room-mode" data-room="' + esc(rm.room_id) + '" data-mode="output">开出明细 (' + (rm.output_items || []).length + ')</button>' +
                 '</div>' +
-                '<a class="hl-link" href="#/room/' + encodeURIComponent(rm.room_id) + '">前往 ' + esc(rm.nick) + ' 房间看板<svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></a>' +
+                '<div class="hl-foot-links">' +
+                  '<a class="hl-link" href="#/room/' + encodeURIComponent(rm.room_id) + '">前往 ' + esc(rm.nick) + ' 房间看板<svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></a>' +
+                  (cdRmLk.starUrl ? ('<a class="hl-sub-link" href="' + esc(cdRmLk.starUrl) + '">专属星球 ↗</a>') : '') +
+                  '<a class="hl-sub-link" href="' + esc(cdRmLk.liveWallUrl) + '">同屏</a>' +
+                '</div>' +
               '</div>' + tbl +
             '</div>';
           }
@@ -5048,7 +5168,7 @@
         ctx.fillText(truncText(ctx, displayName, 410), infoX, nameY);
 
         var verifyTxt = profile.huya_bound
-          ? ('✓ 已绑定虎牙 · ' + (profile.huya_nick || displayName))
+          ? ('已认证虎牙 · ' + (profile.huya_nick || displayName))
           : '水友账号居民 · 未绑定虎牙';
         ctx.fillStyle = profile.huya_bound ? '#047857' : '#52525B';
         ctx.font = '600 14px ' + sans;
@@ -5244,7 +5364,7 @@
     var badgePillsHTML = badges.length
       ? badges.map(function (bg) {
           return '<span class="me-res-badge' + (bg.obtain_type === 'exam' ? ' is-exam' : '') + (bg.equipped ? ' is-equipped' : '') + '" title="' + esc(bg.subtitle || bg.name) + '">' +
-            '<span class="me-res-badge-ic" aria-hidden="true">' + esc(bg.icon || '✦') + '</span>' +
+            '<span class="me-res-badge-ic" aria-hidden="true">' + badgeIconSvg(bg) + '</span>' +
             '<span>' + esc(bg.name) + '</span>' +
             (bg.equipped ? '<em class="me-res-badge-eq">佩戴中</em>' : '') +
           '</span>';
@@ -5863,6 +5983,13 @@
       if (ov.dataset.overlay === 'replay-modal') { closeReplayModal(); return; }
       return;
     }
+    // portal dropdown outside click
+    var portalPanel = document.getElementById('dcPortalPanel');
+    var portalBtn = document.getElementById('dcPortalBtn');
+    if (portalPanel && !portalPanel.hidden && !t.closest('#dcPortalWrap')) {
+      portalPanel.hidden = true;
+      if (portalBtn) portalBtn.setAttribute('aria-expanded', 'false');
+    }
     // popover outside click
     if (state.popover && !t.closest('.fsec-time')) closePopover(false);
     var actEl = t.closest('[data-action]');
@@ -5874,6 +6001,31 @@
     }
     var act = actEl.dataset.action;
     switch (act) {
+      case 'toggle-portal': {
+        if (portalPanel && portalBtn) {
+          var nextOpen = portalPanel.hidden;
+          portalPanel.hidden = !nextOpen;
+          portalBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+        }
+        break;
+      }
+      case 'cycle-theme': cycleDcTheme(); break;
+      case 'room-to-highlights': {
+        var hlRid = String(actEl.dataset.room || '').trim();
+        if (hlRid) state.highlights.room = hlRid;
+        go('#/highlights');
+        break;
+      }
+      case 'room-to-pk': {
+        var pkRid = String(actEl.dataset.room || '').trim();
+        if (pkRid) {
+          state.arena.top2Seq++;
+          if (state.arena.b === pkRid) state.arena.b = state.arena.a || (pkRid === '10188' ? '116864' : '10188');
+          state.arena.a = pkRid;
+        }
+        go('#/arena');
+        break;
+      }
       case 'open-palette': openPalette(); break;
       case 'toggle-pause': togglePause(); break;
       case 'range': setRange(actEl.dataset.range); break;
@@ -6380,6 +6532,16 @@
       if (key === 'Tab') { trapModalTab(e); return; }
       return;
     }
+    if (key === 'Escape') {
+      var pp = document.getElementById('dcPortalPanel');
+      var pb = document.getElementById('dcPortalBtn');
+      if (pp && !pp.hidden) {
+        e.preventDefault();
+        pp.hidden = true;
+        if (pb) { pb.setAttribute('aria-expanded', 'false'); pb.focus(); }
+        return;
+      }
+    }
     if (key === 'Escape' && state.popover) { e.preventDefault(); closePopover(true); return; }
     if ((e.metaKey || e.ctrlKey) && !e.altKey && lower === 'k') {
       var ae = document.activeElement;
@@ -6508,7 +6670,49 @@
   /* ============================================================
      init
      ============================================================ */
+  var DC_THEME_MODES = ['auto', 'light', 'dark', 'system'];
+  var DC_THEME_LABELS = { auto: '按时段光照', light: '云端白天', dark: '深空夜晚', system: '跟随系统' };
+  function applyDcTheme(modeOverride) {
+    var rootEl = document.documentElement;
+    if (!rootEl) return;
+    var mode = modeOverride;
+    if (DC_THEME_MODES.indexOf(mode) < 0) {
+      try { mode = localStorage.getItem('nn-home-theme') || 'auto'; } catch (e) { mode = 'auto'; }
+    }
+    if (DC_THEME_MODES.indexOf(mode) < 0) mode = 'auto';
+    var sysDark = !!(typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme:dark)').matches);
+    var hour = new Date().getHours();
+    var isNight = mode === 'dark' ? true : mode === 'light' ? false : mode === 'system' ? sysDark : (hour < 5 || hour >= 20);
+    if (rootEl.dataset) rootEl.dataset.homeTheme = mode;
+    if (rootEl.classList && typeof rootEl.classList.toggle === 'function') rootEl.classList.toggle('night', isNight);
+    var tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.content = isNight ? '#101b31' : '#f5f5f7';
+    var btn = document.getElementById('dcThemeBtn');
+    if (btn) {
+      var next = DC_THEME_MODES[(DC_THEME_MODES.indexOf(mode) + 1) % DC_THEME_MODES.length];
+      var lbl = '当前' + DC_THEME_LABELS[mode] + '，切换到' + DC_THEME_LABELS[next];
+      btn.title = lbl;
+      btn.setAttribute('aria-label', lbl);
+    }
+  }
+  function cycleDcTheme() {
+    var cur = 'auto';
+    try { cur = localStorage.getItem('nn-home-theme') || (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.homeTheme) || 'auto'; } catch (e) {}
+    if (DC_THEME_MODES.indexOf(cur) < 0) cur = 'auto';
+    var next = DC_THEME_MODES[(DC_THEME_MODES.indexOf(cur) + 1) % DC_THEME_MODES.length];
+    try { localStorage.setItem('nn-home-theme', next); } catch (e) {}
+    applyDcTheme(next);
+  }
+
   function init() {
+    applyDcTheme();
+    window.addEventListener('storage', function (ev) {
+      if (ev && ev.key === 'nn-home-theme') applyDcTheme();
+    });
+    if (typeof window.matchMedia === 'function') {
+      var mqDark = window.matchMedia('(prefers-color-scheme:dark)');
+      if (mqDark && mqDark.addEventListener) mqDark.addEventListener('change', function () { applyDcTheme(); });
+    }
     viewEl = document.getElementById('view');
     progressEl = document.getElementById('progress');
     clockEl = document.getElementById('clock');

@@ -109,54 +109,66 @@ button { cursor: pointer; }
 .topbar .nnm-name { max-width: 72px; }
 .topbar .nnm-menu { max-width: min(310px, 73vw); max-height: 74vh; overflow-y: auto; }
 
-/* 全站顶部通栏公告条（首页 / 与数据中心 /data 保持一致语义色） */
+/* 全站顶部通栏公告条（紧凑单行玻璃细条 + 右侧胶囊动作按钮） */
 .site-notice-bar[hidden] { display: none; }
 .site-notice-bar {
   position: relative; z-index: 70;
   width: 100%;
-  padding: 8px max(24px, calc((100vw - 1320px) / 2));
-  border-bottom: 1px solid #BFDBFE;
-  background: #EFF6FF;
-  color: #1E3A8A;
-  font-size: 13px;
-  line-height: 1.5;
+  padding: 6px max(20px, calc((100vw - 1380px) / 2));
+  border-bottom: 1px solid rgba(59, 130, 246, .16);
+  background: rgba(244, 248, 255, .86);
+  -webkit-backdrop-filter: saturate(150%) blur(14px);
+  backdrop-filter: saturate(150%) blur(14px);
+  color: #1E293B;
+  font-size: 12.5px;
+  line-height: 1.45;
 }
-.site-notice-bar.is-warn { background: #FFFBEB; border-bottom-color: #FDE68A; color: #92400E; }
-.site-notice-bar.is-alert { background: #FEF2F2; border-bottom-color: #FECACA; color: #991B1B; }
+.site-notice-bar.is-warn { background: rgba(255, 251, 235, .92); border-bottom-color: rgba(245, 158, 11, .28); color: #78350F; }
+.site-notice-bar.is-alert { background: rgba(254, 242, 242, .92); border-bottom-color: rgba(239, 68, 68, .26); color: #7F1D1D; }
 .site-notice-in {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
   min-width: 0;
 }
 .site-notice-body {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
+  display: flex; align-items: center; flex-wrap: nowrap; gap: 8px;
   min-width: 0; flex: 1 1 auto;
 }
 .site-notice-tag {
   display: inline-flex; align-items: center; flex: none;
-  padding: 1px 8px; border-radius: 999px;
-  font-size: 11.5px; font-weight: 700; letter-spacing: .02em;
-  background: #DBEAFE; color: #1D4ED8;
+  padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: .02em;
+  background: rgba(59, 130, 246, .12); color: #1D4ED8;
 }
-.site-notice-bar.is-warn .site-notice-tag { background: #FEF3C7; color: #B45309; }
-.site-notice-bar.is-alert .site-notice-tag { background: #FEE2E2; color: #B91C1C; }
-.site-notice-text { min-width: 0; word-break: break-word; }
+.site-notice-bar.is-warn .site-notice-tag { background: rgba(245, 158, 11, .16); color: #B45309; }
+.site-notice-bar.is-alert .site-notice-tag { background: rgba(239, 68, 68, .14); color: #B91C1C; }
+.site-notice-text { min-width: 0; white-space: normal; word-break: break-word; }
+.site-notice-acts { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .site-notice-link {
   display: inline-flex; align-items: center; gap: 3px; flex: none;
-  font-weight: 700; text-decoration: underline; text-underline-offset: 2px;
+  padding: 3px 10px; border-radius: 999px;
+  border: 1px solid rgba(180, 70, 8, .22);
+  background: rgba(255, 241, 230, .92);
+  color: #B44608;
+  font-size: 11.5px; font-weight: 650; text-decoration: none; white-space: nowrap;
+  transition: background-color .15s, border-color .15s, color .15s;
 }
+.site-notice-link:hover { background: #B44608; border-color: #B44608; color: #FFFFFF; }
 .site-notice-close {
-  flex: none; width: 26px; height: 26px; border: 0; border-radius: 6px;
+  flex: none; width: 24px; height: 24px; border: 0; border-radius: 999px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: transparent; color: currentColor; opacity: .72; font-size: 15px; line-height: 1;
+  background: transparent; color: currentColor; opacity: .62; font-size: 13px; line-height: 1;
   transition: opacity .15s, background-color .15s;
 }
-.site-notice-close:hover { opacity: 1; background: rgba(0, 0, 0, .06); }
+.site-notice-close:hover { opacity: 1; background: rgba(15, 23, 42, .08); }
 @media (max-width: 1439px) {
   .site-notice-bar { padding-inline: 16px; }
 }
 @media (max-width: 860px) {
-  .site-notice-bar { padding: 8px 12px; font-size: 12.5px; }
-  .site-notice-in { align-items: flex-start; gap: 8px; }
+  .site-notice-bar { padding: 7px 12px; font-size: 12px; }
+  .site-notice-in { flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .site-notice-body { flex: 1 1 100%; flex-wrap: wrap; gap: 4px 8px; }
+  .site-notice-text { white-space: normal; overflow: visible; text-overflow: clip; word-break: break-word; }
+  .site-notice-acts { width: 100%; justify-content: space-between; }
 }
 .kbd { margin-left: auto; padding: 2px 5px; border-radius: 5px; font-size: 11px; color: var(--ink-2); background: white; border: 1px solid var(--line); }
 :focus-visible { outline: 2px solid #d8570c; outline-offset: 3px; }
@@ -282,6 +294,21 @@ button { cursor: pointer; }
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   color: white; font-weight: 500; transition: background-color var(--t-smooth);
 }
+#motionIcon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 14px; height: 14px; flex: none;
+}
+#motionIcon .motion-ico { width: 13px; height: 13px; display: block; }
+.pulse-dock-tag .feed-chev { width: 12px; height: 12px; flex: none; transition: transform .18s ease; }
+.pulse-dock-tag[aria-expanded="true"] .feed-chev { transform: rotate(180deg); }
+.poster-homestar-pill, .sc-name .badge-accent { display: inline-flex; align-items: center; gap: 4px; }
+.poster-homestar-pill svg, .sc-name .badge-accent svg { width: 11px; height: 11px; flex: none; }
+.wn-like { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.wn-like svg { width: 12px; height: 12px; flex: none; }
+.wall-verified-badge { display: inline-flex; align-items: center; justify-content: center; }
+.wall-verified-badge svg { width: 10px; height: 10px; display: block; }
+.sn-spark svg, .we-spark svg { width: 1em; height: 1em; display: block; }
+.site-notice-close svg, .hp-drawer-close svg { width: 14px; height: 14px; display: block; }
 .motion-pill:hover { background: rgba(26,44,88,.65); }
 .motion-pill:focus-visible, .stage-scroll-cue:focus-visible { outline-color: white; }
 @media (min-width: 861px) and (max-width: 1250px), (min-width: 861px) and (max-height: 760px) {

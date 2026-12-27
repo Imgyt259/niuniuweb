@@ -114,9 +114,65 @@
       '.nnm-cosmetics{display:flex;flex-wrap:wrap;gap:6px;padding:10px 13px;border-bottom:1px solid rgba(0,0,0,.06)}',
       '.nnm-cosmetics-label{width:100%;font-size:10px;color:#999;letter-spacing:.08em;margin-bottom:2px}',
       '.nnm-cosmetic-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;border-radius:999px;background:#f5f0e7;color:#80643b;font-size:10px;line-height:1.4}',
-      '.nnm-cosmetic-chip i{font-style:normal}',
+      '.nnm-cosmetic-chip i{font-style:normal;display:inline-flex;align-items:center;justify-content:center}',
+      '.nnm-ico{display:block;flex:none}',
       '.nnm-cosmetics-empty{font-size:10px;color:#a17b45;text-decoration:none;padding:2px 0}',
       '.wall-verified-badge{display:inline-flex;align-items:center;gap:2px;margin-left:5px;padding:1px 6px;border-radius:999px;background:#ECFDF5;color:#047857;border:1px solid rgba(16,185,129,.28);font-size:10.5px;font-weight:700;line-height:1.4;vertical-align:middle;white-space:nowrap}',
+      '.nnm-menu-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}',
+      '.nnm-menu-pill{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;background:#F1F5F9;color:#334155;font-size:10.5px;font-weight:600;line-height:1.5;font-variant-numeric:tabular-nums}',
+      '.nnm-menu-pill.is-star{background:#FFF7ED;color:#C2410C}',
+      'html.night .nnm-trigger,body[data-lw-theme="dark"] .nnm-trigger{background:rgba(28,45,74,.92);color:#EFF6FF;border-color:rgba(168,202,255,.26)}',
+      'html.night .nnm-trigger:hover,body[data-lw-theme="dark"] .nnm-trigger:hover{background:rgba(40,62,102,.96);border-color:rgba(255,152,88,.5)}',
+      'html.night .nnm-caret,body[data-lw-theme="dark"] .nnm-caret{color:#9BB3D6}',
+      'html.night .nnm-menu,body[data-lw-theme="dark"] .nnm-menu{background:#152238;color:#EFF6FF;border-color:rgba(168,202,255,.2);box-shadow:0 20px 48px rgba(4,10,24,.56)}',
+      'html.night .nnm-menu-head,body[data-lw-theme="dark"] .nnm-menu-head{border-bottom-color:rgba(168,202,255,.14)}',
+      'html.night .nnm-menu-title,body[data-lw-theme="dark"] .nnm-menu-title{color:#F8FAFC}',
+      'html.night .nnm-menu-sub,body[data-lw-theme="dark"] .nnm-menu-sub{color:#9BB3D6}',
+      'html.night .nnm-menu-item,body[data-lw-theme="dark"] .nnm-menu-item{color:#E2ECFA}',
+      'html.night .nnm-menu-item:hover,body[data-lw-theme="dark"] .nnm-menu-item:hover{background:rgba(168,202,255,.12)}',
+      'html.night .nnm-menu-item.is-danger,body[data-lw-theme="dark"] .nnm-menu-item.is-danger{color:#FCA5A5}',
+      'html.night .nnm-menu-item.is-danger:hover,body[data-lw-theme="dark"] .nnm-menu-item.is-danger:hover{background:rgba(239,68,68,.16)}',
+      'html.night .nnm-menu-sep,body[data-lw-theme="dark"] .nnm-menu-sep{background:rgba(168,202,255,.14)}',
+      'html.night .nnm-menu-pill,body[data-lw-theme="dark"] .nnm-menu-pill{background:rgba(168,202,255,.14);color:#DBEAFE}',
+      'html.night .nnm-menu-pill.is-star,body[data-lw-theme="dark"] .nnm-menu-pill.is-star{background:rgba(245,146,74,.2);color:#FDBA74}',
+      'html.night .nnm-cosmetics,body[data-lw-theme="dark"] .nnm-cosmetics{border-bottom-color:rgba(168,202,255,.14)}',
+      'html.night .nnm-cosmetic-chip,body[data-lw-theme="dark"] .nnm-cosmetic-chip{background:rgba(245,146,74,.16);color:#FDE68A}',
+      'html.night .nnm-cosmetics-empty,body[data-lw-theme="dark"] .nnm-cosmetics-empty{color:#FDBA74}',
+      'html.night .nnm-card,body[data-lw-theme="dark"] .nnm-card{background:#152238;color:#EFF6FF;border-color:rgba(168,202,255,.22);box-shadow:0 28px 68px rgba(3,8,20,.68)}',
+      'html.night .nnm-title,body[data-lw-theme="dark"] .nnm-title{color:#F8FAFC}',
+      'html.night .nnm-close,body[data-lw-theme="dark"] .nnm-close{background:rgba(255,255,255,.06);border-color:rgba(168,202,255,.2);color:#CBD5E1}',
+      'html.night .nnm-tabs,body[data-lw-theme="dark"] .nnm-tabs{background:rgba(8,15,30,.55)}',
+      'html.night .nnm-tab,body[data-lw-theme="dark"] .nnm-tab{color:#9BB3D6}',
+      'html.night .nnm-tab.is-active,body[data-lw-theme="dark"] .nnm-tab.is-active{background:#233759;color:#FFFFFF}',
+      'html.night .nnm-label,body[data-lw-theme="dark"] .nnm-label{color:#CBD5E1}',
+      'html.night .nnm-input,body[data-lw-theme="dark"] .nnm-input{background:#0E182B;color:#F8FAFC;border-color:rgba(168,202,255,.22)}',
+      'html.night .nnm-note,body[data-lw-theme="dark"] .nnm-note{background:rgba(168,202,255,.08);border-color:rgba(168,202,255,.16);color:#CBD5E1}',
+      'html.night .nnm-captcha-q,html.night .nnm-captcha-refresh,html.night .nnm-btn-ghost,body[data-lw-theme="dark"] .nnm-captcha-q,body[data-lw-theme="dark"] .nnm-captcha-refresh,body[data-lw-theme="dark"] .nnm-btn-ghost{background:#1D2E4A;color:#EFF6FF;border-color:rgba(168,202,255,.22)}',
+      'html.night .nnm-foot-links,body[data-lw-theme="dark"] .nnm-foot-links{color:#9BB3D6}',
+      'html.night .nnm-link,body[data-lw-theme="dark"] .nnm-link{color:#FB923C}',
+      '.site-notice-bar[data-auto-notice][hidden]{display:none}',
+      '.site-notice-bar[data-auto-notice]{background:rgba(244,248,255,.86);-webkit-backdrop-filter:saturate(150%) blur(14px);backdrop-filter:saturate(150%) blur(14px);border-bottom:1px solid rgba(59,130,246,.16);color:#1E293B;font-size:12.5px;line-height:1.45;padding:6px clamp(14px,3vw,28px)}',
+      '.site-notice-bar[data-auto-notice].is-warn{background:rgba(255,251,235,.92);border-bottom-color:rgba(245,158,11,.28);color:#78350F}',
+      '.site-notice-bar[data-auto-notice].is-alert{background:rgba(254,242,242,.92);border-bottom-color:rgba(239,68,68,.26);color:#7F1D1D}',
+      '.site-notice-bar[data-auto-notice] .site-notice-in{max-width:1380px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}',
+      '.site-notice-bar[data-auto-notice] .site-notice-body{display:flex;align-items:center;flex-wrap:nowrap;gap:8px;min-width:0;flex:1 1 auto}',
+      '.site-notice-bar[data-auto-notice] .site-notice-tag{display:inline-flex;align-items:center;flex:none;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(59,130,246,.12);color:#1D4ED8;white-space:nowrap}',
+      '.site-notice-bar[data-auto-notice].is-warn .site-notice-tag{background:rgba(245,158,11,.16);color:#B45309}',
+      '.site-notice-bar[data-auto-notice].is-alert .site-notice-tag{background:rgba(239,68,68,.14);color:#B91C1C}',
+      '.site-notice-bar[data-auto-notice] .site-notice-text{min-width:0;white-space:normal;word-break:break-word}',
+      '.site-notice-bar[data-auto-notice] .site-notice-acts{display:inline-flex;align-items:center;gap:6px;flex:none}',
+      '.site-notice-bar[data-auto-notice] .site-notice-link{display:inline-flex;align-items:center;gap:3px;padding:3px 10px;border-radius:999px;border:1px solid rgba(180,70,8,.22);background:rgba(255,241,230,.92);color:#B44608;font-size:11.5px;font-weight:650;text-decoration:none;white-space:nowrap;transition:background-color .15s,border-color .15s,color .15s}',
+      '.site-notice-bar[data-auto-notice] .site-notice-link:hover{background:#B44608;border-color:#B44608;color:#FFFFFF}',
+      '.site-notice-bar[data-auto-notice] .site-notice-close{width:24px;height:24px;border:0;border-radius:999px;background:transparent;color:currentColor;opacity:.62;cursor:pointer;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:13px}',
+      '.site-notice-bar[data-auto-notice] .site-notice-close:hover{opacity:1;background:rgba(15,23,42,.08)}',
+      'html.night .site-notice-bar[data-auto-notice],body[data-lw-theme="dark"] .site-notice-bar[data-auto-notice]{background:rgba(16,27,49,.84);border-bottom-color:rgba(168,202,255,.14);color:#DBE7FA}',
+      'html.night .site-notice-bar[data-auto-notice] .site-notice-tag,body[data-lw-theme="dark"] .site-notice-bar[data-auto-notice] .site-notice-tag{background:rgba(245,146,74,.2);color:#FFC596}',
+      'html.night .site-notice-bar[data-auto-notice] .site-notice-link,body[data-lw-theme="dark"] .site-notice-bar[data-auto-notice] .site-notice-link{background:rgba(245,146,74,.18);border-color:rgba(245,146,74,.34);color:#FFC596}',
+      'html.night .site-notice-bar[data-auto-notice] .site-notice-link:hover,body[data-lw-theme="dark"] .site-notice-bar[data-auto-notice] .site-notice-link:hover{background:#D65A12;border-color:#D65A12;color:#FFFFFF}',
+      'html.night .site-notice-bar[data-auto-notice] .site-notice-close:hover,body[data-lw-theme="dark"] .site-notice-bar[data-auto-notice] .site-notice-close:hover{background:rgba(255,255,255,.1)}',
+      'html.night .site-notice-bar[data-auto-notice].is-warn,body[data-lw-theme="dark"] .site-notice-bar[data-auto-notice].is-warn{background:rgba(68,44,16,.92);border-bottom-color:rgba(251,191,36,.34);color:#FEF3C7}',
+      'html.night .site-notice-bar[data-auto-notice].is-alert,body[data-lw-theme="dark"] .site-notice-bar[data-auto-notice].is-alert{background:rgba(74,22,28,.92);border-bottom-color:rgba(248,113,113,.36);color:#FEE2E2}',
+      '@media (max-width:860px){.site-notice-bar[data-auto-notice]{padding:7px 12px;font-size:12px}.site-notice-bar[data-auto-notice] .site-notice-in{flex-wrap:wrap;align-items:center;gap:6px 8px}.site-notice-bar[data-auto-notice] .site-notice-body{flex:1 1 100%;flex-wrap:wrap;gap:4px 8px}.site-notice-bar[data-auto-notice] .site-notice-text{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word}.site-notice-bar[data-auto-notice] .site-notice-acts{width:100%;justify-content:space-between}}',
       '@media (max-width:760px){.nnm-trigger{height:32px;padding:0 9px;font-size:12px}.nnm-name{max-width:72px}.nnm-card{padding:16px;border-radius:16px}.nnm-menu{right:-4px;min-width:196px}}',
     ].join('\n');
     document.head.appendChild(style);
@@ -243,6 +299,45 @@
     var subText = verified
       ? ('已绑虎牙 UID ' + esc(m.huya_uid))
       : '未绑定虎牙账号';
+    var starNameMap = {
+      dank1ng: 'DANK1NG',
+      sudi: '苏弟',
+      liaoliao: '了了',
+      qiaoqiao: '乔乔乔大王',
+      huashengmi: '花生米',
+      xiaowei: '小唯',
+      bangbang: '邦邦',
+      liyuxuan: '鲤鱼炫',
+      kevin: '凯文KING',
+      xiaoshuang: '小爽',
+    };
+    var residentNo = m.resident_no ? String(m.resident_no) : '';
+    var homeStarSlug = m.home_star_slug ? String(m.home_star_slug) : '';
+    var homeStarName = homeStarSlug ? (starNameMap[homeStarSlug] || homeStarSlug) : '';
+    var NNM_ICO_STAR = '<svg class="nnm-ico" viewBox="0 0 16 16" fill="currentColor" width="12" height="12" aria-hidden="true"><path d="M8 1.6l1.95 3.95 4.36.63-3.15 3.08.74 4.34L8 11.55 4.1 13.6l.74-4.34L1.69 6.18l4.36-.63L8 1.6z"/></svg>';
+    var NNM_ICO_CLOSE = '<svg class="nnm-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+    function cosmeticSvg(item) {
+      var id = String((item && (item.id || item.item_id)) || '');
+      var cat = String((item && item.category) || '');
+      if (/crown|legend|graduate/.test(id)) return '<svg class="nnm-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M2.2 12.2L3.3 5l3 2.7L8 3.6l1.7 4.1 3-2.7 1.1 7.2H2.2z"/></svg>';
+      if (/orbit|planet|satellite|nebula/.test(id)) return '<svg class="nnm-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><ellipse cx="8" cy="8" rx="6.6" ry="2.6" transform="rotate(-24 8 8)"/></svg>';
+      if (/supernova|star|light/.test(id)) return '<svg class="nnm-ico" viewBox="0 0 16 16" fill="currentColor" width="13" height="13" aria-hidden="true"><path d="M8 1.4l1.7 4.9L14.6 8l-4.9 1.7L8 14.6l-1.7-4.9L1.4 8l4.9-1.7L8 1.4z"/></svg>';
+      if (/exam|double-core|scholar/.test(id) || cat === 'badge') return '<svg class="nnm-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M8 1.8l5 2.2v4c0 3-2.1 5.1-5 6.2-2.9-1.1-5-3.2-5-6.2V4l5-2.2z"/><path d="M6 8l1.4 1.4L10.3 6.5"/></svg>';
+      if (cat === 'frame') return '<svg class="nnm-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><circle cx="8" cy="8" r="3.1" stroke-dasharray="2 2"/></svg>';
+      if (cat === 'nickname') return '<svg class="nnm-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M3 12.5l4.4-9.5h1.2l4.4 9.5M4.9 9.2h6.2"/></svg>';
+      return '<svg class="nnm-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M8 1.8l1.6 4.6 4.6 1.6-4.6 1.6L8 14.2l-1.6-4.6L1.8 8l4.6-1.6L8 1.8z"/></svg>';
+    }
+    var badgesHtml = (residentNo || homeStarName)
+      ? '<div class="nnm-menu-badges">' +
+          (residentNo ? '<span class="nnm-menu-pill">' + esc(residentNo) + '</span>' : '') +
+          (homeStarName ? '<span class="nnm-menu-pill is-star">' + NNM_ICO_STAR + '主星 · ' + esc(homeStarName) + '</span>' : '') +
+        '</div>'
+      : '';
+    var adminLinksHtml = _state.is_admin
+      ? '<div class="nnm-menu-sep" role="separator"></div>' +
+        '<a class="nnm-menu-item" role="menuitem" href="/admin">水友协作后台</a>' +
+        (_state.is_super_admin ? '<a class="nnm-menu-item" role="menuitem" href="/coin-admin">牛币运营后台</a>' : '')
+      : '';
 
     mount.innerHTML =
       '<button type="button" class="nnm-trigger is-logged" id="nnmUserBtn" aria-haspopup="menu" aria-expanded="' + (_dropdownOpen ? 'true' : 'false') + '">' +
@@ -254,9 +349,13 @@
         '<div class="nnm-menu-head">' +
           '<div class="nnm-menu-title' + nickClass + '">' + esc(name) + '</div>' +
           '<div class="nnm-menu-sub"><span class="' + dotCls + '" aria-hidden="true"></span><span>' + subText + '</span></div>' +
+          badgesHtml +
         '</div>' +
-        '<a class="nnm-menu-item" role="menuitem" href="/data#/me" id="nnmGoMe">我的数据账本 &amp; 隐私</a>' +
-        '<a class="nnm-menu-item" role="menuitem" href="/wallet" id="nnmGoWallet">牛币账户 · 积分明细</a>' +
+        '<a class="nnm-menu-item" role="menuitem" href="/data#/me" id="nnmGoMe">我的数据账本 &amp; 居民证</a>' +
+        '<a class="nnm-menu-item" role="menuitem" href="/wallet" id="nnmGoWallet">牛币中心 &amp; 装扮商城</a>' +
+        '<a class="nnm-menu-item" role="menuitem" href="/exam" id="nnmGoExam">居民认证考试</a>' +
+        adminLinksHtml +
+        '<div class="nnm-menu-sep" role="separator"></div>' +
         '<button type="button" class="nnm-menu-item" role="menuitem" id="nnmGoPwd">修改密码</button>' +
         '<button type="button" class="nnm-menu-item is-danger" role="menuitem" id="nnmGoDel">注销账号</button>' +
         '<div class="nnm-menu-sep" role="separator"></div>' +
@@ -282,7 +381,7 @@
       if (equipped.length) {
         panel.innerHTML = '<div class="nnm-cosmetics-label">我的宇宙装扮</div>' + equipped.map(function (entry) {
           var kind = entry.category === 'title' ? '称号' : entry.category === 'frame' ? '头像框' : entry.category === 'nickname' ? '彩色昵称' : '勋章';
-          return '<span class="nnm-cosmetic-chip"><i>' + esc(entry.item.icon || '✦') + '</i>' + esc(kind + ' · ' + entry.item.name) + '</span>';
+          return '<span class="nnm-cosmetic-chip"><i>' + cosmeticSvg(entry.item) + '</i>' + esc(kind + ' · ' + entry.item.name) + '</span>';
         }).join('');
       } else {
         panel.innerHTML = '<a class="nnm-cosmetics-empty" href="/wallet">还没有装备奖励 · 去商城看看 ↗</a>';
@@ -593,7 +692,7 @@
       '<div class="nnm-card">' +
         '<div class="nnm-head">' +
           '<h3 class="nnm-title" id="nnmDialogTitle">' + esc(title) + '</h3>' +
-          '<button type="button" class="nnm-close" id="nnmCloseBtn" aria-label="关闭弹窗">✕</button>' +
+          '<button type="button" class="nnm-close" id="nnmCloseBtn" aria-label="关闭弹窗"><svg class="nnm-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>' +
         '</div>' +
         tabsHtml +
         bodyHtml +
@@ -1000,6 +1099,84 @@
     });
   }
 
+  var _SITE_NOTICE_DISMISS_KEY = 'nncm_site_notice_dismissed_v1';
+  var _siteNoticeLoaded = false;
+
+  function safeSiteNoticeUrl(raw) {
+    var u = String(raw || '').trim();
+    if (!u) return '';
+    if (u.charAt(0) === '#' || (u.charAt(0) === '/' && u.charAt(1) !== '/')) return u;
+    if (/^https?:\/\//i.test(u)) return u;
+    return '';
+  }
+
+  function isSameNoticeTarget(href) {
+    if (!href || href.charAt(0) !== '/' || href.charAt(1) === '/') return false;
+    var parts = href.split('#');
+    var targetPath = parts[0].split('?')[0].replace(/\/+$/, '') || '/';
+    var curPath = (typeof location !== 'undefined' && location && location.pathname)
+      ? String(location.pathname).replace(/\/+$/, '') || '/'
+      : '';
+    if (!curPath || targetPath !== curPath) return false;
+    return !parts[1];
+  }
+
+  function renderSharedSiteNotice(el, notice) {
+    if (!el) return;
+    if (!notice || !notice.enabled || !notice.text) {
+      el.hidden = true;
+      el.innerHTML = '';
+      return;
+    }
+    var ver = String(notice.updated_at || notice.text);
+    if (notice.dismissible !== false) {
+      try {
+        if (localStorage.getItem(_SITE_NOTICE_DISMISS_KEY) === ver) {
+          el.hidden = true;
+          return;
+        }
+      } catch (e) {}
+    }
+    var tone = (notice.tone === 'warn' || notice.tone === 'alert') ? notice.tone : 'info';
+    el.className = 'site-notice-bar is-' + tone;
+    var safeLink = safeSiteNoticeUrl(notice.link);
+    var showLink = !!(safeLink && !isSameNoticeTarget(safeLink));
+    var isExt = /^https?:\/\//i.test(safeLink);
+    var linkHtml = showLink
+      ? ('<a class="site-notice-link" href="' + esc(safeLink) + '"' + (isExt ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + esc(notice.link_text || '查看详情') + ' ↗</a>')
+      : '';
+    var closeHtml = notice.dismissible !== false
+      ? '<button type="button" class="site-notice-close" aria-label="关闭本条公告" title="暂时关闭"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>'
+      : '';
+    el.innerHTML =
+      '<div class="site-notice-in">' +
+        '<div class="site-notice-body">' +
+          '<span class="site-notice-tag">' + esc(notice.tag || '全站公告') + '</span>' +
+          '<span class="site-notice-text" title="' + esc(notice.text) + '">' + esc(notice.text) + '</span>' +
+        '</div>' +
+        '<div class="site-notice-acts">' + linkHtml + closeHtml + '</div>' +
+      '</div>';
+    el.hidden = false;
+    var btn = el.querySelector ? el.querySelector('.site-notice-close') : null;
+    if (btn) {
+      btn.addEventListener('click', function () {
+        el.hidden = true;
+        try { localStorage.setItem(_SITE_NOTICE_DISMISS_KEY, ver); } catch (e) {}
+      });
+    }
+  }
+
+  function mountAutoSiteNotice() {
+    if (_siteNoticeLoaded) return;
+    var el = document.getElementById ? document.getElementById('siteNoticeBar') : null;
+    if (!el || !el.getAttribute || el.getAttribute('data-auto-notice') !== '1') return;
+    _siteNoticeLoaded = true;
+    apiGet('/api/cosmos/site-notice').then(function (res) {
+      var notice = res && res.ok && res.data ? (res.data.notice || res.data.site_notice) : null;
+      if (notice) renderSharedSiteNotice(el, notice);
+    }).catch(function () {});
+  }
+
   function init(opts) {
     injectStyles();
     bindGlobalListeners();
@@ -1007,6 +1184,7 @@
     if (opts && opts.mount) _mountSel = opts.mount;
     if (opts && typeof opts.onAuthChange === 'function') _onAuthChange = opts.onAuthChange;
     renderNav();
+    mountAutoSiteNotice();
     return ready();
   }
 

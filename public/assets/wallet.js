@@ -25,10 +25,28 @@ var frame=items.find(v=>v?.category==='frame'&&/^frame-(golden-orbit|nebula|supe
 var nick=items.find(v=>v?.category==='nickname'&&/^nick-(egg|bull|rose|dual|gold|aurora)$/.test(v.item_id));
 return '<span class="coin-rank-author">'+(frame?'<span class="shop-avatar cos-'+frame.item_id+'">'+escapeHtml(Array.from(x.name||'牛')[0])+'</span>':'')+'<b class="'+(nick?'cos-'+nick.item_id:'')+'">'+escapeHtml(x.name)+'</b></span>';
 }
+var WALLET_ICO_COIN='<svg class="w-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.8v6.4M6 6.7h4M6 9.3h4" stroke-linecap="round"/></svg>';
+var WALLET_ICO_SPARK='<svg class="w-ico" viewBox="0 0 16 16" fill="currentColor" width="13" height="13" aria-hidden="true"><path d="M8 1.5l1.7 4.8L14.5 8l-4.8 1.7L8 14.5l-1.7-4.8L1.5 8l4.8-1.7L8 1.5z"/></svg>';
+function rankMedalSvg(rank){
+var tone=rank===1?['#f59e0b','#fef3c7','#92400e']:rank===2?['#94a3b8','#f1f5f9','#334155']:['#d97706','#ffedd5','#9a3412'];
+return '<span class="coin-rank-medal is-r'+rank+'" aria-label="第 '+rank+' 名"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7.5 2.5h9l-1.5 5h-6l-1.5-5z" fill="'+tone[0]+'" opacity=".85"/><circle cx="12" cy="14.5" r="7" fill="'+tone[1]+'" stroke="'+tone[0]+'" stroke-width="2"/><text x="12" y="18" text-anchor="middle" font-size="9.5" font-weight="800" fill="'+tone[2]+'" font-family="system-ui,sans-serif">'+rank+'</text></svg></span>';
+}
+function shopItemSvg(x,size){
+var id=String((x&&(x.id||x.item_id))||''),cat=String((x&&x.category)||''),sz=size||22;
+if(/crown|legend|graduate/.test(id))return '<svg class="w-ico-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" width="'+sz+'" height="'+sz+'" aria-hidden="true"><path d="M3 18l1.6-10.5L9 11.5 12 5l3 6.5 4.4-4L21 18H3z"/></svg>';
+if(/orbit|planet|satellite|nebula/.test(id))return '<svg class="w-ico-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="'+sz+'" height="'+sz+'" aria-hidden="true"><circle cx="12" cy="12" r="4.6"/><ellipse cx="12" cy="12" rx="9.8" ry="3.9" transform="rotate(-24 12 12)"/></svg>';
+if(/supernova|star|light/.test(id))return '<svg class="w-ico-art" viewBox="0 0 24 24" fill="currentColor" width="'+sz+'" height="'+sz+'" aria-hidden="true"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2z"/></svg>';
+if(/egg/.test(id))return '<svg class="w-ico-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="'+sz+'" height="'+sz+'" aria-hidden="true"><ellipse cx="12" cy="12.8" rx="6.8" ry="8.4"/><path d="M8.2 9.8l2-1.8 1.8 1.5 2-1.8 1.8 1.6"/></svg>';
+if(/bull/.test(id))return '<svg class="w-ico-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="'+sz+'" height="'+sz+'" aria-hidden="true"><path d="M6.4 8.6C4.2 6.2 4.5 4 7 4.9c1.2.4 2 1.5 2.7 2.8M17.6 8.6c2.2-2.4 1.9-4.6-.6-3.7-1.2.4-2 1.5-2.7 2.8"/><ellipse cx="12" cy="14" rx="7.2" ry="6.2"/></svg>';
+if(/exam|double-core|scholar/.test(id)||cat==='badge')return '<svg class="w-ico-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" width="'+sz+'" height="'+sz+'" aria-hidden="true"><path d="M12 2.8l7.5 3.3v6c0 4.5-3.2 7.7-7.5 9.3-4.3-1.6-7.5-4.8-7.5-9.3v-6L12 2.8z"/><path d="M9 12l2.1 2.1L15.4 9.8" stroke-linecap="round"/></svg>';
+if(cat==='frame')return '<svg class="w-ico-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="'+sz+'" height="'+sz+'" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.6" stroke-dasharray="3 3"/></svg>';
+if(cat==='nickname')return '<svg class="w-ico-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="'+sz+'" height="'+sz+'" aria-hidden="true"><path d="M4.5 18.8L11.1 4.5h1.8l6.6 14.3M7.4 13.8h9.2"/></svg>';
+return '<svg class="w-ico-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" width="'+sz+'" height="'+sz+'" aria-hidden="true"><path d="M12 2.8l2.4 6.8 6.8 2.4-6.8 2.4L12 21.2l-2.4-6.8-6.8-2.4 6.8-2.4L12 2.8z"/></svg>';
+}
 function loadLeaderboard(){
 return fetch('/api/member/coin-leaderboard?limit=20',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'排行榜暂不可用');return d})}).then(function(d){
 var rows=Array.isArray(d.items)?d.items:[];
-$('coinLeaderboard').innerHTML=rows.length?rows.map(function(x){return '<div class="coin-rank-row"><span class="coin-rank-number">'+(x.rank<=3?['🥇','🥈','🥉'][x.rank-1]:'#'+escapeHtml(x.rank))+'</span>'+rankAuthor(x)+'<span class="coin-rank-balance">'+fmt(x.balance)+' 牛币</span></div>'}).join(''):'<div class="ledger-empty">暂无公开上榜居民。你可以在会员资料隐私设置中选择是否公开。</div>';
+$('coinLeaderboard').innerHTML=rows.length?rows.map(function(x){return '<div class="coin-rank-row"><span class="coin-rank-number">'+(x.rank<=3?rankMedalSvg(x.rank):'#'+escapeHtml(x.rank))+'</span>'+rankAuthor(x)+'<span class="coin-rank-balance">'+fmt(x.balance)+' 牛币</span></div>'}).join(''):'<div class="ledger-empty">暂无公开上榜居民。你可以在会员资料隐私设置中选择是否公开。</div>';
 }).catch(function(e){$('coinLeaderboard').innerHTML='<div class="ledger-empty">'+escapeHtml(e.message)+'</div>'});
 }
 function load(){
@@ -133,7 +151,7 @@ ctx.fillText(Array.from(displayName)[0]||'牛',avCx,avCy+2);ctx.textAlign='left'
 ctx.restore();
 var infoX=pad+168,nameY=pad+headH+66;
 ctx.fillStyle='#1d1d1f';ctx.font='800 30px '+sans;ctx.fillText(truncCanvasText(ctx,displayName,410),infoX,nameY);
-var verifyTxt=p.huya_bound?('✓ 已绑定虎牙 · '+(p.huya_nick||displayName)):'水友账号居民 · 未绑定虎牙';
+var verifyTxt=p.huya_bound?('已认证虎牙 · '+(p.huya_nick||displayName)):'水友账号居民 · 未绑定虎牙';
 ctx.fillStyle=p.huya_bound?'#08734a':'#64646c';ctx.font='600 14px '+sans;ctx.fillText(truncCanvasText(ctx,verifyTxt,410),infoX,nameY+28);
 var starTxt=p.home_star?('主星星球 · '+p.home_star.name+(p.home_star.badge_name?' ('+p.home_star.badge_name+')':'')):'主星星球 · 宇宙漫游中';
 ctx.font='700 14px '+sans;var starW=Math.min(410,ctx.measureText(starTxt).width+30);
@@ -152,7 +170,7 @@ if(!badges.length){ctx.fillStyle='#64646c';ctx.font='500 14px '+sans;ctx.fillTex
 else{
 ctx.font='700 13px '+sans;
 for(var i=0;i<badges.length&&i<6;i++){
-var bg=badges[i],lbl=(bg.icon?bg.icon+' ':'')+(bg.name||bg.id),tw=Math.min(180,ctx.measureText(lbl).width+26);
+var bg=badges[i],lbl=String(bg.name||bg.id),tw=Math.min(180,ctx.measureText(lbl).width+26);
 if(bx+tw>maxBx){var more='+'+(badges.length-i),mw=ctx.measureText(more).width+20;if(bx+mw<=maxBx){canvasRoundRect(ctx,bx,by,mw,34,17);ctx.fillStyle='#f5f5f7';ctx.fill();ctx.fillStyle='#64646c';ctx.fillText(more,bx+10,by+22)}break}
 canvasRoundRect(ctx,bx,by,tw,34,17);ctx.fillStyle=bg.obtain_type==='exam'?'#fff1e6':'#f5f5f7';ctx.fill();ctx.strokeStyle=bg.obtain_type==='exam'?accent:'#d2d2d7';ctx.lineWidth=1.2;ctx.stroke();
 ctx.fillStyle='#1d1d1f';ctx.fillText(truncCanvasText(ctx,lbl,tw-18),bx+13,by+22);bx+=tw+10;
@@ -205,20 +223,20 @@ var isPublic=Boolean(member.huya_uid&&member.profile_public&&member.leaderboard_
 $('shopVisibility').textContent=!member.huya_uid?'绑定虎牙后可开启公开展示':isPublic?'已开启公开展示 · 数据查询与已认证应援留言可见':'当前仅本人可见 · 可在隐私设置中主动公开';
 $('shopVisibility').dataset.public=String(isPublic);
 function category(x){return ({title:'称号',frame:'高级头像框',nickname:'彩色昵称',badge:x.obtain_type==='exam'?'考试解锁 · 纪念勋章':'纪念勋章'})[x.category]||'装扮'}
-function art(x){if(x.category==='frame')return '<span class="shop-avatar cos-'+escapeHtml(x.id)+'">'+escapeHtml(name.slice(0,1))+'</span>';if(x.category==='nickname')return '<strong class="nickname-preview cos-'+escapeHtml(x.id)+'">'+escapeHtml(name)+'</strong>';return '<span>'+escapeHtml(x.icon)+'</span>'}
+function art(x){if(x.category==='frame')return '<span class="shop-avatar cos-'+escapeHtml(x.id)+'">'+escapeHtml(name.slice(0,1))+'</span>';if(x.category==='nickname')return '<strong class="nickname-preview cos-'+escapeHtml(x.id)+'">'+escapeHtml(name)+'</strong>';return '<span class="shop-item-svg">'+shopItemSvg(x,34)+'</span>'}
 $('shopGrid').innerHTML=visible.map(function(x){
   var owned=Boolean(x.owned);
   if(x.obtain_type==='exam'){
     var examAction=owned
       ?'<button class="shop-buy" data-equip-card="'+escapeHtml(x.id)+'" data-active="'+Number(!!x.equipped)+'">'+(x.equipped?'已佩戴 · 卸下':'已解锁 · 佩戴')+'</button>'
       :'<a class="shop-buy shop-exam-link" href="/exam">考试解锁 ↗</a>';
-    return '<article class="shop-item is-exam '+(owned?'is-owned':'')+'"><div class="shop-item-art cat-badge">'+art(x)+'<small>'+escapeHtml(x.rarity)+'</small></div><div class="shop-item-body"><span class="shop-category">'+category(x)+'</span><h3>'+escapeHtml(x.name)+'</h3><p class="shop-subtitle">'+escapeHtml(x.subtitle)+'</p><p class="shop-description">'+escapeHtml(x.description)+'</p><div class="shop-item-foot"><strong class="shop-exam-tag">✦ 考试解锁</strong>'+examAction+'</div></div></article>';
+    return '<article class="shop-item is-exam '+(owned?'is-owned':'')+'"><div class="shop-item-art cat-badge">'+art(x)+'<small>'+escapeHtml(x.rarity)+'</small></div><div class="shop-item-body"><span class="shop-category">'+category(x)+'</span><h3>'+escapeHtml(x.name)+'</h3><p class="shop-subtitle">'+escapeHtml(x.subtitle)+'</p><p class="shop-description">'+escapeHtml(x.description)+'</p><div class="shop-item-foot"><strong class="shop-exam-tag">'+WALLET_ICO_SPARK+'<span>考试解锁</span></strong>'+examAction+'</div></div></article>';
   }
   var poor=shopBalance<x.price;
-  return '<article class="shop-item '+(owned?'is-owned':'')+'"><div class="shop-item-art cat-'+escapeHtml(x.category)+'">'+art(x)+'<small>'+escapeHtml(x.rarity)+'</small></div><div class="shop-item-body"><span class="shop-category">'+category(x)+'</span><h3>'+escapeHtml(x.name)+'</h3><p class="shop-subtitle">'+escapeHtml(x.subtitle)+'</p><p class="shop-description">'+escapeHtml(x.description)+'</p><div class="shop-item-foot"><strong>✦ '+fmt(x.price)+' 牛币</strong><button class="shop-buy" data-buy="'+escapeHtml(x.id)+'" '+(owned||poor?'disabled':'')+'>'+(owned?'已拥有':poor?'差 '+fmt(x.price-shopBalance)+' 牛币':'立即兑换')+'</button></div>'+(['frame','nickname'].includes(x.category)?'<button class="shop-try" data-try="'+escapeHtml(x.id)+'">免费试穿</button>':'')+'</div></article>';
+  return '<article class="shop-item '+(owned?'is-owned':'')+'"><div class="shop-item-art cat-'+escapeHtml(x.category)+'">'+art(x)+'<small>'+escapeHtml(x.rarity)+'</small></div><div class="shop-item-body"><span class="shop-category">'+category(x)+'</span><h3>'+escapeHtml(x.name)+'</h3><p class="shop-subtitle">'+escapeHtml(x.subtitle)+'</p><p class="shop-description">'+escapeHtml(x.description)+'</p><div class="shop-item-foot"><strong class="shop-price-tag">'+WALLET_ICO_COIN+'<span>'+fmt(x.price)+' 牛币</span></strong><button class="shop-buy" data-buy="'+escapeHtml(x.id)+'" '+(owned||poor?'disabled':'')+'>'+(owned?'已拥有':poor?'差 '+fmt(x.price-shopBalance)+' 牛币':'立即兑换')+'</button></div>'+(['frame','nickname'].includes(x.category)?'<button class="shop-try" data-try="'+escapeHtml(x.id)+'">免费试穿</button>':'')+'</div></article>';
 }).join('')||'<div class="ledger-empty">这个分类暂时没有奖励。</div>';
 $('inventoryCount').textContent=shopInventory.length+' 件已拥有';
-$('inventoryList').innerHTML=shopInventory.length?shopInventory.map(function(row){var x=row.item;if(!x)return '';return '<div class="inventory-item"><span class="inventory-icon">'+escapeHtml(x.icon)+'</span><div><b>'+escapeHtml(x.name)+'</b><small>'+category(x)+' · '+(row.equipped?'已佩戴':'未佩戴')+'</small></div><button data-equip="'+escapeHtml(x.id)+'" data-active="'+Number(!!row.equipped)+'">'+(row.equipped?'卸下':'佩戴')+'</button></div>'}).join(''):'<div class="ledger-empty">还没有收藏，去商城挑选第一件专属奖励吧。</div>';
+$('inventoryList').innerHTML=shopInventory.length?shopInventory.map(function(row){var x=row.item;if(!x)return '';return '<div class="inventory-item"><span class="inventory-icon">'+shopItemSvg(x,18)+'</span><div><b>'+escapeHtml(x.name)+'</b><small>'+category(x)+' · '+(row.equipped?'已佩戴':'未佩戴')+'</small></div><button data-equip="'+escapeHtml(x.id)+'" data-active="'+Number(!!row.equipped)+'">'+(row.equipped?'卸下':'佩戴')+'</button></div>'}).join(''):'<div class="ledger-empty">还没有收藏，去商城挑选第一件专属奖励吧。</div>';
 }
 function loadShop(){var epoch=authEpoch;return fetch('/api/member/shop',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'商城加载失败');return d})}).then(function(d){if(epoch===authEpoch)renderShop(d)}).catch(function(e){if(epoch!==authEpoch)return;$('shopGrid').innerHTML='<div class="ledger-empty">'+escapeHtml(e.message)+'</div>'})}
 document.querySelectorAll('[data-shop-filter]').forEach(function(t){t.addEventListener('click',function(){shopFilter=t.getAttribute('data-shop-filter');if(shopItems.length)renderShop({});else loadShop()})});
@@ -230,5 +248,26 @@ $('inventoryList').addEventListener('click',function(e){var b=e.target.closest('
 if(checkBtn)checkBtn.addEventListener('click',claim);
 if($('walletExportIdBtn'))$('walletExportIdBtn').addEventListener('click',exportWalletResidentCardPng);
 $('walletLoginBtn').addEventListener('click',function(){if(window.NNMemberUI)window.NNMemberUI.openModal('login')});
+(function(){
+  var modes=['auto','light','dark','system'],labels={auto:'按时段光照',light:'云端白天',dark:'深空夜晚',system:'跟随系统'};
+  function applyTheme(m){
+    var mode=modes.indexOf(m)>=0?m:'auto';
+    if(m===undefined){try{var raw=localStorage.getItem('nn-home-theme');if(modes.indexOf(raw)>=0)mode=raw}catch(e){}}
+    var sd=!!(typeof window.matchMedia==='function'&&window.matchMedia('(prefers-color-scheme:dark)').matches);
+    var h=new Date().getHours(),night=mode==='dark'?true:mode==='light'?false:mode==='system'?sd:(h<5||h>=20);
+    if(document.documentElement.dataset)document.documentElement.dataset.homeTheme=mode;
+    document.documentElement.classList.toggle('night',night);
+    var tc=document.querySelector('meta[name="theme-color"]');if(tc)tc.content=night?'#101b31':'#f5f5f7';
+    var btn=$('walletThemeBtn');if(btn){var next=modes[(modes.indexOf(mode)+1)%modes.length];var t='当前'+labels[mode]+'，切换到'+labels[next];btn.title=t;btn.setAttribute('aria-label',t)}
+  }
+  applyTheme();
+  if($('walletThemeBtn'))$('walletThemeBtn').addEventListener('click',function(){
+    var cur=(document.documentElement.dataset&&document.documentElement.dataset.homeTheme)||'auto';
+    var next=modes[(modes.indexOf(cur)+1)%modes.length];
+    try{localStorage.setItem('nn-home-theme',next)}catch(e){}
+    applyTheme(next);
+  });
+  window.addEventListener('storage',function(ev){if(ev&&ev.key==='nn-home-theme')applyTheme()});
+})();
 if(window.NNMemberUI){var lastId;function auth(state){var id=state.logged_in?state.member?.id:null;if(id===lastId){if(id&&shopItems.length)renderShop({});if(id)renderResidentBanner();return}lastId=id;++authEpoch;tryOn={};shopInventory=[];shopItems=[];examBadges=[];residentProfile=null;exportingId=false;shopBusy=false;selectedBuy=null;walletData=null;if($('shopDialog').open)$('shopDialog').close();setAuth(false);if($('residentNoPill'))$('residentNoPill').textContent='NN-000000';if($('residentStarLabel'))$('residentStarLabel').textContent='主星：加载中…';if($('residentBadgeSummary'))$('residentBadgeSummary').textContent='考试纪念勋章：0 枚';if($('residentCertLabel'))$('residentCertLabel').textContent='认证等级：待认证';$('shopGrid').innerHTML='<div class="ledger-empty">正在加载商城…</div>';$('inventoryList').textContent='';if(id)load()}window.NNMemberUI.init({mount:'#memberNavSlot',onAuthChange:auth}).then(auth)}else{load()}
 })();

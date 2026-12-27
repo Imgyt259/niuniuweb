@@ -269,11 +269,20 @@
   }
   function starHref(s) { return s.is_core ? s.huya_url : ('/star/' + encodeURIComponent(s.slug)); }
 
+  var ICO_PAUSE = '<svg class="ni-ico motion-ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.8" width="3.2" height="10.4" rx="1"/><rect x="9.3" y="2.8" width="3.2" height="10.4" rx="1"/></svg>';
+  var ICO_PLAY = '<svg class="ni-ico motion-ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.5 3.1a.9.9 0 0 1 1.36-.77l7.3 4.4a.9.9 0 0 1 0 1.54l-7.3 4.4A.9.9 0 0 1 4.5 11.9V3.1z"/></svg>';
+  var ICO_CLOSE = '<svg class="ni-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+  var ICO_STAR = '<svg class="ni-ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.6l1.95 3.95 4.36.63-3.15 3.08.74 4.34L8 11.55 4.1 13.6l.74-4.34L1.69 6.18l4.36-.63L8 1.6z"/></svg>';
+  var ICO_SPARK = '<svg class="ni-ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.4l1.65 4.95L14.6 8l-4.95 1.65L8 14.6l-1.65-4.95L1.4 8l4.95-1.65L8 1.4z"/></svg>';
+  var ICO_CHECK = '<svg class="ni-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4l3 3 6.6-6.8"/></svg>';
+  var ICO_HEART = '<svg class="ni-ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 13.8S2.1 10.1 2.1 5.8a3.2 3.2 0 0 1 5.9-1.7 3.2 3.2 0 0 1 5.9 1.7c0 4.3-5.9 8-5.9 8z"/></svg>';
+  var ICO_SEND = '<svg class="ni-ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M14.4 2.2L2.1 7.1a.6.6 0 0 0 .05 1.13l4.6 1.42 1.42 4.6a.6.6 0 0 0 1.13.05l4.9-12.3a.6.6 0 0 0-.78-.78z"/></svg>';
+
   function syncMotionUi() {
     if (!stage || !motionLabel || !motionIcon) return;
     stage.classList.toggle('is-paused', motionPaused);
     document.documentElement.classList.toggle('space-paused', motionPaused);
-    motionIcon.textContent = motionPaused ? '▶' : '⏸';
+    motionIcon.innerHTML = motionPaused ? ICO_PLAY : ICO_PAUSE;
     motionLabel.textContent = motionPaused ? '恢复动效' : '暂停动效';
     if (motionToggle) motionToggle.setAttribute('aria-label', motionLabel.textContent);
   }
@@ -619,6 +628,7 @@
     nodeEls.forEach(function (n) { n.el.classList.toggle('is-active', n.star.slug === s.slug); });
 
     var liveOn = s.live && s.live.live_status === 'ON';
+    var isHomeStar = !!(currentHomeStarSlug && s.slug === currentHomeStarSlug);
     var ctaText = s.is_core ? '直达虎牙现场<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg>' : '进入专属主页<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg>';
     var ctaAttr = s.is_core ? ' target="_blank" rel="noopener noreferrer"' : '';
     var subText = (s.role || '') + (s.category ? ' · ' + s.category : '') + (s.badge_name ? ' · 粉丝牌 ' + s.badge_name : '');
@@ -628,10 +638,10 @@
         '<div class="sc-top">' +
           '<img src="' + esc(s.avatar_proxy) + '" alt="' + esc(s.name) + '">' +
           '<div style="flex:1;min-width:0">' +
-            '<div class="sc-name">' + esc(s.name.replace(/【牛牛】/g, '')) + (liveOn ? '<span class="badge badge-ok"><span class="dot"></span>LIVE</span>' : '') + '</div>' +
+            '<div class="sc-name">' + esc(s.name.replace(/【牛牛】/g, '')) + (liveOn ? '<span class="badge badge-ok"><span class="dot"></span>LIVE</span>' : '') + (isHomeStar ? '<span class="badge badge-accent">' + ICO_STAR + '我的主星</span>' : '') + '</div>' +
             '<div class="sc-role">虎牙房间 ' + esc(s.room_id) + '</div>' +
           '</div>' +
-          (isMobView() ? '<button type="button" class="btn btn-outline" id="scMobClose" style="padding:3px 8px;font-size:12px" aria-label="关闭">✕</button>' : '') +
+          (isMobView() ? '<button type="button" class="btn btn-outline" id="scMobClose" style="padding:3px 8px;font-size:12px" aria-label="关闭">' + ICO_CLOSE + '</button>' : '') +
         '</div>' +
         '<div class="sc-tag">' + esc(subText) + '</div>' +
         '<div class="sc-metrics">' +
@@ -640,6 +650,7 @@
         '</div>' +
         '<div class="sc-acts">' +
           '<a class="btn btn-cta" href="' + esc(starHref(s)) + '"' + ctaAttr + '>' + ctaText + '</a>' +
+          '<a class="btn btn-outline" href="/live-wall?rooms=' + encodeURIComponent(s.room_id) + '&amp;layout=1">同屏</a>' +
           '<a class="btn btn-outline" href="/data#/room/' + encodeURIComponent(s.room_id) + '">数据</a>' +
         '</div>' +
       '</div>';
@@ -875,9 +886,25 @@
 
   var ICO_UR = '<svg class="ni-ico ni-ico-ur" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 11.2L11.2 4.8"/><path d="M5.8 4.8h5.4v5.4"/></svg>';
 
+  var currentHomeStarSlug = '';
+  function syncHomeStarState(st) {
+    var m = st && st.logged_in && st.member ? st.member : null;
+    var nextSlug = m && m.home_star_slug ? String(m.home_star_slug) : '';
+    var changed = nextSlug !== currentHomeStarSlug;
+    currentHomeStarSlug = nextSlug;
+    var sel = document.getElementById('wqfStar');
+    if (sel && nextSlug && !sel.dataset.userPicked) {
+      for (var i = 0; i < sel.options.length; i++) {
+        if (sel.options[i].value === nextSlug) { sel.value = nextSlug; break; }
+      }
+    }
+    if (changed && starsData.length) renderWorlds({ background: true });
+  }
+
   function worldCardHtml(s) {
     var col = s.card_accent_color || WORLD_ACCENT[s.slug] || s.accent_color || '#18181B';
     var live = s.live && s.live.live_status === 'ON';
+    var isHomeStar = !!(currentHomeStarSlug && s.slug === currentHomeStarSlug);
     var coverSrc = s.cover_preview_url || s.cover_url || ('/stars/' + encodeURIComponent(s.slug) + '/cover.jpg');
     var coverPosStyle = s.cover_position ? (' style="object-position:' + esc(s.cover_position) + '"') : '';
     var cleanName = s.name.replace(/【牛牛】/g, '');
@@ -891,7 +918,7 @@
     var tagline = (s.tagline || '').replace(/\s*·\s*/g, ' · ');
     var share = Number(s.live && s.live.share_pct) || 0;
     var chats = fmtInt(s.live ? s.live.chats : 0);
-    return '<article class="poster-card" data-theme="' + esc(theme) + '" data-slug="' + esc(s.slug) + '" style="--th:' + esc(col) + '">' +
+    return '<article class="poster-card' + (isHomeStar ? ' is-home-star' : '') + '" data-theme="' + esc(theme) + '" data-slug="' + esc(s.slug) + '" style="--th:' + esc(col) + '">' +
       '<a class="poster-hit" href="/star/' + encodeURIComponent(s.slug) + '" aria-label="进入' + esc(cleanName) + '的独立星球">' +
         '<div class="poster-art">' +
           '<img class="poster-img" src="' + esc(coverSrc) + '" alt="' + esc(cleanName) + '"' + coverPosStyle + ' loading="lazy" decoding="async">' +
@@ -900,7 +927,7 @@
         '</div>' +
         '<div class="poster-top">' +
           '<span class="poster-live ' + (live ? 'is-live' : '') + '"><i></i>' + (live ? '直播中' : '休息中') + '</span>' +
-          '<span class="poster-room mono">ROOM ' + esc(s.room_id) + '</span>' +
+          (isHomeStar ? '<span class="poster-homestar-pill">' + ICO_STAR + '我的主星</span>' : '<span class="poster-room mono">ROOM ' + esc(s.room_id) + '</span>') +
         '</div>' +
         '<div class="poster-body">' +
           '<div class="poster-kicker mono">' + esc(s.category || 'CS2') + ' · ' + esc(String(theme).replace(/-/g, ' ').toUpperCase()) + '</div>' +
@@ -921,6 +948,7 @@
         '<span class="poster-share mono">今日热度 ' + share.toFixed(1) + '% · 弹幕 ' + chats + '</span>' +
         '<span class="poster-links">' +
           (builderTxt ? ('<a class="poster-builder" href="#builders" title="查看宇宙建造者">' + esc(builderTxt) + '</a>') : '') +
+          '<a href="/live-wall?rooms=' + encodeURIComponent(s.room_id) + '&amp;layout=1">同屏</a>' +
           '<a href="' + esc(s.huya_url) + '" target="_blank" rel="noopener noreferrer">虎牙</a>' +
           '<a href="/data#/room/' + encodeURIComponent(s.room_id) + '">数据</a>' +
         '</span>' +
@@ -1957,11 +1985,11 @@
     var origin = button.getBoundingClientRect();
     if (origin.bottom < 0 || origin.top > window.innerHeight) return;
     var x = origin.left + origin.width / 2, y = origin.top + origin.height / 2;
-    function launch(symbol, frames, duration) {
+    function launch(iconHtml, frames, duration) {
       var piece = document.createElement('span');
       piece.className = slug ? 'wall-flight is-plane' : 'wall-flight';
       piece.setAttribute('aria-hidden','true');
-      piece.textContent = symbol;
+      piece.innerHTML = iconHtml;
       piece.style.left = x + 'px';
       piece.style.top = y + 'px';
       document.body.appendChild(piece);
@@ -1970,7 +1998,7 @@
     }
     if (!slug) {
       for (var i = -2; i <= 2; i++) {
-        launch('♥', [
+        launch(ICO_HEART, [
           {transform:'scale(.3)', opacity:0},
           {opacity:1, offset:.18},
           {transform:'translate(' + i*17 + 'px,' + (-64+Math.abs(i)*12) + 'px) scale(.85)',opacity:0}
@@ -1983,7 +2011,7 @@
     var rect = (target.querySelector('img') || target).getBoundingClientRect();
     var dx = rect.left + rect.width / 2 - x, dy = Math.max(76,rect.top + rect.height/2) - y;
     var angle = Math.atan2(dy,dx) * 180 / Math.PI;
-    launch('➤', [
+    launch(ICO_SEND, [
       {transform:'rotate(' + angle + 'deg) scale(.45)',opacity:0},
       {transform:'translate(' + (dx*.55-24) + 'px,' + (dy*.4) + 'px) rotate(' + angle + 'deg) scale(1.5)',opacity:1,offset:.47},
       {transform:'translate(' + dx + 'px,' + dy + 'px) rotate(' + (angle+18) + 'deg) scale(.6)',opacity:0}
@@ -2018,7 +2046,7 @@
       .then(function (response) { return response.json().then(function (body) {
         if (!response.ok || !body.ok || !Number.isFinite(body.likes)) throw new Error(body.error || '点赞失败，请重试');
         if (wallEpoch !== epoch || !btn.isConnected) return;
-        btn.textContent = '♥ ' + body.likes;
+        btn.innerHTML = ICO_HEART + '<span>' + body.likes + '</span>';
         btn.setAttribute('aria-label','点赞，已有 ' + body.likes + ' 个赞');
         btn.classList.add('liked');
         status.textContent = body.already ? '你已经赞过这条留言了' : '点赞成功';
@@ -2186,13 +2214,13 @@
             var col = WORLD_ACCENT[n.star_slug] || (n.star && n.star.accent_color) || '#FF6A1A';
             var likes = Number(n.likes) || 0;
             return '<article class="wall-note star-note" data-slug="' + esc(n.star_slug) + '" style="--wn-col:' + col + ';--wn-rot:' + noteRots[idx % noteRots.length] + 'deg"><a class="note-target" href="/star/' + encodeURIComponent(n.star_slug) + '#/wall">' +
-              '<span class="sn-spark" aria-hidden="true">✦</span>' +
+              '<span class="sn-spark" aria-hidden="true">' + ICO_SPARK + '</span>' +
               '<div class="wall-note-txt">' + esc(n.content) + '</div>' +
               '<div class="wall-note-meta">' +
                 '<span class="wall-note-star">' + (n.star ? '<img src="' + esc(n.star.avatar_proxy) + '" alt="">' : '') + '<em>致 ' + esc(sn) + '</em></span>' +
-                '<span class="wn-by">' + decoratedNote(n) + (n.member_verified ? '<span class="wall-verified-badge">✓</span>' : '') + '</span>' +
+                '<span class="wn-by">' + decoratedNote(n) + (n.member_verified ? '<span class="wall-verified-badge" aria-label="已认证">' + ICO_CHECK + '</span>' : '') + '</span>' +
               '</div>' +
-              '</a><button class="wn-like" type="button" data-note="' + esc(n.id) + '" aria-label="点赞，已有 ' + likes + ' 个赞">♥ ' + likes + '</button>' +
+              '</a><button class="wn-like" type="button" data-note="' + esc(n.id) + '" aria-label="点赞，已有 ' + likes + ' 个赞">' + ICO_HEART + '<span>' + likes + '</span></button>' +
             '</article>';
           }).join('')
         : '<div class="ef-empty">在下方留下牛牛宇宙第一句应援留言吧！</div>';
@@ -2207,6 +2235,12 @@
         sel.innerHTML = planets.map(function (s) {
           return '<option value="' + esc(s.slug) + '">送给：' + esc(s.name.replace(/【牛牛】/g, '')) + '</option>';
         }).join('');
+        sel.addEventListener('change', function () { sel.dataset.userPicked = '1'; });
+        if (currentHomeStarSlug) {
+          for (var si = 0; si < sel.options.length; si++) {
+            if (sel.options[si].value === currentHomeStarSlug) { sel.value = currentHomeStarSlug; break; }
+          }
+        }
       }
       var nickInp = document.getElementById('wqfNick');
       var syncVerifiedNick = function (st) {
@@ -2607,10 +2641,15 @@
     if (!cmdList) return;
     var kw = String(q || '').trim().toLowerCase();
     var quick = [
-      { title: '实时数据中心', sub: '总览 / 高光 / PK / 晚报', href: '/data', badge: 'DATA' },
+      { title: '同屏直播影院', sub: '多路直连虎牙直播流 · 自由分屏与混音', href: '/live-wall', badge: 'LIVE' },
+      { title: '实时数据中心', sub: '总览 / 高光 / 对决与作息 / 晚报', href: '/data', badge: 'DATA' },
+      { title: '高光名场面雷达', sub: '弹幕密度尖峰与 ±60s 现场回放', href: '/data#/highlights', badge: 'RADAR' },
+      { title: '对决与作息矩阵', sub: '双主播同周期 PK 与 24 小时勤奋热力图', href: '/data#/arena', badge: 'PK' },
       { title: '欧非消费榜', sub: '水友实付产出与盲盒明细', href: '/data#/gifters', badge: 'RANK' },
-      { title: '牛币中心', sub: '账户余额 / 积分流水 / 每日签到', href: '/wallet', badge: 'COIN' },
-      { title: '名场面考试', sub: '四档认证 / 牛币奖励 / 错题复盘', href: '/exam', badge: 'EXAM' },
+      { title: '每日宇宙晚报', sub: '10 人日结头版与历史记忆快照', href: '/data#/digest', badge: 'DAILY' },
+      { title: '我的账本与居民证', sub: '近 30 天记录 / 主星设置 / 隐私开关', href: '/data#/me', badge: 'ME' },
+      { title: '牛币中心', sub: '账户余额 / 每日签到 / 装扮商城', href: '/wallet', badge: 'COIN' },
+      { title: '居民认证考试', sub: '五级认证 / 粉丝画像 / 牛币与勋章奖励', href: '/exam', badge: 'EXAM' },
       { title: '水友协作后台', sub: '封面上传 / 审核 / 内容管理', href: '/admin', badge: 'ADMIN' },
     ];
     var html = '';
@@ -2900,6 +2939,14 @@
     var s = String(raw || '').trim();
     return /^(#|\/(?!\/)|https?:\/\/)/i.test(s) ? s : '';
   }
+  function isSameNoticeTarget(href) {
+    if (!href || href.charAt(0) !== '/' || href.charAt(1) === '/') return false;
+    var parts = href.split('#');
+    var targetPath = parts[0].split('?')[0].replace(/\/+$/, '') || '/';
+    var curPath = String((location && location.pathname) || '/').replace(/\/+$/, '') || '/';
+    if (targetPath !== curPath) return false;
+    return !parts[1];
+  }
   function renderSiteNotice(notice) {
     var el = document.getElementById('siteNoticeBar');
     if (!el) return;
@@ -2920,16 +2967,19 @@
     }
     var tone = notice.tone === 'warn' || notice.tone === 'alert' ? notice.tone : 'info';
     var href = safeNoticeUrl(notice.link);
+    var showLink = !!(href && !isSameNoticeTarget(href));
     var isExt = /^https?:\/\//i.test(href);
     el.className = 'site-notice-bar is-' + tone;
     el.innerHTML =
       '<div class="site-notice-in">' +
         '<div class="site-notice-body">' +
           '<span class="site-notice-tag">' + esc(notice.tag || '全站公告') + '</span>' +
-          '<span class="site-notice-text">' + esc(notice.text) + '</span>' +
-          (href ? ('<a class="site-notice-link" href="' + esc(href) + '"' + (isExt ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + esc(notice.link_text || '查看详情') + ' →</a>') : '') +
+          '<span class="site-notice-text" title="' + esc(notice.text) + '">' + esc(notice.text) + '</span>' +
         '</div>' +
-        (notice.dismissible !== false ? '<button type="button" class="site-notice-close" id="siteNoticeCloseBtn" aria-label="关闭公告" title="关闭公告">✕</button>' : '') +
+        '<div class="site-notice-acts">' +
+          (showLink ? ('<a class="site-notice-link" href="' + esc(href) + '"' + (isExt ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + esc(notice.link_text || '查看详情') + ' ↗</a>') : '') +
+          (notice.dismissible !== false ? '<button type="button" class="site-notice-close" id="siteNoticeCloseBtn" aria-label="关闭公告" title="关闭公告">' + ICO_CLOSE + '</button>' : '') +
+        '</div>' +
       '</div>';
     el.hidden = false;
     var btn = document.getElementById('siteNoticeCloseBtn');
@@ -3071,7 +3121,11 @@
   }, true);
 
   if (window.NNCore && typeof window.NNCore.reportVisit === 'function') window.NNCore.reportVisit();
-  if (window.NNMemberUI) window.NNMemberUI.init({ mount: '#memberNavSlot' });
+  window.addEventListener('nn-member-change', function (ev) { syncHomeStarState(ev && ev.detail); });
+  if (window.NNMemberUI) {
+    var initP = window.NNMemberUI.init({ mount: '#memberNavSlot' });
+    if (initP && typeof initP.then === 'function') initP.then(syncHomeStarState);
+  }
   loadHome(true);
   setInterval(function () { if (!document.hidden) loadHome(false); }, 30000);
 })();

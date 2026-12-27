@@ -34,7 +34,7 @@
 
 ## 如何在本地验证
 
-**页面预览**　运行 `node dev-preview.mjs`。预览只允许 GET / HEAD，默认可读取线上公开数据。离线使用 `PREVIEW_OFFLINE=1`。它不能证明登录、写入、生产缓存头或数据库兼容性正确。
+**页面预览**　运行 `node dev-preview.mjs`。预览覆盖 `/`、`/data`、`/live-wall`、`/wallet`、`/exam`、`/admin`、`/coin-admin` 及各主播分站路径，只允许 GET / HEAD，默认可读取线上公开数据。离线使用 `PREVIEW_OFFLINE=1`。它不能证明登录、写入、生产缓存头或数据库兼容性正确。
 
 **全栈验证**　用 [README](../README.md) 中的本地 PostgreSQL 与 Node 服务。服务启动会初始化数据库，只用自己创建的空库，禁止指向生产。不要把生产配置、Cookie、题库或真实用户记录复制进测试机。
 
@@ -55,7 +55,7 @@ node tests/deploy-script.mjs
 
 首页使用 AI 生成的白天背景 `public/assets/cloud-sky-a1de18b3.webp`（46,412 字节）与深空背景 `public/assets/deep-space-0a1cd4fd.webp`（71,074 字节）。文件名包含内容摘要，替换时同步修改 `public/cosmos.html` 的主题预加载逻辑、`public/assets/cosmos.js` 的 `SKY_IMAGES` 与 `public/assets/home-pro.css` 的背景引用。旧版 `cosmos-bg.jpg` 仍供考试页使用。
 
-首页默认采用按本地时段驱动的四时段光照（`auto`，5–8 时晨光 `dawn`、9–16 时晴昼 `day`、17–19 时暮色 `dusk`、其余深空 `night`），与手动 `light` / `dark` / `system` 一起写入 `data-home-theme` 和 `data-sky-phase`；`dawn` / `day` / `dusk` 复用白天背景并由 `home-pro.css` 叠层调整光感与天际线过渡，仅 `night` 启用 `.night` 并预加载深空背景，切回前台时经 `visibilitychange` 刷新而不轮询。`cosmos.js` 暴露 `window.NNHomeSky` 并在北京时间 2026–2030 节日表（元旦、春节、中秋、冬日初雪）内复用现有单 Canvas 粒子循环与上限（`<720px` 48 颗 / 其余 110 颗）及 `#stageFestivalChip` 展示节日氛围。今日脉搏 `#hub` 将 `/data#/digest` 升级为次按钮「每日宇宙记忆」，不再在 `.pb-mini-links` 重复挂出。
+首页默认采用按本地时段驱动的四时段光照（`auto`，5–8 时晨光 `dawn`、9–16 时晴昼 `day`、17–19 时暮色 `dusk`、其余深空 `night`），与手动 `light` / `dark` / `system` 一起写入 `data-home-theme` 和 `data-sky-phase`；`dawn` / `day` / `dusk` 复用白天背景并由 `home-pro.css` 叠层调整光感与天际线过渡，仅 `night` 启用 `.night` 并预加载深空背景，切回前台时经 `visibilitychange` 刷新而不轮询。数据中心（`/data`）、牛币中心（`/wallet`）、认证考试（`/exam`）、协作后台（`/admin`、`/coin-admin`）与共享会员组件（`member-ui.js`）均已接入同一套 `nn-home-theme` 偏好与 `storage` 跨标签同步，同屏直播（`/live-wall`）在无独立偏好时继承该昼夜默认值。主站维护页面的 UI 图标统一使用 inline SVG（装饰伪元素用 SVG CSS mask），禁止使用 emoji 或系统符号字形图标，由 `tests/cross-page-cohesion.test.mjs` 自动守门。`cosmos.js` 暴露 `window.NNHomeSky` 并在北京时间 2026–2030 节日表（元旦、春节、中秋、冬日初雪）内复用现有单 Canvas 粒子循环与上限（`<720px` 48 颗 / 其余 110 颗）及 `#stageFestivalChip` 展示节日氛围。今日脉搏 `#hub` 将 `/data#/digest` 升级为次按钮「每日宇宙记忆」，不再在 `.pb-mini-links` 重复挂出。
 
 星体球面直接使用首页接口返回的实时主播头像（不再维护单独的星球纹理图集），以主题色外框、玻璃穹顶高光及行星带区分身份（核心房为金色双环）；直播状态通过节点 `.is-live` 类、翠绿描边、外圈脉冲环（`.star-live-ring`）与名称圆点同步呈现，后台 30 秒刷新时原地切换。夜间手机竖屏旋转背景构图，减少裁掉两侧星云。展厅倒影复用卡片封面，正面和侧前方卡片随角度改变倒影透明度。验证时分别检查桌面和手机的上一位、下一位按钮与单个筛选结果，暂停动效后按钮和方向键应直接切换。
 

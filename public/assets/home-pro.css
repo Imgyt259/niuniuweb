@@ -196,7 +196,7 @@ body.hp-lock { overflow: hidden; }
 .hp-drawer-head { display: flex; align-items: center; justify-content: space-between; }
 .hp-drawer-brand { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 700; }
 .hp-drawer-brand img { border-radius: 9px; }
-.hp-drawer-close { width: 32px; height: 32px; border-radius: 999px; border: 1px solid rgba(20, 20, 25, .1); background: #fff; font-size: 13px; }
+.hp-drawer-close { display: inline-flex; align-items: center; justify-content: center; padding: 0; width: 32px; height: 32px; border-radius: 999px; border: 1px solid rgba(20, 20, 25, .1); background: #fff; font-size: 13px; }
 .hp-drawer-nav { display: flex; flex-direction: column; gap: 4px; }
 .hp-drawer-nav a { display: flex; align-items: center; gap: 10px; padding: 10px 10px; border-radius: 14px; transition: background .18s; }
 .hp-drawer-nav a:hover { background: #f5f4f2; }
@@ -1874,4 +1874,69 @@ html:not(.night) .stage-festival-chip {
     padding-inline: 11px;
     font-size: 12px;
   }
+}
+
+/* ---------- 跨页闭环：夜间顶栏会员按钮/公告条对比度修复 + 主星标识 ---------- */
+.night .topbar .hp-pc {
+  background: rgba(24, 38, 64, .78);
+  border-color: rgba(168, 202, 255, .2);
+}
+.night .topbar .hp-pc .nnm-trigger {
+  background: rgba(34, 54, 88, .92);
+  color: #eef4ff;
+  border-color: rgba(168, 202, 255, .24);
+}
+.night .topbar .hp-pc .nnm-trigger:hover {
+  background: rgba(48, 74, 118, .96);
+  border-color: rgba(255, 160, 96, .52);
+}
+.night .site-notice-bar {
+  background: rgba(16, 27, 49, .84);
+  border-bottom-color: rgba(168, 202, 255, .14);
+  color: #dbe7fa;
+}
+.night .site-notice-bar .site-notice-tag {
+  background: rgba(245, 146, 74, .2);
+  color: #ffc596;
+}
+.night .site-notice-bar .site-notice-link {
+  background: rgba(245, 146, 74, .18);
+  border-color: rgba(245, 146, 74, .34);
+  color: #ffc596;
+}
+.night .site-notice-bar .site-notice-link:hover {
+  background: #d65a12;
+  border-color: #d65a12;
+  color: #ffffff;
+}
+.night .site-notice-bar .site-notice-close {
+  color: #9cb4d6;
+}
+.night .site-notice-bar .site-notice-close:hover {
+  background: rgba(255, 255, 255, .1);
+}
+.night .site-notice-bar.is-warn {
+  background: rgba(68, 44, 16, .94);
+  border-bottom-color: rgba(251, 191, 36, .35);
+  color: #fef3c7;
+}
+.night .site-notice-bar.is-alert {
+  background: rgba(74, 22, 28, .94);
+  border-bottom-color: rgba(248, 113, 113, .38);
+  color: #fee2e2;
+}
+.poster-homestar-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff8eb;
+  background: linear-gradient(135deg, rgba(237, 104, 22, .92), rgba(200, 128, 36, .92));
+  box-shadow: 0 4px 12px rgba(237, 104, 22, .35);
+}
+.poster-card.is-home-star {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--th, #ed6816) 76%, #ffd28a), 0 18px 38px -20px rgba(237, 104, 22, .52);
 }

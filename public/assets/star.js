@@ -26,6 +26,10 @@
     var frame=cosmeticClass(n.cosmetics,'frame'),nick=cosmeticClass(n.cosmetics,'nickname');
     return (frame?'<span class="nnc-wall-avatar'+frame+'">'+esc(String(n.nick||'牛').slice(0,1))+'</span>':'')+'<span class="nnc-wall-nick'+nick+'">@'+esc(n.nick)+'</span>';
   }
+  var S_ICO_CLIP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="28" height="28" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5l5 2.5-5 2.5v-5z" fill="currentColor" stroke="none"/></svg>';
+  var S_ICO_CHECK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" aria-hidden="true"><path d="M3.2 8.4l3 3 6.6-6.8"/></svg>';
+  var S_ICO_PIN = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" style="vertical-align:-2px;margin-right:4px" aria-hidden="true"><path d="M12.5 3.5l4 4-3 3v3l-2 2-3.5-3.5L4 16l4-4-3.5-3.5 2-2h3l3-3z"/></svg>';
+  var S_ICO_HEART = '<svg viewBox="0 0 16 16" fill="currentColor" width="12" height="12" style="vertical-align:-1px;margin-right:4px" aria-hidden="true"><path d="M8 13.8S2.1 10.1 2.1 5.8a3.2 3.2 0 0 1 5.9-1.7 3.2 3.2 0 0 1 5.9 1.7c0 4.3-5.9 8-5.9 8z"/></svg>';
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -218,7 +222,7 @@
           var platName = c.platform === 'bilibili' ? 'B站' : (c.platform === 'douyin' ? '抖音' : (c.platform === 'huya' ? '虎牙' : '外链'));
           return '<a class="clip-card" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">' +
             '<div class="clip-cov">' +
-              (c.cover_url ? '<img src="' + esc(c.cover_url) + '" alt="' + esc(c.title) + '" loading="lazy">' : '<span style="font-size:28px;opacity:.5">🎬</span>') +
+              (c.cover_url ? '<img src="' + esc(c.cover_url) + '" alt="' + esc(c.title) + '" loading="lazy">' : '<span style="display:inline-flex;align-items:center;justify-content:center;opacity:.55">' + S_ICO_CLIP + '</span>') +
               '<span class="clip-plat">' + platName + (c.featured ? ' · 必看' : '') + '</span>' +
               (c.duration ? '<span class="clip-dur">' + esc(c.duration) + '</span>' : '') +
             '</div>' +
@@ -276,12 +280,12 @@
           '</div>' +
         '</form>' +
         (d.notes.length ? '<div class="wall-grid">' + d.notes.map(function (n) {
-          var badge = Number(n.member_verified) === 1 ? ' <span class="sm-verified-badge" style="display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:600;background:rgba(16,185,129,.12);color:#047857;border:1px solid rgba(16,185,129,.25);">✓ 已认证虎牙</span>' : '';
+          var badge = Number(n.member_verified) === 1 ? ' <span class="sm-verified-badge" style="display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:600;background:rgba(16,185,129,.12);color:#047857;border:1px solid rgba(16,185,129,.25);">' + S_ICO_CHECK + '<span>已认证虎牙</span></span>' : '';
           return '<article class="note-card' + (n.pinned ? ' is-pin' : '') + '">' +
-            '<div class="note-txt">' + (n.pinned ? '📌 ' : '') + esc(n.content) + '</div>' +
+            '<div class="note-txt">' + (n.pinned ? S_ICO_PIN : '') + esc(n.content) + '</div>' +
             '<div class="note-foot">' +
               '<span class="note-nick">' + decoratedNote(n) + badge + '</span>' +
-              '<button type="button" class="note-like" data-like-note="' + n.id + '">♥ ' + fmtInt(n.likes) + '</button>' +
+              '<button type="button" class="note-like" data-like-note="' + n.id + '">' + S_ICO_HEART + '<span>' + fmtInt(n.likes) + '</span></button>' +
             '</div>' +
           '</article>';
         }).join('') + '</div>' : '<div class="s-empty">还没有应援留言，快来写下第一句吧！</div>') +
@@ -451,7 +455,7 @@
         lk.disabled = true;
         fetch('/api/cosmos/wall/' + encodeURIComponent(nid) + '/like', { method: 'POST' })
           .then(function (r) { return r.json(); })
-          .then(function (j) { if (j && j.ok) lk.textContent = '♥ ' + fmtInt(j.likes); })
+          .then(function (j) { if (j && j.ok) lk.innerHTML = S_ICO_HEART + '<span>' + fmtInt(j.likes) + '</span>'; })
           .catch(function () {});
       }
     };

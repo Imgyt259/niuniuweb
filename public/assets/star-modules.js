@@ -16,9 +16,17 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
   function fmtInt(n) { return (Number(n) || 0).toLocaleString('zh-CN'); }
+  var SM_ICO_CHECK = '<svg class="sm-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" aria-hidden="true"><path d="M3.2 8.4l3 3 6.6-6.8"/></svg>';
+  var SM_ICO_COMPASS = '<svg class="sm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/></svg>';
+  var SM_ICO_CLIP = '<svg class="sm-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M8.5 8l4 2-4 2V8z" fill="currentColor" stroke="none"/></svg>';
+  var SM_ICO_GALLERY = '<svg class="sm-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><circle cx="7" cy="8" r="1.4"/><path d="M17.5 13.5l-4-4-6.5 6.5"/></svg>';
+  var SM_ICO_STICKER = '<svg class="sm-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M7 11.6c.8 1.5 2 2.2 3 2.2s2.2-.7 3-2.2"/><circle cx="7.4" cy="8.2" r=".8" fill="currentColor" stroke="none"/><circle cx="12.6" cy="8.2" r=".8" fill="currentColor" stroke="none"/></svg>';
+  var SM_ICO_PIN = '<svg class="sm-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><path d="M12.5 3.5l4 4-3 3v3l-2 2-3.5-3.5L4 16l4-4-3.5-3.5 2-2h3l3-3z"/></svg>';
+  var SM_ICO_BOOK = '<svg class="sm-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><path d="M3 4.5h5a2.5 2.5 0 0 1 2 1 2.5 2.5 0 0 1 2-1h5v11h-5a2.5 2.5 0 0 0-2 1 2.5 2.5 0 0 0-2-1H3v-11z"/><path d="M10 5.5v11"/></svg>';
+  var SM_ICO_HEART = '<svg class="sm-ico" viewBox="0 0 16 16" fill="currentColor" width="12" height="12" aria-hidden="true"><path d="M8 13.8S2.1 10.1 2.1 5.8a3.2 3.2 0 0 1 5.9-1.7 3.2 3.2 0 0 1 5.9 1.7c0 4.3-5.9 8-5.9 8z"/></svg>';
   function verifiedBadge(flag, label) {
     if (Number(flag) !== 1) return '';
-    return ' <span class="sm-verified-badge" style="display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:600;background:rgba(16,185,129,.12);color:#047857;border:1px solid rgba(16,185,129,.25);">' + (label || '✓ 已认证') + '</span>';
+    return ' <span class="sm-verified-badge" style="display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:600;background:rgba(16,185,129,.12);color:#047857;border:1px solid rgba(16,185,129,.25);">' + SM_ICO_CHECK + '<span>' + esc(label || '已认证') + '</span></span>';
   }
   function todayWeekdayIdx() {
     // UTC+8 北京时间星期索引：0=周一 ... 6=周日
@@ -99,7 +107,7 @@
 
     var startHtml =
       '<section class="sm-card sm-start-card">' +
-        '<div class="sm-start-icon" aria-hidden="true">🧭</div>' +
+        '<div class="sm-start-icon" aria-hidden="true">' + SM_ICO_COMPASS + '</div>' +
         '<div>' +
           '<span class="sm-pill-tag">START HERE</span>' +
           '<h3>第一次来？</h3>' +
@@ -115,10 +123,10 @@
           '<span class="sm-sec-meta">04 ROUTES</span>' +
         '</div>' +
         '<div class="sm-portal-grid">' +
-          '<a class="sm-portal" href="#/clips"><div class="sm-p-l"><span class="sm-p-ico">🎬</span><div><div class="sm-p-t">热门切片（' + (d.clips ? d.clips.length : 0) + '）</div><div class="sm-p-s">' + esc(topClip ? topClip.title : '等待水友投稿首条切片') + '</div></div></div><span class="sm-p-arr"><svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></span></a>' +
-          '<a class="sm-portal" href="#/gallery"><div class="sm-p-l"><span class="sm-p-ico">🖼️</span><div><div class="sm-p-t">写真与二创（' + ((d.wallpapers ? d.wallpapers.length : 0) + (d.fanart ? d.fanart.length : 0)) + '）</div><div class="sm-p-s">' + esc(topPhoto ? topPhoto.title : '高清美图画廊') + '</div></div></div><span class="sm-p-arr"><svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></span></a>' +
-          '<a class="sm-portal" href="#/clips"><div class="sm-p-l"><span class="sm-p-ico">😆</span><div><div class="sm-p-t">表情包仓库（' + (d.stickers ? d.stickers.length : 0) + '）</div><div class="sm-p-s">' + esc(topSticker ? topSticker.title : '水友斗图表情包') + '</div></div></div><span class="sm-p-arr"><svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></span></a>' +
-          '<a class="sm-portal" href="#/wall"><div class="sm-p-l"><span class="sm-p-ico">📌</span><div><div class="sm-p-t">应援留言墙（' + (d.notes ? d.notes.length : 0) + '）</div><div class="sm-p-s">' + esc(topNote ? ('@' + topNote.nick + '：' + topNote.content) : '留下第一张便签') + '</div></div></div><span class="sm-p-arr"><svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></span></a>' +
+          '<a class="sm-portal" href="#/clips"><div class="sm-p-l"><span class="sm-p-ico">' + SM_ICO_CLIP + '</span><div><div class="sm-p-t">热门切片（' + (d.clips ? d.clips.length : 0) + '）</div><div class="sm-p-s">' + esc(topClip ? topClip.title : '等待水友投稿首条切片') + '</div></div></div><span class="sm-p-arr"><svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></span></a>' +
+          '<a class="sm-portal" href="#/gallery"><div class="sm-p-l"><span class="sm-p-ico">' + SM_ICO_GALLERY + '</span><div><div class="sm-p-t">写真与二创（' + ((d.wallpapers ? d.wallpapers.length : 0) + (d.fanart ? d.fanart.length : 0)) + '）</div><div class="sm-p-s">' + esc(topPhoto ? topPhoto.title : '高清美图画廊') + '</div></div></div><span class="sm-p-arr"><svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></span></a>' +
+          '<a class="sm-portal" href="#/clips"><div class="sm-p-l"><span class="sm-p-ico">' + SM_ICO_STICKER + '</span><div><div class="sm-p-t">表情包仓库（' + (d.stickers ? d.stickers.length : 0) + '）</div><div class="sm-p-s">' + esc(topSticker ? topSticker.title : '水友斗图表情包') + '</div></div></div><span class="sm-p-arr"><svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></span></a>' +
+          '<a class="sm-portal" href="#/wall"><div class="sm-p-l"><span class="sm-p-ico">' + SM_ICO_PIN + '</span><div><div class="sm-p-t">应援留言墙（' + (d.notes ? d.notes.length : 0) + '）</div><div class="sm-p-s">' + esc(topNote ? ('@' + topNote.nick + '：' + topNote.content) : '留下第一张便签') + '</div></div></div><span class="sm-p-arr"><svg class="ni-ico ni-ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.5 4l4 4-4 4"/></svg></span></a>' +
         '</div>' +
       '</section>';
 
@@ -191,7 +199,7 @@
           '<button type="button" class="sm-acc-head" data-sm-acc-toggle="' + m.id + '">' +
             '<span class="sm-acc-no">NO.' + String(idx + 1).padStart(2, '0') + '</span>' +
             '<span class="sm-acc-term">' + esc(m.term) + '</span>' +
-            '<span class="sm-acc-right"><span class="sm-acc-cat">' + esc(m.category || '弹幕黑话') + '</span><span class="sm-acc-chev">▼</span></span>' +
+            '<span class="sm-acc-right"><span class="sm-acc-cat">' + esc(m.category || '弹幕黑话') + '</span><span class="sm-acc-chev" aria-hidden="true"><svg class="sm-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><path d="M4 6l4 4 4-4"/></svg></span></span>' +
           '</button>' +
           '<div class="sm-acc-body">' +
             '<div>' + esc(m.meaning) + '</div>' +
@@ -378,15 +386,15 @@
           '<input class="sm-inp" name="nick" required maxlength="24" placeholder="你的昵称（必填，免注册直接贴便签）">' +
         '</div>' +
         '<textarea class="sm-ta" name="content" required maxlength="240" placeholder="写下一张给 ' + esc(cleanName) + ' 的应援便签…（发布即刻钉上墙）"></textarea>' +
-        '<div style="display:flex;justify-content:flex-end"><button type="submit" class="sm-btn sm-btn-solid">钉上应援便签 📌</button></div>' +
+        '<div style="display:flex;justify-content:flex-end"><button type="submit" class="sm-btn sm-btn-solid"><span>钉上应援便签</span>' + SM_ICO_PIN + '</button></div>' +
       '</form>' +
       (notes.length ? '<div class="sm-notes-grid">' + notes.map(function (n) {
         return '<article class="sm-note">' +
-          (n.pinned ? '<div class="sm-note-pin">📌 站长置顶便签</div>' : '') +
+          (n.pinned ? '<div class="sm-note-pin" style="display:inline-flex;align-items:center;gap:4px">' + SM_ICO_PIN + '<span>站长置顶便签</span></div>' : '') +
           '<div class="sm-note-txt">' + esc(n.content) + '</div>' +
           '<div class="sm-note-foot">' +
-            '<span>' + decoratedNote(n) + verifiedBadge(n.member_verified, '✓ 已认证虎牙') + '</span>' +
-            '<button type="button" class="sm-like-btn" data-sm-like="' + n.id + '">♥ ' + fmtInt(n.likes) + '</button>' +
+            '<span>' + decoratedNote(n) + verifiedBadge(n.member_verified, '已认证虎牙') + '</span>' +
+            '<button type="button" class="sm-like-btn" style="display:inline-flex;align-items:center;gap:4px" data-sm-like="' + n.id + '">' + SM_ICO_HEART + '<span>' + fmtInt(n.likes) + '</span></button>' +
           '</div>' +
         '</article>';
       }).join('') + '</div>' : '<div class="sm-empty"><h3>应援墙等待第一张便利贴</h3><p>在上方写下你对 ' + esc(cleanName) + ' 的第一句应援吧！</p></div>') +
@@ -398,10 +406,10 @@
     var cleanName = String((d && d.star && d.star.name) || '').replace(/【牛牛】/g, '');
     var kind = (ui && ui.submitKind) || 'clip';
     var tabs = [
-      ['clip', '🎬 投稿名场面切片'],
-      ['gallery', '🖼️ 上传写真 / 壁纸 / 二创'],
-      ['sticker', '😆 投递表情包'],
-      ['meme', '📖 补充直播间新梗'],
+      ['clip', SM_ICO_CLIP + '<span>投稿名场面切片</span>'],
+      ['gallery', SM_ICO_GALLERY + '<span>上传写真 / 壁纸 / 二创</span>'],
+      ['sticker', SM_ICO_STICKER + '<span>投递表情包</span>'],
+      ['meme', SM_ICO_BOOK + '<span>补充直播间新梗</span>'],
     ];
     var fields = '';
     if (kind === 'clip') {
@@ -527,7 +535,7 @@
         lk.disabled = true;
         fetch('/api/cosmos/wall/' + encodeURIComponent(lk.getAttribute('data-sm-like')) + '/like', { method: 'POST' })
           .then(function (r) { return r.json(); })
-          .then(function (j) { if (j && j.ok) lk.textContent = '♥ ' + fmtInt(j.likes); })
+          .then(function (j) { if (j && j.ok) lk.innerHTML = SM_ICO_HEART + '<span>' + fmtInt(j.likes) + '</span>'; })
           .catch(function () {});
       }
     });

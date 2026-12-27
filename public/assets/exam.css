@@ -18,9 +18,10 @@
 }
 .exam-brand { display:flex; align-items:center; gap:10px; font-size:17px; font-weight:600; }
 .exam-brand img { width:32px; height:32px; border-radius:9px; }
-.exam-topbar nav { display:flex; gap:24px; align-items:center; color:var(--muted); font-size:14px; }
-.exam-topbar nav a { display:flex; align-items:center; min-height:36px; }
-.exam-topbar nav .active { color:var(--action); font-weight:600; }
+.exam-topbar nav { display:flex; gap:6px; align-items:center; color:var(--muted); font-size:14px; }
+.exam-topbar nav a { display:flex; align-items:center; min-height:34px; padding:0 12px; border-radius:999px; transition:background-color .14s, color .14s; }
+.exam-topbar nav a:hover { background:var(--tint); color:var(--action); text-decoration:none; }
+.exam-topbar nav .active { background:var(--tint); color:var(--action); font-weight:650; }
 .exam-page .nnm-trigger { min-height:38px; font-size:14px; background:var(--paper); border:0; }
 .exam-page .nnm-menu { width:min(260px, calc(100vw - 32px)); }
 .exam-page .nnm-menu-title { white-space:normal; }
@@ -75,8 +76,9 @@ body.exam-page { display:flex; flex-direction:column; min-height:100vh; min-heig
 @media(max-width:780px) {
   .exam-topbar { flex-wrap:wrap; gap:4px; padding-block:10px 4px; }
   .exam-brand { font-size:16px; }
-  .exam-topbar nav { flex:1 0 100%; order:3; justify-content:space-between; flex-wrap:wrap; gap:4px; font-size:13px; }
-  .exam-topbar nav a { min-height:40px; }
+  .exam-topbar nav { flex:1 0 100%; order:3; justify-content:space-between; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; gap:2px; font-size:12.5px; }
+  .exam-topbar nav::-webkit-scrollbar { display:none; }
+  .exam-topbar nav a { min-height:34px; padding:0 8px; white-space:nowrap; }
   .exam-page .nnm-name { max-width:24vw; }
   .exam-hero { margin-bottom:20px; }
   .exam-footer { font-size:13px; padding-top:24px; }
@@ -357,7 +359,7 @@ body.exam-page { display:flex; flex-direction:column; min-height:100vh; min-heig
 .review-detail a{color:#2c6e49;font-weight:600}
 .portrait-dialog{border:0;border-radius:24px;padding:32px;max-width:min(440px,calc(100vw - 32px));width:100%;text-align:center;color:#fff;background:linear-gradient(140deg,#3b2753,#1b4c3e);box-shadow:0 24px 80px rgba(0,0,0,.35);position:fixed;inset:0;margin:auto}
 .portrait-dialog::backdrop{background:rgba(17,24,39,.6);backdrop-filter:blur(5px)}
-.portrait-close{position:absolute;right:12px;top:12px;color:#fff;border:0;background:rgba(255,255,255,.16);border-radius:50%;width:35px;height:35px;font-size:22px;cursor:pointer}
+.portrait-close{display:inline-flex;align-items:center;justify-content:center;padding:0;position:absolute;right:12px;top:12px;color:#fff;border:0;background:rgba(255,255,255,.16);border-radius:50%;width:35px;height:35px;font-size:22px;cursor:pointer}
 .portrait-art{margin:18px auto 24px}
 .portrait-art.egg .bull,.portrait-art.bull .egg{opacity:.35;transform:scale(.76)}
 .portrait-eyebrow,.portrait-note{color:#ded5e6;font-size:12px;line-height:1.6}
@@ -469,8 +471,8 @@ body.exam-page { display:flex; flex-direction:column; min-height:100vh; min-heig
 #portraitArt{position:relative;padding:16px 8px 5px;margin:10px auto 18px;isolation:isolate}
 #portraitArt:before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse,#f5dfad25,transparent 72%);z-index:-1}
 #portraitArt[data-theme=game] .mascot,.fan-type-card[data-theme=game] .type-mini .mascot{box-shadow:inset 0 8px 0 #514367, -5px 0 0 #6e6082,5px 0 0 #6e6082}
-#portraitArt[data-theme=meme] .mascot.egg:before,.fan-type-card[data-theme=meme] .type-mini .mascot.egg:before{content:"✦";position:absolute;right:-9px;top:1px;color:#bd8cf3;font-size:24px;line-height:1;text-shadow:0 2px 4px #37204477}
-#portraitArt[data-rank=high]:after{content:"✦";position:absolute;right:12px;top:0;color:#f6d890;font-size:25px}
+#portraitArt[data-theme=meme] .mascot.egg:before,.fan-type-card[data-theme=meme] .type-mini .mascot.egg:before{content:"";position:absolute;right:-9px;top:1px;width:20px;height:20px;background:#bd8cf3;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.4l1.7 4.9L14.6 8l-4.9 1.7L8 14.6l-1.7-4.9L1.4 8l4.9-1.7L8 1.4z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.4l1.7 4.9L14.6 8l-4.9 1.7L8 14.6l-1.7-4.9L1.4 8l4.9-1.7L8 1.4z'/%3E%3C/svg%3E") center/contain no-repeat}
+#portraitArt[data-rank=high]:after{content:"";position:absolute;right:12px;top:0;width:22px;height:22px;background:#f6d890;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.4l1.7 4.9L14.6 8l-4.9 1.7L8 14.6l-1.7-4.9L1.4 8l4.9-1.7L8 1.4z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.4l1.7 4.9L14.6 8l-4.9 1.7L8 14.6l-1.7-4.9L1.4 8l4.9-1.7L8 1.4z'/%3E%3C/svg%3E") center/contain no-repeat}
 
 /* Outdoor broadcast-inspired lobby; restrained, original egg/bull visual identity */
 .exam-page{--nn-ink:#222635;--nn-gold:#e3bc7c;--nn-green:#659985;--nn-violet:#9b85c5}
@@ -757,7 +759,7 @@ body.exam-page { display:flex; flex-direction:column; min-height:100vh; min-heig
 /* Beta gate shares the exam's warm gold / forest palette. */
 .beta-pill{display:inline-block;color:#e2c983;background:#bc9a4b20;border:1px solid #c8ab6c66;padding:4px 10px;border-radius:999px;font-size:12px;letter-spacing:.06em}
 .beta-dialog{max-width:min(440px,calc(100% - 28px));text-align:left;padding:30px;border:1px solid #ad956c;background:linear-gradient(145deg,#273e36,#192b2a 70%);color:#f5efdf;box-shadow:0 24px 90px #0009,0 0 35px #d8b36f22}
-.beta-dialog h2{color:#f4e4bd;font-size:25px;margin:12px 0 8px}.beta-dialog p{color:#cbd7cc}.beta-emblem{font-size:44px;text-align:center;line-height:1.2;margin:0 0 12px}.beta-emblem span{font:20px serif;color:#c8a66d;vertical-align:middle}.beta-dialog label{display:block;font-weight:600;margin:20px 0 8px;color:#f2e6d3}.beta-input{display:flex;border:1px solid #859888;background:#122420;border-radius:10px;overflow:hidden}.beta-input:focus-within{border-color:#efcf89;box-shadow:0 0 0 3px #efcf8920}.beta-input input{min-width:0;width:100%;color:#fff;background:none;border:0;padding:13px;outline:none;font:inherit}.beta-input button{background:transparent;color:#e7d1a1;border:0;white-space:nowrap;padding:0 12px;cursor:pointer}.beta-dialog .beta-error{min-height:1.4em;color:#ffc1a8;font-size:13px;margin:8px 0}.beta-dialog .submit-dialog-actions{display:flex;gap:10px}.beta-dialog .submit-dialog-actions button{flex:1}
+.beta-dialog h2{color:#f4e4bd;font-size:25px;margin:12px 0 8px}.beta-dialog p{color:#cbd7cc}.beta-emblem{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 12px}.beta-emblem .beta-ico{width:44px;height:44px;display:block;flex:none}.beta-emblem span{font:20px serif;color:#c8a66d;line-height:1}.exam-ico{width:14px;height:14px;display:inline-block;vertical-align:-2px;flex:none;margin-right:4px}.level-card button .exam-ico,#markQuestion .exam-ico,.person-stat strong .exam-ico,#questionPerson .exam-ico{margin-right:5px}.answer-map sup .exam-ico{width:10px;height:10px;margin:0;vertical-align:0}.result-medal .exam-ico,.portrait-close .exam-ico,.clip-recap-item>span .exam-ico,.sheet-mark .exam-ico,.paper-option-ink .exam-ico,.paper-blank-mark .exam-ico,.paper-question-mark .exam-ico{margin:0}.kiss-hearts i svg{width:1em;height:1em;display:block}.beta-dialog label{display:block;font-weight:600;margin:20px 0 8px;color:#f2e6d3}.beta-input{display:flex;border:1px solid #859888;background:#122420;border-radius:10px;overflow:hidden}.beta-input:focus-within{border-color:#efcf89;box-shadow:0 0 0 3px #efcf8920}.beta-input input{min-width:0;width:100%;color:#fff;background:none;border:0;padding:13px;outline:none;font:inherit}.beta-input button{background:transparent;color:#e7d1a1;border:0;white-space:nowrap;padding:0 12px;cursor:pointer}.beta-dialog .beta-error{min-height:1.4em;color:#ffc1a8;font-size:13px;margin:8px 0}.beta-dialog .submit-dialog-actions{display:flex;gap:10px}.beta-dialog .submit-dialog-actions button{flex:1}
 
 /* Fan-drawn, camera-facing egg portrait. Pinch, present, retract, flick,
    then an exaggerated perspective strike. Not live-action footage. */
@@ -1129,3 +1131,109 @@ button.paper-option:hover,button.paper-option:focus-visible{background:#f2f5ec;b
  body.print-graduate-paper .paper-stem{font-size:11pt}
  body.print-graduate-paper .paper-score-number{font-size:42px}
 }
+
+/* 跨站导航与深空夜色主题同步 */
+.exam-topbar {
+  position:sticky; top:0; z-index:40;
+  background:rgba(255,255,255,.88);
+  -webkit-backdrop-filter:saturate(180%) blur(16px);
+  backdrop-filter:saturate(180%) blur(16px);
+}
+.exam-top-right { display:inline-flex; align-items:center; gap:8px; flex:none; margin-left:auto; }
+.exam-strip-links { display:inline-flex; flex-wrap:wrap; align-items:center; gap:10px 18px; margin-left:auto; }
+.exam-strip-links a { margin-left:0; color:var(--action); font-size:14px; font-weight:600; }
+.nn-theme-cycle {
+  width:36px; height:36px; border-radius:999px; border:1px solid var(--line);
+  background:var(--paper); color:var(--ink); display:inline-flex; align-items:center; justify-content:center; cursor:pointer;
+}
+.nn-theme-cycle:hover { border-color:var(--accent); color:var(--action); }
+
+html.night body.exam-page {
+  color-scheme:dark;
+  --ink:#eef4ff; --muted:#9ab0cf; --line:rgba(168,202,255,.16); --paper:#0d1629;
+  --accent:#f5924a; --action:#ffb47e; --tint:rgba(245,146,74,.14);
+}
+html.night .exam-topbar {
+  background:rgba(13,22,41,.86);
+  border-bottom-color:var(--line);
+}
+html.night .exam-hero,
+html.night .exam-auth-gate,
+html.night .exam-account-strip,
+html.night .level-card,
+html.night .exam-rules,
+html.night .exam-history-panel,
+html.night .exam-panel,
+html.night .result-stats article,
+html.night .question-card,
+html.night .arena-sheet {
+  background:#152238;
+  border-color:var(--line);
+  color:var(--ink);
+}
+html.night .exam-primary { background:#d65a12; color:#fff; }
+html.night .exam-primary:enabled:hover { background:#ea6a1e; }
+html.night .exam-secondary,
+html.night .level-start,
+html.night .question-option,
+html.night .history-row {
+  background:#1c2c48;
+  color:#eef4ff;
+  border-color:rgba(168,202,255,.22);
+}
+html.night .exam-secondary:hover,
+html.night .question-option:hover,
+html.night .history-row:hover {
+  background:#24395c;
+}
+html.night .exam-submit-dialog {
+  background:#152238;
+  color:#eef4ff;
+  border-color:rgba(168,202,255,.24);
+}
+html.night .exam-page .nnm-trigger { background:#1c2c48; color:#eef4ff; border:1px solid var(--line); }
+html.night .exam-level-grid .level-stamp { background:rgba(168,202,255,.14); color:#cbdcf6; }
+html.night .resume-banner,
+html.night .arena-team,
+html.night .arena-comment,
+html.night .clip-recap-item,
+html.night .review-item {
+  background:#1a2944;
+  border-color:rgba(168,202,255,.2);
+  color:var(--ink);
+}
+html.night .answer-map button,
+html.night .arena-question-actions button,
+html.night .arena-sheet-heading button,
+html.night .result-actions a,
+html.night .field-fill {
+  background:#1c2c48;
+  color:#eef4ff;
+  border-color:rgba(168,202,255,.22);
+}
+html.night .answer-map button.done { background:rgba(16,185,129,.22); color:#a7f3d0; border-color:rgba(52,211,153,.38); }
+html.night .answer-map button.current { background:#d65a12; color:#fff; border-color:#f5924a; }
+html.night .answer-map button.marked,
+html.night .arena-question-actions button[aria-pressed=true] {
+  background:rgba(245,158,11,.22);
+  color:#fde68a;
+  border-color:rgba(251,191,36,.4);
+}
+html.night .question-meta .egg-label { background:rgba(167,139,250,.22); color:#e9d5ff; }
+html.night .question-meta .bull-label { background:rgba(52,211,153,.2); color:#a7f3d0; }
+html.night .question-option.selected { background:rgba(245,146,74,.22); border-color:#f5924a; color:#fff; }
+html.night .person-stat,
+html.night .fan-type-card,
+html.night .fan-axis-grid article,
+html.night .debrief-lead,
+html.night .debrief-details article,
+html.night .debrief-details article+article {
+  background:#1a2944;
+  border-color:rgba(168,202,255,.18);
+  color:var(--ink);
+}
+html.night .stat-track { background:rgba(168,202,255,.16); }
+html.night .review-detail a { color:#6ee7b7; }
+html.night .result-score { background:radial-gradient(closest-side,#152238 86%,transparent 87%),conic-gradient(#f5924a 0 100%); color:#fff; }
+/* 保持研究生纸质试卷在深色桌面下仍呈清晰纸张可读性 */
+html.night .graduate-paper { color:#20211e; }

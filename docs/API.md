@@ -12,7 +12,7 @@
 | 绑定与隐私 | `POST /api/member/huya/bind/start`、`POST /api/member/huya/bind/verify`、`POST /api/member/huya/unbind`、`POST /api/member/privacy` | 使用主站绑定流程，沿用隐私选项及隐藏名单，不自行收集身份凭证 |
 | 管理员 | `POST /api/admin/login`、`GET /api/admin/me`、`POST /api/admin/logout` | 仅后台使用，服务端检查管理员及授权站点。会员登录不能代替管理权限 |
 
-**主站和分站接入同一个登录状态。** 先看 [主站初始化](../public/assets/cosmos.js) 和 [主站脚本加载](../public/cosmos.html)。页面已有组件就直接复用，不重复初始化。新页面使用同源脚本 `/assets/member-ui.js`，按页面支持的版本机制更新引用。有独立挂载点时可按以下方式接入。
+**主站和分站接入同一个登录状态。** 先看 [主站初始化](../public/assets/cosmos.js) 和 [主站脚本加载](../public/cosmos.html)。页面已有组件就直接复用，不重复初始化。新页面使用同源脚本 `/assets/member-ui.js`，按页面支持的版本机制更新引用。登录态下拉菜单统一展示居民编号（`resident_no`）、主星偏好、已装备装扮以及 `/data#/me`、`/wallet`、`/exam`（管理员账号附带 `/admin` 与总站长 `/coin-admin`）快捷入口；若页面包含 `#siteNoticeBar[data-auto-notice="1"]`，组件会自动拉取 `/api/cosmos/site-notice` 渲染通栏公告并在同路径时隐藏自链。有独立挂载点时可按以下方式接入。
 
 ```js
 // 在 DOM 和公共组件就绪后运行，页面中已有 #memberNavSlot。
@@ -34,7 +34,7 @@ window.addEventListener('nn-member-change', event => {
 | `GET /api/highlights?range=today&sort=time&limit=30` | 首页「今日高光」按需复用数据中心查询。仅展示前 8 条的房间名、时间和每个统计时段的弹幕峰值。首页不轮询此接口，成功结果在当前页面复用 30 秒。 |
 | `GET /api/cosmos/home` | 主站首页聚合（含 `site_notice` 全站顶部公告字段），分站不应为一个数值反复拉取全量首页。匿名 GET 支持预压缩 `br`/`gzip`、`ETag`/`If-None-Match`（`304`）、`Vary: Accept-Encoding` 及边缘 `tmpfs` 快照直出 |
 | `POST /api/cosmos/visit` | 异步记录匿名访客站点 UV/PV 轻量信标接口（供边缘缓存命中时上报访问量）。校验同源来源（跨站 `403`）、每 IP 每分钟 30 次限流（`429`），成功直接返回 `204 No Content`，不阻塞响应 |
-| `GET /api/cosmos/site-notice` | 全站顶部公告栏公开读取（`{ notice }`，关闭或正文为空时返回 `null`；不含 `updated_by` 等后台字段，缓存 15s；支持预压缩 `ETag`/`304` 与边缘快照；供 `/data` 等页面与首页同步展示） |
+| `GET /api/cosmos/site-notice` | 全站顶部公告栏公开读取（`{ notice }`，关闭或正文为空时返回 `null`；不含 `updated_by` 等后台字段，缓存 15s；支持预压缩 `ETag`/`304` 与边缘快照；供 `/data` 与通过 `member-ui.js` 自动挂载的 `/live-wall`、`/wallet`、`/exam` 与首页同步展示，共用关闭版本键 `nncm_site_notice_dismissed_v1`） |
 | `GET /api/cosmos/star/<slug>` | 目标站档案与内容，如 `star`、`notes`、`clips` 和 `memes`。按返回的可用字段渲染；匿名 GET 支持预压缩 `ETag`/`304` 与边缘快照 |
 | `POST /api/cosmos/submit/wall` | `star_slug`、`nick`、`content`。绑定账号昵称由服务端决定，留言长度 2–240 字符 |
 | `POST /api/cosmos/submit/meme` | `star_slug`、`term`、`meaning`，可附 `category`、`example`、`author_nick` |
@@ -75,7 +75,7 @@ window.addEventListener('nn-member-change', event => {
 | 了了小课堂 | `GET/POST /api/liaoliao/guides`，见 [liaoliao-guides.mjs](../liaoliao-guides.mjs)。支持草稿、送审与审核发布流 |
 | 凯文互动与贡献榜 | `GET /api/cosmos/star/kevin` 返回 `interactions`、`contributors`（`boards` 与登录本人 `me`）及登录态 `notes[].liked`；写接口为 `POST /api/cosmos/star/kevin/{checkin,clip-like,vote}` 与 `POST /api/cosmos/wall/<id>/like`，见[凯文站水友贡献与留言去重](#凯文站水友贡献与留言去重) |
 | 鲤鱼炫每日一曲 | `GET /api/cosmos/star/liyuxuan/songs` 与管理员接口 `/api/admin/star/liyuxuan/songs` |
-| 数据中心 | `GET /api/health`、`GET /api/overview`、`GET /api/room/<id>`、`GET /api/room-avatar/<id>`、`GET /api/user/<uid>`、`GET /api/consumer/<uid>`、`GET /api/digest`、`GET /api/consumers`。路径参数含非法百分号编码时返回 `400`；所有 JSON 响应附带精确 UTF-8 `Content-Length`，`HEAD` 请求仅返响应头不返响应体。匿名公共读接口（`/api/overview?range=today`、`/api/digest`、`/api/consumers?range=7d`、`/api/health`）支持预压缩 `br`/`gzip`、`ETag`/`304` 与 `Vary: Accept-Encoding`。`/api/digest` 新增支持已封口日永久快照 `source: 'snapshot'`（来自 `daily_digest_snapshots`，动态刷新 `available_range` 与实时隐私投影）、当日最多 3 条审核通过精选切片 `clips`（按 `COALESCE(NULLIF(pub_ts, 0), created_at)` 归日，仅暴露安全公开字段；投稿/审核/下架/删除/批量操作/B 站同步时立即失效 `pub_digest:`、`digest:` 与边缘快照并经 `NOTIFY nncm_invalidate` `scope=digest` 跨槽广播），以及高光弹幕回放有效期守卫 `highlights[].replay_available`（超过 `retention_days` 时置 `false` 且省略 `replay_token`）。运行开关支持 `NNCM_EDGE_CACHE_DIR`、`NNCM_PRECOMPRESS`、`NNCM_SESSION_CACHE_MS`（生产默认 5000ms，非生产默认 0，登出/禁用/改密/隐私变更实时清理并经 PG `NOTIFY nncm_invalidate` 跨槽广播）、`NNCM_MEDIA_MODE`（`inproc`/`worker`）与 `NNCM_BILI_SYNC_IN_API`。遵守现有时间范围、查询预算、匿名和屏蔽规则，见 [server.mjs](../server.mjs) |
+| 数据中心 | `GET /api/health`、`GET /api/overview`、`GET /api/room/<id>`、`GET /api/room-avatar/<id>`、`GET /api/user/<uid>`、`GET /api/consumer/<uid>`、`GET /api/digest`、`GET /api/consumers`。房间基础元数据（`roomBase`）额外附带向后兼容字段 `slug`、`is_core`、`star_url`（非核心房为 `/star/<slug>`，核心房为空串）、`huya_url` 与 `accent_color`，供数据中心各详情页与分站/同屏直播互链。路径参数含非法百分号编码时返回 `400`；所有 JSON 响应附带精确 UTF-8 `Content-Length`，`HEAD` 请求仅返响应头不返响应体。匿名公共读接口（`/api/overview?range=today`、`/api/digest`、`/api/consumers?range=7d`、`/api/health`）支持预压缩 `br`/`gzip`、`ETag`/`304` 与 `Vary: Accept-Encoding`。`/api/digest` 新增支持已封口日永久快照 `source: 'snapshot'`（来自 `daily_digest_snapshots`，动态刷新 `available_range` 与实时隐私投影）、当日最多 3 条审核通过精选切片 `clips`（按 `COALESCE(NULLIF(pub_ts, 0), created_at)` 归日，仅暴露安全公开字段；投稿/审核/下架/删除/批量操作/B 站同步时立即失效 `pub_digest:`、`digest:` 与边缘快照并经 `NOTIFY nncm_invalidate` `scope=digest` 跨槽广播），以及高光弹幕回放有效期守卫 `highlights[].replay_available`（超过 `retention_days` 时置 `false` 且省略 `replay_token`）。运行开关支持 `NNCM_EDGE_CACHE_DIR`、`NNCM_PRECOMPRESS`、`NNCM_SESSION_CACHE_MS`（生产默认 5000ms，非生产默认 0，登出/禁用/改密/隐私变更实时清理并经 PG `NOTIFY nncm_invalidate` 跨槽广播）、`NNCM_MEDIA_MODE`（`inproc`/`worker`）与 `NNCM_BILI_SYNC_IN_API`。遵守现有时间范围、查询预算、匿名和屏蔽规则，见 [server.mjs](../server.mjs) |
 | 内部运维指标 | `GET /api/internal/metrics`：仅允许宿主机本机环回（`127.0.0.1` / `::1` 且无 `x-forwarded-for`）读取，外部与 Caddy 反代一律返回 `404`/`403`；返回事件循环延迟、边缘缓存统计、会话缓存规模、PG 连接池与进程内存快照，不含任何用户敏感信息 |
 | 全站顶部公告（管理） | `GET/POST /api/admin/site-notice`（仅 `super_admin` 总站长，同源校验 + `private, no-store` + 写 `audit_logs`），存储复用 `meta` 表 `site_notice` 键，保存后立即清理首页与公告缓存；链接经 `sanitizeNoticeLink` 白名单校验，样式枚举 `info`/`warn`/`alert` |
 

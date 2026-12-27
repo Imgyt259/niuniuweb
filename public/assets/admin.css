@@ -304,7 +304,7 @@ button{cursor:pointer}
 dialog::backdrop{background:rgba(19,27,46,.42)}
 .ad-head{display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--line)}
 .ad-title{margin:0; font-size:17px; font-weight:700}
-.ad-close{width:36px; height:36px; border-radius:999px; border:0; background:var(--surface-2); color:var(--text-2)}
+.ad-close{display:inline-flex; align-items:center; justify-content:center; padding:0; width:36px; height:36px; border-radius:999px; border:0; background:var(--surface-2); color:var(--text-2)}
 .ad-body{padding:16px 18px}
 .ad-foot{display:flex; justify-content:flex-end; gap:8px; margin-top:8px}
 .a-toast{
@@ -345,3 +345,38 @@ dialog::backdrop{background:rgba(19,27,46,.42)}
 @media(prefers-reduced-motion:reduce){
   .a-side, .a-btn{transition:none}
 }
+
+/* 后台深空夜色主题（与前台 nn-home-theme 同步） */
+html.night{
+  color-scheme:dark;
+  --bg:#0d1629;
+  --surface:#152238;
+  --surface-2:#1b2b47;
+  --text:#eef4ff;
+  --text-2:#c7d7f0;
+  --muted:#94abc9;
+  --line:rgba(168,202,255,.16);
+  --accent:#d65a12;
+  --accent-hover:#ea6a1e;
+  --focus:#f5924a;
+  --tint:rgba(245,146,74,.16);
+  --ok:#34d399;
+  --ok-bg:rgba(16,185,129,.16);
+  --warn:#fbbf24;
+  --warn-bg:rgba(245,158,11,.16);
+  --danger:#f87171;
+  --danger-bg:rgba(239,68,68,.16);
+}
+html.night .a-inp,
+html.night .a-ta,
+html.night .a-sel{
+  border-color:rgba(168,202,255,.24);
+  background:#0e182b;
+  color:var(--text);
+}
+html.night .a-btn-soft:hover{background:#233759;color:#fff}
+html.night .a-dialog{background:#152238;color:var(--text);border-color:rgba(168,202,255,.22)}
+html.night .a-site-notice-preview{background:rgba(28,46,78,.92);border-color:rgba(168,202,255,.24);color:#e6f0ff}
+html.night .a-site-notice-preview .a-sn-tag{background:rgba(245,146,74,.22);color:#ffc28e}
+html.night .a-site-notice-preview.is-warn{background:rgba(68,44,16,.9);border-color:rgba(251,191,36,.35);color:#fef3c7}
+html.night .a-site-notice-preview.is-alert{background:rgba(74,22,28,.9);border-color:rgba(248,113,113,.38);color:#fee2e2}

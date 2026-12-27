@@ -26,6 +26,8 @@
     <nav class="lw-nav" aria-label="主站导航">
       <a href="/">星图</a>
       <a href="/data">数据中心</a>
+      <a href="/wallet">牛币</a>
+      <a href="/exam">考试</a>
     </nav>
   </div>
 
@@ -82,6 +84,7 @@
     <div id="memberNavSlot" class="tb-member-slot lw-member-slot"></div>
   </div>
 </header>
+<div id="siteNoticeBar" class="site-notice-bar" data-auto-notice="1" role="region" aria-label="全站公告" hidden></div>
 
 <div class="lw-shell" id="lwShell">
   <div class="lw-drawer-backdrop" id="lwBackdrop" hidden></div>
@@ -91,7 +94,7 @@
       <div class="lw-sidebar-title-row">
         <h2>直播间</h2>
         <span class="lw-live-summary" id="lwLiveSummary">加载中…</span>
-        <button type="button" class="lw-icon-close" id="lwCloseSidebarBtn" aria-label="收起主播列表">✕</button>
+        <button type="button" class="lw-icon-close" id="lwCloseSidebarBtn" aria-label="收起主播列表"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
       </div>
       <div class="lw-search-row">
         <svg class="lw-search-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13.5 13.5L17 17" stroke-linecap="round"/></svg>
@@ -125,7 +128,7 @@
       <span class="lw-notice-dot" aria-hidden="true"></span>
       <span class="lw-notice-text">直连虎牙直播流，默认只开首路声音；点击任意画面喇叭可独立开关多路混音，顶栏全静音一键闭麦。网页观看不计入虎牙有效观时。</span>
       <span class="lw-kbd-hints" aria-hidden="true">快捷键 1/2/4/9 布局 · S 侧栏 · D 弹幕 · M 静音 · L 关灯 · F 全屏</span>
-      <button type="button" class="lw-notice-dismiss" id="lwDismissNoticeBtn" aria-label="关闭提示条" title="收起提示，释放更多画面空间">✕</button>
+      <button type="button" class="lw-notice-dismiss" id="lwDismissNoticeBtn" aria-label="关闭提示条" title="收起提示，释放更多画面空间"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
 
     <section class="lw-wall-wrap" id="lwWallWrap" aria-label="同屏播放区域">
@@ -141,7 +144,7 @@
           <div class="lw-empty-meta">
             <span>自动跨 AL / TX / HS 分流</span>
             <span>·</span>
-            <span>单路互斥开声</span>
+            <span>独立多路混音</span>
             <span>·</span>
             <span>双画面无缝热切</span>
           </div>

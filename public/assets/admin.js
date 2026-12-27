@@ -481,7 +481,7 @@
         '<button type="button" class="a-btn a-btn-danger a-btn-sm" data-mod="' + t + '|' + it.id + '|reject">驳回</button>';
       if (isSuper) acts += '<button type="button" class="a-btn a-btn-soft a-btn-sm" data-mod="' + t + '|' + it.id + '|delete">彻底删除</button>';
     } else {
-      acts += '<a class="a-btn a-btn-soft a-btn-sm" href="/star/' + encodeURIComponent(it.star_slug) + (hashMap[t] || '') + '" target="_blank">前台 ↗</a>';
+      acts += '<a class="a-btn a-btn-soft a-btn-sm" href="/star/' + encodeURIComponent(it.star_slug) + (hashMap[t] || '') + '" target="_blank" rel="noopener noreferrer">前台 ↗</a>';
       if (t === 'clip') {
         acts += '<button type="button" class="a-btn a-btn-soft a-btn-sm" data-mod="clip|' + it.id + '|' + (it.featured ? 'unfeature' : 'feature') + '">' + (it.featured ? '取消精选' : '设精选') + '</button>';
       } else if (t === 'wall') {
@@ -886,7 +886,7 @@
 
     return pills + coverHtml +
       '<form class="a-card" id="profileForm">' +
-        '<h2>基础信息 <a href="/star/' + encodeURIComponent(pr.slug) + '" target="_blank" style="font-size:13px;color:var(--accent)">预览分站 ↗</a></h2>' +
+        '<h2>基础信息 <a href="/star/' + encodeURIComponent(pr.slug) + '" target="_blank" rel="noopener noreferrer" style="font-size:13px;color:var(--accent)">预览分站 ↗</a></h2>' +
         '<div class="a-field"><label>主播简介</label><textarea class="a-ta" name="bio" rows="4" maxlength="500">' + esc(pr.bio) + '</textarea></div>' +
         '<div class="a-field"><label>开播规律</label><input class="a-inp" name="schedule_text" value="' + esc(pr.schedule_text) + '" maxlength="120"></div>' +
         '<button type="submit" class="a-btn a-btn-primary">保存基础信息</button>' +
@@ -1076,7 +1076,7 @@
       var snLinkText = sn.link_text || '';
       return subNav +
         '<form class="a-card" id="siteNoticeForm">' +
-          '<h2>全站顶部通栏公告 <span>首页 / 与数据中心 /data 顶部同步展示 · 保存后立即生效</span></h2>' +
+          '<h2>全站顶部通栏公告 <span>首页 / 数据中心 / 同屏直播 / 牛币中心 / 考试中心顶部同步展示 · 保存后立即生效</span></h2>' +
           '<div class="a-field">' +
             '<label>实时效果预览</label>' +
             '<div id="siteNoticePreview" class="a-site-notice-preview is-' + esc(snTone) + '">' +
@@ -1331,7 +1331,7 @@
           '<div class="a-side-brand">' +
             '<img src="/assets/logo.png" alt="牛牛宇宙">' +
             '<div><strong>牛牛宇宙后台</strong><small>' + (isSuper ? '总站长工作台' : '分站协作工作台') + '</small></div>' +
-            '<button type="button" class="a-btn a-btn-soft a-btn-sm a-side-close" id="btnSideClose">✕</button>' +
+            '<button type="button" class="a-btn a-btn-soft a-btn-sm a-side-close" id="btnSideClose" aria-label="关闭导航"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>' +
           '</div>' +
           '<div class="a-nav-group">' +
             '<div class="a-nav-label">日常治理</div>' +
@@ -1348,19 +1348,23 @@
               '</div>'
             : '') +
           '<div class="a-side-foot">' +
-            '<a class="a-side-link" href="/" target="_blank">宇宙首页 <span>↗</span></a>' +
-            '<a class="a-side-link" href="/data" target="_blank">实时数据中心 <span>↗</span></a>' +
-            '<a class="a-side-link" href="/coin-admin.html" target="_blank">牛币运营中心 <span>↗</span></a>' +
+            '<a class="a-side-link" href="/" target="_blank" rel="noopener noreferrer">宇宙首页 <span>↗</span></a>' +
+            '<a class="a-side-link" href="/data" target="_blank" rel="noopener noreferrer">实时数据中心 <span>↗</span></a>' +
+            '<a class="a-side-link" href="/live-wall" target="_blank" rel="noopener noreferrer">同屏直播 <span>↗</span></a>' +
+            '<a class="a-side-link" href="/wallet" target="_blank" rel="noopener noreferrer">牛币中心 <span>↗</span></a>' +
+            '<a class="a-side-link" href="/exam" target="_blank" rel="noopener noreferrer">居民认证考试 <span>↗</span></a>' +
+            '<a class="a-side-link" href="/coin-admin" target="_blank" rel="noopener noreferrer">牛币运营中心 <span>↗</span></a>' +
           '</div>' +
         '</aside>' +
         '<div class="a-main-col">' +
           '<header class="a-top">' +
             '<div class="a-top-left">' +
-              '<button type="button" class="a-btn a-btn-soft a-btn-sm a-menu-btn" id="btnSideOpen" aria-label="打开导航">☰ 菜单</button>' +
+              '<button type="button" class="a-btn a-btn-soft a-btn-sm a-menu-btn" id="btnSideOpen" aria-label="打开导航"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="14" height="14" style="vertical-align:-2px;margin-right:4px" aria-hidden="true"><path d="M2.5 4.2h11M2.5 8h11M2.5 11.8h11"/></svg><span>菜单</span></button>' +
               '<div><h1 class="a-page-title">' + esc(curMeta.title) + '</h1><div class="a-page-sub">' + esc(curMeta.sub) + '</div></div>' +
             '</div>' +
             '<div class="a-top-right">' +
               '<span class="a-role-pill' + (isSuper ? ' is-super' : '') + '">' + (isSuper ? '总站长' : '分站管理员') + ' · ' + esc(state.admin.display_name) + '</span>' +
+              '<button type="button" class="a-btn a-btn-soft a-btn-sm" id="btnAdminTheme" title="切换昼夜主题" aria-label="切换昼夜主题" style="padding:0 9px;display:inline-flex;align-items:center;justify-content:center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg></button>' +
               '<button type="button" class="a-btn a-btn-soft a-btn-sm" id="btnOpenPw">改密码</button>' +
               '<button type="button" class="a-btn a-btn-soft a-btn-sm" id="btnLogout">退出</button>' +
             '</div>' +
@@ -1381,6 +1385,22 @@
     if (bClose) bClose.onclick = function () { state.navOpen = false; renderApp(); };
     if (backdrop) backdrop.onclick = function () { state.navOpen = false; renderApp(); };
 
+    var bTheme = document.getElementById('btnAdminTheme');
+    if (bTheme) {
+      bTheme.onclick = function () {
+        var modes = ['auto', 'light', 'dark', 'system'];
+        var cur = (document.documentElement.dataset && document.documentElement.dataset.homeTheme) || 'auto';
+        var next = modes[(modes.indexOf(cur) + 1) % modes.length];
+        try { localStorage.setItem('nn-home-theme', next); } catch (e) {}
+        var sd = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme:dark)').matches);
+        var h = new Date().getHours();
+        var isNight = next === 'dark' ? true : next === 'light' ? false : next === 'system' ? sd : (h < 5 || h >= 20);
+        if (document.documentElement.dataset) document.documentElement.dataset.homeTheme = next;
+        document.documentElement.classList.toggle('night', isNight);
+        var tc = document.querySelector('meta[name="theme-color"]');
+        if (tc) tc.content = isNight ? '#101b31' : '#f4f5f7';
+      };
+    }
     var bPw = document.getElementById('btnOpenPw');
     if (bPw && pwDialog) bPw.onclick = function () { pwDialog.showModal(); };
     var bOut = document.getElementById('btnLogout');

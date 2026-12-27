@@ -8,8 +8,8 @@
 
 | 能力 | 现状 | 改动前先看 |
 | --- | --- | --- |
-| 首页、分站与导航 | 8 个分站共享同一域名与后端。首页、房间数据与分站数量不同；主站新增 `/live-wall` 浏览器直连虎牙同屏直播页 | [星图、主播专区、全家福、放映厅与建造者](../README.md#首页星图与主播专区)、[同屏直播](live-wall.md)、[分站清单](../stars/README.md)、[分站待修清单](STAR-TECH-DEBT.md)、[开发流程](DEVELOPMENT.md) |
-| 登录、虎牙绑定、隐私 | 会员会话全站共用，后台管理员有独立的权限和会话 | [公共接口](API.md)、[前端会员组件](../public/assets/member-ui.js) |
+| 首页、分站与导航 | 8 个分站共享同一域名与后端。首页、`/data`、`/live-wall`、`/wallet`、`/exam` 与后台互通导航、共用 `nn-home-theme` 昼夜偏好、统一 inline SVG 图标并同步展示全站顶部公告栏 | [星图、主播专区、全家福、放映厅与建造者](../README.md#首页星图与主播专区)、[同屏直播](live-wall.md)、[分站清单](../stars/README.md)、[分站待修清单](STAR-TECH-DEBT.md)、[开发流程](DEVELOPMENT.md) |
+| 登录、虎牙绑定、隐私 | 会员会话全站共用，`NNMemberUI` 展示居民编号、主星与装扮并提供个人账本/钱包/考试及管理员入口；后台管理员使用独立权限和会话 | [公共接口](API.md)、[前端会员组件](../public/assets/member-ui.js) |
 | 投稿与管理 | 留言、梗、切片和图片走同一套投稿防线和后台治理；切片使用独立分级限流与定点 UP 主白名单同步 | [投稿接入](API.md)、[后台与定点采集指南](ADMIN-GUIDE.md)、[后台脚本](../public/assets/admin.js) |
 | 钱包、考试、投票、存档 | 已有共享账本与部分站点专属能力。游客本机进度不自动等于会员云存档 | [牛币与考试](COIN-OPERATIONS.md)、[乔乔周选](qiaoqiao-week.md)、[乔乔说明](../stars/qiaoqiao/README.md)、[小唯云存档契约](API.md#小唯会员云存档) |
 | 数据与采集 | API 和采集器共用 PostgreSQL。写入、隐私及查询预算必须一并评估 | [数据模型](DATABASE.md)、[负载说明](../deploy/phase-one-scale.md) |

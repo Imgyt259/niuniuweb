@@ -528,6 +528,7 @@ function roomBase(row) {
   const liveOn = row.live_status === 'ON';
   const av = normalizeAvatar(row.avatar);
   const rid = String(row.room_id);
+  const star = STAR_BY_ROOM_ID.get(rid) || null;
   const meta = getRosterMetaMap().get(rid) || {
     group: 'niuniu',
     group_label: '牛牛传媒',
@@ -535,8 +536,14 @@ function roomBase(row) {
     tier: '核心',
     tagline: '',
   };
+  const isCore = star ? Number(star.is_core || 0) : 0;
   return {
     room_id: row.room_id,
+    slug: star ? star.slug : '',
+    is_core: isCore,
+    star_url: star && !isCore ? (`/star/${encodeURIComponent(star.slug)}`) : '',
+    huya_url: `https://www.huya.com/${encodeURIComponent(rid)}`,
+    accent_color: star ? (star.accent_color || '') : '',
     nick: row.nick ?? '',
     avatar: av,
     avatar_proxy: av ? ('api/room-avatar/' + encodeURIComponent(rid)) : '',

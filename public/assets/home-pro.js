@@ -372,7 +372,7 @@
     for (var i = 0; i < 4; i++) {
       var s = document.createElement('span');
       s.className = 'hp-mini-spark';
-      s.textContent = '✦';
+      s.innerHTML = '<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 1.4l1.65 4.95L14.6 8l-4.95 1.65L8 14.6l-1.65-4.95L1.4 8l4.95-1.65L8 1.4z"/></svg>';
       s.style.left = (12 + Math.random() * 72).toFixed(1) + '%';
       s.style.top = (20 + Math.random() * 55).toFixed(1) + '%';
       s.style.color = col;
@@ -552,7 +552,7 @@
     if (wallBoard && !document.getElementById('wallEmpty')) {
       var we = document.createElement('div');
       we.id = 'wallEmpty'; we.className = 'hp-wall-empty';
-      we.innerHTML = '<span class="we-spark" aria-hidden="true">✦</span><p class="we-msg">「<b class="we-name"></b>」还没有收到应援</p><p class="we-sub">来做第一个给 TA 点亮星光的人</p><button type="button" class="we-go">写下第一条应援 →</button>';
+      we.innerHTML = '<span class="we-spark" aria-hidden="true"><svg viewBox="0 0 16 16" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 1.4l1.65 4.95L14.6 8l-4.95 1.65L8 14.6l-1.65-4.95L1.4 8l4.95-1.65L8 1.4z"/></svg></span><p class="we-msg">「<b class="we-name"></b>」还没有收到应援</p><p class="we-sub">来做第一个给 TA 点亮星光的人</p><button type="button" class="we-go">写下第一条应援 →</button>';
       var wform = wallBoard.querySelector('.wall-quick-form');
       if (wform && wform.parentNode) wform.parentNode.insertBefore(we, wform); else wallBoard.appendChild(we);
       we.addEventListener('click', function (e) {

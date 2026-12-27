@@ -115,7 +115,23 @@
     return window.matchMedia && window.matchMedia('(max-width: 1024px)').matches;
   }
 
+  function resolveSharedHomeNightDefault() {
+    try {
+      const raw = localStorage.getItem('nn-home-theme');
+      const mode = (raw === 'auto' || raw === 'light' || raw === 'dark' || raw === 'system') ? raw : 'auto';
+      const sysDark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme:dark)').matches);
+      const hour = new Date().getHours();
+      if (mode === 'dark') return true;
+      if (mode === 'light') return false;
+      if (mode === 'system') return sysDark;
+      return hour < 5 || hour >= 20;
+    } catch {
+      return false;
+    }
+  }
+
   function loadPersistedState() {
+    let hasExplicitTheme = false;
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
@@ -134,7 +150,10 @@
           if (typeof parsed.danmakuEnabled === 'boolean') state.danmakuEnabled = parsed.danmakuEnabled;
           if (VALID_DENSITIES.has(String(parsed.danmakuDensity))) state.danmakuDensity = String(parsed.danmakuDensity);
           if (VALID_QUALITY_MODES.has(String(parsed.qualityMode))) state.qualityMode = String(parsed.qualityMode);
-          if (parsed.theme === 'dark' || parsed.theme === 'light') state.theme = parsed.theme;
+          if (parsed.theme === 'dark' || parsed.theme === 'light') {
+            state.theme = parsed.theme;
+            hasExplicitTheme = true;
+          }
           if (typeof parsed.noticeDismissed === 'boolean') state.noticeDismissed = parsed.noticeDismissed;
           if (parsed.volumes && typeof parsed.volumes === 'object') {
             const nextVols = {};
@@ -148,6 +167,9 @@
         }
       }
     } catch {}
+    if (!hasExplicitTheme && resolveSharedHomeNightDefault()) {
+      state.theme = 'dark';
+    }
 
     try {
       const qs = new URLSearchParams(window.location.search);
@@ -490,6 +512,23 @@
     focusBtn.append(makeIcon(ICONS.focus, 13), document.createTextNode('聚焦'));
     focusBtn.title = '在聚焦模式下放大该画面（也可双击画面）';
 
+    const dataLink = document.createElement('a');
+    dataLink.className = 'lw-ctl-btn';
+    dataLink.href = `/data#/room/${encodeURIComponent(roomId)}`;
+    dataLink.title = `查看 ${roomMeta.name} 实时数据看板`;
+    dataLink.textContent = '数据';
+
+    const starLink = (!roomMeta.is_core && roomMeta.star_url && String(roomMeta.star_url).startsWith('/star/'))
+      ? (() => {
+        const a = document.createElement('a');
+        a.className = 'lw-ctl-btn';
+        a.href = roomMeta.star_url;
+        a.title = `进入 ${roomMeta.name} 专属星球`;
+        a.textContent = '星球';
+        return a;
+      })()
+      : null;
+
     const extLink = document.createElement('a');
     extLink.className = 'lw-ctl-btn';
     extLink.href = safeHttpUrl(roomMeta.huya_url) || `https://www.huya.com/${encodeURIComponent(roomId)}`;
@@ -504,7 +543,8 @@
     removeBtn.title = `移出 ${roomMeta.name}`;
     removeBtn.setAttribute('aria-label', `移出 ${roomMeta.name}`);
 
-    headActions.append(focusBtn, extLink, removeBtn);
+    if (starLink) headActions.append(focusBtn, dataLink, starLink, extLink, removeBtn);
+    else headActions.append(focusBtn, dataLink, extLink, removeBtn);
     head.append(titleBox, headActions);
 
     // Status overlay
@@ -1389,13 +1429,18 @@
             ctrl.destroyPlayer();
             ctrl.stopDanmaku();
             ctrl.setState('offline', '未开播');
+            const offlineActions = [
+              { label: '刷新状态', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) },
+              { label: '实时数据', href: `/data#/room/${encodeURIComponent(roomId)}` },
+            ];
+            if (!roomMeta.is_core && roomMeta.star_url && String(roomMeta.star_url).startsWith('/star/')) {
+              offlineActions.push({ label: '专属星球', href: roomMeta.star_url });
+            }
+            offlineActions.push({ label: '去虎牙直播间 ↗', href: payload.huya_url || roomMeta.huya_url });
             ctrl.setOverlay(
               '主播当前未开播',
               payload.title || '开播后点击刷新即可自动拉流。',
-              [
-                { label: '刷新状态', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) },
-                { label: '去虎牙直播间 ↗', href: payload.huya_url || roomMeta.huya_url },
-              ],
+              offlineActions,
               payload.cover_url
             );
             return;
@@ -1765,7 +1810,22 @@
     const sub = document.createElement('div');
     sub.className = 'lw-room-sub';
     sub.textContent = `${isLive ? '直播中' : '未开播'} · ${room.category || room.role || '虎牙'} · ${room.room_id}`;
-    meta.append(nameRow, sub);
+
+    const navLinks = document.createElement('div');
+    navLinks.className = 'lw-room-links';
+    const dataAnchor = document.createElement('a');
+    dataAnchor.href = `/data#/room/${encodeURIComponent(room.room_id)}`;
+    dataAnchor.textContent = '实时数据';
+    dataAnchor.title = `查看 ${room.name} 实时数据看板`;
+    navLinks.append(dataAnchor);
+    if (!room.is_core && room.star_url && String(room.star_url).startsWith('/star/')) {
+      const starAnchor = document.createElement('a');
+      starAnchor.href = room.star_url;
+      starAnchor.textContent = '专属星球';
+      starAnchor.title = `进入 ${room.name} 专属星球`;
+      navLinks.append(starAnchor);
+    }
+    meta.append(nameRow, sub, navLinks);
 
     const actions = document.createElement('div');
     actions.className = 'lw-room-actions';

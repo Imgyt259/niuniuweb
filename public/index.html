@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="theme-color" content="#F5F5F7">
 <title>牛牛宇宙 · 实时数据</title>
@@ -13,6 +13,17 @@
 <link rel="dns-prefetch" href="https://huyaimg.msstatic.com">
 <script>
 (function () {
+  try {
+    var raw = localStorage.getItem('nn-home-theme');
+    var mode = (raw === 'auto' || raw === 'light' || raw === 'dark' || raw === 'system') ? raw : 'auto';
+    var sysDark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme:dark)').matches);
+    var hour = new Date().getHours();
+    var isNight = mode === 'dark' ? true : mode === 'light' ? false : mode === 'system' ? sysDark : (hour < 5 || hour >= 20);
+    document.documentElement.dataset.homeTheme = mode;
+    document.documentElement.classList.toggle('night', isNight);
+    var tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.content = isNight ? '#101b31' : '#f5f5f7';
+  } catch (e) {}
   try {
     var h = location.hash || '';
     var m = /^#\/room\/([^/?#]+)/.exec(h);
@@ -73,6 +84,22 @@
       <button type="button" class="icon-btn top-ref" data-action="refresh" title="立即刷新数据" aria-label="立即刷新数据">
         <svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>
       </button>
+      <button type="button" class="icon-btn dc-theme-btn" id="dcThemeBtn" data-action="cycle-theme" title="切换昼夜主题" aria-label="切换昼夜主题">
+        <svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
+      </button>
+      <div class="dc-portal-wrap" id="dcPortalWrap">
+        <button type="button" class="dc-portal-btn" id="dcPortalBtn" data-action="toggle-portal" aria-expanded="false" aria-controls="dcPortalPanel">
+          <svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.7L18.6 9l-4.7 1.9L12 15.6l-1.9-4.7L5.4 9l4.7-1.3L12 3z"/></svg>
+          <span>宇宙中心</span>
+        </button>
+        <div class="dc-portal-panel" id="dcPortalPanel" hidden>
+          <a class="dc-portal-item" href="/"><b>星图首页</b><em>全屏星环 · 主播专区 · 应援墙</em></a>
+          <a class="dc-portal-item is-accent" href="/live-wall"><b>同屏直播</b><em>多路直连 · 自由分屏与混音</em></a>
+          <a class="dc-portal-item" href="/wallet"><b>牛币中心</b><em>每日签到 · 账本 · 虚拟商城</em></a>
+          <a class="dc-portal-item" href="/exam"><b>居民认证考试</b><em>蛋牛联考 · 五级认证与勋章</em></a>
+          <a class="dc-portal-item" href="/admin"><b>水友协作后台</b><em>投稿审核与内容管理</em></a>
+        </div>
+      </div>
       <div id="memberNavSlot" class="top-member-slot"></div>
     </div>
   </div>

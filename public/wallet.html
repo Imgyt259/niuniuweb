@@ -3,20 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f5f5f7">
 <title>牛币中心 · 牛牛宇宙</title>
 <meta name="description" content="牛牛宇宙牛币账户，查看余额、每日签到与积分收支记录。">
 <link rel="icon" type="image/png" href="/assets/logo.png?v=__V_LOGO__">
+<script>
+(function(){try{var r=localStorage.getItem('nn-home-theme'),m=(r==='auto'||r==='light'||r==='dark'||r==='system')?r:'auto',sd=!!(window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches),h=new Date().getHours(),n=m==='dark'?true:m==='light'?false:m==='system'?sd:(h<5||h>=20);document.documentElement.dataset.homeTheme=m;document.documentElement.classList.toggle('night',n);var tc=document.querySelector('meta[name="theme-color"]');if(tc)tc.content=n?'#101b31':'#f5f5f7';}catch(e){}})();
+</script>
 <link rel="stylesheet" href="/assets/cosmos.css?v=__V_COSMOS_CSS__">
 <link rel="stylesheet" href="/assets/wallet.css?v=__V_WALLET_CSS__">
 </head>
 <body class="wallet-page">
 <header class="wallet-topbar">
   <a class="wallet-brand" href="/"><img src="/assets/logo.png?v=__V_LOGO__" alt=""><span>牛牛宇宙</span><i>/</i><b>牛币中心</b></a>
-  <nav aria-label="站点导航"><a href="/">返回首页</a><a href="/data">数据中心</a><a href="/exam">居民认证考试</a><a class="active" aria-current="page" href="/wallet">牛币中心</a></nav>
-  <div id="memberNavSlot" class="tb-member-slot"></div>
+  <nav aria-label="站点导航"><a href="/">星图首页</a><a href="/data">实时数据</a><a href="/live-wall">同屏直播</a><a class="active" aria-current="page" href="/wallet">牛币中心</a><a href="/exam">认证考试</a></nav>
+  <div class="wallet-top-right">
+    <button type="button" class="nn-theme-cycle" id="walletThemeBtn" title="切换昼夜主题" aria-label="切换昼夜主题"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg></button>
+    <div id="memberNavSlot" class="tb-member-slot"></div>
+  </div>
 </header>
+<div id="siteNoticeBar" class="site-notice-bar" data-auto-notice="1" role="region" aria-label="全站公告" hidden></div>
 <main class="wallet-shell">
   <section class="wallet-hero">
     <div class="wallet-hero-copy">
@@ -107,7 +114,7 @@
   <dialog class="shop-dialog" id="shopDialog" aria-labelledby="shopDialogTitle"><h2 id="shopDialogTitle">确认兑换</h2><p id="shopDialogItem"></p><p id="shopDialogBalance"></p><div><button class="shop-tab" id="shopCancel">取消</button><button class="shop-buy" id="shopConfirm">确认兑换</button></div></dialog><div class="wallet-toast" id="walletToast" role="status" aria-live="polite"></div>
 </main>
 <p class="coin-section-credit">本站为粉丝自发制作的非官方娱乐项目 · 本板块设计与开发：<strong>整个长沙我是老大</strong></p>
-<footer class="wallet-footer"><span>牛牛宇宙 · NIUNIU COSMOS</span><a href="/">返回星图首页 ↗</a></footer>
+<footer class="wallet-footer"><span>牛牛宇宙 · NIUNIU COSMOS</span><nav class="wallet-footer-links" aria-label="牛币中心底部导航"><a href="/">星图首页</a><a href="/data">实时数据</a><a href="/live-wall">同屏直播</a><a href="/data#/me">我的账本与居民证</a><a href="/exam">认证考试</a></nav></footer>
 <script defer src="/assets/member-ui.js?v=__V_MEMBER_UI_JS__"></script>
 <script defer src="/assets/wallet.js?v=__V_WALLET_JS__"></script>
 </body>

@@ -7,7 +7,7 @@
 - 考试奖励：服务端判分后发放；同一考试 attempt 完成后重复提交返回原结果，不重复领奖。通关同时在同一数据库事务内幂等解锁对应等级考试纪念勋章（`badge-cert-calf` / `satellite` / `planet` / `star` / `graduate`），并在提交响应返回 `unlocked_badge`。
 - 虚拟商城：20 款商城装扮（`obtain_type: 'shop'`）覆盖称号（`title`）、头像框（`frame`）、昵称样式（`nickname`）、纪念勋章（`badge`）4 个类别，支持免费试穿；服务端校验余额并在事务中扣币、记流水、写入收藏。另有 5 款考试解锁纪念勋章（`obtain_type: 'exam'`，`price: 0`）随商城 `exam_badges` 展示为「考试解锁」，不可用牛币兑换（`POST /api/member/shop/redeem` 返回 400 且不扣币），历史已通过考试的会员访问商城或居民档案时自动幂等补发。
 - 装备管理：仅可装备已拥有物品（含已解锁的考试纪念勋章），同一类别切换装备。
-- 居民身份证卡片：`/wallet` 与 `/data#/me` 展示居民编号（`NN-xxxxxx`）、主星星球、最高认证等级与已解锁勋章，并支持浏览器端 Canvas 2D 导出 PNG 居民身份证（同源 `/api/avatar` 加载头像并自动降级为首字圆标，零服务端渲染）。
+- 居民身份证卡片：`/wallet` 与 `/data#/me` 展示居民编号（`NN-xxxxxx`）、主星星球、最高认证等级与已解锁勋章，并支持浏览器端 Canvas 2D 导出 PNG 居民身份证（同源 `/api/avatar` 加载头像并自动降级为首字圆标，零服务端渲染）。`/wallet` 与 `/exam` 顶栏与页脚均接入主站 5 页统一导航、共享 `nn-home-theme` 昼夜主题及自动挂载的全站顶部公告栏（`#siteNoticeBar`），考试页账号栏与成绩页直达 `/data#/me`，商城、背包与排行榜奖牌统一使用 inline SVG 图标。
 - 公开排行榜：只展示会员主动选择的 public / masked；anonymous 不进入排行榜。masked 仅显示首字加星号。排行榜接口每 IP 每分钟最多 60 次。会员在 `/data#/me` 的“我的数据账本 & 隐私”中设置；按现有隐私规则，需先绑定虎牙账号。
 - 管理员运营：总站长查看全站钱包汇总、余额前十和最近流水；可按会员 ID 发放或扣除牛币。
 
@@ -20,7 +20,7 @@
 
 ## 管理入口
 
-打开 `/coin-admin.html`，使用已经登录的总站长管理会话。入口也放在 `/admin` 页面右下角。
+打开 `/coin-admin`（兼容旧路径 `/coin-admin.html`），使用已经登录的总站长管理会话。入口位于 `/admin` 左侧栏底部导航以及总站长账号的 `NNMemberUI` 下拉菜单，页内支持与主站同步的 `nn-home-theme` 昼夜主题切换。
 
 管理员调整规则：
 - 仅 `super_admin` 可访问。

@@ -435,6 +435,18 @@ const server = http.createServer(async (req, res) => {
     sendLocalFile(res, path.join(PUBLIC_DIR, 'index.html'), true);
     return;
   }
+  if (p === '/wallet' || p === '/wallet/') {
+    sendLocalFile(res, path.join(PUBLIC_DIR, 'wallet.html'), true);
+    return;
+  }
+  if (p === '/exam' || p === '/exam/') {
+    sendLocalFile(res, path.join(PUBLIC_DIR, 'exam.html'), true);
+    return;
+  }
+  if (p === '/coin-admin' || p === '/coin-admin/' || p === '/coin-admin.html') {
+    sendLocalFile(res, path.join(PUBLIC_DIR, 'coin-admin.html'), true);
+    return;
+  }
   if (p === '/admin' || p === '/admin/') {
     sendLocalFile(res, path.join(PUBLIC_DIR, 'admin.html'), true);
     return;
