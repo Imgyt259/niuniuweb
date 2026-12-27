@@ -47,6 +47,7 @@
   };
 
   const els = {
+    topbar: document.getElementById('lwTopbar'),
     shell: document.getElementById('lwShell'),
     sidebar: document.getElementById('lwSidebar'),
     backdrop: document.getElementById('lwBackdrop'),
@@ -2049,6 +2050,20 @@
     syncGlobalDanmakuUI();
     syncTheaterAndNoticeUI();
     applyLayoutToDom();
+
+    if (els.topbar) {
+      const syncTopbarHeight = () => {
+        const h = Math.ceil(els.topbar.getBoundingClientRect().height);
+        if (h > 0) document.documentElement.style.setProperty('--lw-topbar-h', `${h}px`);
+      };
+      syncTopbarHeight();
+      if (typeof ResizeObserver === 'function') {
+        const ro = new ResizeObserver(syncTopbarHeight);
+        ro.observe(els.topbar);
+      } else {
+        window.addEventListener('resize', syncTopbarHeight);
+      }
+    }
 
     if (window.NNMemberUI && typeof window.NNMemberUI.init === 'function') {
       try {
