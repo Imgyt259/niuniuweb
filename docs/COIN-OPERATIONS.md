@@ -75,7 +75,7 @@
 
 ## 考试中心内测与私有题库配置
 
-1. 在部署环境（`deploy/.env`，不入库）设置 `NNCM_EXAM_BETA_PASSWORD` 为前四级密码，另设置 `NNCM_GRAD_EXAM_BETA_PASSWORD` 为研究生专用密码；两者独立，均不可入库。对应密码未配置时该考试拒绝访问。
+1. 在部署环境（`deploy/.env`，不入库）中，`NNCM_EXAM_BETA_PASSWORD` 为前四级可选内测密码（留空即面向已登录水友免密码开放，填写则开启密码门禁）；`NNCM_GRAD_EXAM_BETA_PASSWORD` 为第五阶研究生专用内测密码（必填且与前四级严格隔离，未配置时研究生考试保持待开放并拒绝访问）。两者均不可入库。
 2. 将私下交付的 4.3 版（200 道、蛋牛各 100 道）居民认证题库 JSON 放到 `${DATA_DIR}/exam-private/exam-bank.json`（容器内默认挂载为 `/data/exam-private/exam-bank.json`，由 `NNCM_EXAM_BANK_PATH` 指定），确保服务进程可读（Compose 容器以 `node` 用户运行），严禁放入 `public/`、`stars/`、`uploads/` 或 Git 仓库。非 Compose 部署请用 `NNCM_EXAM_BANK_PATH` 指定应用根目录之外的绝对路径。
 3. 按运维手册重新创建 `api` 容器以加载新环境变量。开始/继续考试、提交与历史错题回顾均须验证密码，答题过程中无需重复输入。内测门禁仅防未授权直接获取试题，不能阻止已获授权用户转发截图。
 4. 常规自检命令（默认使用 `test/exam-fixture.mjs` 合成题库，不依赖生产私密题库）：

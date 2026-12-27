@@ -16,7 +16,7 @@
     └── config/          # Caddy 配置缓存
 ```
 
-`deploy/.env` 保存 `DOMAIN=your-domain.example`、`PG_PASSWORD=...`、`NNCM_EXAM_BETA_PASSWORD=...`（居民）、`NNCM_GRAD_EXAM_BETA_PASSWORD=...`（研究生）、可选只读 `NNCM_BILI_COOKIE=...`、`TAG=latest`、`KEEP_CHAT_DAYS=30`、目录路径与分析并发参数等配置，不入库。
+`deploy/.env` 保存 `DOMAIN=your-domain.example`、`PG_PASSWORD=...`、可选 `NNCM_EXAM_BETA_PASSWORD=...`（前四级居民考试内测密码，留空即免密码开放）、`NNCM_GRAD_EXAM_BETA_PASSWORD=...`（研究生专用内测密码）、可选只读 `NNCM_BILI_COOKIE=...`、`TAG=latest`、`KEEP_CHAT_DAYS=30`、目录路径与分析并发参数等配置，不入库。
 
 ### 生产直播间配置持久化（`config-loader.mjs`）
 

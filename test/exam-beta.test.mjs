@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {bank} from './exam-fixture.mjs';
-import {levelPasswordStatus,passwordStatus,publicQuestions,pendingMetadata,publicHistoryResult,loadPrivateExamPool} from '../exam-beta.mjs';
+import {levelPasswordStatus,levelRequiresPassword,passwordStatus,publicQuestions,pendingMetadata,publicHistoryResult,loadPrivateExamPool} from '../exam-beta.mjs';
 test('共享密码配置缺失时拒绝，正确时通过，大小写必须一致',()=>{assert.equal(passwordStatus('abc',''),503);assert.equal(passwordStatus('abc','ABC'),403);assert.equal(passwordStatus('ABC','ABC'),200)});
 test('抽题、待答元数据和历史列表不泄露答案',()=>{const [q]=publicQuestions(bank.sections[0].questions);assert.equal(q.answer,undefined);assert.equal(q.source_url,undefined);assert.equal(pendingMetadata({id:'id',questions_json:'secret'}).questions_json,undefined);assert.equal(publicHistoryResult({score:80,review:['secret']}).review,undefined)});
 test('正式题库必须在应用目录外；版本和数量正确方可读取',()=>{const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'exam-'));try{const file=path.join(tmp,'exam-bank.json');fs.writeFileSync(file,JSON.stringify(bank));assert.equal(loadPrivateExamPool(file,process.cwd()).length,200);assert.throws(()=>loadPrivateExamPool(file,tmp));}finally{fs.rmSync(tmp,{recursive:true})}});
@@ -26,10 +26,26 @@ test('研究生多空题只返回空数和分值，不泄漏逐空答案',()=>{
 
 test('居民与研究生密码严格分离，缺失研究生密码不回退',()=>{
  const env={NNCM_EXAM_BETA_PASSWORD:'resident-demo',NNCM_GRAD_EXAM_BETA_PASSWORD:'graduate-demo'};
+ assert.equal(levelRequiresPassword('calf',env),true);
  assert.equal(levelPasswordStatus('calf','resident-demo',env),200);
  assert.equal(levelPasswordStatus('star','graduate-demo',env),403);
+ assert.equal(levelRequiresPassword('graduate',env),true);
  assert.equal(levelPasswordStatus('graduate','graduate-demo',env),200);
  assert.equal(levelPasswordStatus('graduate','resident-demo',env),403);
  assert.equal(levelPasswordStatus('graduate','resident-demo',{NNCM_EXAM_BETA_PASSWORD:'resident-demo'}),503);
  assert.equal(publicHistoryResult({candidate:{name:'private',room:'1'},review:[],score:100}).candidate,undefined)
+});
+
+test('前四级留空 NNCM_EXAM_BETA_PASSWORD 时免密码开放，研究生仍强制校验专用内测密码',()=>{
+ const openEnv={NNCM_EXAM_BETA_PASSWORD:'',NNCM_GRAD_EXAM_BETA_PASSWORD:'grad-only'};
+ for(const lvl of ['calf','satellite','planet','star']){
+  assert.equal(levelRequiresPassword(lvl,openEnv),false);
+  assert.equal(levelPasswordStatus(lvl,undefined,openEnv),200);
+  assert.equal(levelPasswordStatus(lvl,'',openEnv),200);
+ }
+ assert.equal(levelRequiresPassword('graduate',openEnv),true);
+ assert.equal(levelPasswordStatus('graduate',undefined,openEnv),403);
+ assert.equal(levelPasswordStatus('graduate','grad-only',openEnv),200);
+ assert.equal(levelRequiresPassword('graduate',{}),true);
+ assert.equal(levelPasswordStatus('graduate','grad-only',{}),503);
 });

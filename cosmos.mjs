@@ -1,5 +1,5 @@
 import { LEVELS, prerequisites, drawResident, drawGraduate, earnedPoints, normalizeCandidate, fillMarks, grade, normalizeResponse, responseCorrect, responseText, questionType } from './exam-engine.mjs';
-import { levelPasswordStatus, publicQuestions, pendingMetadata, publicHistoryResult, loadPrivateExamPool, isCurrentQuestion } from './exam-beta.mjs';
+import { levelPasswordStatus, levelRequiresPassword, publicQuestions, pendingMetadata, publicHistoryResult, loadPrivateExamPool, isCurrentQuestion } from './exam-beta.mjs';
 import { SnapshotCache, errorCode } from './runtime.mjs';
 import { AnalysisBusy } from './analysis-control.mjs';
 import { createMediaPipeline } from './media-pipeline.mjs';
@@ -4392,7 +4392,8 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         "SELECT id, level, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v4-%' ORDER BY started_at DESC LIMIT 1",
         member.id, Date.now()
       );
-      sendJson(res, 200, { attempt: pendingMetadata(row), beta: true });
+      const residentBeta = levelRequiresPassword('calf');
+      sendJson(res, 200, { attempt: pendingMetadata(row), beta: residentBeta, resident_password_required: residentBeta, graduate_password_required: true });
       return true;
     }
 
@@ -4408,7 +4409,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       if (levelPasswordStatus('graduate', undefined) !== 503) {
         try { loadPrivateExamPool(process.env.NNCM_GRAD_EXAM_BANK_PATH||'',__cosmosDir,[uploadsDir],'graduate'); graduateAvailable=true; } catch {}
       }
-      sendJson(res, 200, { graduate_available: graduateAvailable, passed_levels: passedRows.map(r=>r.level), history: rows.map((r) => ({
+      sendJson(res, 200, { graduate_available: graduateAvailable, resident_password_required: levelRequiresPassword('calf'), graduate_password_required: true, passed_levels: passedRows.map(r=>r.level), history: rows.map((r) => ({
         id: r.id, level: r.level, score: Number(r.score), correct_count: Number(r.correct_count),
         total_count: Number(r.total_count), reward: Number(r.reward), started_at: Number(r.started_at),
         completed_at: Number(r.completed_at), result: publicHistoryResult(safeJsonParse(r.result_json, {}))
@@ -4417,6 +4418,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     }
 
     function betaPasswordError(member, body, level) {
+      if (!levelRequiresPassword(level)) return null;
       const status = levelPasswordStatus(level,body?.password);
       if(status===503)return {status:503,error:'牛牛考试内测尚未配置，请联系维护者'};
       // Enforce throttling before successful access too; never log submitted passwords.
@@ -4463,7 +4465,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
         member.id, Date.now()
       );
       if (current) {
-        if(current.level!==key){sendJson(res,409,{error:'请返回大厅，使用原考试级别密码续考'});return true;}
+        if(current.level!==key){sendJson(res,409,{error:levelRequiresPassword(current.level)?'请返回大厅，使用原考试级别密码续考':'你还有一场未完成的考试，请返回大厅继续原级别答题'});return true;}
         const stored = JSON.parse(current.questions_json || '[]');
         sendJson(res, 200, { attempt: {
           id: current.id, level: current.level, started_at: Number(current.started_at), expires_at: Number(current.expires_at),
@@ -4485,7 +4487,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const started = await db.withTx(async tx=>{
         await tx.qGet('SELECT id FROM member_users WHERE id = ? FOR UPDATE', member.id);
         const pending = await tx.qGet("SELECT id, level, questions_json, started_at, expires_at FROM member_exam_attempts WHERE member_id = ? AND status = 'pending' AND expires_at > ? AND questions_json LIKE '%\"id\":\"v4-%' ORDER BY started_at DESC LIMIT 1",member.id,nowMs);
-        if(pending&&pending.level!==key)return {error:'请返回大厅，使用原考试级别密码续考',status:409};
+        if(pending&&pending.level!==key)return {error:levelRequiresPassword(pending.level)?'请返回大厅，使用原考试级别密码续考':'你还有一场未完成的考试，请返回大厅继续原级别答题',status:409};
         if(pending) return {attempt:{id:pending.id,level:pending.level,started_at:Number(pending.started_at),expires_at:Number(pending.expires_at),paper:JSON.parse(pending.questions_json)[0]?.paper,questions:publicQuestions(JSON.parse(pending.questions_json))},resumed:true};
         let chosen;
         try {

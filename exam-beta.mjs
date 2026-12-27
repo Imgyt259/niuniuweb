@@ -9,8 +9,15 @@ export function passwordStatus(provided, configured=process.env.NNCM_EXAM_BETA_P
  if(typeof provided!=='string'||provided.length>128||!crypto.timingSafeEqual(hash(provided),hash(configured)))return 403;
  return 200;
 }
+export function levelRequiresPassword(level,env=process.env){
+ if(level==='graduate')return true;
+ const configured=env.NNCM_EXAM_BETA_PASSWORD;
+ return typeof configured==='string'&&configured.trim().length>0;
+}
 export function levelPasswordStatus(level,provided,env=process.env){
- return passwordStatus(provided,level==='graduate'?(env.NNCM_GRAD_EXAM_BETA_PASSWORD||''):(env.NNCM_EXAM_BETA_PASSWORD||''));
+ if(level==='graduate')return passwordStatus(provided,env.NNCM_GRAD_EXAM_BETA_PASSWORD||'');
+ if(!levelRequiresPassword(level,env))return 200;
+ return passwordStatus(provided,env.NNCM_EXAM_BETA_PASSWORD||'');
 }
 export const isCurrentQuestion=q=>typeof q?.id==='string'&&q.id.startsWith('v4-');
 export function publicQuestions(questions){return questions.map(({id,person,question,options,topic,type,points,blanks})=>({id,person,question,options,topic,...(type?{type}:{}),...(points?{points}:{}),...(Array.isArray(blanks)?{blank_count:blanks.length}:{})}));}

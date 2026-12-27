@@ -8,7 +8,7 @@ import {bank} from './exam-fixture.mjs';
 const questions=bank.sections.flatMap(s=>s.questions.slice(0,5).map(q=>({id:q.id,question:q.question,person:s.person,options:q.options,topic:q.topic})));
 const attempt={id:'fixture',level:'calf',questions};
 
-function fixture(storage=new Map(),active=false,failSubmit=false,gradePassed=true,reduced=false,alreadyCompleted=false,customAttempt=attempt){
+function fixture(storage=new Map(),active=false,failSubmit=false,gradePassed=true,reduced=false,alreadyCompleted=false,customAttempt=attempt,residentBeta=false){
  const nodes=new Map(),apiCalls=[],scheduled=new Map();let timerId=0;
  const make=()=>{
   const attributes=new Map();
@@ -22,13 +22,15 @@ function fixture(storage=new Map(),active=false,failSubmit=false,gradePassed=tru
  const drawText=[];const ctx=new Proxy({}, {get(_obj,k){if(k==='createLinearGradient')return ()=>({addColorStop(){}});if(k==='fillText')return (...args)=>drawText.push(args[0]);return ()=>{}},set(){return true}});
  const doc={createElement(tag){if(tag==='canvas')return{getContext:()=>ctx,toDataURL:()=> 'data:image/png;base64,TEST'};return make()},getElementById:get,querySelectorAll:()=>[level],body:make(),addEventListener(){}};
  const member={logged_in:true,member:{id:'test',display_name:'测试水友'}};
+ const needsPw=customAttempt.level==='graduate'||residentBeta;
  const fetch=async(url,opts)=>{
   apiCalls.push({url,opts});
   let d={};
   if(url.endsWith('/wallet'))d={wallet:{balance:0}};
-  if(url.endsWith('/history'))d={history:[],passed_levels:[],graduate_available:true};
-  if(url.endsWith('/current'))d={attempt:active?{id:customAttempt.id,level:customAttempt.level}:null};
-  if(url.endsWith('/start')){if(JSON.parse(opts.body).password!=='fixture-password')return {ok:false,status:403,json:async()=>({error:'内测密码不正确'})};d={attempt:customAttempt}}
+  if(url.endsWith('/history'))d={history:[{id:'hist-1',level:customAttempt.level,score:80,reward:10,completed_at:Date.now()}],passed_levels:[],graduate_available:true,resident_password_required:residentBeta,graduate_password_required:true};
+  if(url.endsWith('/current'))d={attempt:active?{id:customAttempt.id,level:customAttempt.level}:null,resident_password_required:residentBeta,graduate_password_required:true};
+  if(url.endsWith('/start')){if(needsPw&&JSON.parse(opts.body).password!=='fixture-password')return {ok:false,status:403,json:async()=>({error:'内测密码不正确'})};d={attempt:customAttempt}}
+  if(url.endsWith('/review')){if(needsPw&&JSON.parse(opts.body).password!=='fixture-password')return {ok:false,status:403,json:async()=>({error:'内测密码不正确'})};d={result:{level:customAttempt.level,score:80,feedback:'你真会啊',passed:true,personality:'双核考子',personality_copy:'复盘测试',correct_count:8,wrong_count:2,reward:10,person_stats:[],topic_stats:[],review:[]}}}
   if(url.endsWith('/submit')&&failSubmit)return {ok:false,status:503,json:async()=>({error:'判卷暂不可用'})};
   if(url.endsWith('/submit')&&customAttempt.level==='graduate'&&customAttempt.questions.length===28){
    const body=JSON.parse(opts.body), review=customAttempt.questions.map(q=>({...q,user_answer:body.answers[q.id],correct_answer:q.type==='multi'?['A','C']:'A',correct_text:'参考示例',is_correct:true,earned_points:q.points,...(q.type==='fill'?{blank_marks:Array.from({length:q.blank_count},()=>({answer:'测试',correct:true}))}:{})}));
@@ -39,7 +41,7 @@ function fixture(storage=new Map(),active=false,failSubmit=false,gradePassed=tru
  };
  const window={scrollTo(){},matchMedia:()=>({matches:reduced}),NNMemberUI:{init:async()=>member}};
  vm.runInNewContext(script,{window,document:doc,fetch,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},setTimeout(fn,ms){const id=++timerId;scheduled.set(id,{fn,ms});return id},clearTimeout(id){scheduled.delete(id)},console});
- return {get,level,apiCalls,drawText,async verify(p='fixture-password'){get('betaPassword').value=p;await get('betaForm').onsubmit({preventDefault(){}})},runTimers(ms){for(const [id,t] of [...scheduled])if(t.ms===ms){scheduled.delete(id);t.fn()}},choose(k){get('questionOptions').onclick({target:{closest:()=>({dataset:{answer:k}})}})},jump(i){get('answerMap').onclick({target:{closest:()=>({dataset:{jump:String(i)}})}})}};
+ return {get,level,apiCalls,drawText,async verify(p='fixture-password'){if(!get('betaDialog').open){await flush();return}get('betaPassword').value=p;await get('betaForm').onsubmit({preventDefault(){}})},runTimers(ms){for(const [id,t] of [...scheduled])if(t.ms===ms){scheduled.delete(id);t.fn()}},choose(k){get('questionOptions').onclick({target:{closest:()=>({dataset:{answer:k}})}})},jump(i){get('answerMap').onclick({target:{closest:()=>({dataset:{jump:String(i)}})}})}};
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
@@ -77,7 +79,30 @@ test('连答可关闭，标记题不会自动跳转，蛋牛问候可交互',asy
  assert.equal(f.apiCalls.filter(c=>c.url.endsWith('/submit')).length,0);
 });
 
-test('内测密码不正确则不显示试题，返回大厅之后每次继续都须再验证',async()=>{const f=fixture();await flush();f.level.onclick();assert.equal(f.get('betaDialog').open,true);assert.equal(f.get('examPlay').hidden,true);await f.verify('bad');assert.equal(f.get('betaDialog').open,true);assert.equal(f.get('examPlay').hidden,true);assert.match(f.get('betaError').textContent,/不正确/);await f.verify();assert.equal(f.get('examPlay').hidden,false);f.get('backLobby').onclick();assert.equal(f.get('questionOptions').innerHTML,'');f.get('resumeBtn').onclick();assert.equal(f.get('betaDialog').open,true);await f.verify();assert.equal(f.get('examPlay').hidden,false)});
+test('前四级免密码直入开考、续考与复盘；研究生及开启内测密码时每次进入须验证',async()=>{
+ const open=fixture();await flush();
+ await open.level.onclick();await flush();
+ assert.equal(open.get('betaDialog').open,false);assert.equal(open.get('examPlay').hidden,false);
+ open.get('backLobby').onclick();assert.equal(open.get('questionOptions').innerHTML,'');
+ await open.get('resumeBtn').onclick();await flush();
+ assert.equal(open.get('betaDialog').open,false);assert.equal(open.get('examPlay').hidden,false);
+ open.get('backLobby').onclick();
+ await open.get('examHistory').onclick({target:{closest:()=>({dataset:{history:'hist-1'}})}});await flush();
+ assert.equal(open.get('betaDialog').open,false);assert.equal(open.get('examResult').hidden,false);
+
+ const grad=fixture(new Map(),false,false,true,true,false,{id:'grad-gate',level:'graduate',questions:questions.slice(0,2)});await flush();
+ grad.level.onclick();assert.equal(grad.get('betaDialog').open,true);assert.equal(grad.get('examPlay').hidden,true);
+ await grad.verify('bad');assert.equal(grad.get('betaDialog').open,true);assert.equal(grad.get('examPlay').hidden,true);assert.match(grad.get('betaError').textContent,/不正确/);
+ await grad.verify();assert.equal(grad.get('examPlay').hidden,false);
+ grad.get('backLobby').onclick();assert.equal(grad.get('questionOptions').innerHTML,'');
+ grad.get('resumeBtn').onclick();assert.equal(grad.get('betaDialog').open,true);
+ await grad.verify();assert.equal(grad.get('examPlay').hidden,false);
+
+ const gated=fixture(new Map(),false,false,true,false,false,attempt,true);await flush();
+ gated.level.onclick();assert.equal(gated.get('betaDialog').open,true);assert.equal(gated.get('examPlay').hidden,true);
+ await gated.verify('bad');assert.equal(gated.get('betaDialog').open,true);
+ await gated.verify();assert.equal(gated.get('examPlay').hidden,false);
+});
 
 test('未过考试：牛粪演出之后，满屏槟榔闪光必须先于成绩；可跳过且不改变成绩',async()=>{
  const f=fixture(new Map(),false,false,false);await flush();f.level.onclick();await f.verify();
