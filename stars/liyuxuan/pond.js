@@ -6,8 +6,9 @@
   if (!ctx) return;
   var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var W = 0, H = 0, dpr = 1, raf = null, mode = 'home', last = 0;
-  var hiddenAt = null, pausedTime = 0;
-  var pointer = { x: -9999, y: -9999, active: false };
+  var hiddenAt = null, pausedTime = 0, nextDraw = 0, activeUntil = 0;
+  var drawOrder = [], waterGradient;
+  var pointer = { x: -9999, y: -9999, active: false, until: 0 };
   var fish = [], food = [], waves = [], ducks = [], dragonflies = [];
   var tow = null, stillFeedbackTimer = 0;
   var TAU = Math.PI * 2;
@@ -15,7 +16,6 @@
   var habitat = window.LyHabitat.create(scene);
   var KOI_SPINE_U = [0, 1 / 6, 1 / 3, .48, .60, .70, .78, .845, .90, .94, .973, 1];
   var KOI_WIDTH_PROFILE = [.48, .78, .94, .82, .58, .28, .10];
-  var KOI_SPINE_FOLLOW = KOI_SPINE_U.map(function (u, i) { return i ? 1 - Math.pow(1 - (.34 - u * 6 * .018), 1 / ((u - KOI_SPINE_U[i - 1]) * 6)) : 0; });
   var KOI_SPINE_WIDTHS = KOI_SPINE_U.map(function (u) { var p = u * 6, i = Math.min(5, Math.floor(p)); return KOI_WIDTH_PROFILE[i] + (KOI_WIDTH_PROFILE[i + 1] - KOI_WIDTH_PROFILE[i]) * (p - i); });
   var styles = [
     { base: '#f1eee3', marks: ['#dc4938'], pattern: 'kohaku' },
@@ -63,26 +63,181 @@
   }
   function Koi(index) {
     this.index = index; this.style = styles[index % styles.length]; this.marks = makeMarks(this.style);
-    this.size = rand(12, 26) * clamp(Math.min(W, H) / 860, .58, 1.05); this.depth = rand(.48, 1.04); this.school = index % 5;
+    this.size = rand(12, 26) * clamp(Math.min(W, H) / 860, .58, 1.05); this.depth = rand(.48, 1.04);
     this.x = rand(-40, W + 40); this.y = rand(50, H - 20); this.vx = rand(-.52, .52); this.vy = rand(-.32, .32);
     this.heading = Math.atan2(this.vy, this.vx); this.phase = rand(0, TAU); this.visualSpeed = .4; this.bodyWidth = rand(.82, 1.08); this.tailLength = rand(.84, 1.2); this.finSize = rand(.86, 1.15); this.spineAngles = Array(KOI_SPINE_U.length).fill(this.heading); this.foodCooldown = 0;
   }
+  // 自由游动的鱼与木板护航、开场聚字分别计算。小鱼沿用开场的摆尾帧。
+  var shoal = { extra: .60, limit: 84, group: 3, pace: 1, bond: .72, grains: 3 };
+  var frySheet = null, frySince = null, nextSchool = 0, waterScale = 1, pendingTap = null;
+
+  function populate() {
+    var adults = clamp(Math.round(W * H / 42000), 24, 56);
+    var count = Math.min(shoal.limit, adults + Math.round((2 + adults * shoal.extra) * clamp(Math.min(W, H) / 720, .53, 1)));
+    waterScale = clamp(Math.min(W, H) / 780, .62, 1.08);
+    // 缩小窗口移除小鱼时，也回收它正在追逐的食物。
+    while (fish.length > count) {
+      var leaving = fish.pop();
+      if (leaving.bait) leaving.bait.life = 0;
+    }
+    while (fish.length < count) {
+      var i = fish.length, koi = new Koi(i), mate = i % shoal.group && fish[i - 1];
+      koi.cruise = rand(.43, .84);
+      koi.glide = rand(.62, 1.14);
+      koi.beat = koi.phase;
+      koi.turn = koi.steerX = koi.steerY = 0;
+      koi.speed = koi.cruise * waterScale;
+      if (mate) {
+        var scatter = rand(35, 104) * waterScale;
+        koi.x = mate.x + Math.cos(koi.phase) * scatter;
+        koi.y = mate.y + Math.sin(koi.phase) * scatter;
+        koi.heading = mate.heading + rand(-.55, .55);
+      } else if (i) {
+        // 只在入池时找一处较空的水面，避免几群鱼恰好都聚在同一角。
+        var best = -1;
+        for (var sample = 0; sample < 5; sample++) {
+          var x = rand(W * .06, W * .94), y = rand(H * .12, H * .94), nearest = Infinity;
+          for (var j = 0; j < i; j++) {
+            var dx = x - fish[j].x, dy = y - fish[j].y;
+            nearest = Math.min(nearest, dx * dx + dy * dy);
+          }
+          if (nearest > best) { best = nearest; koi.x = x; koi.y = y; }
+        }
+      }
+      koi.x = clamp(koi.x, 10, W - 10);
+      koi.y = clamp(koi.y, 10, H - 10);
+      koi.spineAngles.fill(koi.heading);
+      koi.vx = Math.cos(koi.heading) * koi.speed;
+      koi.vy = Math.sin(koi.heading) * koi.speed;
+      fish.push(koi);
+    }
+    fish.forEach(function (koi, i) {
+      koi.school = Math.floor(i / shoal.group);
+      koi.fry = i >= adults;
+    });
+    drawOrder = fish.slice().sort(function (a, b) { return a.depth - b.depth; });
+    nextSchool = 0;
+  }
+
+  // 每隔一小段时间采样邻鱼。近处彼此让开，同伴隔得远时才靠拢。
+  function readSchool(now) {
+    if (now < nextSchool) return;
+    nextSchool = now + 100;
+    var reach = 192 * waterScale, reach2 = reach * reach;
+    for (var i = 0; i < fish.length; i++) {
+      var a = fish[i], sx = 0, sy = 0;
+      for (var j = 0; j < fish.length; j++) {
+        if (i === j) continue;
+        var b = fish[j], dx = b.x - a.x, dy = b.y - a.y;
+        var d2 = dx * dx + dy * dy;
+        if (!d2 || d2 > reach2) continue;
+        var space = (a.size * a.depth + b.size * b.depth) * .94 + 13 * waterScale;
+        if (d2 < space * space) {
+          var distance = Math.sqrt(d2), repel = (1 - distance / space) * 1.65 / distance;
+          sx -= dx * repel;
+          sy -= dy * repel;
+        } else if (a.school === b.school && !b.bait) {
+          var follow = shoal.bond * (i % shoal.group ? .85 : .24) / (shoal.group - 1);
+          sx += (b.vx + dx / reach) * follow;
+          sy += (b.vy + dy / reach) * follow;
+        }
+      }
+      a.steerX = sx;
+      a.steerY = sy;
+    }
+  }
+
   Koi.prototype.update = function (dt, now) {
-    var self = this, sepX = 0, sepY = 0, aliX = 0, aliY = 0, cohX = 0, cohY = 0, neighbors = 0;
-    fish.forEach(function (other) { if (other === self || other.school !== self.school) return; var dx = other.x - self.x, dy = other.y - self.y, dist = Math.hypot(dx, dy); if (dist > 0 && dist < 150) { neighbors++; aliX += other.vx; aliY += other.vy; cohX += other.x; cohY += other.y; if (dist < 48) { sepX -= dx / dist; sepY -= dy / dist; } } });
-    if (neighbors) { aliX = aliX / neighbors - this.vx; aliY = aliY / neighbors - this.vy; cohX = cohX / neighbors - this.x; cohY = cohY / neighbors - this.y; }
-    this.vx += sepX * .013 + aliX * .0025 + cohX * .00002; this.vy += sepY * .013 + aliY * .0025 + cohY * .00002; this.vx += Math.sin(now * .00035 + this.phase) * .0009; this.vy += Math.cos(now * .00027 + this.phase) * .0007;
-    if (pointer.active) { var px = this.x - pointer.x, py = this.y - pointer.y, pd = Math.hypot(px, py); if (pd < 190 && pd > 0) { var force = (190 - pd) / 190; this.vx += (px / pd) * force * .035; this.vy += (py / pd) * force * .028; } }
-    var targetFood = null, targetDist = 9999;
-    food.forEach(function (m) { var fx = m.x - self.x, fy = m.y - self.y, fd = Math.hypot(fx, fy); if (fd < 240 && fd < targetDist) { targetFood = m; targetDist = fd; } });
-    if (targetFood) { this.vx += (targetFood.x - this.x) / Math.max(1, targetDist) * .016; this.vy += (targetFood.y - this.y) / Math.max(1, targetDist) * .013; if (targetDist < Math.max(8, this.size * .45) && this.foodCooldown <= 0) { targetFood.life = 0; this.foodCooldown = 22; addWave(targetFood.x, targetFood.y, .72); } }
-    this.foodCooldown = Math.max(0, this.foodCooldown - 1); var speed = Math.hypot(this.vx, this.vy), maxSpeed = .92 + this.depth * .18; if (speed > maxSpeed) { this.vx *= .96; this.vy *= .96; } if (speed < .16) { this.vx += Math.cos(this.heading) * .012; this.vy += Math.sin(this.heading) * .012; }
-    this.heading = Math.atan2(this.vy, this.vx); this.spineAngles[0] = this.heading;
-    for (var i = this.spineAngles.length - 1; i >= 1; i--) { var delta = Math.atan2(Math.sin(this.spineAngles[i - 1] - this.spineAngles[i]), Math.cos(this.spineAngles[i - 1] - this.spineAngles[i])); this.spineAngles[i] += delta * KOI_SPINE_FOLLOW[i] * .16; var parent = this.spineAngles[i - 1], bend = Math.atan2(Math.sin(this.spineAngles[i] - parent), Math.cos(this.spineAngles[i] - parent)); this.spineAngles[i] = parent + clamp(bend, -1.4 * (KOI_SPINE_U[i] - KOI_SPINE_U[i - 1]), 1.4 * (KOI_SPINE_U[i] - KOI_SPINE_U[i - 1])); }
-    this.x += this.vx * (dt * 60); this.y += this.vy * (dt * 60); var pad = 60; if (this.x < -pad) this.x = W + pad; if (this.x > W + pad) this.x = -pad; if (this.y < -pad) this.y = H + pad; if (this.y > H + pad) this.y = -pad;
+    var t = now * .001, phase = this.phase;
+    var swim = t * this.glide;
+    var pulse = Math.max(0, Math.sin(swim * 1.65 + phase));
+    var pace = this.cruise * shoal.pace * waterScale * (this.fry ? 1.23 : 1);
+    var speed = pace * (.73 + .61 * pulse + .12 * Math.cos(swim * 3 + phase));
+    var edge = 86 * waterScale;
+    var nx = clamp((edge - this.x) / edge, 0, 1) - clamp((this.x - W + edge) / edge, 0, 1);
+    var ny = clamp((edge - this.y) / edge, 0, 1) - clamp((this.y - H + edge) / edge, 0, 1);
+    var wander = .28 * Math.sin(swim * .72 + phase) + .13 * Math.sin(swim * 1.84 - phase);
+    var vx = Math.cos(this.heading + wander) + this.steerX + nx * 1.9;
+    var vy = Math.sin(this.heading + wander) + this.steerY + ny * 1.9;
+    this.foodCooldown = Math.max(0, this.foodCooldown - dt);
+    if (this.bait && this.bait.age >= this.bait.life) this.bait = null;
+
+    var m = this.bait, chasing = m && m.age >= m.delay;
+    if (chasing) {
+      // 鱼头而非身体中心触到食物才起小波。转弯时慢一点，靠近后收速。
+      var dx = m.x - this.x, dy = m.y - this.y, dist = Math.hypot(dx, dy);
+      var nose = this.size * this.depth * (this.fry ? 1.04 : 1.54);
+      var facing = Math.cos(angleDelta(Math.atan2(dy, dx), this.heading));
+      if (dist < nose + 5 && (facing > .76 || dist < 5)) {
+        m.life = 0;
+        this.bait = null;
+        this.foodCooldown = .82;
+        this.peel = Math.sin(phase) < 0 ? -1 : 1;
+        addWave(m.x, m.y, .54);
+        speed = pace * .34;
+      } else {
+        vx = dx / Math.max(1, dist) + this.steerX * .09;
+        vy = dy / Math.max(1, dist) + this.steerY * .09;
+        var approach = clamp((dist - nose) / (72 * waterScale), .16, 1);
+        speed = (1.86 + this.cruise * .48) * waterScale * approach * clamp(.32 + facing * .78, .18, 1);
+      }
+    } else if (this.foodCooldown) {
+      var exit = this.heading + this.peel * this.foodCooldown * .94;
+      vx = Math.cos(exit);
+      vy = Math.sin(exit);
+      speed = pace * (1.25 - this.foodCooldown);
+    } else if (!m && pointer.active && now < pointer.until) {
+      // 仅在鼠标移动时轻轻让开。投喂后停留在水面的指针不再赶鱼。
+      var px = this.x - pointer.x, py = this.y - pointer.y, pd = Math.hypot(px, py);
+      var force = Math.max(0, 1 - pd / (126 * waterScale)) * (pointer.until - now) / 420;
+      vx += px / Math.max(1, pd) * force;
+      vy += py / Math.max(1, pd) * force;
+    }
+
+    var turnLimit = chasing ? 3.6 : 1.68;
+    var aim = angleDelta(Math.atan2(vy, vx), this.heading);
+    var turn = clamp(aim * (chasing ? 5.8 : 2.15), -turnLimit, turnLimit);
+    this.turn += (turn - this.turn) * (1 - Math.exp(-dt * (chasing ? 9 : 4.2)));
+    this.speed += (speed - this.speed) * (1 - Math.exp(-dt * (chasing ? 5.6 : 2.7)));
+    this.heading += this.turn * dt;
+    this.vx = Math.cos(this.heading) * this.speed;
+    this.vy = Math.sin(this.heading) * this.speed;
+    this.x += this.vx * dt * 60;
+    this.y += this.vy * dt * 60;
+    this.beat += dt * (2.2 + this.speed * 4.5 + Math.abs(this.turn) * .66);
+    this.spineAngles[0] = this.heading;
+    // 沿鱼脊逐节传递转向，长短不一的关节采用对应的延迟。
+    for (var i = 1; i < KOI_SPINE_U.length; i++) {
+      var du = KOI_SPINE_U[i] - KOI_SPINE_U[i - 1];
+      var parent = this.spineAngles[i - 1];
+      var lag = (this.spineAngles[i] - parent) / (1 + dt * (1.7 + this.speed) / du);
+      this.spineAngles[i] = parent + clamp(lag, -1.55 * du, 1.55 * du);
+    }
   };
+
+  function drawSwimmer(koi, now) {
+    if (koi.fry) {
+      if (opening) return;
+      if (frySheet) {
+        if (frySince == null) frySince = now;
+        var scale = koi.size * koi.depth * .68 / 25;
+        var frame = Math.floor(koi.beat / TAU * frames) % frames;
+        ctx.save();
+        ctx.translate(koi.x, koi.y);
+        ctx.rotate(koi.heading);
+        ctx.globalAlpha = (.49 + koi.depth * .36) * Math.min(1, (now - frySince) / 700);
+        ctx.drawImage(frySheet, frame * 128, koi.index % varieties.length * 64, 128, 64,
+          -76 * scale, -31 * scale, 128 * scale, 64 * scale);
+        ctx.restore();
+        return;
+      }
+    }
+    if (koi.bait && koi.speed > waterScale) drawWake(ctx, koi, Math.min(.82, koi.speed / waterScale - 1));
+    koi.draw(ctx, now);
+  }
+
   Koi.prototype.draw = function (g, now, escort) {
-    var s = this.size * this.depth, l = s * 1.7, w = s * .6 * this.bodyWidth;
+    var s = this.size * this.depth * (this.fry ? .68 : 1), l = s * 1.7, w = s * .6 * this.bodyWidth;
     var swim, amplitude, tailBeat = 1;
     if (escort) {
       swim = this.phase;
@@ -90,7 +245,7 @@
       tailBeat = .72 + escort.speed * .46;
     } else {
       this.visualSpeed += (Math.hypot(this.vx, this.vy) - this.visualSpeed) * .08;
-      swim = (now * .0023 + this.phase) % TAU;
+      swim = this.beat == null ? (now * .0023 + this.phase) % TAU : this.beat;
       amplitude = .12 + Math.min(this.visualSpeed, 2) * .1;
     }
     var spine = [{ x: l * .86, y: 0, angle: 0, width: w * KOI_SPINE_WIDTHS[0], u: 0 }];
@@ -122,7 +277,10 @@
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     habitat.resize(W, H);
-    if (!fish.length) makeFish();
+    waterGradient = ctx.createRadialGradient(W * .5, H * .4, 10, W * .5, H * .45, Math.max(W, H) * .8);
+    waterGradient.addColorStop(0, 'rgba(48, 143, 163, .22)');
+    waterGradient.addColorStop(.45, 'rgba(14, 81, 108, .1)');
+    waterGradient.addColorStop(1, 'rgba(1, 13, 27, .18)');
     if (!ducks.length) makeAnimals();
     else if (oldW && oldH) {
       var sx = W / oldW, sy = H / oldH;
@@ -139,11 +297,14 @@
       });
       var ratio = clamp(Math.min(W, H) / 860, .58, 1.05) / clamp(Math.min(oldW, oldH) / 860, .58, 1.05);
       fish.forEach(function (f) { f.x *= sx; f.y *= sy; f.size *= ratio; });
+      food.forEach(function (m) { m.x *= sx; m.originX *= sx; m.y *= sy; m.originY *= sy; });
+      waves.forEach(function (wave) { wave.x *= sx; wave.y *= sy; });
     }
+    populate();
   }
 
   function drawWake(g, koi, speed) {
-    var s = koi.size, weight = clamp(s * .056, .8, 1.3);
+    var s = koi.bait ? koi.size * koi.depth : koi.size, weight = clamp(s * .056, .8, 1.3);
     g.save();
     g.lineCap = 'round';
     if (speed > .04) {
@@ -267,11 +428,114 @@
     drawTow(0);
   }
 
-  function makeFish() { var count = clamp(Math.round(W * H / 42000), 24, 56); fish = []; for (var i = 0; i < count; i++) fish.push(new Koi(i)); }
   function addWave(x, y, strength) { var wave = { x: x, y: y, age: 0, strength: strength || 1, phase: rand(0, TAU), scaleX: rand(.92, 1.1), scaleY: rand(.46, .62), tilt: rand(-.16, .16) }; waves.push(wave); if (waves.length > 8) waves.shift(); return wave; }
-  function drawWater(g, now) { g.clearRect(0, 0, W, H); var base = g.createRadialGradient(W * .5, H * .4, 10, W * .5, H * .45, Math.max(W, H) * .8); base.addColorStop(0, 'rgba(48, 143, 163, .22)'); base.addColorStop(.45, 'rgba(14, 81, 108, .1)'); base.addColorStop(1, 'rgba(1, 13, 27, .18)'); g.fillStyle = base; g.fillRect(0, 0, W, H); g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = mode === 'ambient' ? .12 : .23; g.strokeStyle = 'rgba(168, 239, 245, .48)'; g.lineWidth = 1; for (var i = 0; i < 11; i++) { var y = H * (.08 + i * .095) + Math.sin(now * .00022 + i * 1.7) * 12, amp = 2 + (i % 3) * 1.5; g.beginPath(); g.moveTo(-30, y); for (var x = -20; x <= W + 30; x += 46) { var yy = y + Math.sin(x * .009 + now * .00062 + i) * amp + Math.sin(x * .022 - now * .00031) * 1.2; for (var wi = 0; wi < waves.length; wi++) { var ripple = waves[wi], age = ripple.age / 1000; if (age > 2.35) continue; var dx = x - ripple.x, dy = (yy - ripple.y) * 1.65, distance = Math.sqrt(dx * dx + dy * dy), front = age * 96, band = Math.exp(-Math.abs(distance - front) / 23) * Math.pow(1 - age / 2.35, 1.7); yy += Math.sin((distance - front) * .16 + ripple.phase) * band * ripple.strength * 2.2; } g.quadraticCurveTo(x + 22, yy - amp, x + 46, yy); } g.stroke(); } g.restore(); }
-  function drawFood(g, dt) { food = food.filter(function (m) { m.life -= dt * 60; var p = clamp(m.life / 110, 0, 1); g.save(); g.globalAlpha = Math.min(1, p * 1.5); g.fillStyle = '#f6d48b'; g.shadowColor = '#f6d48b'; g.shadowBlur = 10; g.beginPath(); g.arc(m.x, m.y + (1 - p) * 6, 2.2 + (1 - p) * 1.4, 0, TAU); g.fill(); g.restore(); return m.life > 0; }); }
-  function drawWaves(g, dt) { waves = waves.filter(function (wave) { wave.age += dt * 1000; var p = clamp(wave.age / 2200, 0, 1), fade = Math.pow(1 - p, 1.55), max = Math.min(Math.max(W, H) * .42, 12 + wave.age * .12); g.save(); g.translate(wave.x, wave.y); g.rotate(wave.tilt); g.globalCompositeOperation = 'screen'; var glow = g.createRadialGradient(0, 0, max * .12, 0, 0, Math.max(8, max)); glow.addColorStop(0, 'rgba(192, 246, 243,' + (fade * .13 * wave.strength) + ')'); glow.addColorStop(.52, 'rgba(126, 220, 231,' + (fade * .055 * wave.strength) + ')'); glow.addColorStop(1, 'rgba(126, 220, 231,0)'); g.fillStyle = glow; g.beginPath(); g.ellipse(0, 0, max * wave.scaleX, max * wave.scaleY, 0, 0, TAU); g.fill(); for (var ring = 0; ring < 3; ring++) { var radius = 5 + wave.age * (.092 - ring * .006) - ring * 12; if (radius <= 2) continue; var alpha = fade * wave.strength * (.27 - ring * .055), lengths = [.72, .86, .64]; for (var segment = 0; segment < 3; segment++) { var start = wave.phase + ring * .83 + segment * (TAU / 3) + Math.sin(wave.age * .002 + segment) * .06, end = start + lengths[segment], steps = 12; g.beginPath(); for (var point = 0; point <= steps; point++) { var a = start + (end - start) * point / steps, wobble = 1 + Math.sin(a * 3 + wave.phase + ring) * .026 + Math.sin(a * 7 - wave.phase) * .012, rx = radius * wave.scaleX * wobble, ry = radius * wave.scaleY * (1 + Math.sin(a * 2 + wave.phase) * .04), xx = Math.cos(a) * rx, yy = Math.sin(a) * ry; if (point === 0) g.moveTo(xx, yy); else g.lineTo(xx, yy); } g.strokeStyle = 'rgba(181, 241, 239,' + alpha + ')'; g.lineWidth = Math.max(.7, 1.35 - p * .45); g.stroke(); } } g.restore(); return p < 1; }); }
+  function drawWater(g, now) { g.clearRect(0, 0, W, H); g.fillStyle = waterGradient; g.fillRect(0, 0, W, H); g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = mode === 'ambient' ? .12 : .23; g.strokeStyle = 'rgba(168, 239, 245, .48)'; g.lineWidth = 1; for (var i = 0; i < 11; i++) { var y = H * (.08 + i * .095) + Math.sin(now * .00022 + i * 1.7) * 12, amp = 2 + (i % 3) * 1.5; g.beginPath(); g.moveTo(-30, y); for (var x = -20; x <= W + 30; x += 46) { var yy = y + Math.sin(x * .009 + now * .00062 + i) * amp + Math.sin(x * .022 - now * .00031) * 1.2; for (var wi = 0; wi < waves.length; wi++) { var ripple = waves[wi], age = ripple.age / 1000; if (age > 2.35) continue; var dx = x - ripple.x, dy = (yy - ripple.y) * 1.65, distance = Math.sqrt(dx * dx + dy * dy), front = age * 96, band = Math.exp(-Math.abs(distance - front) / 23) * Math.pow(1 - age / 2.35, 1.7); yy += Math.sin((distance - front) * .16 + ripple.phase) * band * ripple.strength * 2.2; } g.quadraticCurveTo(x + 22, yy - amp, x + 46, yy); } g.stroke(); } g.restore(); }
+  function scatterFood(p) {
+    var candidates = [];
+    fish.forEach(function (koi) {
+      if (koi.bait || koi.foodCooldown) return;
+      var dx = p.x - koi.x, dy = p.y - koi.y, dist = Math.hypot(dx, dy);
+      var facing = Math.cos(koi.heading - Math.atan2(dy, dx));
+      candidates.push({ koi: koi, distance: dist, cost: dist + (1 - facing) * 29 * waterScale });
+    });
+    candidates.sort(function (a, b) { return a.cost - b.cost; });
+    var start = rand(0, TAU);
+    for (var i = 0; i < shoal.grains; i++) {
+      var angle = start + TAU * i / shoal.grains + rand(-.17, .17);
+      var radius = (i ? rand(17, 31) : 4) * waterScale;
+      // 宽屏点在空水域时允许一条远鱼游来，不让整群鱼横穿池塘。
+      var target = candidates[i];
+      if (i && target && target.distance > 362 * waterScale) target = null;
+      var distance = target ? target.distance : 0;
+      var m = {
+        x: p.x, y: p.y, originX: p.x, originY: p.y,
+        dx: Math.cos(angle) * radius, dy: Math.sin(angle) * radius * .75,
+        age: 0, life: clamp(1.4 + distance / (112 * waterScale), 4.8, 8), phase: angle,
+        delay: .085 + i * .074 + Math.min(.24, distance * .00048)
+      };
+      if (target && !reduced) target.koi.bait = m;
+      food.push(m);
+      if (food.length > 12) food.shift().life = 0;
+    }
+  }
+
+  function drawFood(g, dt) {
+    food = food.filter(function (m) {
+      m.age += dt;
+      if (m.age >= m.life) return false;
+      var spread = 1 - Math.exp(-m.age * 10);
+      m.x = clamp(m.originX + spread * m.dx + Math.sin(m.age * 2 + m.phase) * 1.7, 3, W - 3);
+      m.y = clamp(m.originY + spread * m.dy + Math.sin(m.age * 3.5) + m.age, 3, H - 3);
+      var size = (2.6 - m.age * .15) * (.67 + waterScale * .33) * (.66 + spread * .34);
+      g.save();
+      g.translate(m.x, m.y);
+      g.globalAlpha = clamp((m.life - m.age) * 1.6, 0, 1);
+      g.beginPath(); g.ellipse(0, 2, size * 1.16, size * .9, 0, 0, TAU);
+      g.fillStyle = 'rgba(20,36,42,.36)'; g.fill();
+      g.beginPath(); g.arc(0, 0, size, 0, TAU);
+      g.fillStyle = '#efb963'; g.fill();
+      g.lineWidth = .7; g.strokeStyle = '#ac713c'; g.stroke();
+      g.beginPath(); g.arc(-.6, -.8, size * .52, Math.PI, TAU);
+      g.strokeStyle = '#fff6c9'; g.stroke();
+      g.restore();
+      return true;
+    });
+  }
+
+  // 落水的几颗小水珠先向外弹起，再落回波面。啄食时只出现小圈水纹。
+  function drawWaves(g, dt) {
+    waves = waves.filter(function (wave) {
+      wave.age += dt * 1000;
+      var bite = wave.strength < 1;
+      var t = wave.age / (bite ? 930 : 2200);
+      if (t >= 1) return false;
+      var fade = (1 - t) * (1 - t) * wave.strength;
+      g.save();
+      g.translate(wave.x, wave.y);
+      g.rotate(wave.tilt);
+      g.lineCap = 'round';
+      if (!bite && wave.age < 480) {
+        for (var i = 0; i < 7; i++) {
+          var flight = wave.age / (300 + i * 28);
+          if (flight >= 1) continue;
+          var heading = wave.phase + i * 2.4;
+          var travel = (8 + 3.5 * i) * flight * waterScale;
+          var x = Math.cos(heading) * travel;
+          var y = Math.sin(heading) * travel * .7 - Math.sin(Math.PI * flight) * (6 + i);
+          g.beginPath();
+          g.ellipse(x, y, 1.15 - flight * .4, 1.75 - flight * .9, heading * .17, 0, TAU);
+          g.fillStyle = 'rgba(226, 251, 248, ' + (1 - flight) * .92 + ')';
+          g.fill();
+        }
+      }
+      for (var ring = 0; ring < (bite ? 2 : 3); ring++) {
+        var age = t - ring * (bite ? .16 : .085);
+        if (age < 0) continue;
+        var radius = 4 + (bite ? 44 : 201) * age * (1.27 - .27 * age) * waterScale;
+        var rx = radius * wave.scaleX, ry = radius * wave.scaleY;
+        // 后一圈略错开，亮边随水纹漂移。
+        g.save();
+        g.translate(ring * Math.sin(wave.phase + t) * 1.6, ring * Math.cos(wave.phase) * .95);
+        g.rotate(Math.sin(wave.phase + ring + t * 2) * .04);
+        g.globalAlpha = fade * (1 - ring * .18);
+        g.lineWidth = 1.35 - .6 * t;
+        g.beginPath(); g.ellipse(0, 1.2, rx, ry, 0, 0, TAU);
+        g.strokeStyle = 'rgba(5,50,68,.27)'; g.stroke();
+        g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, TAU);
+        g.strokeStyle = 'rgba(183,237,243,.38)'; g.stroke();
+        g.beginPath();
+        for (var arc = 0; arc < 3; arc++) {
+          var a = wave.phase + ring * .63 + arc * TAU / 3 + t * .37;
+          g.moveTo(Math.cos(a) * rx, Math.sin(a) * ry);
+          g.ellipse(0, 0, rx, ry, 0, a, a + .42 + .22 * Math.sin(arc + ring));
+        }
+        g.strokeStyle = 'rgba(240,255,248,.67)'; g.stroke();
+        g.restore();
+      }
+      g.restore();
+      return true;
+    });
+  }
 
   function makeAnimals() {
     var scale = clamp(Math.min(W, H) / 760, .58, 1.05);
@@ -489,12 +753,24 @@
     raf = null;
     if (document.hidden) return;
     var now = time - pausedTime;
-    var dt = last && now > last ? Math.min(.035, (now - last) / 1000) : .016;
+    // 锦鲤开场跟随屏幕刷新。结束后再按互动、静置和内页背景调节绘制频率。
+    if (!reduced && !opening) {
+      var interval = 1000 / (time < activeUntil ? 60 : mode === 'ambient' ? 20 : 30);
+      if (last && now + 1 < nextDraw && nextDraw - now <= interval) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      nextDraw = (last && Math.abs(nextDraw - now) < interval ? nextDraw : now) + interval;
+    }
+    var dt = last && now > last ? Math.min(.08, (now - last) / 1000) : .016;
     last = now;
     drawWater(ctx, now);
     habitat.underwater(ctx, reduced ? 0 : dt, pointer);
-    if (!reduced) fish.forEach(function (f) { f.update(dt, now); });
-    fish.slice().sort(function (a, b) { return a.depth - b.depth; }).forEach(function (f) { f.draw(ctx, now); });
+    if (!reduced) {
+      readSchool(now);
+      fish.forEach(function (f) { f.update(dt, now); });
+    }
+    drawOrder.forEach(function (f) { drawSwimmer(f, now); });
     habitat.surface(ctx, reduced ? 0 : dt);
     drawAnimals(ctx, now, dt);
     drawFood(ctx, dt);
@@ -504,9 +780,18 @@
     if (!reduced) raf = requestAnimationFrame(tick);
   }
   function pointFromEvent(e) { var rect = canvas.getBoundingClientRect(); return { x: e.clientX - rect.left, y: e.clientY - rect.top }; }
-  function isInteractiveTarget(target) { return !!(target && target.closest && target.closest('a,button,input,textarea,select,option,audio,dialog,[role="button"],[contenteditable="true"],label')); }
-  function onMove(e) { var p = pointFromEvent(e); pointer.x = p.x; pointer.y = p.y; pointer.active = true; }
-  function onLeave() { pointer.active = false; pointer.x = -9999; pointer.y = -9999; }
+  function isInteractiveTarget(target) {
+    return !!(target && target.closest && target.closest('a,button,input,textarea,select,option,audio,dialog,[role="button"],[contenteditable="true"],label,header,.ly-pool-card,.ly-home-copy,.ly-global-player'));
+  }
+  function onMove(e) {
+    if (pendingTap && Math.hypot(e.clientX - pendingTap.x, e.clientY - pendingTap.y) > 10) pendingTap = null;
+    if (e.pointerType === 'touch' || isInteractiveTarget(e.target)) return;
+    var time = performance.now(), p = pointFromEvent(e);
+    activeUntil = Math.max(activeUntil, time + 420);
+    pointer.x = p.x; pointer.y = p.y; pointer.active = true;
+    pointer.until = time - pausedTime + 420;
+  }
+  function onLeave() { pendingTap = null; pointer.active = false; pointer.x = -9999; pointer.y = -9999; }
   function clearStillFeedback() {
     clearTimeout(stillFeedbackTimer);
     food.length = waves.length = 0;
@@ -514,10 +799,20 @@
   }
   function onDown(e) {
     if (opening) return finishOpening();
-    if (isInteractiveTarget(e.target)) return;
-    var p = pointFromEvent(e);
-    food.push({ x: p.x, y: p.y, life: 110 });
-    if (food.length > 12) food.shift();
+    if (e.button !== 0 || !e.isPrimary || isInteractiveTarget(e.target)) return;
+    if (e.pointerType === 'touch') {
+      pendingTap = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    } else feedAt(pointFromEvent(e));
+  }
+  function onUp(e) {
+    if (!pendingTap || pendingTap.id !== e.pointerId) return;
+    pendingTap = null;
+    if (!isInteractiveTarget(e.target)) feedAt(pointFromEvent(e));
+  }
+  function feedAt(p) {
+    pointer.until = 0;
+    activeUntil = performance.now() + 3000;
+    scatterFood(p);
     var wave = addWave(p.x, p.y, 1);
     if (reduced) {
       wave.age = 180;
@@ -538,8 +833,11 @@
   scene.addEventListener('ly-sky-change', updateSky);
   document.addEventListener('visibilitychange', syncVisibility);
   window.addEventListener('resize', onResize); document.addEventListener('pointermove', onMove, { passive: true }); document.addEventListener('pointerleave', onLeave, { passive: true }); document.addEventListener('pointerdown', onDown, { passive: true });
+  document.addEventListener('pointerup', onUp, { passive: true });
+  document.addEventListener('pointercancel', onLeave, { passive: true });
   resize();
   startOpening();
+  if (!reduced) frySheet = opening ? opening.sheet : makeSheet();
   syncVisibility();
   window.LyPondScene = {
     setMode: setMode,
@@ -555,6 +853,8 @@
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerleave', onLeave);
       document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onLeave);
     }
   };
 })();
