@@ -50,7 +50,7 @@ git switch -c feature/short-topic upstream/main
 | 主播 | 专属目录 | 线上访问路径 | 当前视觉基调与共建者 |
 | :--- | :--- | :--- | :--- |
 | **了了** | [`stars/liaoliao/`](stars/liaoliao/) | `/star/liaoliao` | 三主题应援站、小课堂攻略与知了游乐园（已由 [@LvY1NG](https://github.com/LvY1NG) 共建） |
-| **鲤鱼炫** | [`stars/liyuxuan/`](stars/liyuxuan/) | `/star/liyuxuan` | 蓝色鱼塘、游鱼水波互动、拖木板照片墙、漂流瓶与每日一曲（已由 [su颜 (@LiLiangF)](https://github.com/LiLiangF)、[@Imgyt259](https://github.com/Imgyt259) 共建） |
+| **鲤鱼炫** | [`stars/liyuxuan/`](stars/liyuxuan/) | `/star/liyuxuan` | 蓝色鱼塘、游鱼水波互动、拖木板照片墙、漂流瓶与每日一曲（已由 [su颜 (@LiLiangF)](https://github.com/LiLiangF)、[@Imgyt259](https://github.com/Imgyt259)、[@gigigi-gigigi](https://github.com/gigigi-gigigi) 共建） |
 | **乔乔乔大王** | [`stars/qiaoqiao/`](stars/qiaoqiao/) | `/star/qiaoqiao` | 惜乔放映室 & 乔乔猫咖双主题、七日日报、每周选角、每日一考与私人房间（已由 [@anglan666](https://github.com/anglan666)、[@qwerf3463](https://github.com/qwerf3463) 共建） |
 | **花生米** | [`stars/huashengmi/`](stars/huashengmi/) | `/star/huashengmi` | 花生米的练舞室、星空祈愿小卡、咕卡工坊、游乐厅与舞台/弹幕榜（已由 [Lvvvv (@LvvvvHxH)](https://github.com/LvvvvHxH) 共建） |
 | **小唯** | [`stars/xiaowei/`](stars/xiaowei/) | `/star/xiaowei` | 融合写真首页、双子舞台、软软互动 & 唯唯豆奶小卡册（已由 [@Gaoyi2](https://github.com/Gaoyi2)、[@guoyuchen99-ship-it](https://github.com/guoyuchen99-ship-it)、[整个长沙我是老大 (@ty5199268-gif)](https://github.com/ty5199268-gif) 共建） |
