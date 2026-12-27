@@ -4627,6 +4627,63 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
+    if (pathname === '/api/member/exam/report' && req.method === 'POST') {
+      const member = await getMemberFromReq(req);
+      if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      const { ban } = await checkIpBanned(ip);
+      if (ban) { sendJson(res, 403, { error: '当前网络已被临时限制操作' }); return true; }
+      if (!checkRateLimit(`m:${member.id}`, 'exam_report', 10, 60 * 60 * 1000) || !checkRateLimit(ip, 'exam_report_ip', 30, 60 * 60 * 1000)) {
+        sendJson(res, 429, { error: '题目纠错提交过于频繁，请稍后再试' });
+        return true;
+      }
+      const body = await readJsonBody(req, 8 * 1024);
+      const questionId = safeStr(body.question_id, 48);
+      if (!/^v4-[A-Za-z0-9_-]{1,40}$/.test(questionId)) {
+        sendJson(res, 400, { error: '题目编号无效' });
+        return true;
+      }
+      const attemptId = safeStr(body.attempt_id, 64);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attemptId)) {
+        sendJson(res, 400, { error: '考试记录编号无效' });
+        return true;
+      }
+      const reason = safeStr(body.reason, 240);
+      if (reason.length < 4) {
+        sendJson(res, 400, { error: '请填写至少 4 个字的纠错说明' });
+        return true;
+      }
+      const attempt = await db.qGet(
+        "SELECT id, level, questions_json FROM member_exam_attempts WHERE id = ? AND member_id = ? AND status = 'completed'",
+        attemptId, member.id
+      );
+      if (!attempt) { sendJson(res, 404, { error: '考试记录不存在或尚未交卷' }); return true; }
+      const storedQuestions = safeJsonParse(attempt.questions_json, []);
+      if (!Array.isArray(storedQuestions) || !storedQuestions.some((q) => q && q.id === questionId)) {
+        sendJson(res, 400, { error: '该题目不属于本场考试记录' });
+        return true;
+      }
+      const existing = await db.qGet(
+        "SELECT id FROM exam_question_reports WHERE member_id = ? AND question_id = ? AND status = 'open' LIMIT 1",
+        member.id, questionId
+      );
+      if (existing) {
+        sendJson(res, 409, { error: '你已提交过这道题的纠错反馈，站长正在核对中' });
+        return true;
+      }
+      const reporterNick = safeStr(member.display_name || member.huya_nick || member.username || '', 40);
+      const inserted = await db.qGet(
+        `INSERT INTO exam_question_reports (question_id, level, attempt_id, member_id, reporter_nick, reason, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'open', ?) RETURNING id`,
+        questionId, String(attempt.level || ''), attemptId, member.id, reporterNick, reason, Date.now()
+      );
+      sendJson(res, 201, {
+        ok: true,
+        id: Number(inserted?.id || 0),
+        message: '已收到题目纠错反馈，核实后会更新题库',
+      });
+      return true;
+    }
+
     // ===== 独立水友账号接口（/api/member/*） =====
     if (pathname === '/api/member/captcha' && req.method === 'GET') {
       if (!checkRateLimit(ip, 'member_captcha', 30, 60 * 1000)) {
@@ -6366,6 +6423,57 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       return true;
     }
 
+    // 总站长专属：考题纠错反馈查看与状态处理
+    if (pathname === '/api/admin/exam/reports' && req.method === 'GET') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可查看考题纠错反馈' }); return true; }
+      const rawStatus = String(url.searchParams.get('status') || 'open').trim().toLowerCase();
+      const filterStatus = rawStatus === 'resolved' || rawStatus === 'all' ? rawStatus : 'open';
+      const [items, counts] = await Promise.all([
+        filterStatus === 'all'
+          ? db.qAll('SELECT id, question_id, level, attempt_id, member_id, reporter_nick, reason, status, created_at, resolved_at, resolved_by FROM exam_question_reports ORDER BY created_at DESC LIMIT 100')
+          : db.qAll('SELECT id, question_id, level, attempt_id, member_id, reporter_nick, reason, status, created_at, resolved_at, resolved_by FROM exam_question_reports WHERE status = ? ORDER BY created_at DESC LIMIT 100', filterStatus),
+        db.qGet("SELECT COUNT(*) FILTER (WHERE status = 'open')::int AS open_count, COUNT(*)::int AS total_count FROM exam_question_reports"),
+      ]);
+      sendJson(res, 200, {
+        status: filterStatus,
+        open_count: Number(counts?.open_count || 0),
+        total_count: Number(counts?.total_count || 0),
+        items: items || [],
+      });
+      return true;
+    }
+
+    const examReportMatch = pathname.match(/^\/api\/admin\/exam\/reports\/(\d+)$/);
+    if (examReportMatch && req.method === 'POST') {
+      if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可处理考题纠错反馈' }); return true; }
+      const reportId = Number(examReportMatch[1]);
+      const body = await readJsonBody(req, 4 * 1024);
+      const action = String(body.action || '').trim().toLowerCase();
+      if (!['resolve', 'reopen', 'delete'].includes(action)) {
+        sendJson(res, 400, { error: '不支持的操作类型' });
+        return true;
+      }
+      const existing = await db.qGet('SELECT id, question_id, status FROM exam_question_reports WHERE id = ?', reportId);
+      if (!existing) { sendJson(res, 404, { error: '纠错记录不存在' }); return true; }
+      const now = Date.now();
+      if (action === 'delete') {
+        await db.qRun('DELETE FROM exam_question_reports WHERE id = ?', reportId);
+      } else if (action === 'resolve') {
+        await db.qRun(
+          "UPDATE exam_question_reports SET status = 'resolved', resolved_at = ?, resolved_by = ? WHERE id = ?",
+          now, admin.username, reportId
+        );
+      } else {
+        await db.qRun(
+          "UPDATE exam_question_reports SET status = 'open', resolved_at = 0, resolved_by = '' WHERE id = ?",
+          reportId
+        );
+      }
+      await addAudit(admin, `exam_report_${action}`, 'exam_question_reports', reportId, `${existing.question_id}`);
+      sendJson(res, 200, { ok: true });
+      return true;
+    }
+
     // 总站长专属：全站顶部公告栏（首页 / 与数据中心 /data 同步展示）
     if (pathname === '/api/admin/site-notice' && req.method === 'GET') {
       if (admin.role !== 'super_admin') { sendJson(res, 403, { error: '仅总站长可查看全站公告设置' }); return true; }
@@ -6597,6 +6705,63 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       const result = await cleanupOrphanUploads(5 * 60 * 1000);
       await addAudit(admin, 'cleanup_uploads', 'uploads', 'all', `removed=${result.removed} freed=${result.freed_bytes}B`);
       sendJson(res, 200, { ok: true, ...result });
+      return true;
+    }
+
+    if (pathname === '/api/member/exam/report' && req.method === 'POST') {
+      const member = await getMemberFromReq(req);
+      if (!member) { sendJson(res, 401, { error: '请先登录水友账号' }); return true; }
+      const { ban } = await checkIpBanned(ip);
+      if (ban) { sendJson(res, 403, { error: '当前网络已被临时限制操作' }); return true; }
+      if (!checkRateLimit(`m:${member.id}`, 'exam_report', 10, 60 * 60 * 1000) || !checkRateLimit(ip, 'exam_report_ip', 30, 60 * 60 * 1000)) {
+        sendJson(res, 429, { error: '题目纠错提交过于频繁，请稍后再试' });
+        return true;
+      }
+      const body = await readJsonBody(req, 8 * 1024);
+      const questionId = safeStr(body.question_id, 48);
+      if (!/^v4-[A-Za-z0-9_-]{1,40}$/.test(questionId)) {
+        sendJson(res, 400, { error: '题目编号无效' });
+        return true;
+      }
+      const attemptId = safeStr(body.attempt_id, 64);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attemptId)) {
+        sendJson(res, 400, { error: '考试记录编号无效' });
+        return true;
+      }
+      const reason = safeStr(body.reason, 240);
+      if (reason.length < 4) {
+        sendJson(res, 400, { error: '请填写至少 4 个字的纠错说明' });
+        return true;
+      }
+      const attempt = await db.qGet(
+        "SELECT id, level, questions_json FROM member_exam_attempts WHERE id = ? AND member_id = ? AND status = 'completed'",
+        attemptId, member.id
+      );
+      if (!attempt) { sendJson(res, 404, { error: '考试记录不存在或尚未交卷' }); return true; }
+      const storedQuestions = safeJsonParse(attempt.questions_json, []);
+      if (!Array.isArray(storedQuestions) || !storedQuestions.some((q) => q && q.id === questionId)) {
+        sendJson(res, 400, { error: '该题目不属于本场考试记录' });
+        return true;
+      }
+      const existing = await db.qGet(
+        "SELECT id FROM exam_question_reports WHERE member_id = ? AND question_id = ? AND status = 'open' LIMIT 1",
+        member.id, questionId
+      );
+      if (existing) {
+        sendJson(res, 409, { error: '你已提交过这道题的纠错反馈，站长正在核对中' });
+        return true;
+      }
+      const reporterNick = safeStr(member.display_name || member.huya_nick || member.username || '', 40);
+      const inserted = await db.qGet(
+        `INSERT INTO exam_question_reports (question_id, level, attempt_id, member_id, reporter_nick, reason, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'open', ?) RETURNING id`,
+        questionId, String(attempt.level || ''), attemptId, member.id, reporterNick, reason, Date.now()
+      );
+      sendJson(res, 201, {
+        ok: true,
+        id: Number(inserted?.id || 0),
+        message: '已收到题目纠错反馈，核实后会更新题库',
+      });
       return true;
     }
 

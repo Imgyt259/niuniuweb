@@ -67,7 +67,7 @@ window.addEventListener('nn-member-change', event => {
 
 | 模块 | 接口和约束 |
 | --- | --- |
-| 钱包、商城、认证考试 | `GET /api/member/wallet`、`GET /api/member/shop`、`POST /api/member/exam/start`、`POST /api/member/exam/submit` 等见[牛币与考试](COIN-OPERATIONS.md)。奖励、余额、流水在服务端核验 |
+| 钱包、商城、认证考试 | `GET /api/member/wallet`、`GET /api/member/shop`、`POST /api/member/exam/start`、`POST /api/member/exam/submit`、`POST /api/member/exam/report`、`GET/POST /api/admin/exam/reports*` 等见[牛币与考试](COIN-OPERATIONS.md)。前四级抽题支持按题库可选 `difficulty`（`1..4`）渐进配比；复盘纠错仅允许登录会员对本人已完成试卷内的题目提交（每账号 10 次/时、同题未关闭去重 `409`），纠错列表与处理接口仅限 `super_admin` 总站长（`private, no-store`）。奖励、余额、流水在服务端核验 |
 | 鲤鱼炫鱼塘天气 | `GET/POST /api/member/liyuxuan-weather-consent`，见[鱼塘天气授权](#鲤鱼炫鱼塘天气授权) |
 | 乔乔宠物与投票 | `GET/POST /api/member/qiaoqiao-pet`、`GET/POST /api/member/qiaoqiao-week`，见[宠物说明](../stars/qiaoqiao/README.md)和[周选](qiaoqiao-week.md) |
 | 小唯会员云存档 | `GET/POST /api/member/xiaowei-save`，见[小唯会员云存档](#小唯会员云存档) |

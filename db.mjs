@@ -836,6 +836,22 @@ export async function initPgSchema(db, opts = {}) {
       completed_at BIGINT NOT NULL DEFAULT 0
     );
 
+    CREATE TABLE IF NOT EXISTS exam_question_reports (
+      id SERIAL PRIMARY KEY,
+      question_id TEXT NOT NULL,
+      level TEXT NOT NULL DEFAULT '',
+      attempt_id TEXT NOT NULL DEFAULT '',
+      member_id BIGINT NOT NULL REFERENCES member_users(id) ON DELETE CASCADE,
+      reporter_nick TEXT NOT NULL DEFAULT '',
+      reason TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at BIGINT NOT NULL,
+      resolved_at BIGINT NOT NULL DEFAULT 0,
+      resolved_by TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS idx_exam_qreports_status_created ON exam_question_reports (status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_exam_qreports_member_created ON exam_question_reports (member_id, created_at DESC);
+
     -- 每日一考：每日题目按北京时间日期定题（同一天所有用户同一题，零点自动换新）
     CREATE TABLE IF NOT EXISTS member_daily_quiz_questions (
       day_key TEXT PRIMARY KEY,

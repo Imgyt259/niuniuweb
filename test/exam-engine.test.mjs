@@ -75,3 +75,29 @@ test('卷面姓名和直播间号验证，逐空批注与部分得分一致',()=
  assert.deepEqual(fillMarks(q,['甲','错']),[{answer:'甲',correct:true},{answer:'乙',correct:false}]);
  assert.equal(earnedPoints(q,['甲','错']),2);
 });
+
+test('居民四级按 difficulty 1-4 渐进抽题，保持双线均衡、不重复且缺档自动回退',()=>{
+ const tieredBank={
+  ...bank,
+  sections:bank.sections.map(sec=>({
+   ...sec,
+   questions:sec.questions.map((q,i)=>({...q,difficulty:(i%4)+1}))
+  }))
+ };
+ const tieredPool=validateBank(tieredBank);
+ const first=[];
+ const avgs=[];
+ for(const level of LEVEL_ORDER.slice(0,4)){
+  const questions=drawResident(tieredPool,level,first);
+  first.push({level,questions});
+  const counts=[1,2,3,4].map(d=>questions.filter(q=>q.difficulty===d).length);
+  if(level==='calf')assert.deepEqual(counts,[8,2,0,0]);
+  if(level==='satellite')assert.deepEqual(counts,[6,10,4,0]);
+  if(level==='planet')assert.deepEqual(counts,[4,14,14,8]);
+  if(level==='star')assert.deepEqual(counts,[0,10,20,20]);
+  avgs.push(questions.reduce((s,q)=>s+q.difficulty,0)/questions.length);
+ }
+ assert.ok(avgs[0]<avgs[1]&&avgs[1]<avgs[2]&&avgs[2]<avgs[3]);
+ assert.equal(new Set(first.flatMap(r=>r.questions.map(q=>q.id))).size,120);
+ assert.throws(()=>validateBank({...bank,sections:[{...bank.sections[0],questions:[{...bank.sections[0].questions[0],difficulty:5},...bank.sections[0].questions.slice(1)]},bank.sections[1]]}),/Invalid exam question/);
+});

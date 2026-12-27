@@ -6,6 +6,12 @@ export const LEVELS = Object.freeze({
  star:{count:50,reward:50,label:'恒星通行证',certificate:'牛牛宇宙恒星通行证'},
  graduate:{count:28,reward:60,label:'牛牛传媒研究生准入考试',certificate:'牛牛传媒研究生准入证'}
 });
+export const RESIDENT_DIFFICULTY_QUOTAS = Object.freeze({
+ calf: Object.freeze({ 1: 4, 2: 1, 3: 0, 4: 0 }),
+ satellite: Object.freeze({ 1: 3, 2: 5, 3: 2, 4: 0 }),
+ planet: Object.freeze({ 1: 2, 2: 7, 3: 7, 4: 4 }),
+ star: Object.freeze({ 1: 0, 2: 5, 3: 10, 4: 10 })
+});
 export const LEVEL_ORDER=Object.keys(LEVELS);
 export const PEOPLE=['DANK1NG','Karsamzing苏弟'];
 export const KEYS=['A','B','C','D'];
@@ -49,7 +55,8 @@ export function validateBank(bank,{graduate=false}={}){
  const optionsValid=type==='fill'?(!q.options||Object.keys(q.options).length===0):Object.keys(q.options||{}).length===allowed.length&&allowed.every(k=>typeof q.options?.[k]==='string')&&vals.every(Boolean)&&new Set(vals.map(v=>v.toLowerCase())).size===vals.length;
  const validBlank=b=>Array.isArray(b?.accepted_answers)&&b.accepted_answers.length>0&&b.accepted_answers.every(a=>typeof a==='string'&&normalizeFill(a))&&b.accepted_answers.includes(b.answer_text);
  const answerValid=type==='fill'&&Array.isArray(q.blanks)?q.blanks.length>0&&q.blanks.every(validBlank)&&q.answer_text===q.blanks.map(b=>b.answer_text).join('；'):type==='fill'?Array.isArray(q.accepted_answers)&&q.accepted_answers.length>0&&q.accepted_answers.every(a=>typeof a==='string'&&normalizeFill(a))&&q.accepted_answers.includes(q.answer_text):type==='multi'?Array.isArray(q.answer)&&q.answer.length>=2&&q.answer.length<4&&new Set(q.answer).size===q.answer.length&&q.answer.every(k=>KEYS.includes(k))&&q.answer.map(k=>q.options[k]).join('；')===q.answer_text:allowed.includes(q.answer)&&q.options[q.answer]===q.answer_text;
- if(!PEOPLE.includes(q.person)||typeof q.id!=='string'||!q.id||!stem||typeof q.fact_id!=='string'||!q.fact_id||facts.has(q.fact_id)||ids.has(q.id)||stems.has(stem)||!(graduate?['single','multi','judge','fill']:['single']).includes(type)||!optionsValid||!answerValid||!/^https:\/\/www\.bilibili\.com\/video\/BV[\w]+\/$/.test(q.source_url))throw Error('Invalid exam question '+q.id);
+ const difficultyValid=q.difficulty===undefined||q.difficulty===null||(Number.isInteger(q.difficulty)&&q.difficulty>=1&&q.difficulty<=4);
+ if(!PEOPLE.includes(q.person)||typeof q.id!=='string'||!q.id||!stem||typeof q.fact_id!=='string'||!q.fact_id||facts.has(q.fact_id)||ids.has(q.id)||stems.has(stem)||!(graduate?['single','multi','judge','fill']:['single']).includes(type)||!optionsValid||!answerValid||!difficultyValid||!/^https:\/\/www\.bilibili\.com\/video\/BV[\w]+\/$/.test(q.source_url))throw Error('Invalid exam question '+q.id);
  ids.add(q.id);stems.add(stem);facts.add(q.fact_id);}
  if(Number(bank.total_questions)!==pool.length||(!graduate&&PEOPLE.some(p=>pool.filter(q=>q.person===p).length<60)))throw Error('Insufficient balanced bank');
  if(graduate){
@@ -63,7 +70,34 @@ export function validateBank(bank,{graduate=false}={}){
  }
  return pool;
 }
-export function draw(pool,count){if(!Number.isInteger(count)||count%2||count<2)throw Error('Invalid count');return shuffle(PEOPLE.flatMap(p=>{const group=shuffle(pool.filter(q=>q.person===p));if(group.length<count/2)throw Error('Insufficient bank');return group.slice(0,count/2)})).map(shuffleOptions);}
+function pickByDifficulty(group,quotas){
+ const buckets=new Map([[1,[]],[2,[]],[3,[]],[4,[]]]);
+ for(const q of shuffle(group)){
+  const tier=Number.isInteger(q.difficulty)&&q.difficulty>=1&&q.difficulty<=4?q.difficulty:2;
+  buckets.get(tier).push(q);
+ }
+ const chosen=[];
+ for(const tier of [1,2,3,4]){
+  let need=quotas[tier]||0;
+  const searchOrder=[tier,...[1,2,3,4].filter(t=>t!==tier).sort((a,b)=>Math.abs(a-tier)-Math.abs(b-tier)||a-b)];
+  for(const srcTier of searchOrder){
+   const list=buckets.get(srcTier);
+   while(need>0&&list.length){chosen.push(list.pop());need--;}
+   if(!need)break;
+  }
+ }
+ return chosen;
+}
+export function draw(pool,count,level){
+ if(!Number.isInteger(count)||count%2||count<2)throw Error('Invalid count');
+ const quotas=level?RESIDENT_DIFFICULTY_QUOTAS[level]:null;
+ const hasDifficulty=Boolean(quotas)&&pool.some(q=>Number.isInteger(q.difficulty)&&q.difficulty>=1&&q.difficulty<=4);
+ return shuffle(PEOPLE.flatMap(p=>{
+  const group=pool.filter(q=>q.person===p);
+  if(group.length<count/2)throw Error('Insufficient bank');
+  return hasDifficulty?pickByDifficulty(group,quotas):shuffle(group).slice(0,count/2);
+ })).map(shuffleOptions);
+}
 function shuffleOptions(q,fixedOrder){
  const type=questionType(q);if(type==='fill'||type==='judge')return {...q};
  const order=Array.isArray(fixedOrder)?fixedOrder:shuffle(KEYS),options=Object.fromEntries(KEYS.map((k,i)=>[k,q.options[order[i]]]));
@@ -77,7 +111,7 @@ export function drawResident(pool,level,firstAttempts=[]){
  const first=firstAttempts.find(row=>row.level===level);
  const used=new Set(firstAttempts.filter(row=>row.level!==level).flatMap(row=>row.questions.map(q=>q.id)));
  // Retries do not reserve additional questions. First issued papers remain reserved even if abandoned.
- return draw(first?pool:pool.filter(q=>!used.has(q.id)),LEVELS[level].count);
+ return draw(first?pool:pool.filter(q=>!used.has(q.id)),LEVELS[level].count,level);
 }
 export function earnedPoints(q,value){
  const v=normalizeResponse(q,value);if(v===null)return 0;

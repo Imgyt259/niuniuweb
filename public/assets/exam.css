@@ -1234,6 +1234,17 @@ html.night .debrief-details article+article {
 }
 html.night .stat-track { background:rgba(168,202,255,.16); }
 html.night .review-detail a { color:#6ee7b7; }
+.review-links { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:6px; }
+.review-report-btn { background:transparent; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:2px 10px; min-height:28px; font-size:12px; cursor:pointer; }
+.review-report-btn:enabled:hover { color:var(--action); border-color:var(--accent); background:var(--tint); }
+.review-report-btn:disabled { opacity:.65; }
+.review-report-box { margin-top:8px; }
+.review-report-form { display:grid; gap:8px; max-width:520px; }
+.review-report-ta { min-height:64px; resize:vertical; font-size:14px; }
+.review-report-acts { display:flex; gap:8px; }
+.review-report-submit, .review-report-cancel { min-height:36px; padding:6px 14px; font-size:13px; }
+html.night .review-report-btn { border-color:rgba(168,202,255,.26); color:#cbd5e1; }
+html.night .review-report-btn:enabled:hover { color:#fed7aa; border-color:#f5924a; background:rgba(245,146,74,.16); }
 html.night .result-score { background:radial-gradient(closest-side,#152238 86%,transparent 87%),conic-gradient(#f5924a 0 100%); color:#fff; }
 /* 保持研究生纸质试卷在深色桌面下仍呈清晰纸张可读性 */
 html.night .graduate-paper { color:#20211e; }

@@ -14,7 +14,7 @@
 | 社区互动 | `star_checkins`、`star_clip_likes`、`star_votes`、`qiaoqiao_pets`、`qiaoqiao_ballots`、`xiaowei_saves` | 分清会员、站点、周期及重复提交的业务键 |
 | 鲤鱼炫鱼塘天气 | `liyuxuan_weather_consents` | 仅记录开启同步的会员编号，关闭时删除，注销会员时级联删除 |
 | 了了小课堂 | `liaoliao_guides`、`liaoliao_guide_editors` | 既有例外，建表与权限逻辑见 [liaoliao-guides.mjs](../liaoliao-guides.mjs)，新功能不要照搬请求期建表 |
-| 钱包与考试 | `member_wallets`、`member_wallet_transactions`、`member_cosmetics`、`member_exam_attempts` | 余额、流水与奖励需要一致的事务和防重语义 |
+| 钱包与考试 | `member_wallets`、`member_wallet_transactions`、`member_cosmetics`、`member_exam_attempts`、`exam_question_reports` | 余额、流水与奖励需要一致的事务和防重语义；`exam_question_reports` 保存登录会员提交的考题纠错反馈，仅总站长可查看与标记处理，随会员注销级联清理 |
 | 每日答题 | `member_daily_quiz_questions`、`member_daily_quiz_answers`、`member_quiz_scores` | 作答记录按 `(actor_key, day_key)` 唯一，区分游客记录与会员奖励 |
 | 乔乔 ihu考试 | `member_quiz_test_rounds` | 一轮一行，`round_key` 唯一；`actor_key` 为登录会员 `m:<member_id>`（仅登录会员可参加，游客不写库），仅 `status = 'completed'` 且 `member_id` 非空的轮次进入排行榜；`seed` 派生题目与选项顺序，服务端判题并记录答对数与用时 |
 | 采集与聚合 | `rooms`、`users`、`chats`、`gifts`、`online_samples`、`exp_samples`、`live_sessions`、`daily_room_stats`、`room_minute_stats`、`daily_room_user_stats`、`rollup_watermarks`、`sliding_window_snapshots`、`daily_digest_snapshots`、`meta` | `users` 是采集侧资料，不能当作会员账号。`room_minute_stats`（1 分钟粒度）、`daily_room_user_stats`（日-房-用户精确去重与消费）、`rollup_watermarks`（增量水位与 `finalized_day`）、`sliding_window_snapshots`（7d/30d 5 分钟精确滑动快照）与 `daily_digest_snapshots`（已封口自然日永久晚报原始快照，不含静态 `clips`）为增量读模型；`chats`/`gifts`/`online_samples`/`exp_samples` 支持经 `migrate-phase3-partitions.mjs` 切换为按北京时间声明式日分区（`collector.mjs` 自动检测 `relkind = 'p'` 并切换 O(1) `DROP TABLE` 清理与冻结） |
@@ -47,3 +47,4 @@
 | [2026-12-25 Phase 3 声明式按日分区与 O(1) 清理](changes/2026-12-25-phase3-daily-partitions.md) | 为 `chats`、`gifts`、`online_samples`、`exp_samples` 提供在线 `expand -> backfill -> swap -> rollback-swap` 声明式日分区迁移工具 `migrate-phase3-partitions.mjs`，`collector.mjs` 自动切换 O(1) `DROP TABLE` 清理与 `VACUUM (FREEZE, ANALYZE)` | 拟议（`perf/phase-3-partitions-frontend-compiler`） |
 | [2026-12-27 每日晚报永久记忆快照表与切片索引](changes/2026-12-27-daily-digest-snapshots.md) | 新增 `daily_digest_snapshots` 表保存已封口自然日完整晚报快照，并在 `clips` 上新增 `idx_clips_approved_effective_ts` 部分函数索引 | 拟议（`feat/daily-memory-snapshots`） |
 | [2026-12-27 居民身份证主星字段与考试纪念勋章扩展](changes/2026-12-27-resident-identity.md) | `member_users` 新增兼容列 `home_star_slug TEXT NOT NULL DEFAULT ''`，复用 `member_cosmetics` 承载 5 枚考试解锁纪念勋章 | 拟议（`feat/resident-identity-card`） |
+| [2026-12-27 考题纠错反馈表](changes/2026-12-27-exam-question-reports.md) | 新增 `exam_question_reports` 表与 2 个轻量索引，承接 `/exam` 复盘纠错与 `/admin` 总站长处理 | 拟议（本地 `main` 待部署） |

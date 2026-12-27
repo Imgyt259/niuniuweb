@@ -12,7 +12,7 @@
     navOpen: false,
     tab: 'overview', // 'overview' | 'content' | 'bili' | 'stars' | 'modules' | 'system'
     systemSub: 'notice', // 'notice' | 'contributors' | 'privacy' | 'users' | 'logs'
-    moduleSub: 'guides', // 'guides' | 'songs'
+    moduleSub: 'guides', // 'guides' | 'songs' | 'exam_reports'
 
     // 总览数据
     pending: { total: 0, approved_total: 0, takedown_total: 0, notes: [], memes: [], clips: [], gallery: [], recent: [], takedowns: [], active_bans: [], hidden_uids: [], bili_sync: {} },
@@ -58,6 +58,7 @@
     // 专项模块（仅总站长）
     guides: { actor: '', owner: false, editors: [], articles: [], expanded: {}, filter: 'all', loading: false },
     songs: { list: [], loading: false },
+    examReports: { status: 'open', openCount: 0, totalCount: 0, items: [], loading: false },
 
     // 系统与社区（仅总站长）
     siteNotice: { enabled: false, tone: 'warn', tag: '维护说明', text: '', link: '', link_text: '', dismissible: true, updated_at: 0, updated_by: '' },
@@ -80,7 +81,7 @@
     logsPagination: { page: 1, limit: 40, total: 0, total_pages: 1 },
   };
 
-  var reqSeq = { content: 0, star: 0, bili: 0, guides: 0, songs: 0, members: 0, logs: 0 };
+  var reqSeq = { content: 0, star: 0, bili: 0, guides: 0, songs: 0, examReports: 0, members: 0, logs: 0 };
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -354,6 +355,27 @@
     }
   }
 
+  async function loadExamReports() {
+    if (!isSuperAdmin()) return;
+    var seq = ++reqSeq.examReports;
+    state.examReports.loading = true;
+    renderApp();
+    try {
+      var data = await api('/api/admin/exam/reports?status=' + encodeURIComponent(state.examReports.status || 'open'));
+      if (seq !== reqSeq.examReports) return;
+      state.examReports.items = Array.isArray(data.items) ? data.items : [];
+      state.examReports.openCount = Number(data.open_count || 0);
+      state.examReports.totalCount = Number(data.total_count || 0);
+      state.examReports.loading = false;
+      renderApp();
+    } catch (err) {
+      if (seq !== reqSeq.examReports) return;
+      state.examReports.loading = false;
+      toast(err.message);
+      renderApp();
+    }
+  }
+
   async function loadSystemTab() {
     if (!isSuperAdmin()) return;
     try {
@@ -417,6 +439,7 @@
       if (target) await loadStarDetail(target);
     } else if (nextTab === 'modules') {
       if (state.moduleSub === 'songs') await loadSongs();
+      else if (state.moduleSub === 'exam_reports') await loadExamReports();
       else await loadGuides();
     } else if (nextTab === 'system') {
       await loadSystemTab();
@@ -948,12 +971,55 @@
       ));
   }
 
-  // ---------- 5. 专项模块管理：了了小课堂攻略 + 鲤鱼炫每日一曲（仅总站长） ----------
+  // ---------- 5. 专项模块管理：了了小课堂攻略 + 鲤鱼炫每日一曲 + 考题纠错（仅总站长） ----------
   function renderModulesTab() {
+    var ER = state.examReports;
     var subTabs = '<div class="a-subtabs">' +
       '<button type="button" class="a-subtab' + (state.moduleSub === 'guides' ? ' is-on' : '') + '" data-msub="guides">了了小课堂攻略 (' + state.guides.articles.length + ')</button>' +
       '<button type="button" class="a-subtab' + (state.moduleSub === 'songs' ? ' is-on' : '') + '" data-msub="songs">鲤鱼炫每日一曲 (' + state.songs.list.length + ')</button>' +
+      '<button type="button" class="a-subtab' + (state.moduleSub === 'exam_reports' ? ' is-on' : '') + '" data-msub="exam_reports">考题纠错 (' + (ER.openCount || 0) + ')</button>' +
     '</div>';
+
+    if (state.moduleSub === 'exam_reports') {
+      return subTabs +
+        '<div class="a-card">' +
+          '<h2>考试题目纠错反馈 <span>待处理 ' + esc(ER.openCount) + ' / 共 ' + esc(ER.totalCount) + ' 条（仅总站长可见）</span></h2>' +
+          '<div class="a-subtabs">' +
+            [
+              ['open', '待处理 (' + (ER.openCount || 0) + ')'],
+              ['resolved', '已处理'],
+              ['all', '全部 (' + (ER.totalCount || 0) + ')'],
+            ].map(function (x) {
+              return '<button type="button" class="a-subtab' + (ER.status === x[0] ? ' is-on' : '') + '" data-erfilter="' + x[0] + '">' + x[1] + '</button>';
+            }).join('') +
+          '</div>' +
+          (ER.loading
+            ? '<div class="a-empty">加载中…</div>'
+            : (ER.items.length
+                ? '<div class="a-list">' + ER.items.map(function (r) {
+                    var isOpen = r.status === 'open';
+                    return '<div class="a-item">' +
+                      '<div class="a-item-main">' +
+                        '<div class="a-item-head">' +
+                          '<span class="a-chip ' + (isOpen ? 'is-hot' : 'is-ok') + '">' + (isOpen ? '待处理' : '已处理') + '</span>' +
+                          '<span class="a-chip">' + esc(r.question_id) + '</span>' +
+                          (r.level ? '<span class="a-chip">' + esc(r.level) + '</span>' : '') +
+                          '<span>@' + esc(r.reporter_nick || ('会员 #' + r.member_id)) + ' · ' + fmtTime(r.created_at) + '</span>' +
+                        '</div>' +
+                        '<div class="a-item-txt">' + esc(r.reason) + '</div>' +
+                        (!isOpen && r.resolved_by ? '<div class="a-item-sub">处理人：' + esc(r.resolved_by) + ' · ' + fmtTime(r.resolved_at) + '</div>' : '') +
+                      '</div>' +
+                      '<div class="a-item-acts">' +
+                        (isOpen
+                          ? '<button type="button" class="a-btn a-btn-ok a-btn-sm" data-eract="' + r.id + '|resolve">标记已处理</button>'
+                          : '<button type="button" class="a-btn a-btn-soft a-btn-sm" data-eract="' + r.id + '|reopen">重新打开</button>') +
+                        '<button type="button" class="a-btn a-btn-danger a-btn-sm" data-eract="' + r.id + '|delete">删除</button>' +
+                      '</div>' +
+                    '</div>';
+                  }).join('') + '</div>'
+                : '<div class="a-empty">当前分类下暂无考题纠错反馈</div>')) +
+        '</div>';
+    }
 
     if (state.moduleSub === 'songs') {
       var songs = state.songs.list;
@@ -1991,7 +2057,28 @@
       if (msub) {
         state.moduleSub = msub.getAttribute('data-msub');
         if (state.moduleSub === 'songs') loadSongs();
+        else if (state.moduleSub === 'exam_reports') loadExamReports();
         else loadGuides();
+        return;
+      }
+
+      var erfilter = el.closest('[data-erfilter]');
+      if (erfilter && isSuperAdmin()) {
+        state.examReports.status = erfilter.getAttribute('data-erfilter');
+        loadExamReports();
+        return;
+      }
+
+      var eract = el.closest('[data-eract]');
+      if (eract && isSuperAdmin()) {
+        var erParts = eract.getAttribute('data-eract').split('|');
+        var erId = Number(erParts[0]), erAction = erParts[1];
+        if (erAction === 'delete' && !confirm('确定删除这条考题纠错记录吗？')) return;
+        try {
+          await api('/api/admin/exam/reports/' + erId, { method: 'POST', body: JSON.stringify({ action: erAction }) });
+          toast('操作已完成');
+          await loadExamReports();
+        } catch (err) { toast(err.message); }
         return;
       }
 
