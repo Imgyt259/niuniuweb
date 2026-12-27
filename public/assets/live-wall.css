@@ -192,6 +192,29 @@ a:focus-visible {
   font-weight: 600;
 }
 
+.lw-mobile-bar {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.lw-mobile-pill {
+  padding-inline: 8px;
+  padding-block: 5px;
+  font-size: 12px;
+}
+
+.lw-mobile-pill .lw-chevron {
+  width: 12px;
+  height: 12px;
+  transition: transform 0.16s ease;
+}
+
+.lw-topbar.is-mobile-tools-open .lw-mobile-pill .lw-chevron {
+  transform: rotate(180deg);
+}
+
 .lw-topbar-controls {
   display: flex;
   align-items: center;
@@ -1009,6 +1032,89 @@ body.lw-body[data-lw-theme="dark"] .lw-tile {
   box-shadow: 0 0 0 2px rgba(237, 104, 22, 0.28), var(--lw-tile-shadow);
 }
 
+.lw-tile.is-dragging {
+  opacity: 0.55;
+}
+
+.lw-tile.is-drag-over {
+  outline: 2px dashed var(--lw-accent);
+  outline-offset: -2px;
+}
+
+.lw-tile-head[draggable="true"] {
+  cursor: grab;
+}
+
+.lw-tile-head[draggable="true"]:active {
+  cursor: grabbing;
+}
+
+/* Unified Clean-Screen Mode (PC hides title capsule off-hover; mobile hides topbar + HUD) */
+body.lw-body.is-clean-mode .lw-notice-strip,
+body.lw-body.is-clean-mode .site-notice-bar {
+  display: none;
+}
+
+body.lw-body.is-clean-mode .lw-stage {
+  --lw-stage-chrome: 28px;
+}
+
+body.lw-body.is-clean-mode .lw-tile[data-state="playing"]:not(:hover):not(:focus-within):not(.is-controls-open) .lw-tile-head {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lw-exit-clean-pill {
+  display: none;
+  position: fixed;
+  inset-block-end: max(14px, env(safe-area-inset-bottom));
+  inset-inline-end: 14px;
+  z-index: 60;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 18, 26, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+}
+
+.lw-exit-clean-pill[hidden] {
+  display: none;
+}
+
+.lw-toast {
+  position: fixed;
+  inset-block-end: max(18px, env(safe-area-inset-bottom));
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(15, 18, 26, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  max-inline-size: min(92vw, 440px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+  pointer-events: none;
+}
+
+.lw-toast[hidden] {
+  display: none;
+}
+
 .lw-video-stage {
   position: relative;
   flex: 1 1 auto;
@@ -1462,68 +1568,96 @@ body.lw-body[data-lw-theme="dark"] .lw-tile {
     flex-wrap: wrap;
     padding-inline: 10px;
     padding-block: 6px;
-    gap: 6px;
+    min-block-size: 48px;
+    row-gap: 6px;
+    column-gap: 8px;
     max-inline-size: 100%;
   }
 
   .lw-topbar-left {
     inline-size: 100%;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 6px;
+  }
+
+  .lw-brand-main {
+    font-size: 14px;
+  }
+
+  .lw-brand-sub {
+    font-size: 13px;
   }
 
   .lw-nav {
+    display: none;
+  }
+
+  .lw-topbar.is-mobile-tools-open .lw-nav {
     display: inline-flex;
-    gap: 2px;
-    margin-inline-start: auto;
+    inline-size: 100%;
+    order: 3;
+    gap: 4px;
+    padding-block-start: 4px;
+    border-block-start: 1px solid var(--lw-border);
   }
 
   .lw-nav a {
-    padding-inline: 7px;
+    padding-inline: 8px;
     padding-block: 4px;
-    font-size: 11.5px;
+    font-size: 12px;
   }
 
+  .lw-mobile-bar {
+    display: inline-flex;
+  }
+
+  /* Collapsed by default on mobile to reclaim ~180px of screen height; toggled via "设置" */
   .lw-topbar-controls {
+    display: none;
     inline-size: 100%;
+    padding-block-start: 6px;
+    border-block-start: 1px solid var(--lw-border);
     justify-content: flex-start;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
     gap: 6px;
-    padding-block-end: 2px;
   }
 
-  .lw-topbar-controls::-webkit-scrollbar {
+  .lw-topbar.is-mobile-tools-open .lw-topbar-controls {
+    display: flex;
+  }
+
+  /* Avoid duplicating buttons already visible on mobile Row 1 */
+  #lwTogglePickerBtn,
+  #lwCleanBtn {
     display: none;
   }
 
   .lw-action-group {
-    flex-wrap: nowrap;
-    flex: 0 0 auto;
-    max-inline-size: none;
+    flex-wrap: wrap;
+    max-inline-size: 100%;
+    flex-shrink: 1;
+    gap: 5px;
   }
 
   .lw-layout-group {
-    flex: 0 0 auto;
-    overflow-x: visible;
-    max-inline-size: none;
+    overflow-x: auto;
+    max-inline-size: 100%;
   }
 
   .lw-seg-btn {
-    padding-inline: 7px;
+    padding-inline: 8px;
     padding-block: 5px;
-    font-size: 11.5px;
   }
 
   .lw-btn {
-    padding-inline: 7px;
+    padding-inline: 8px;
     padding-block: 5px;
-    font-size: 11.5px;
+    font-size: 12px;
   }
 
   .lw-stage {
     padding: 8px;
+    gap: 8px;
   }
 
   .lw-grid[data-layout="1"] .lw-tile {
@@ -1543,22 +1677,61 @@ body.lw-body[data-lw-theme="dark"] .lw-tile {
     grid-row: span 1;
   }
 
-  .lw-tile-head,
-  .lw-tile-head-actions,
-  .lw-tile-foot {
+  /* Auto-clean video tiles on mobile: hidden by default while playing, revealed on tap (.is-controls-open) */
+  .lw-tile[data-state="playing"]:not(.is-controls-open) .lw-tile-head,
+  .lw-tile[data-state="playing"]:not(.is-controls-open) .lw-tile-head-actions,
+  .lw-tile[data-state="playing"]:not(.is-controls-open) .lw-tile-foot {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .lw-tile.is-controls-open .lw-tile-head,
+  .lw-tile.is-controls-open .lw-tile-head-actions,
+  .lw-tile.is-controls-open .lw-tile-foot {
     opacity: 1;
+    pointer-events: auto;
     transform: none;
   }
 
+  /* Keep danmaku density select accessible on mobile; hide slider and secondary corner links */
   .lw-vol-slider,
-  .lw-density-select {
+  .lw-head-ext-link {
     display: none;
   }
 
-  .lw-quality-select {
-    padding-inline: 6px 4px;
+  .lw-danmaku-item {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+
+  .lw-quality-select,
+  .lw-density-select {
+    padding-inline: 7px 5px;
     padding-block: 5px;
-    font-size: 11.5px;
+    font-size: 12px;
+  }
+
+  /* Mobile Clean Mode hides the entire topbar to maximize pure video viewing */
+  body.lw-body.is-clean-mode .lw-topbar {
+    display: none;
+  }
+
+  body.lw-body.is-clean-mode .lw-exit-clean-pill:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  body.lw-body.is-clean-mode .lw-stage {
+    padding: 4px;
+    gap: 6px;
+    min-block-size: 100dvh;
+  }
+}
+
+/* Portrait phones are always 1-column; hide unused 1/2/4/9/focus layout switcher in portrait */
+@media (max-width: 680px) and (orientation: portrait) {
+  .lw-layout-group {
+    display: none;
   }
 }
 
