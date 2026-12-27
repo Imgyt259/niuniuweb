@@ -9,6 +9,8 @@
 <link rel="icon" type="image/jpeg" href="/stars/liyuxuan/assets/liyuxuan-avatar.jpg?v=__V_CSS__">
 <link rel="stylesheet" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
 <link rel="stylesheet" href="/stars/liyuxuan/style.css?v=__V_CSS__">
+<link rel="stylesheet" href="/stars/liyuxuan/portraits.css?v=__V_CSS__">
+<link rel="stylesheet" href="/stars/liyuxuan/companion.css?v=__V_CSS__">
 </head>
 <body class="ly-font-pending ly-opening">
 <div class="ly-shell" id="lyShell">
@@ -24,9 +26,7 @@
         <span class="ly-brand-mark"><img src="/stars/liyuxuan/assets/liyuxuan-avatar.jpg?v=__V_CSS__" alt=""></span>
         <span class="ly-brand-copy"><strong>鲤鱼炫</strong><small>蓝色鱼塘</small></span>
       </a>
-      <a class="ly-return-link" href="/" aria-label="返回牛牛宇宙" title="返回牛牛宇宙">
-        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6-6 6 6 6M4 12h16"/></svg><span>返回牛牛宇宙</span>
-      </a>
+      <a class="ly-return-link" href="/">返回牛牛宇宙</a>
 
       <nav class="ly-nav" id="lyNav" aria-label="鲤鱼炫站内导航">
         <a class="ly-nav-link is-on" href="#/home" data-route="home"><span>池面</span></a>
@@ -34,26 +34,21 @@
         <a class="ly-nav-link" href="#/clips" data-route="clips"><span>水下切片</span></a>
         <a class="ly-nav-link" href="#/gallery" data-route="gallery"><span>倒影图库</span></a>
         <a class="ly-nav-link" href="#/wall" data-route="wall"><span>漂流瓶</span></a>
-        <button class="ly-nav-link ly-more" type="button" id="lyMore" aria-expanded="false" aria-controls="lyNavExtra">更多<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></button>
-        <div class="ly-nav-extra" id="lyNavExtra">
-          <a class="ly-nav-link" href="#/song-admin" data-route="song-admin"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/></svg><span>每日一曲</span></a>
-          <a class="ly-nav-link" href="#/submit" data-route="submit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 21 3l-7 18-3.5-7.5L3 10Zm7.5 3.5L21 3"/></svg><span>投放投稿</span></a>
-          <button class="ly-nav-link ly-thanks-trigger" id="lyThanksTrigger" type="button" aria-haspopup="dialog" aria-controls="lyThanks">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 21 3.8 13A5.8 5.8 0 0 1 12 4.8 5.8 5.8 0 0 1 20.2 13Z"/></svg>
-            <span>特别鸣谢</span>
-          </button>
-          <button class="ly-nav-link ly-rotation-trigger" id="lyRotationTrigger" type="button" aria-haspopup="dialog" aria-controls="lyRotationDialog">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M4 12h16M4 17h10"/><circle cx="17" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
-            <span>轮换维护</span>
-          </button>
-        </div>
+        <a class="ly-nav-link" href="#/song-admin" data-route="song-admin"><span>每日一曲</span></a>
+        <a class="ly-nav-link" href="#/submit" data-route="submit"><span>投放投稿</span></a>
+        <button class="ly-nav-link ly-thanks-trigger" id="lyThanksTrigger" type="button" aria-haspopup="dialog" aria-controls="lyThanks">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 21 3.8 13A5.8 5.8 0 0 1 12 4.8 5.8 5.8 0 0 1 20.2 13Z"/></svg>
+          <span>特别鸣谢</span>
+        </button>
+        <button class="ly-nav-link ly-rotation-trigger" id="lyRotationTrigger" type="button" aria-haspopup="dialog" aria-controls="lyRotationDialog">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M4 12h16M4 17h10"/><circle cx="17" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+          <span>轮换维护</span>
+        </button>
       </nav>
 
       <div class="ly-actions">
         <span class="ly-live" id="lyLive"><i></i><span>连接直播间…</span></span>
-        <a class="ly-action-link" href="/data#/room/25294100" aria-label="实时数据" title="实时数据">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M9 15V9m5 6V5m5 10v-4"/></svg><span>实时数据</span>
-        </a>
+        <a class="ly-action-link" href="/data#/room/25294100">实时数据</a>
         <a class="ly-huya-link" href="https://www.huya.com/25294100" target="_blank" rel="noopener noreferrer">进入虎牙 ↗</a>
       </div>
     </div>
@@ -75,7 +70,7 @@
     <div class="ly-player-main">
       <button type="button" class="ly-player-skip" data-song-prev aria-label="上一首">‹</button>
       <button type="button" class="ly-player-play" data-song-toggle aria-label="播放或暂停">▶</button>
-      <div class="ly-player-copy"><b id="lyPlayerTitle">鱼塘还没有放歌</b><span id="lyPlayerArtist">前往每日一曲管理上传 MP3</span></div>
+      <div class="ly-player-copy"><b id="lyPlayerTitle">鱼塘还没有放歌</b><span id="lyPlayerArtist">等待今日曲目</span></div>
       <button type="button" class="ly-player-skip" data-song-next aria-label="下一首">›</button>
     </div>
     <audio id="lyGlobalAudio" preload="none"></audio>
@@ -207,28 +202,48 @@
 
 <dialog class="k-dialog k-lightbox" id="lightboxDialog" closedby="any" aria-labelledby="lbTitle">
   <div class="kd-head"><h1 class="kd-title" id="lbTitle">倒影原图</h1><button type="button" class="kd-close" id="lbClose" aria-label="关闭">✕</button></div>
-  <div class="kl-body" id="lbBody">
-    <div class="ly-image-stage" id="lbStage">
-      <div class="ly-image-state" role="status"><span id="lbStatus"></span><button type="button" id="lbRetry" class="ly-mini-btn" hidden>重新加载</button></div>
-    </div>
-    <div class="ly-image-controls">
-      <div class="ly-image-pager" id="lbPager">
-        <button type="button" id="lbPrev" aria-label="上一张" title="上一张（←）">‹</button>
-        <span id="lbCount" aria-live="polite"></span>
-        <button type="button" id="lbNext" aria-label="下一张" title="下一张（→）">›</button>
-      </div>
-      <button type="button" class="ly-btn ly-btn-ghost" id="lbZoom" aria-pressed="false">放大</button>
-      <a id="lbDownload" class="ly-btn ly-btn-primary" download>下载原图</a>
-    </div>
-  </div>
+  <div class="kl-body" id="lbBody"></div>
 </dialog>
 
 <div class="k-toast" id="kzToast" role="status" aria-live="polite" hidden></div>
+
+<section id="lake" aria-label="池心写真" hidden>
+<div class="ly-photo-tow" data-photo-tow-layer aria-live="off"></div>
+<div id="photoStatus" role="status"><img src="/stars/liyuxuan/assets/liyuxuan-avatar.jpg" width="48" height="48" alt=""><span>正在加载写真…</span></div>
+<div class="ly-photo-tools"><div hidden class="folio" role="group" aria-label="写真轮播">
+ <span class="folio-progress" aria-hidden="true"><span></span></span>
+ <button type="button" aria-label="上一组写真" id="previous"><svg viewBox="0 0 24 24"><path d="M16 5 8 12l8 7"/></svg></button>
+ <button id="indexTrigger" type="button" aria-label="写真选集" aria-haspopup="dialog" aria-controls="sequence">
+   <span class="gridmark"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/></svg>选集</span>
+ </button>
+ <button type="button" aria-label="下一组写真" id="next"><svg viewBox="0 0 24 24"><path d="m8 5 8 7-8 7"/></svg></button>
+ <button type="button" aria-label="暂停自动轮播" id="toggle"><svg viewBox="0 0 24 24"><path class="stop" d="M8 5v14m8-14v14"/><path class="play" d="M7 5v14l12-7z"/></svg></button>
+</div>
+  <div id="dock"></div></div>
+</section>
+<dialog id="sequence" class="floatbox" aria-labelledby="sequenceTitle">
+  <button type="button" class="dismiss" aria-label="关闭选集" autofocus>×</button>
+  <div class="box-title"><h2 id="sequenceTitle">写真选集</h2><small id="sequenceCount"></small></div>
+  <div class="album-nav">
+    <div role="group" aria-label="照片排版">
+      <button type="button" data-layout="all">全部</button>
+      <button type="button" data-layout="1">单幅</button>
+      <button type="button" data-layout="2">双幅</button>
+    </div>
+    <button id="locateFrame" type="button">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="2" fill="currentColor"/><path d="M10 0v4m0 12v4M0 10h4m12 0h4"/></svg>当前组
+    </button>
+  </div>
+  <div id="sequenceList"></div>
+</dialog>
+<aside id="buddy" class="lyx" aria-label="小炫陪伴" hidden></aside>
 
 <script defer src="/assets/star-modules.js?v=__V_STAR_MOD_JS__"></script>
 <script defer src="/stars/liyuxuan/weather.js?v=__V_JS__"></script>
 <script defer src="/stars/liyuxuan/habitat.js?v=__V_JS__"></script>
 <script defer src="/stars/liyuxuan/pond.js?v=__V_JS__"></script>
+<script defer src="/stars/liyuxuan/portraits.js?v=__V_JS__"></script>
+<script defer src="/stars/liyuxuan/companion.js?v=__V_JS__"></script>
 <script defer src="/stars/liyuxuan/app.js?v=__V_JS__"></script>
 </body>
 </html>
