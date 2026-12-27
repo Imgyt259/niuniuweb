@@ -6,13 +6,15 @@
 <meta name="theme-color" content="#071f35">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="preview-source" content="pond6-20261226-1612">
+<meta name="preview-source" content="pond-8abdc7f">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://nncm.top/uploads/; connect-src 'none'; media-src blob:; form-action 'none'; object-src 'none'; base-uri 'none'">
 <title>鲤鱼炫 · 蓝色鱼塘｜六页只读预览</title>
 <meta name="description" content="鲤鱼炫的蓝色鱼塘主页，包含直播档案、切片、写真、漂流瓶留言与水友投稿。">
-<link rel="icon" type="image/jpeg" href="/niuniuweb/stars/liyuxuan/assets/liyuxuan-avatar.jpg?v=pond6-20261226-1612">
-<link rel="stylesheet" href="/niuniuweb/assets/star-modules.css?v=pond6-20261226-1612">
-<link rel="stylesheet" href="/niuniuweb/stars/liyuxuan/style.css?v=pond6-20261226-1612">
+<link rel="icon" type="image/jpeg" href="/niuniuweb/stars/liyuxuan/assets/liyuxuan-avatar.jpg?v=pond-8abdc7f">
+<link rel="stylesheet" href="/niuniuweb/assets/star-modules.css?v=pond-8abdc7f">
+<link rel="stylesheet" href="/niuniuweb/stars/liyuxuan/style.css?v=pond-8abdc7f">
+<link rel="stylesheet" href="/niuniuweb/stars/liyuxuan/portraits.css?v=pond-8abdc7f">
+<link rel="stylesheet" href="/niuniuweb/stars/liyuxuan/companion.css?v=pond-8abdc7f">
 </head>
 <body class="ly-font-pending ly-opening">
 <div class="ly-shell" id="lyShell">
@@ -25,7 +27,7 @@
   <header class="ly-topbar" id="lyTopbar">
     <div class="ly-topbar-inner">
       <a class="ly-brand" href="#/home" aria-label="鲤鱼炫鱼塘入口">
-        <span class="ly-brand-mark"><img src="/niuniuweb/stars/liyuxuan/assets/liyuxuan-avatar.jpg?v=pond6-20261226-1612" alt=""></span>
+        <span class="ly-brand-mark"><img src="/niuniuweb/stars/liyuxuan/assets/liyuxuan-avatar.jpg?v=pond-8abdc7f" alt=""></span>
         <span class="ly-brand-copy"><strong>鲤鱼炫</strong><small>只读预览</small></span>
       </a>
       <a class="ly-return-link" href="https://nncm.top/">返回牛牛宇宙</a>
@@ -49,15 +51,18 @@
       </nav>
 
       <div class="ly-actions">
-        <span class="ly-live" id="lyLive"><i></i><span>只读预览</span></span>
+        <span class="ly-live" id="lyLive"><i></i><span>连接直播间…</span></span>
         <a class="ly-action-link" href="https://nncm.top/data#/room/25294100">实时数据</a>
         <a class="ly-huya-link" href="https://www.huya.com/25294100" target="_blank" rel="noopener noreferrer">进入虎牙 ↗</a>
       </div>
     </div>
   </header>
 
+  <div class="ly-retry" id="lyRetry" hidden>
+    <span role="status" id="lyRetryText"></span><button type="button" class="ly-mini-btn">重新加载</button>
+  </div>
   <main class="ly-main" id="kzView" aria-live="polite">
-    <div class="ly-loading" role="status"><span class="ly-loading-mark"><img src="/niuniuweb/stars/liyuxuan/assets/liyuxuan-avatar.jpg?v=pond6-20261226-1612" alt=""></span><span>正在把鱼塘里的信捞上来…</span></div>
+    <div class="ly-loading" role="status"><span class="ly-loading-mark"><img src="/niuniuweb/stars/liyuxuan/assets/liyuxuan-avatar.jpg?v=pond-8abdc7f" alt=""></span><span>正在把鱼塘里的信捞上来…</span></div>
   </main>
 
   <aside class="ly-global-player" id="lyGlobalPlayer" aria-label="鱼塘每日一曲" hidden>
@@ -205,10 +210,43 @@
 
 <div class="k-toast" id="kzToast" role="status" aria-live="polite" hidden></div>
 
-<script defer src="/niuniuweb/assets/star-modules.js?v=pond6-20261226-1612"></script>
-<script defer src="/niuniuweb/stars/liyuxuan/weather.js?v=pond6-20261226-1612"></script>
-<script defer src="/niuniuweb/stars/liyuxuan/habitat.js?v=pond6-20261226-1612"></script>
-<script defer src="/niuniuweb/stars/liyuxuan/pond.js?v=pond6-20261226-1612"></script>
-<script defer src="/niuniuweb/stars/liyuxuan/app.js?v=pond6-20261226-1612"></script>
+<section id="lake" aria-label="池心写真" hidden>
+<div class="ly-photo-tow" data-photo-tow-layer aria-live="off"></div>
+<div id="photoStatus" role="status"><img src="/niuniuweb/stars/liyuxuan/assets/liyuxuan-avatar.jpg" width="48" height="48" alt=""><span>正在加载写真…</span></div>
+<div class="ly-photo-tools"><div hidden class="folio" role="group" aria-label="写真轮播">
+ <span class="folio-progress" aria-hidden="true"><span></span></span>
+ <button type="button" aria-label="上一组写真" id="previous"><svg viewBox="0 0 24 24"><path d="M16 5 8 12l8 7"/></svg></button>
+ <button id="indexTrigger" type="button" aria-label="写真选集" aria-haspopup="dialog" aria-controls="sequence">
+   <span class="gridmark"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/></svg>选集</span>
+ </button>
+ <button type="button" aria-label="下一组写真" id="next"><svg viewBox="0 0 24 24"><path d="m8 5 8 7-8 7"/></svg></button>
+ <button type="button" aria-label="暂停自动轮播" id="toggle"><svg viewBox="0 0 24 24"><path class="stop" d="M8 5v14m8-14v14"/><path class="play" d="M7 5v14l12-7z"/></svg></button>
+</div>
+  <div id="dock"></div></div>
+</section>
+<dialog id="sequence" class="floatbox" aria-labelledby="sequenceTitle">
+  <button type="button" class="dismiss" aria-label="关闭选集" autofocus>×</button>
+  <div class="box-title"><h2 id="sequenceTitle">写真选集</h2><small id="sequenceCount"></small></div>
+  <div class="album-nav">
+    <div role="group" aria-label="照片排版">
+      <button type="button" data-layout="all">全部</button>
+      <button type="button" data-layout="1">单幅</button>
+      <button type="button" data-layout="2">双幅</button>
+    </div>
+    <button id="locateFrame" type="button">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="2" fill="currentColor"/><path d="M10 0v4m0 12v4M0 10h4m12 0h4"/></svg>当前组
+    </button>
+  </div>
+  <div id="sequenceList"></div>
+</dialog>
+<aside id="buddy" class="lyx" aria-label="小炫陪伴" hidden></aside>
+
+<script defer src="/niuniuweb/assets/star-modules.js?v=pond-8abdc7f"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/weather.js?v=pond-8abdc7f"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/habitat.js?v=pond-8abdc7f"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/pond.js?v=pond-8abdc7f"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/portraits.js?v=pond-8abdc7f"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/companion.js?v=pond-8abdc7f"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/app.js?v=pond-8abdc7f"></script>
 </body>
 </html>
