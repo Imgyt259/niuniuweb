@@ -3,9 +3,20 @@
   :root { --bunny:url("assets/bunny.svg") 3 3; cursor:var(--bunny),auto }
   dialog,dialog::backdrop { cursor:var(--bunny),auto }
   :root :is(a[href],button:enabled,[role=button],[data-sm-lb],summary) { cursor:var(--bunny),pointer }
+  /* 这些组件单独指定了手形，子元素也需要沿用兔子光标。 */
+  :root #glow85 .shot85:enabled,
+  :root #ambience label,
+  :root label[for=sceneVolume],
+  :root label:has(input:enabled:not([type=file])),
+  :root input:is([type=radio],[type=checkbox]):enabled,
+  :root #sceneVolume:enabled,
+  :root #lbBody .replay89:enabled,
+  :root #petPanel summary,
+  :root #guide-dialog summary,
+  :root #bbView .notes87 .note87 summary { cursor:var(--bunny),pointer }
   :root #companion :is(.pet-menu,.pet-actor):enabled { cursor:var(--bunny),pointer }
   :root #companion.carried :is(.pet-menu,.pet-actor):enabled { cursor:var(--bunny),grabbing }
-  :is(input,textarea,[contenteditable=true]) { cursor:text }
+  :is(input:not([type=radio],[type=checkbox],[type=range],[type=file]),textarea,[contenteditable=true]):not(:disabled) { cursor:text }
   input[type=file],select { cursor:auto }
 }
 .bib-pop {

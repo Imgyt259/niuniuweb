@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 328" fill="none">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#b47736"/><stop offset=".34" stop-color="#fff2b4"/><stop offset=".65" stop-color="#d49343"/><stop offset="1" stop-color="#ffde93"/>
+    </linearGradient>
+    <radialGradient id="glass" cx=".35" cy=".24" r=".78">
+      <stop stop-color="#ff9571"/><stop offset=".25" stop-color="#db3443"/><stop offset=".69" stop-color="#9f1028"/><stop offset=".92" stop-color="#630c24"/><stop offset="1" stop-color="#c85042"/>
+    </radialGradient>
+    <radialGradient id="honey" cx=".37" cy=".28" r=".77">
+      <stop stop-color="#fff7d4"/><stop offset=".3" stop-color="#fbd07d"/><stop offset=".8" stop-color="#a45220"/><stop offset="1" stop-color="#f6b360"/>
+    </radialGradient>
+    <radialGradient id="glow"><stop stop-color="#ffdb7c" stop-opacity=".55"/><stop offset="1" stop-color="#ffb33b" stop-opacity="0"/></radialGradient>
+    <g id="fir" stroke-linecap="round">
+      <path d="M0 0Q66-5 130 3" stroke="#b68450" stroke-width="2"/>
+      <path stroke="currentColor" stroke-width="2.1" d="M4 0 38-31M7 1 42-23M15 0 51-31M21-2 55-22M29-2 62-27M36-3 74-23M46-1 78-27M50-2 92-22M62-2 99-24M70-1 108-18M79-1 115-19M89 0 123-14M97 1 128-9M106 2l31-5M117 2l24 2M5 0 29 31M12 0 40 23M17-1 44 32M24-1 58 23M31-1 62 29M38 0l34 21M45-1 74 26M54-2 86 19M60 0l33 25M71 0l31 19M81 0l28 21M89 0l33 16M97 1l32 11M110 2l25 5"/>
+      <path stroke="#b4bb7d" opacity=".65" d="M1 0 39-16M9 1 59-16M25-2 68-16M40-1 86-14M51 0 96-13M75 0 116-10M92 1l38-6M4 1l42 14M17-1l45 17M34-2l42 15M47 0l35 14M68 0l39 14M88 0l30 10M99 2l31 5"/>
+    </g>
+    <g id="berries">
+      <circle r="7" fill="url(#glass)"/><circle cx="12" cy="3" r="6" fill="url(#glass)"/><circle cx="4" cy="11" r="6" fill="url(#glass)"/>
+      <path d="M-3-3h1m11 4h1M1 9h1" stroke="#fff4bf" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <g id="star">
+      <circle r="32" fill="url(#glow)"/>
+      <path d="M0-22Q1-2 15 0 1 2 0 22-1 2-15 0-1-2 0-22" fill="#ffe6a0"/>
+      <path d="M-8-8 8 8M-8 8 8-8" stroke="#ffedb7"/>
+    </g>
+    <path id="flake" d="M0 0V-24m-6 5 6 6 6-6m-10 11 4-4 4 4"/>
+  </defs>
+  <g stroke="#e6b66a">
+    <path d="M63 28v153m88-145v74m64-91v57"/>
+    <circle cx="63" cy="122" r="3" fill="#f5d288"/><circle cx="151" cy="78" r="2" fill="#f5d288"/>
+    <path d="M53 184v-8h20v8M145 114v-6h12v6" fill="url(#gold)"/>
+    <circle cx="63" cy="221" r="39" fill="url(#glass)"/>
+    <circle cx="151" cy="136" r="23" fill="url(#honey)"/>
+    <path d="M151 113q-18 24 0 46 18-22 0-46m0 0q-35 24 0 46 35-22 0-46" stroke="#ffecaf"/>
+    <path d="M34 195q29 16 58 0M30 201q33 16 66 0M34 247q29-16 58 0M30 241q33-16 66 0" stroke-dasharray="1 3"/>
+    <g transform="translate(63 221)" stroke="#ffe9af" stroke-linejoin="round" stroke-width="1.25">
+      <use href="#flake"/><use href="#flake" transform="rotate(60)"/><use href="#flake" transform="rotate(120)"/>
+      <use href="#flake" transform="rotate(180)"/><use href="#flake" transform="rotate(240)"/><use href="#flake" transform="rotate(300)"/>
+    </g>
+  </g>
+  <path d="M-11 25Q140 63 296 0M-7 9Q30 55 2 152" stroke="#604931" stroke-width="5"/>
+  <g color="#24483c">
+    <use href="#fir" transform="translate(-10 4) rotate(64) scale(1.22)"/>
+    <use href="#fir" transform="translate(3 32) rotate(84) scale(1.18)"/>
+    <use href="#fir" transform="translate(23 9) rotate(32)"/>
+    <use href="#fir" transform="translate(68 18) rotate(11) scale(1.1)"/>
+    <use href="#fir" transform="translate(129 25) rotate(9)"/>
+    <use href="#fir" transform="translate(184 16) rotate(-4) scale(.92)"/>
+  </g>
+  <g color="#48705a">
+    <use href="#fir" transform="translate(-8 41) rotate(62) scale(.83)"/>
+    <use href="#fir" transform="translate(14 27) rotate(23) scale(.88)"/>
+    <use href="#fir" transform="translate(42 18) rotate(5) scale(1.1)"/>
+    <use href="#fir" transform="translate(90 26) rotate(-9)"/>
+    <use href="#fir" transform="translate(160 17) rotate(-3) scale(.81)"/>
+  </g>
+  <use href="#berries" x="38" y="73"/><use href="#berries" x="115" y="39"/><use href="#berries" x="193" y="23"/>
+  <use href="#star" x="215" y="80"/><use href="#star" x="30" y="30"/>
+  <use href="#star" transform="translate(89 192) scale(.63)"/><use href="#star" transform="translate(132 227) scale(.46)"/>
+  <use href="#star" transform="translate(32 299) scale(.67)"/><use href="#star" transform="translate(163 31) scale(.55)"/>
+</svg>

@@ -1,0 +1,185 @@
+/* 圣诞特辑沿用浮光的签名、直播票和选景控件。 */
+html[data-theme=christmas] {
+  --edge982:#a4233617;
+  --haze982:#37634712;
+  --motif982:url("orbit981.svg");
+}
+#noel-bell { display:none }
+html[data-theme=christmas] body[data-page=home] #noel-bell {
+  display:grid;
+  place-items:center;
+  width:36px;
+  height:36px;
+  border-radius:50%;
+  background:#ffe0a516;
+}
+#noel-bell:is(:hover,:focus-visible,[aria-pressed=true]) svg { filter:drop-shadow(0 0 5px #ffb957) }
+@media (prefers-reduced-motion:no-preference) {
+  #noel-bell:is(:hover,[aria-pressed=true]) svg { transform-origin:50% 20%; animation:ring-noel .68s ease-out }
+  @keyframes ring-noel { 25% { transform:rotate(-26deg) } 54% { transform:rotate(18deg) } 78% { transform:rotate(-9deg) } }
+}
+.noel-flight {
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:100;
+  background:radial-gradient(ellipse at 63% 40%,#16062147,#100718ad);
+}
+.noel-flight canvas { position:absolute; inset:0; width:100%; height:100% }
+.noel-flight button {
+  position:absolute;
+  pointer-events:auto;
+  right:max(24px,env(safe-area-inset-right));
+  top:100px;
+  padding:9px 17px;
+  border:1px solid #ffe6af66;
+  border-radius:22px;
+  background:#26131bbc;
+  color:#ffebc3;
+  font:14px/1.5 var(--serif);
+  letter-spacing:.09em;
+}
+.noel-flight button:is(:hover,:focus-visible) { border-color:#ffe5a8; background:#602b32 }
+@media (max-width:860px) {
+  .noel-flight button { top:calc(66px + env(safe-area-inset-top)); right:16px }
+}
+.noel-flight .jewel93 {
+  position:absolute;
+  top:0;
+  left:0;
+  translate:-50% -50%;
+  width:clamp(48px,7vw,94px);
+  height:auto;
+  filter:drop-shadow(0 0 6px #ffc65d99) drop-shadow(0 2px 2px #47200188);
+}
+.noel-flight .wing93 { transform-origin:46px 34px; animation:noel-wings .16s ease-in-out infinite alternate }
+@keyframes noel-wings { from { transform:rotate(26deg) } to { transform:rotate(-13deg) scaleX(.78) } }
+.noel-flight.landed .wing93 { animation-duration:.85s }
+.noel-flight p {
+  position:absolute;
+  translate:-50% -50%;
+  white-space:nowrap;
+  margin:0;
+  font:600 clamp(17px,min(2.1vw,3.4vh),34px)/1.5 var(--serif);
+  letter-spacing:.18em;
+  color:#fff3c8;
+  text-shadow:0 1px 4px #501c12,0 0 16px #ffb44b;
+}
+.noel-flight p::before,.noel-flight p::after { content:"✦"; margin:0 .6em; font-size:.62em; vertical-align:middle }
+body.noel-playing #glow85 .sig85 > svg { opacity:var(--night-ink) }
+body.noel-playing #companion.mini { opacity:0; visibility:hidden }
+body.noel-playing #glow85[data-id="3"] .dust85::after { opacity:0 }
+@media (max-width:860px) and (orientation:landscape) {
+  .noel-flight p { font-size:14px }
+}
+@media (prefers-reduced-motion:reduce) {
+  html:not([data-preview-motion]) .noel-flight .wing93 { animation:none }
+}
+/* 给登录和投稿留出点击空间。 */
+@media (max-width:480px), (min-width:861px) and (max-width:1200px) {
+  html[data-theme=christmas] body[data-page=home] header .chapter #ambience label { display:none }
+}
+@media (max-width:370px), (min-width:861px) and (max-width:920px) {
+  html[data-theme=christmas] body[data-page=home] header .nav-submit { min-width:44px }
+  html[data-theme=christmas] body[data-page=home] header .nav-submit span { position:absolute; clip-path:inset(50%) }
+}
+@media (min-width:976px) and (max-width:1024px) {
+  html[data-theme=christmas] body[data-page=home] header nav.orbit91 a[data-route] { padding-inline:2px; gap:3px }
+}
+@media (min-width:1461px) and (max-width:1600px) {
+  html[data-theme=christmas] body[data-page=home] header { gap:10px; padding-inline:16px }
+}
+
+/* 与前三景共用光晕、签名和控件布局，单独适配兔耳照的取景。 */
+#glow85[data-id="3"] {
+  --gold:#ffe3ac;
+  --bg85:#281117;
+  --halo:#ae39488a;
+}
+#glow85[data-id="3"] .light96::before {
+  content:"";
+  position:absolute;
+  inset:-6%;
+  background:radial-gradient(ellipse at 22% 42%,#ffad6f30,transparent 34%),
+             radial-gradient(ellipse at 90% 35%,#ffc47c42,transparent 25%);
+  translate:calc(var(--x) * 12px) calc(var(--y) * 10px);
+}
+#glow85[data-id="3"] .dust85::before {
+  content:"";
+  position:absolute;
+  top:10%;
+  left:-6px;
+  width:min(18vw,25svh);
+  aspect-ratio:1;
+  background:url("assets/noel-bough.svg") left top / contain no-repeat;
+  filter:sepia(.8) saturate(.7);
+  opacity:.55;
+}
+#glow85 .winter {
+  inset:0;
+  opacity:.58;
+  mask:radial-gradient(ellipse 25% 39% at 67% 43%,transparent 48%,black);
+}
+.rest988 .winter b { animation-play-state:paused }
+#dust92 i.snowflake92 {
+  border-radius:0;
+  box-shadow:none;
+  mask:url("assets/noel-flake.svg") center / contain no-repeat;
+}
+body[data-page=home] #dust92 :is(.snowflake92,.snowdust92) { color:#fff7e3 }
+@media (min-width:861px) {
+  /* 让暖光越过照片左缘，沿人像轮廓渐入，避免浅色窗帘形成竖线。 */
+  #glow85[data-id="3"]::before {
+    background:radial-gradient(ellipse 24% 65% at calc(100% - min(59vw,96svh)) 44%,#f7b67b47,transparent),
+               radial-gradient(ellipse at calc(24% + 12% * var(--x)) calc(50% + 10% * var(--y)),var(--halo),transparent 56%);
+  }
+  #glow85[data-id="3"] .shot85 {
+    mask:radial-gradient(ellipse 58% 116% at 57% 46%,black 46%,#000e 56%,#0009 69%,#0003 83%,#00000008 94%,transparent 98%);
+  }
+  #glow85 .shot85 img[data-id="3"] {
+    object-position:0% 18%;
+    mask:linear-gradient(90deg,black 60%,#000c 79%,transparent);
+  }
+  #glow85[data-id="3"] .dust85::after {
+    content:"";
+    position:absolute;
+    top:10%;
+    left:min(10vw,14svh);
+    width:min(32vw,49svh);
+    aspect-ratio:4 / 1;
+    background:url("assets/noel-lights.svg") center / contain no-repeat;
+    opacity:.72;
+  }
+  #glow85 .switch85 .peek86 { left:50%; bottom:calc(100% + 16px); margin-left:-41px }
+}
+@media (max-width:860px) {
+  /* 照片上方的浅色窗帘需要给白色导航文字留出对比度。 */
+  #glow85[data-id="3"] .shot85::after {
+    content:"";
+    position:absolute;
+    inset:0 0 auto;
+    height:110px;
+    background:linear-gradient(#1a0c1266,#1a0c1244 40%,transparent);
+  }
+}
+@media (max-width:860px) and (orientation:portrait) {
+  #glow85 .shot85 img[data-id="3"] { object-position:8% 20% }
+  #glow85 .winter { mask:radial-gradient(ellipse 54% 33% at 40% 32%,transparent 46%,black) }
+  #glow85[data-id="3"] .dust85::before { display:none }
+}
+@media (max-width:860px) and (orientation:portrait) and (min-aspect-ratio:4/5) {
+  #glow85 .shot85 img[data-id="3"] {
+    left:auto;
+    width:74svh;
+    mask:linear-gradient(90deg,transparent,black 24%);
+  }
+}
+@media (max-width:860px) and (orientation:landscape) {
+  #glow85 .shot85 img[data-id="3"] {
+    left:auto;
+    width:min(65vw,109dvh);
+    right:max(0px,15vw - 23dvh);
+    object-position:12% 21%;
+    mask:radial-gradient(ellipse 56% 112% at 55% 46%,black 44%,#000d 58%,#0005 76%,transparent 98%);
+  }
+}

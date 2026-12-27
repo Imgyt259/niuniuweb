@@ -4,15 +4,16 @@
 @property --gold{syntax:"<color>";inherits:true;initial-value:#ffe1ac}
 #home #glow85{transition:--bg85 .86s,--halo .92s,--gold .84s,color .84s}
 #glow85 .reveal86{mask-position:0 50%}
-#glow85 .switch85{width:222px;height:52px;gap:33px;left:9%;bottom:7%;color:inherit}
+#glow85 .switch85{--step:60px;width:max-content;height:52px;gap:calc(var(--step) - 52px);left:9%;bottom:7%;color:inherit}
 #glow85 .switch85 button{position:relative;width:52px;height:52px;flex:none;display:grid;place-items:center;padding:0;rotate:0;opacity:.74;transition:opacity .25s,transform .45s;touch-action:manipulation}
 #glow85 .switch85 button:after{display:none}
-#glow85 .switch85 button:nth-of-type(2){translate:0 -11px}
+#glow85 .switch85 button:is(:nth-of-type(2),:nth-of-type(3)){translate:0 -8px}
 #glow85 .switch85 button:is([aria-pressed=true],:hover,:focus-visible){opacity:1;transform:none}
 #glow85 .switch85 button svg{width:28px;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round;transition:transform .46s cubic-bezier(.17,.85,.22,1.35),filter .38s}
 #glow85 .switch85 button[aria-pressed=true] svg{filter:drop-shadow(0 0 7px currentColor)}
 #glow85 .switch85 button:hover svg{transform:translateY(-2px) rotate(-9deg)}
-#glow85 .thread96{position:absolute;inset:0;stroke-width:.95;opacity:.68;mask:linear-gradient(90deg,transparent 19%,black 26% 33%,transparent 41% 59%,black 67% 74%,transparent 81%);pointer-events:none}
+#glow85 .thread96{position:absolute;inset:0;stroke-width:.95;opacity:.68;pointer-events:none}
+#glow85 .switch85 b{transform:translate3d(calc(var(--selected) * var(--step)),var(--lift),0)}
 #glow85 .switch85 b{position:absolute;width:58px;height:52px;left:-3px;top:0;animation:none;pointer-events:none;transition:transform .62s cubic-bezier(.2,.78,.15,1.07);background:radial-gradient(ellipse,color-mix(in srgb,currentColor 12%,transparent),transparent 70%)}
 #glow85 .switch85 b svg{stroke-width:1.12;overflow:visible}
 #glow85 .switch85 b:after{content:'✦';position:absolute;top:-4px;right:5px;font:14px Georgia}

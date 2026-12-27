@@ -1,7 +1,7 @@
 (()=>{
 const m=document.querySelector('#glow85'),shot=m.querySelector('.shot85'),less=document.documentElement.hasAttribute('data-preview-motion')?{matches:false}:matchMedia('(prefers-reduced-motion:reduce)'),root=document.documentElement
 const photos=dayCycle.portraits
-const src=i=>'/stars/liaoliao/assets/'+photos[i][0]+'.webp'
+const src=i=>dayCycle.portraitSrc(photos[i])
 let shown=photos.indexOf(dayCycle.currentPortrait()),target=shown,request=0,down=null,dragged=false
 m.dataset.id=shot.firstElementChild.dataset.id=shown
 shot.firstElementChild.alt=photos[shown][2]
@@ -16,7 +16,8 @@ const pics=photos.map((photo,i)=>{const img=new Image();img.alt='';img.draggable
 const mark=controls.querySelector('b')
 function indicate(){
  arrows.forEach((b,i)=>b.setAttribute('aria-pressed',i===shown))
- mark.style.transform='translate3d('+(shown*85)+'px,'+(shown===1?-11:0)+'px,0)'
+ mark.style.setProperty('--selected',shown)
+ mark.style.setProperty('--lift',shown===1||shown===2?'-8px':'0px')
 }
 indicate()
 function peek(i){
@@ -66,14 +67,15 @@ async function change(dir){
  document.dispatchEvent(new Event('portraitchange'))
  if(less.matches){shot.replaceChildren(img);return}
  const side=dir>0?1:-1
- const time=[960,1040,990][i]
+ const time=[960,1040,990,980][i]
  // Let the outgoing portrait recede before the new face comes into focus.
  const outgoing=motion(previous,[{opacity:1,filter:'blur(0)'},{opacity:.23,filter:'blur(4px)',offset:.68},{opacity:0,filter:'blur(5px)'}],time*.8)
  outgoing.effect.updateTiming({fill:'both'})
  const incoming=[
    [{opacity:0,filter:'brightness(.42)'},{opacity:.84,filter:'brightness(.78)',offset:.64},{opacity:1,filter:'brightness(1)'}],
    [{opacity:0,filter:'brightness(1.16)'},{opacity:1,filter:'brightness(1)'}],
-   [{opacity:0,filter:'sepia(.46) brightness(1.35)'},{opacity:1,filter:'sepia(0) brightness(1)'}]
+   [{opacity:0,filter:'sepia(.46) brightness(1.35)'},{opacity:1,filter:'sepia(0) brightness(1)'}],
+   [{opacity:0,filter:'brightness(1.18)'},{opacity:1,filter:'brightness(1)'}]
  ][i]
  if(i===1){
    wrap.style.maskImage='linear-gradient('+(side>0?112:248)+'deg,black 38%,transparent 65%)'
@@ -82,7 +84,7 @@ async function change(dir){
  }
  const wipe=motion(img,incoming,time*.86,time*.14)
  wipe.onfinish=()=>{if(wrap.parentElement===shot){shot.replaceChildren(img);outgoing.cancel()}}
- motion(m.querySelector('.wash85'),[{transform:'translateX('+(-side*56)+'%)',opacity:0},{opacity:[.085,.19,.16][i],offset:.44},{transform:'translateX('+side*61+'%)',opacity:0}],time)
+ motion(m.querySelector('.wash85'),[{transform:'translateX('+(-side*56)+'%)',opacity:0},{opacity:[.085,.19,.16,.12][i],offset:.44},{transform:'translateX('+side*61+'%)',opacity:0}],time)
  motion(m.querySelector('.dust85'),[{transform:'translateX(0)',opacity:.7},{transform:'translateX('+side*20+'px)',opacity:.08},{transform:'translateX(0)',opacity:1}],time)
  motion(m.querySelector('.sig85'),[{opacity:1},{opacity:.63,offset:.28},{opacity:1}],time)
  for(const [k,path] of [...m.querySelectorAll('.ink85')].entries()){

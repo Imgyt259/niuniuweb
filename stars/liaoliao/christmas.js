@@ -1,445 +1,304 @@
-// 极光底图由 build_christmas.py 生成。
+// 知了的平安夜。节日开屏与铃铛重播共用同一段动画。
 (() => {
-  const intro = document.querySelector('#noel');
-  const canvas = intro.querySelector('canvas');
-  const ctx = canvas.getContext('2d');
-  const root = document.documentElement;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const home = () => /^(#\/?(home)?)?$/.test(location.hash);
-  const clamp = x => Math.max(0, Math.min(1, x));
-  const {dust, warmChristmas} = dayCycle;
-  const trigger = document.querySelector('[data-choice=christmas]');
-  const warm = () => {
-    dayCycle.loadPhoto('christmas', true);
-    if (!reduce.matches) warmChristmas();
-  };
-  for (const type of ['pointerenter', 'focus', 'pointerdown']) trigger.addEventListener(type, warm);
+  const bell = document.getElementById('noel-bell');
+  const cover = document.getElementById('glow85');
+  const signature = cover.querySelector('.sig85 svg');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const clamp = n => Math.min(1, Math.max(0, n));
+  function ease(n) {
+    const t = clamp(n);
+    return t * t * (3 - 2 * t);
+  }
 
-  const glow = document.createElement('canvas');
-  glow.width = glow.height = 80;
-  const brush = glow.getContext('2d');
-  const palettes = {
-    silver: {
-      skyY:0, needles:[.64,.78,1], halo:'#cce7ff90', edge:'#95cdff00',
-      chain:'#ffda90', ornament:'#cae5ff', ribbon:'#e3f0ff',
-      fireworks:['#ffda96','#c1ddff','#ffbe95','#ffe2a2','#ffdd99','#addbff']
-    },
-    rose: {
-      skyY:900, needles:[1.08,.42,.63], halo:'#ff99b690', edge:'#ff426300',
-      chain:'#ffcf93', ornament:'#ff475b', ribbon:'#ffd4e0',
-      fireworks:['#ffc68e','#ff8fa8','#ff5365','#ffafbd','#ffda99','#ff7387']
-    }
-  };
-  let palette;
-  function choosePalette(preview) {
-    const name = preview === 'rose' || preview === 'silver'
-      ? preview : Math.random() < .5 ? 'rose' : 'silver';
-    intro.dataset.palette = name;
-    palette = palettes[name];
-    const light = brush.createRadialGradient(40,40,0,40,40,40);
-    light.addColorStop(0,'white');
-    light.addColorStop(.11,'#fffdf6');
-    light.addColorStop(.34,palette.halo);
-    light.addColorStop(1,palette.edge);
-    brush.clearRect(0,0,80,80);
-    brush.fillStyle = light;
-    brush.fillRect(0,0,80,80);
-  }
-  function gleam(x,y,r) { ctx.drawImage(glow,x-r,y-r,2*r,2*r); }
-
-  const lake = document.createElement("canvas");
-  const water = lake.getContext("2d");
-  let frame = 0, deadline, start, pausedAt = 0, width, height, particles;
-  function resize() {
-    width = innerWidth;
-    height = innerHeight;
-    const density = Math.min(devicePixelRatio, 1.6, 2000/Math.max(width,height));
-    lake.width = Math.min(width,900);
-    lake.height = Math.ceil(height*.6);
-    canvas.width = width*density;
-    canvas.height = height*density;
-    ctx.setTransform(density,0,0,density,0,0);
-    ctx.globalCompositeOperation = 'lighter';
-  }
-  function finish() {
-    cancelAnimationFrame(frame);
-    frame = 0;
-    pausedAt = 0;
-    clearTimeout(deadline);
-    removeEventListener('resize',resize);
-    if (intro.open) intro.close();
-    canvas.width = canvas.height = 1;
-    lake.width = lake.height = 1;
-    particles = needles = pixels = lamps = null;
-    tree.width = tree.height = 1;
-  }
-  const menu = document.querySelector('#tree-menu');
-  const replay = document.querySelector('#tree-play');
-  const pin = document.querySelector('#tree-pin');
-  const exit = document.querySelector('#tree-exit');
-  const duration = 6.8;
-  let pinned, lastFrame;
-  function setPinned(value) {
-    pinned = value;
-    intro.classList.toggle('pinned', value);
-    pin.hidden = value;
-    pin.textContent = '持续播放';
-    exit.textContent = value ? '退出 ×' : '跳过 ›';
-    clearTimeout(deadline);
-    if (!value && !document.hidden) deadline=setTimeout(finish,duration*1000+200);
-  }
-  const bursts = [
-    [1.28,.19,.32,.135], [2.05,.82,.26,.16],
-    [3.04,.73,.44,.095], [3.68,.24,.23,.17],
-    [4.58,.84,.30,.135], [4.99,.12,.46,.085]
-  ];
-  function fireworks(t) {
-    const scale = Math.min(height, width*.87);
-    for (const [index,[when,x,y,size]] of bursts.entries()) {
-      const color = palette.fireworks[index];
-      // Only loop the burst clock. Keep the tree rotation and snowfall continuous.
-      const age = pinned && t >= when+1.85 ? (t-when+.62)%4.5-.62 : t-when;
-      if (age < -.62 || age > 1.85) continue;
-      const cx = width*x, cy = height*y, radius = size*scale;
-      ctx.strokeStyle = ctx.fillStyle = color;
-      if (age < 0) {
-        const top = cy+age**2*height;
-        ctx.globalAlpha = .86;
-        gleam(cx,top,7);
-        for(let i=0;i<22;i++){
-          ctx.globalAlpha=.7-i*.03;
-          ctx.fillRect(cx+Math.sin(i*7),top+i*i*.15,1,2);
+  // 复用桌宠的金蝉，复制件的渐变单独命名，以兼容桌宠展开时隐藏的原图。
+  function makeCicada() {
+    const bug = document.querySelector('#companion .jewel93').cloneNode(true);
+    for (const def of bug.querySelectorAll('defs [id]')) {
+      const old = 'url(#' + def.id + ')';
+      def.id = 'noel-' + def.id;
+      for (const node of [bug, ...bug.querySelectorAll('[fill],[stroke]')]) {
+        for (const key of ['fill', 'stroke']) {
+          if (node.getAttribute(key) === old) node.setAttribute(key, 'url(#' + def.id + ')');
         }
-        continue;
       }
-      ctx.globalAlpha = Math.exp(-age*12);
-      gleam(cx,cy,radius*.55);
-      const count = width<600?180:400;
-      const spread = radius*(1-Math.exp(-age*2.65));
-      const lag = Math.max(0,age-.08-.3*Math.exp(-age*2));
-      const tail = radius*(1-Math.exp(-lag*2.65));
-      ctx.lineWidth = .85;
-      for(let i=0;i<count;i++){
-        const [a,b,c] = particles[i];
-        const angle = a*6.283+when;
-        const dx = Math.cos(angle)*(.98*Math.sqrt(1-b*b));
-        const dy = Math.sin(angle)*(.98*Math.sqrt(1-b*b));
-        const px = cx+dx*spread, py = cy+dy*spread+radius*.16*age**2;
-        ctx.globalAlpha = clamp(1.65-age*(.8+c))*(.68+.31*Math.sin(i+age*17));
-        if (!ctx.globalAlpha) continue;
+    }
+    bug.querySelector('g').insertAdjacentHTML('beforeend', `
+      <g stroke="#853224" stroke-width="1">
+        <path fill="#c92036" d="M32 20Q40-10 60-5Q76-2 78 12Q65 4 65 21Z"/>
+        <path fill="#f74745" stroke="none" d="M36 16Q45-6 60-3Q46 0 44 14Z"/>
+        <path fill="#fff8e7" d="M31 17Q47 10 66 17Q72 19 67 26Q48 20 32 26Q26 23 31 17Z"/>
+        <circle cx="78" cy="12" r="6" fill="#fff8e7"/>
+      </g>`);
+    return bug;
+  }
+
+  function dot(ctx, x, y, radius, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function glow(ctx, x, y, size) {
+    const halo = ctx.createRadialGradient(x, y, 0, x, y, size);
+    halo.addColorStop(0, '#fffad9');
+    halo.addColorStop(.12, '#ffdd83cc');
+    halo.addColorStop(.4, '#ff9e393e');
+    halo.addColorStop(1, '#ff8c2000');
+    dot(ctx, x, y, size, halo);
+  }
+
+  // 与 noel-lights.svg 共用弧线和灯泡位置。窄屏仅在播放时悬挂灯串。
+  function garland(width, height) {
+    const dust = cover.querySelector('.dust85');
+    const style = getComputedStyle(dust, '::after');
+    const box = dust.getBoundingClientRect();
+    const desktop = width > 860;
+    const span = desktop ? parseFloat(style.width) : Math.min(width - 188, height * .58);
+    const left = desktop ? box.left + parseFloat(style.left) : 42;
+    const top = desktop ? box.top + parseFloat(style.top) : width > height ? 40 : 82;
+    const point = t => ({
+      x: left + span * (380 * t + 20 * t * t) / 400,
+      y: top + span * (10 + 240 * t - 260 * t * t) / 400
+    });
+    const bulbs = [.058,.157,.265,.376,.487,.602,.710,.812,.911];
+    return {
+      point,
+      draw(ctx, progress, time) {
         ctx.beginPath();
-        ctx.moveTo(px,py);
-        ctx.lineTo(cx+dx*tail,cy+dy*tail+radius*.16*lag**2);
+        ctx.moveTo(left, point(0).y);
+        ctx.quadraticCurveTo(left + span * .475, top + span * .325, left + span, point(1).y);
+        ctx.strokeStyle = '#ffda9166';
         ctx.stroke();
-        ctx.fillRect(px,py,1.45,1.45);
-        if(i%5===0) gleam(px,py,4);
-      }
-    }
-  }
-
-  // Project the fir into a small additive light buffer. One upload per frame
-  // keeps thousands of needles off the Canvas drawing-command queue.
-  const tree = document.createElement('canvas');
-  const surface = tree.getContext('2d', {alpha:false});
-  const haze = document.createElement("canvas");
-  haze.width=haze.height=64;
-  const blur=haze.getContext("2d");
-  let needles, lamps, pixels;
-  function plant() {
-    const rand=Math.random, points=[];
-    const compact=width<650;
-    lamps=[];
-    for(let level=0;level<27;level++){
-      const d=(level+1)/27;
-      const spokes=12+Math.floor(d*17);
-      for(let j=0;j<spokes;j++){
-        const a=level*2.4+6.283*(j+rand()*.4)/spokes;
-        const r=(.026+.41*d**.87)*(.72+.34*rand());
-        const slope=.32+.09*rand();
-        const base=.005+.81*d+(rand()-.5)*.022;
-        const count=(compact?32:52)*(1+3*d);
-        for(let k=0;k<count;k++){
-          const u=rand()**.78;
-          const twig=(rand()-.5)*(.12+.12*u);
-          const phi=a+.15*u+twig;
-          const length=r*u;
-          const y=base+length*(slope+.55*Math.abs(twig)-.08*u*u)+.012*(rand()-.5);
-          points.push(length*Math.cos(phi),y,length*Math.sin(phi),rand()**3+.14,rand()*6.28);
+        for (const t of bulbs) {
+          const age = progress - (1 - t);
+          const {x, y} = point(t);
+          if (age > 0) glow(ctx, x, y, 18 + 14 * (1 - ease(age * 6)) + 3 * Math.sin(time * 4 + t * 20));
+          dot(ctx, x, y, age > 0 ? 3.1 : 2, age > 0 ? '#fff9cd' : '#ac844a');
         }
-        if(rand()<.36) lamps.push([a+.15,base+r*(slope-.08),r,rand()]);
       }
-    }
-    needles=new Float32Array(points);
-    tree.width=tree.height=compact?560:880;
-    pixels=surface.createImageData(tree.width,tree.height);
-
+    };
   }
 
-  function branches(t,rise) {
-    const size=tree.width, buf=pixels.data;
-    const turn=t*.51+.94*(1-Math.exp(-t*2));
-    const sn=Math.sin(turn), cs=Math.cos(turn);
-    buf.fill(0);
-    const [red,green,blue]=palette.needles;
-    const gain=size===560?720:1180;
-    for(let i=0;i<needles.length;i+=5){
-      const y=needles[i+1], phase=needles[i+4];
-      const life=clamp((rise+y-1+.065)*5.5);
-      if(life<=0) continue;
-      const x=needles[i]*cs-needles[i+2]*sn;
-      const z=needles[i]*sn+needles[i+2]*cs;
-      const drift=(1-life)**2;
-      const wind=Math.sin(phase+t*2);
-      const px=(.5+x*(1+drift)+drift*.095*wind)*size;
-      const py=(y+z*.105+drift*(.12+.09*wind))*size;
-      if(px<0||py<0||px>=size-1||py>=size-1)continue;
-      const col=px|0, row=py|0;
-      const fx=px-col, fy=py-row;
-      const strength=gain*life*needles[i+3]*(.65+z)*(.74+.26*Math.sin(t*4+phase));
-      // Subpixel coverage prevents shimmer as distant needles move.
-      const offset=(row*size+col)*4;
-      for(let j=0;j<4;j++){
-        const p=offset+(j&1)*4+(j>>1)*size*4;
-        const v=strength*(j&1?fx:1-fx)*(j>1?fy:1-fy);
-        buf[p]+=v*red;
-        buf[p+1]+=v*green;
-        buf[p+2]+=v*blue;
-        buf[p+3]=255;
-      }
+  // 两段三次曲线在转弯处共用切线，最后顺着灯串的方向切入。
+  function approach(start, end, w, h, portrait) {
+    const turn = portrait ? {x:w*.84, y:h*.46} : {x:w*.43, y:h*.63};
+    const bend = portrait ? {x:w*.06, y:-h*.19} : {x:-w*.14, y:-h*.22};
+    const takeoff = portrait ? {x:w*.63, y:h*.71} : {x:w*.85, y:h*.68};
+    const before = {x:turn.x - bend.x, y:turn.y - bend.y};
+    const after = {x:turn.x + bend.x, y:turn.y + bend.y};
+    const reach = portrait ? 18 : Math.min(w - end.x - 20, h*.085);
+    const approachLamp = {x:end.x + reach, y:end.y - reach*.64};
+    function curve(a, b, c, d, t) {
+      const u = 1 - t;
+      return {
+        x:u**3*a.x + 3*u*u*t*b.x + 3*u*t*t*c.x + t**3*d.x,
+        y:u**3*a.y + 3*u*u*t*b.y + 3*u*t*t*c.y + t**3*d.y
+      };
     }
-    surface.putImageData(pixels,0,0);
-    ctx.globalAlpha=1;
-    ctx.drawImage(tree,0,120,1200,1200);
-    blur.drawImage(tree,0,0,64,64);
-    ctx.globalAlpha=.66;
-    ctx.drawImage(haze,0,120,1200,1200);
-    // Scalloped chains of tiny champagne lights, attached to the rotating tree.
-    ctx.fillStyle=palette.chain;
-    for(let i=0;i<1100;i++){
-      const u=i/1100, phi=u*54+turn, depth=Math.sin(phi);
-      const r=(.025+.425*u)*1200;
-      const x=600+r*Math.cos(phi);
-      const y=129+1100*u+r*(.105*depth+.046*Math.sin(7*phi-7*turn));
-      ctx.globalAlpha=clamp((rise+u-1)*8)*(.52+.46*depth);
-      const size=i%12?2.4:6;
-      ctx.fillRect(x,y,size,size);
-      if(i%12===0)gleam(x,y,10);
-    }
-    for(const [a,y,r,seed] of lamps){
-      const depth=Math.sin(a+turn);
-      const x=600+1200*r*Math.cos(a+turn);
-      const py=120+1200*(y+.105*r*depth);
-      ctx.globalAlpha=clamp((rise+y-1)*6)*(.62+.36*depth)*(.74+.26*Math.sin(t*4+seed*54));
-      const radius=1.6+seed**3*5;
-      gleam(x,py,radius*3.1);
-      ctx.fillStyle=seed<.7?'#ffce79':palette.ornament;
-      ctx.beginPath();
-      ctx.arc(x,py,radius,0,Math.PI*2);
-      ctx.fill();
-    }
+    return time => {
+      const progress = clamp((time - .12) / 2.23);
+      const t = progress + .55 * (ease(progress) - progress);
+      const p = t < .5 ? curve(start, takeoff, before, turn, t * 2)
+                       : curve(turn, after, approachLamp, end, t * 2 - 1);
+      const flutter = Math.sin(Math.PI * t) * Math.sin(5 * Math.PI * t);
+      p.x += flutter * (portrait ? 10 : 4);
+      p.y += flutter * (portrait ? 4 : 12);
+      return p;
+    };
   }
 
-  function fir(t,h) {
+  // 以秒为单位采样，金色光带渐细，余下的碎光随时间散开。
+  function drawTrail(ctx, tail, tip, time) {
+    const life = .86;
+    while (tail.length && time - tail[0].born >= life) tail.shift();
+    const last = tail.at(-1);
+    if (time < 8.56 && (!last || time - last.born >= .012)) {
+      tail.push({x:tip.x, y:tip.y, born:time, drift:Math.random() * 2 - 1});
+    }
     ctx.save();
-    ctx.translate(width/2,height*.8);
-    ctx.scale(h/1200,h/1200);
-    ctx.translate(-600,-1320);
-    const rise=1-(1-clamp(t/3.15))**1.38;
-    branches(t,rise);
-    // Two slightly offset filaments wind around the moving crown.
-    for(let k=0;k<2;k++){
-      ctx.lineWidth=k?.95:2.35;
-      ctx.strokeStyle=k?'#ffe7ad':palette.ribbon;
-      const end=Math.floor(720*rise);
-      for(let i=0;i<=end;i++){
-        const u=i/720, a=u*Math.PI*12+t*.71+k*.31;
-        const r=(1-u)**.9*(559+27*Math.sin(t+u*21))+8;
-        const x=600+r*Math.cos(a), y=1260-1150*u+.115*r*Math.sin(a);
-        if(i%8===0){
-          if(i)ctx.stroke();
-          ctx.globalAlpha=(.54+.43*Math.sin(a))*(k?.62:.95);
-          ctx.beginPath();
-          ctx.moveTo(x,y);
-        }else ctx.lineTo(x,y);
-        if(i%4===0) gleam(x,y,4+3*Math.sin(i+t*4));
-        if(i===end && rise<1){ctx.globalAlpha=1;gleam(x,y,39)}
-      }
+    ctx.lineCap = 'round';
+    for (let i = 1; i < tail.length; i++) {
+      const p = tail[i], age = (time - p.born) / life;
+      const alpha = (1 - age) ** 1.4;
+      ctx.beginPath();
+      ctx.moveTo(tail[i-1].x, tail[i-1].y);
+      ctx.lineTo(p.x, p.y);
+      ctx.globalAlpha = .3 * alpha;
+      ctx.strokeStyle = '#ffaf29';
+      ctx.lineWidth = 10 * alpha;
       ctx.stroke();
-    }
-    ctx.translate(600,106);
-    ctx.globalAlpha=clamp((t-2.79)*3.5);
-    ctx.rotate(.18*Math.sin(t*1.7));
-    gleam(0,0,97+20*Math.sin(t*4));
-    ctx.fillStyle='#fff';
-    for(let i=0;i<8;i++){
-      ctx.rotate(Math.PI/4);
-      ctx.beginPath();
-      ctx.moveTo(-4,0);
-      ctx.lineTo(0,i%2?100:31);
-      ctx.lineTo(4,0);
-      ctx.fill();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#ffe38e';
+      ctx.lineWidth = 3.4 * alpha;
+      ctx.stroke();
+      const x = p.x + p.drift * (8 + age * 24);
+      const y = p.y + age * age * 46 + Math.sin(p.born * 29) * 10;
+      ctx.globalAlpha = (1 - age) * (.7 + .3 * Math.sin(22 * time + p.born * 43));
+      if (Math.abs(p.drift) > .72) glow(ctx, x, y, 12 * (1 - age));
+      dot(ctx, x, y, (1.3 + Math.abs(p.drift) * 1.7) * (1 - age), '#fff1b3');
     }
     ctx.restore();
   }
 
-  // The strokes are sampled once. No glyph lookup or pixel reads per frame.
-  const strokes=[];
-  function prepareName(){
-    if(strokes.length)return;
-    for(const offset of [-100,-2]){
-      const line=document.createElementNS('http://www.w3.org/2000/svg','path');
-      line.setAttribute('d','M10 22 Q44 20 84 10 Q73 24 47 42 M41 36 C59 48 61 91 43 90 Q36 87 23 74');
-      const len=line.getTotalLength();
-      for(let i=0;i<172;i++){
-        const pt=line.getPointAtLength(i*len/171);
-        strokes.push([pt.x+offset,pt.y-50,Math.random()*6.28]);
+  // 从当前页面的三条笔迹取样。重绘与飞行都使用同一个屏幕变换矩阵。
+  function pen() {
+    const times = [[4.15,5.5], [5.77,7.12], [7.64,8.55]];
+    const lines = [...signature.querySelectorAll('.ink85')].map((path, i) => {
+      const length = path.getTotalLength();
+      const count = Math.ceil(length / 2);
+      const points = Array.from({length:count + 1}, (_, k) => path.getPointAtLength(k * length / count));
+      return {points, count, width:parseFloat(getComputedStyle(path).strokeWidth), start:times[i][0], end:times[i][1]};
+    });
+    return (ctx, time, from, matrix) => {
+      let previous = from, lift = 3.65;
+      ctx.save();
+      ctx.transform(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#fff0b2';
+      ctx.shadowColor = '#ffad3f';
+      ctx.shadowBlur = 9;
+      for (const line of lines) {
+        const t = clamp((time - line.start) / (line.end - line.start));
+        const progress = .58 * t + .42 * ease(t);
+        const index = Math.round(progress * line.count);
+        const tip = line.points[index].matrixTransform(matrix);
+        if (time < line.start) {
+          const travel = ease((time - lift) / (line.start - lift));
+          const arc = Math.sin(Math.PI * travel);
+          const drop = tip.y - previous.y;
+          previous = {
+            x: previous.x + (tip.x - previous.x) * travel + arc * Math.min(20, Math.abs(drop) * .1),
+            y: previous.y + drop * travel - arc * Math.min(64, 16 + Math.abs(tip.x - previous.x) * .16)
+          };
+          break;
+        }
+        ctx.lineWidth = line.width;
+        ctx.beginPath();
+        for (let j = 0; j <= index; j++) ctx.lineTo(line.points[j].x, line.points[j].y);
+        ctx.stroke();
+        previous = tip;
+        lift = line.end;
+        if (progress < 1) break;
       }
-    }
+      ctx.restore();
+      return previous;
+    };
   }
-  let wishAt=-100, aim=0, tilt=0;
-  function inTree(e){
-    if(!intro.open||(performance.now()-start)<3150)return false;
-    const h=Math.min(height*.68,width*1.01),v=(height*.8-e.clientY)/h;
-    return v>=0&&v<=1.03&&Math.abs(e.clientX-width/2)<h*(.065+.36*(1-v));
+
+  let stage, frame, timeout;
+  function stop() {
+    if (!stage) return;
+    cancelAnimationFrame(frame);
+    clearTimeout(timeout);
+    stage.remove();
+    stage = null;
+    signature.style.removeProperty('--night-ink');
+    document.body.classList.remove('noel-playing');
+    bell.setAttribute('aria-pressed', 'false');
+    bell.title = '知了的平安夜';
   }
-  canvas.onpointermove=e=>{
-    aim=reduce.matches?0:e.clientX/width-.5;
-    canvas.style.cursor=inTree(e)?'pointer':'default';
-  };
-  canvas.onpointerleave=()=>{aim=0};
-  canvas.onclick=e=>{
-    if(!inTree(e))return;
-    if(!pinned)setPinned(true);
-    prepareName();
-    wishAt=(performance.now()-start)/1000;
-  };
-  function nameInLights(age,h){
-    if(age<0||age>4.4)return;
-    const u=reduce.matches?1:clamp(age/.95),fade=clamp((4.4-age)/.75);
-    const scale=Math.min(width*.85,h*.98)/200;
-    ctx.save();ctx.translate(width/2,height*.8-h*.54);
-    ctx.globalCompositeOperation='source-over';
-    ctx.fillStyle='rgba(4,12,29,'+(.73*fade*u)+')';
-    ctx.fillRect(-width,-height,width*2,height*2);
-    ctx.globalCompositeOperation='lighter';
-    for(let i=0;i<strokes.length;i++){
-      const [x,y,phase]=strokes[i];
-      const q=reduce.matches?1:1-Math.pow(1-clamp((u-i/strokes.length*.38)/.62),3);
-      const xx=scale*(x*q+Math.sin(phase)*52*(1-q));
-      const yy=scale*(y*q+(i%95-42)*(1-q));
-      ctx.globalAlpha=fade*(.62+.25*Math.cos(age*4+phase));
-      gleam(xx,yy,scale*(2.9+1.4*Math.sin(phase)));
-      ctx.fillStyle='#fffaee';ctx.fillRect(xx-1,yy-1,1.9,1.9);
+
+  function play(opening = false) {
+    if (document.hidden || stage || !document.querySelector('#companion .jewel93')) return false;
+    if (document.querySelector('dialog[open]') || !cover.offsetWidth) return;
+    const still = reduced.matches && !document.documentElement.hasAttribute('data-preview-motion');
+    if (scrollY) window.scrollTo({top:0, behavior:'instant'});
+    const w = innerWidth, h = innerHeight;
+    const portrait = w <= 860 && h >= w;
+    const narrow = w <= 860 && !portrait;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const scale = Math.min(devicePixelRatio, 2, 2100 / Math.max(w,h));
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    ctx.scale(scale, scale);
+    const pet = document.getElementById('companion').getBoundingClientRect();
+    const origin = {x:pet.left + pet.width / 2, y:pet.top + pet.height / 2};
+    const bug = makeCicada();
+    const greeting = document.createElement('p');
+    greeting.textContent = '了了，圣诞快乐';
+    const write = pen();
+    const lights = garland(w, h);
+    const fly = approach(origin, lights.point(1), w, h, portrait);
+    const snow = Array.from({length:Math.min(130, Math.ceil(w * h / 7000))}, () =>
+      ({x:Math.random() * w, y:Math.random() * h, r:.55 + Math.random() ** 2 * 2.2}));
+    const tail = [];
+    let tilt = 0, previous = origin, lastTime = 0;
+    stage = document.createElement('div');
+    stage.className = 'noel-flight';
+    stage.setAttribute('role', 'status');
+    stage.append(canvas, bug, greeting);
+    if (opening) {
+      const skip = document.createElement('button');
+      skip.type = 'button';
+      skip.textContent = '跳过 ›';
+      skip.setAttribute('aria-label', '跳过开屏动画');
+      skip.addEventListener('click', stop);
+      stage.append(skip);
     }
-    ctx.restore();
-  }
-  function draw(now) {
-    frame = 0;
-    if (!intro.open || document.hidden) return;
-    const t = (now-start)/1000;
-    if (!pinned && t >= duration) return finish();
-    if (pinned && now-lastFrame<1000/45) {
-      frame=requestAnimationFrame(draw);
-      return;
-    }
-    lastFrame=now;
-    const h=Math.min(height*.68,width*1.01);
-    const shore=height*.8;
-    ctx.clearRect(0,0,width,height);
-    if(dust.naturalHeight===1800){
-      ctx.globalAlpha=.93+.07*Math.sin(t*2);
-      const crop = Math.min(1600,Math.max(640,1600*width/height));
-      ctx.drawImage(dust,(1600-crop)/2,palette.skyY,crop,900,-width*.04+width*.02*Math.sin(t*.5),0,width*1.08,shore);
-    }
-    fireworks(t);
-    tilt+=(aim-tilt)*.085;
-    ctx.save();
-    ctx.translate(width/2,height*.8);ctx.rotate(tilt*.045);ctx.translate(-width/2,-height*.8);
-    fir(t,h*(1+.12*Math.exp(-t*.65)));
-    ctx.restore();
-    nameInLights(t-wishAt,h);
-    // Reflect thin strips of the rendered sky with independent ripple offsets.
-    water.clearRect(0,0,lake.width,lake.height);
-    water.drawImage(canvas,0,canvas.height*.2,canvas.width,canvas.height*.6,0,0,lake.width,lake.height);
-    for(let i=0;i<height-shore;i+=3){
-      const dx=Math.sin(i*1.74+t*3)*(.8+i*.09)+Math.sin(i*.41-t*2)*5;
-      ctx.globalAlpha=.24+.34*Math.sin(i+t)**2;
-      ctx.drawImage(lake,0,lake.height-i*2.8-8,lake.width,8,dx,shore+i,width,3);
-    }
-    for(let i=0;i<(width<600?100:245);i++){
-      const [a,b,c]=particles[i];
-      ctx.globalAlpha=.25+c*.55;
-      const x=a*width+15*Math.sin(t+b*30), y=(b*height+t*(8+40*c))%height;
-      gleam(x,y,1.5+5*c**5);
-    }
-    ctx.globalAlpha=1;
-    frame=requestAnimationFrame(draw);
-  }
-  let lastTheme;
-  function sync() {
-    if (lastTheme === root.dataset.theme) return;
-    lastTheme = root.dataset.theme;
-    if (intro.open && pinned) return;
-    if (!home() || root.dataset.theme !== 'christmas' || reduce.matches || !ctx) {
-      if (intro.open) finish();
-      return;
-    }
-    play(new URLSearchParams(location.search).get('intro'), false);
-  }
-  function play(color, keep) {
-    if (!ctx || document.querySelector('dialog[open]')) return;
-    menu.open=false;
-    warmChristmas();
-    particles = Array.from({length:640},()=>[Math.random(),Math.random(),Math.random()]);
-    resize();
-    addEventListener('resize',resize);
-    choosePalette(color);
-    plant();
-    setPinned(keep);
-    lastFrame=-Infinity;
-    intro.showModal();
-    wishAt=-100;aim=tilt=0;canvas.style.cursor='default';
-    start=performance.now();
-    pausedAt=document.hidden?start:0;
-    if (!document.hidden) frame=requestAnimationFrame(draw);
-  }
-  document.addEventListener('visibilitychange', () => {
-    if (!intro.open) return;
-    if (document.hidden) {
-      if (frame) { cancelAnimationFrame(frame); frame = 0; }
-      if (!pausedAt) pausedAt = performance.now();
-      clearTimeout(deadline);
-    } else {
-      if (pausedAt) { start += performance.now() - pausedAt; pausedAt = 0; }
-      if (!pinned) {
-        clearTimeout(deadline);
-        deadline = setTimeout(finish, Math.max(0, duration * 1000 + 200 - (performance.now() - start)));
+    document.body.append(stage);
+    document.body.classList.add('noel-playing');
+    bell.setAttribute('aria-pressed', 'true');
+    bell.title = '结束播放';
+    const started = performance.now();
+
+    function draw(now) {
+      if (document.hidden) return;
+      const time = still ? 9 : (now - started) / 1000;
+      const duration = 13;
+      if (time >= duration || !signature.getClientRects().length || document.querySelector('dialog[open]')) return stop();
+      const fade = ease(time / .6) * ease((duration - time) / .7);
+      const along = clamp((time - 2.35) / 1.3);
+      const lightProgress = along * .52 + ease(along) * .48;
+      const landed = ease((time - 8.55) / .45);
+      const sig = signature.getBoundingClientRect();
+      const matrix = signature.getScreenCTM();
+      // 第二笔最高处在右侧转折点，旋转后的包围框顶边会明显高于实际墨迹。
+      const inkTop = new DOMPoint(422, 51).matrixTransform(matrix).y;
+      const wireBottom = lights.point(.46).y;
+      const tight = narrow || inkTop - wireBottom < 55;
+      signature.style.setProperty('--night-ink', 1 - fade * .86);
+      stage.style.opacity = fade;
+      ctx.clearRect(0, 0, w, h);
+      for (const flake of snow) {
+        const y = (flake.y + time * (28 + 20 * flake.r)) % h;
+        dot(ctx, flake.x + 17 * Math.sin(time + y / 72), y, flake.r, '#fff9ea99');
       }
-      lastFrame = -Infinity;
-      if (!frame) frame = requestAnimationFrame(draw);
+      // 短屏在落笔后让灯串淡出，留出祝福的位置。
+      if (tight) ctx.globalAlpha = 1 - ease((time - 7.65) / .9);
+      lights.draw(ctx, lightProgress, time);
+      ctx.globalAlpha = 1;
+      let tip = time < 2.35 ? fly(time) : lights.point(1 - lightProgress);
+      if (time >= 3.65) tip = write(ctx, time, tip, matrix);
+      if (!still) drawTrail(ctx, tail, tip, time);
+      glow(ctx, tip.x, tip.y, 34 + 8 * landed);
+      const dt = Math.max(.001, time - lastTime);
+      const speed = (tip.x - previous.x) / dt;
+      const bank = Math.max(-48, Math.min(26, speed * .065));
+      tilt += (bank - tilt) * (1 - Math.exp(-dt * 10));
+      previous = tip;
+      lastTime = time;
+      const size = 1 - .36 * ease((time - 3.5) / .7) + landed * .22;
+      stage.classList.toggle('landed', time > 8.55);
+      bug.style.transform = 'translate(' + tip.x + 'px,' + (tip.y - 17 * landed) + 'px) rotate(' + tilt + 'deg) scale(' + size + ')';
+      greeting.style.opacity = landed;
+      greeting.style.left = Math.max(110, sig.left + sig.width * .5) + 'px';
+      const baseline = portrait ? inkTop - 26 : tight ? inkTop - 21 : (wireBottom + inkTop) / 2;
+      greeting.style.top = Math.max(narrow ? 64 : 92, baseline + 8 * (1 - landed)) + 'px';
+      if (!still) frame = requestAnimationFrame(draw);
     }
-  });
-  replay.onclick = () => play('random', true);
-  menu.addEventListener('click', event => {
-    const option = event.target.closest('[data-tree]');
-    if (!option) return;
-    menu.querySelector('summary').focus();
-    play(option.dataset.tree, true);
-  });
-  document.addEventListener('pointerdown', event => {
-    if (menu.open && !menu.contains(event.target)) menu.open=false;
-  });
-  menu.addEventListener('keydown', event => {
-    if (event.key === 'Escape') {
-      menu.open=false;
-      menu.querySelector('summary').focus();
-    }
-  });
-  exit.onclick = finish;
-  pin.onclick = () => { setPinned(true); exit.focus(); };
-  intro.oncancel = finish;
-  addEventListener('hashchange', () => { if (!home()) finish(); });
-  reduce.addEventListener('change', () => { if (reduce.matches) finish(); });
-  new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['data-theme']});
-  sync();
+    draw(started);
+    if (still) timeout = setTimeout(stop, 5200);
+    return true;
+  }
+  dayCycle.onOpening('christmas', () => play(true));
+  bell.addEventListener('click', () => stage ? stop() : play());
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') stop(); });
+  document.addEventListener('portraitchange', stop);
+  document.addEventListener('visibilitychange', stop);
+  reduced.addEventListener('change', stop);
+  for (const type of ['resize', 'hashchange', 'pagehide']) addEventListener(type, stop);
+  addEventListener('scroll', () => { if (scrollY > 4) stop(); }, {passive:true});
 })();

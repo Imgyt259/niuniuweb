@@ -87,14 +87,9 @@
   <link rel="stylesheet" href="/stars/liaoliao/guides.css?v=__V_CSS__">
   <link rel="stylesheet" href="/stars/liaoliao/games.css?v=__V_CSS__">
   <link rel="stylesheet" href="/stars/liaoliao/cursor.css?v=__V_CSS__">
+  <link rel="stylesheet" href="/stars/liaoliao/christmas.css?v=__V_CSS__">
 </head>
 <body>
-  <dialog id="noel" aria-label="圣诞开场">
-    <canvas aria-hidden="true"></canvas>
-    <div class="wish"><em>Merry Christmas</em></div>
-    <button type="button" id="tree-exit">跳过 ›</button>
-    <button type="button" id="tree-pin" aria-pressed="false">常驻</button>
-  </dialog>
   <header>
     <div class="star-brand">
       <a class="brand" href="#/home" aria-label="Liaoliao"><svg viewBox="0 0 48 42" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16C16 8 2 4 3 10c1 10 12 15 19 11M26 16C32 8 46 4 45 10c-1 10-12 15-19 11M21 22C7 20 4 33 9 33c5 0 10-6 13-10m5-1c14-2 17 11 12 11-5 0-10-6-13-10M10 13l10 6m18-6-10 6M21 14l-2-5m8 5 2-5"/><path d="M24 11q-6 4 0 24 6-20 0-24Z" fill="currentColor"/><circle cx="24" cy="5" r="2" fill="currentColor" stroke="none"/></svg><span>Liaoliao</span></a>
@@ -111,22 +106,17 @@
         </svg><span><i>了了</i>小课堂</span>
       </a>
     </nav>
-    <div class="chapter"><div class="tree-player">
-        <button id="tree-play" aria-label="持续播放圣诞树动画" title="持续播放圣诞树动画">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 1v4M10 3h4M12 6l-5 6h2l-4 4h3l-4 4h16l-4-4h3l-4-4h2zM12 20v2"/>
-          </svg>
-        </button>
-        <details id="tree-menu">
-          <summary aria-label="选择圣诞树配色" title="选择圣诞树配色"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></summary>
-        <div class="tree-options">
-          <strong>圣诞树放映</strong>
-          <button data-tree="silver">冰雪银蓝</button>
-          <button data-tree="rose">玫瑰粉</button>
-          <button data-tree="random">随机播放</button>
-        </div>
-        </details>
-      </div>
+    <div class="chapter">
+      <button id="noel-bell" type="button" aria-label="播放知了的平安夜" title="知了的平安夜" aria-pressed="false">
+        <svg width="26" height="26" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <g transform="rotate(13 16 16)">
+            <path d="M6 23c5-6 0-15 10-15s5 9 10 15Z" fill="#efb45555"/>
+            <path d="M5 23h22v2H5zM13 26a3 3 0 0 0 6 0M12 13l-1 5"/>
+            <path d="M16 7C5-4 5 13 16 7c11 6 11-11 0 0Z" fill="#b52f38" stroke-width="1.2"/>
+          </g>
+          <path d="M26 7v6m-3-3h6M5 12v3m-1.5-1.5h3"/>
+        </svg>
+      </button>
       <button id="ambience" aria-pressed="false" aria-label="开启环境音"><span aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span></button><time></time></div>
   <a class="nav-submit" href="#/submit" data-route="submit" title="投稿"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l2-6L17 3l4 4-11 11zM15 5l4 4M6 14l4 4m4 2h7"/></svg><span>万千知语</span></a>
     <div id="memberNavSlot" class="tb-member-slot">水友账号</div>
@@ -135,6 +125,7 @@
     <div id="home"><div id="glow85" data-id="0">
 <button class="shot85" aria-label="了了写真"><img alt="了了" draggable="false" fetchpriority="high"></button>
 <div class="light96" aria-hidden="true"><i></i><i></i><i></i></div><div class="wash85"></div><div class="dust85" aria-hidden="true"></div>
+<div class="winter" aria-hidden="true"></div>
 <div class="copy85"><h1 aria-label="了了"><div class="sig85"><svg viewBox="0 0 540 300">
 <path class="ink85" pathLength="1" d="M25 84 C-4 71 189 29 205 44 C219 59 110 113 98 119 C81 128 91 96 106 110 C139 142 96 257 55 231 C15 205 186 149 246 122"/>
 <path class="ink85 second" pathLength="1" d="M226 89 C255 73 410 36 422 51 Q436 63 317 129 C276 149 293 98 313 121 C351 169 280 291 244 250 C220 223 351 176 489 124"/>
@@ -160,15 +151,21 @@
   <span>游乐园</span>
 </a></div></div>
 <div class="memory"><span id="met"></span><span id="stay"></span></div><div class="switch85" role="group" aria-label="浮光">
-<svg class="thread96" viewBox="0 0 222 50" aria-hidden="true"><path d="M26 28Q111 4 196 28"/><path d="M66 16l2 3 4 1-4 1-2 4-1-4-4-1 4-1zM156 16l2 3 4 1-4 1-2 4-1-4-4-1 4-1z" fill="currentColor" stroke="none"/></svg>
+<svg class="thread96" viewBox="0 0 232 52" aria-hidden="true"><path d="M44 23l24-4m36-2h24m36 2 24 4"/><path d="M56 17l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM116 13l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM176 17l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="currentColor" stroke="none"/></svg>
 <button aria-label="回眸"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 5a13 13 0 1 0 13 16A12 12 0 0 1 18 5Z"/><path d="M26 4q0 6 6 7-6 1-6 7-1-6-6-7 5-1 6-7Z" fill="currentColor" stroke="none"/></svg></button>
 <button aria-label="青花与绿叶"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M8 24C4 9 21 11 29 4c0 16-3 27-18 23M5 32Q10 23 24 14M14 22l1-6m-1 6 7-1"/></svg></button>
 <button aria-label="暖灯"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M6 21Q7 6 18 5q11 1 12 16-12 3-24 0ZM18 22v8m-6 1 12-1M14 18q1-8 4-13m5 13q-1-8-5-13M27 22v6"/><circle cx="27" cy="29" r="1"/></svg></button>
+<button data-choice="christmas" aria-label="圣诞特辑" title="圣诞特辑">
+  <svg viewBox="0 0 36 36" aria-hidden="true">
+    <path d="m18 8-7 9 4-1-7 8 5-1-6 7q11-2 22 0l-6-7 5 1-7-8 4 1zM18 29v4m-7-10q7 2 13-3"/>
+    <path d="m18 1 1.4 3 3.3.4-2.4 2.2.7 3.3-3-1.7-3 1.7.7-3.3-2.4-2.2 3.3-.4Z" fill="currentColor" stroke="none"/>
+  </svg>
+</button>
 <b aria-hidden="true"><svg viewBox="0 0 58 52"><path d="M44 5C24-3 2 14 3 30s32 26 46 9q13-17 0-30M9 40q6 8 18 7"/></svg></b></div></div>
       <div class="film-light" aria-hidden="true"></div>
       <figure>
         <div class="scene">
-            <img class="portrait christmas" width="1078" height="1438" decoding="async" data-full="/stars/liaoliao/assets/hero-christmas.jpg" alt="了了的圣诞鹿角">
+            <img class="portrait christmas" width="1284" height="1712" decoding="async" data-full="/stars/liaoliao/assets/christmas-bunny.jpg" alt="戴圣诞兔耳的了了">
             <img class="portrait summer" width="1152" height="1536" decoding="async" data-full="/stars/liaoliao/assets/hero-summer.webp" alt="清晨树影 · 了了写真">
             <img class="portrait sea" width="1440" height="2133" decoding="async" data-full="/stars/liaoliao/assets/hero-sea.webp" alt="青花旗袍 · 了了写真">
             <img class="portrait sunset" width="1440" height="1920" decoding="async" data-full="/stars/liaoliao/assets/hero-sunset.webp" alt="夕阳与长发 · 了了写真">
@@ -177,7 +174,6 @@
             <div class="weather" aria-hidden="true"></div>
           </div>
       </figure>
-      <div class="winter" aria-hidden="true"></div>
       <div class="atmosphere" aria-hidden="true">
         <svg class="tide" viewBox="0 0 900 220" preserveAspectRatio="none">
           <defs><linearGradient id="tint"><stop stop-color="currentColor"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
@@ -200,7 +196,6 @@
         <button data-choice="sea"><span>正午</span></button>
         <button data-choice="sunset"><span>黄昏</span></button>
         <button data-choice="night"><span>深夜</span></button>
-        <button data-choice="christmas"><span>圣诞</span></button>
       </div>
 
     </div>

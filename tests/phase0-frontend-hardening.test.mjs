@@ -48,13 +48,18 @@ test('cosmos.js cancels/gates rAF on hidden, off-stage, and motionPaused and exp
   assert.doesNotMatch(src, /function loop\(now\)\s*\{[\s\S]{0,220}if \(!document\.hidden && stageVisible\)[\s\S]{0,300}requestAnimationFrame\(loop\);\s*\}/);
 });
 
-test('liaoliao & bangbang christmas.js pause/cancel rAF when document.hidden and resume on visibilitychange', () => {
-  for (const rel of ['stars/liaoliao/christmas.js', 'stars/bangbang/christmas.js']) {
-    const src = readRepo(rel);
-    assert.match(src, /function draw\(now\)\s*\{\s*frame\s*=\s*0;\s*if\s*\(!intro\.open\s*\|\|\s*document\.hidden\)\s*return;/, `${rel} must gate draw() on document.hidden`);
-    assert.match(src, /document\.addEventListener\('visibilitychange'/, `${rel} must listen to visibilitychange`);
-    assert.match(src, /if\s*\(document\.hidden\)\s*\{[\s\S]{0,120}cancelAnimationFrame\(frame\)/, `${rel} must cancel rAF when hidden`);
-  }
+test('liaoliao christmas.js stops the opening and cancels rAF on visibilitychange', () => {
+  const src = readRepo('stars/liaoliao/christmas.js');
+  assert.match(src, /function draw\(now\)\s*\{\s*if\s*\(document\.hidden\)\s*return;/);
+  assert.match(src, /document\.addEventListener\('visibilitychange',\s*stop\)/);
+  assert.match(src, /function stop\(\)\s*\{[^}]*cancelAnimationFrame\(frame\)/);
+});
+
+test('bangbang christmas.js pauses rAF when hidden and resumes on visibilitychange', () => {
+  const src = readRepo('stars/bangbang/christmas.js');
+  assert.match(src, /function draw\(now\)\s*\{\s*frame\s*=\s*0;\s*if\s*\(!intro\.open\s*\|\|\s*document\.hidden\)\s*return;/);
+  assert.match(src, /document\.addEventListener\('visibilitychange'/);
+  assert.match(src, /if\s*\(document\.hidden\)\s*\{[\s\S]{0,120}cancelAnimationFrame\(frame\)/);
 });
 
 test('all targeted setInterval callbacks guard against document.hidden', () => {

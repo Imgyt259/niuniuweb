@@ -179,7 +179,7 @@
     button.setAttribute('aria-pressed',enabled);
     scene.setAttribute('aria-pressed',enabled);
     menu.classList.toggle('scoring',enabled);
-    $('.rScore img').src='/stars/liaoliao/assets/'+({night:'photo-night-1',sea:'photo-noon-1',sunset:'hero-night'}[theme]||'photo-night-1')+'-640.webp';
+    $('.rScore img').src=dayCycle.portraitSrc(dayCycle.currentPortrait()).replace(/\.webp$/, '-640.webp');
     $('.rScore b').textContent=scenes[theme].name;
     scene.innerHTML=icon(theme==='night'?'rain':'wind')+'氛围音乐<i></i>';
   }

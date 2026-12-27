@@ -64,6 +64,12 @@
    else{size=3;dy-=4}
   }else if(theme==='sunset'){
    i.className='glow988';size=feature?13:7;dy-=13;life=570;
+  }else if(theme==='christmas'){
+   const flake=index%2===0;
+   i.className=flake?'snowflake92':'snowdust92';
+   size=flake?(feature?16:12):3;
+   angle=index*23%60;spin=feature?72:-54;
+   dx+=feature?8:-5;dy+=flake?36:24;life=flake?760:520;
   }else if(feature){
    i.className='star92';size=9;spin=64;life=595;
   }else if(index%2===0){

@@ -1,5 +1,5 @@
 html{--serif:"Noto Serif SC","Songti SC",SimSun,serif}
-html:not(.holiday):not([data-theme=christmas]) :is(.tree-player,[data-choice=christmas]),header .site-links a:nth-child(2),#bbView a[href^="#/submit?kind"],#home h1 em,#home .reel:before,#home .reel:after{display:none!important}
+header .site-links a:nth-child(2),#bbView a[href^="#/submit?kind"],#home h1 em,#home .reel:before,#home .reel:after{display:none!important}
 #home .intro h1{margin-bottom:26px}
 #home .name-cn{font-size:1.04em}
 #home .thread{translate:var(--inkshift,0px) 0;transition:translate .14s ease-out}
