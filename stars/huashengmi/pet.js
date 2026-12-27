@@ -99,14 +99,6 @@ window.HuashengmiPlay = (() => {
     ]
   };
 
-  const PAGE_LINES = {
-    archive: '点一下左边的「花生米专属名片」可以 3D 翻面看背面哦！',
-    clips: '粉色复古小电视上线啦！右上角按钮还能切管理员精选频道 📺',
-    gallery: '拍立得照片墙来啦～也可以去「咕卡工坊」导入本地照片 DIY！',
-    wall: '欢迎光临米崽来信邮局 💌 寄出的真实留言也会飘过全景背景哦！',
-    submit: '好东西快交出来！切片、美图、表情包和直播间新梗都收～'
-  };
-
   // ---------- 本地存档（账号进度按水友身份隔离，音量偏好保留设备级） ----------
   const profile = window.HuashengmiProfile || null;
 
@@ -239,6 +231,7 @@ window.HuashengmiPlay = (() => {
   let isDrooling = false;
   let cravingId = null;
   let coverQuiet = false;
+  let readingQuiet = false;
   let tapCount = 0;
   let tapResetTimer = null;
   let liveAnnounced = false;
@@ -305,7 +298,7 @@ window.HuashengmiPlay = (() => {
   }
 
   function say(text, duration = 4200, htmlLink = null) {
-    if (!petBubble || store.mini || coverQuiet) return;
+    if (!petBubble || store.mini || coverQuiet || readingQuiet) return;
     petBubble.textContent = '';
     petBubble.append(document.createTextNode(text));
     if (htmlLink) {
@@ -429,11 +422,11 @@ window.HuashengmiPlay = (() => {
   }
 
   function earnBadge(id) {
-    if (store.badges.includes(id)) return false;
+    const b = BADGES.find(item => item.id === id);
+    if (!b || store.badges.includes(id)) return false;
     store.badges.push(id);
     saveStore();
-    const b = BADGES.find(item => item.id === id);
-    if (b) notifyToast(`✨ 解锁桌宠徽章「${b.icon} ${b.name}」(${store.badges.length}/${BADGES.length})`);
+    notifyToast(`✨ 解锁桌宠徽章「${b.icon} ${b.name}」(${store.badges.length}/${BADGES.length})`);
     if (dexDialog && dexDialog.open) renderDex();
     return true;
   }
@@ -590,18 +583,19 @@ window.HuashengmiPlay = (() => {
     ensurePetLoop();
   }
 
-  function setMini(flag) {
+  function setMini(flag, persist = true) {
     store.mini = Boolean(flag);
-    saveStore();
+    if (persist) saveStore();
     if (petStage) petStage.hidden = store.mini;
     if (petMiniFab) petMiniFab.hidden = !store.mini;
     if (store.mini) {
+      stopPetLoop();
       setDockOpen(false);
       if (petBubble) petBubble.hidden = true;
       if (petCrave) petCrave.hidden = true;
       if (petSnackTray) petSnackTray.hidden = true;
       if (petEl) { petEl.style.left = ''; petEl.style.top = ''; petEl.style.right = ''; petEl.style.bottom = ''; }
-    } else {
+    } else if (!coverQuiet && !readingQuiet) {
       applyPetPos(petX, petY);
       ensurePetLoop();
     }
@@ -677,7 +671,7 @@ window.HuashengmiPlay = (() => {
   }
 
   function setCraving(snackId) {
-    if (snackId && coverQuiet) return;
+    if (snackId && (coverQuiet || readingQuiet)) return;
     cravingId = snackId;
     if (!petCrave) return;
     if (!snackId || store.mini) { petCrave.hidden = true; return; }
@@ -691,7 +685,7 @@ window.HuashengmiPlay = (() => {
     isDrooling = Boolean(flag);
     if (petDrool) petDrool.hidden = !isDrooling;
     if (petWipeBtn) petWipeBtn.classList.toggle('is-alert', isDrooling);
-    if (isDrooling && !store.mini && !coverQuiet) {
+    if (isDrooling && !store.mini && !coverQuiet && !readingQuiet) {
       say(customLine || '唔…刚刚想到炸鸡和奶茶，好像有点流口水了 💧 快点「🧻 擦口水」！', 5000);
     }
   }
@@ -833,11 +827,16 @@ window.HuashengmiPlay = (() => {
   }
 
   function shouldRunPetLoop() {
-    if (store.mini || document.hidden) return false;
+    if (store.mini || document.hidden || coverQuiet || readingQuiet) return false;
     if (store.danceMode && !isEating && activeDanceStrip && !reduced.matches) return true;
     if (isSleeping && sleepAnim) return true;
     if (canFreeRoam()) return true;
     return false;
+  }
+
+  function stopPetLoop() {
+    if (petLoopRaf) { cancelAnimationFrame(petLoopRaf); petLoopRaf = 0; }
+    if (petPatrolWakeTimer) { clearTimeout(petPatrolWakeTimer); petPatrolWakeTimer = 0; }
   }
 
   function ensurePetLoop() {
@@ -852,7 +851,8 @@ window.HuashengmiPlay = (() => {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
     let waitPatrolMs = 0;
-    if (!store.mini && !document.hidden) {
+    const visibleActive = !store.mini && !document.hidden && !coverQuiet && !readingQuiet;
+    if (visibleActive) {
       // 推进 16 帧《恋爱的条件》高能编舞雪碧图（每 4 拍伴随轻盈舞台音符粒子）
       if (store.danceMode && !isEating && activeDanceStrip && !reduced.matches) {
         activeDanceStrip.acc += dt * activeDanceStrip.fps * store.danceSpeed;
@@ -909,13 +909,13 @@ window.HuashengmiPlay = (() => {
         }
       }
     }
-    const activeAnim = !store.mini && !document.hidden && (
+    const activeAnim = visibleActive && (
       (store.danceMode && !isEating && activeDanceStrip && !reduced.matches) ||
       (isSleeping && sleepAnim)
     );
     if (activeAnim || (shouldRunPetLoop() && !waitPatrolMs)) {
       petLoopRaf = requestAnimationFrame(stepPetLoop);
-    } else if (waitPatrolMs > 0 && !store.mini && !document.hidden) {
+    } else if (waitPatrolMs > 0 && visibleActive) {
       petPatrolWakeTimer = setTimeout(ensurePetLoop, waitPatrolMs);
     }
   }
@@ -1732,10 +1732,13 @@ window.HuashengmiPlay = (() => {
         return;
       }
       if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
       try {
         const res = await fetch('/api/cosmos/submit/clip', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             star_slug: 'huashengmi',
             title: '[亲唱] ' + songTitle,
@@ -1745,13 +1748,17 @@ window.HuashengmiPlay = (() => {
           })
         });
         const j = await res.json().catch(() => ({}));
+        if (res.status === 409) {
+          throw new Error('该 B 站 BV 号已在站内切片库中（含同视频其他分 P）。如需归入亲唱直达或补充多 P，请联系站长在后台直接标记～');
+        }
         if (!res.ok) throw new Error(j.error || '提交失败，请稍后重试');
         form.reset();
         form.hidden = true;
         notifyToast('🎤 已公开提交为切片！管理员精选后即可收入亲唱直达歌单～');
       } catch (err) {
-        notifyToast(err.message || '提交失败，请稍后重试');
+        notifyToast(err?.name === 'AbortError' ? '提交超时，请刷新确认后再试' : (err.message || '提交失败，请稍后重试'));
       } finally {
+        clearTimeout(timer);
         if (btn) { btn.disabled = false; btn.textContent = '📨 公开提交'; }
       }
     });
@@ -1788,7 +1795,7 @@ window.HuashengmiPlay = (() => {
         party.append(el);
       }
     }
-    earnBadge('dance'); addXp(8);
+    earnBadge('stage'); addXp(8);
     if (!store.mini) { setPose('dance', 6000); spawnFx(['🪩', '🎵', '✨']); say('迪斯科球点亮啦！米崽们一起在练舞室蹦起来 🪩🎵', 5200); }
     clearTimeout(partyTimer);
     partyTimer = setTimeout(() => { hero.classList.remove('is-party'); party.textContent = ''; }, 6200);
@@ -1970,13 +1977,14 @@ window.HuashengmiPlay = (() => {
       if (reason === 'identity' || reason === 'import') {
         hydrateStore();
         updateDexBar();
+        setMini(store.mini, false);
         setForm(store.form, false);
         if (dexDialog && dexDialog.open) renderDex();
       }
     });
 
     setInterval(() => {
-      if (document.hidden || store.mini || store.danceMode || coverQuiet) return;
+      if (document.hidden || store.mini || store.danceMode || coverQuiet || readingQuiet) return;
       store.hunger = Math.max(20, store.hunger - 2);
       saveStore();
       if (!cravingId && !isDrooling && Math.random() < 0.4) setCraving(pick(Object.keys(SNACKS)));
@@ -2030,12 +2038,13 @@ window.HuashengmiPlay = (() => {
       coverQuiet = next;
       if (petEl) petEl.classList.toggle('is-cover-hidden', coverQuiet);
       if (coverQuiet) {
+        stopPetLoop();
         if (petBubble) petBubble.hidden = true;
         if (petCrave) petCrave.hidden = true;
         if (petSnackTray) petSnackTray.hidden = true;
         setDockOpen(false);
       } else {
-        if (wasQuiet && !store.mini) {
+        if (wasQuiet && !store.mini && !readingQuiet) {
           applyPetPos(petX, petY);
           ensurePetLoop();
         }
@@ -2043,9 +2052,10 @@ window.HuashengmiPlay = (() => {
       }
     },
     setReadingQuiet(flag) {
-      const quiet = Boolean(flag);
-      if (petEl) petEl.classList.toggle('is-reading-hidden', quiet);
-      if (quiet) {
+      readingQuiet = Boolean(flag);
+      if (petEl) petEl.classList.toggle('is-reading-hidden', readingQuiet);
+      if (readingQuiet) {
+        stopPetLoop();
         if (petBubble) petBubble.hidden = true;
         if (petCrave) petCrave.hidden = true;
         if (petSnackTray) petSnackTray.hidden = true;
@@ -2063,12 +2073,6 @@ window.HuashengmiPlay = (() => {
       if (routeName === 'home' && !coverQuiet) {
         tryAutoWelcome();
       }
-      if (routeName !== 'home' && routeName !== 'arcade') return;
-      if (store.mini || coverQuiet || !PAGE_LINES[routeName]) return;
-      const now = Date.now();
-      if (now - (store.saidPages[routeName] || 0) < 120000) return;
-      store.saidPages[routeName] = now;
-      say(PAGE_LINES[routeName], 4200);
     },
     setLiveStatus(isOnline) {
       // 直播状态已由顶栏与首屏状态条展示，不再跨页弹出遮挡内容的气泡

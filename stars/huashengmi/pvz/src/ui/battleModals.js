@@ -10,10 +10,12 @@ function trapFocus(container) {
     if (!focusables.length) return;
     const first = focusables[0];
     const last = focusables[focusables.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
+    const root = typeof container.getRootNode === 'function' ? container.getRootNode() : document;
+    const activeEl = root?.activeElement || document.activeElement;
+    if (e.shiftKey && (activeEl === first || !container.contains(activeEl))) {
       e.preventDefault();
       last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
+    } else if (!e.shiftKey && (activeEl === last || !container.contains(activeEl))) {
       e.preventDefault();
       first.focus();
     }

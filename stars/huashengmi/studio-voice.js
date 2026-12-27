@@ -331,10 +331,13 @@ window.HuashengmiStudio?._register('voice', ctx => {
       if (!label) { notifyToast('请填写语音标题～'); return; }
       if (!url) { notifyToast('请填写有效的 B 站视频链接（bilibili.com 或 b23.tv）'); return; }
       if (biliSubmitBtn) { biliSubmitBtn.disabled = true; biliSubmitBtn.textContent = '提交中…'; }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
       try {
         const res = await fetch('/api/cosmos/submit/clip', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             star_slug: 'huashengmi',
             title: '[语音] ' + label,
@@ -344,13 +347,17 @@ window.HuashengmiStudio?._register('voice', ctx => {
           })
         });
         const j = await res.json().catch(() => ({}));
+        if (res.status === 409) {
+          throw new Error('该 B 站 BV 号已在站内切片库中（含同视频其他分 P）。如需归入语音盒或补充多 P，请联系站长在后台直接标记～');
+        }
         if (!res.ok) throw new Error(j.error || '提交失败，请稍后重试');
         biliSubmitForm.reset();
         biliSubmitForm.hidden = true;
         notifyToast('📺 已公开提交为切片！管理员精选后即可收入本页语音盒～');
       } catch (err) {
-        notifyToast(err.message || '提交失败，请稍后重试');
+        notifyToast(err?.name === 'AbortError' ? '提交超时，请刷新确认后再试' : (err.message || '提交失败，请稍后重试'));
       } finally {
+        clearTimeout(timer);
         if (biliSubmitBtn) { biliSubmitBtn.disabled = false; biliSubmitBtn.textContent = '公开提交'; }
       }
     });

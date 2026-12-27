@@ -116,6 +116,33 @@ window.HuashengmiStudio?._register('cards', ctx => {
       } catch { return false; }
     };
 
+    function snapshotWish() {
+      return JSON.parse(JSON.stringify(wish));
+    }
+
+    function restoreWish(snap) {
+      if (!snap || typeof snap !== 'object') return;
+      Object.assign(wish, createDefaultWish(), snap);
+    }
+
+    function commitWishMutation(mutator, failMsg = '浏览器存储空间不足或无痕模式禁用，本次操作未保存，已自动回滚') {
+      const snap = snapshotWish();
+      let value;
+      try {
+        value = mutator();
+      } catch (err) {
+        restoreWish(snap);
+        throw err;
+      }
+      if (!saveWish()) {
+        restoreWish(snap);
+        syncHud();
+        notifyToast(failMsg);
+        return { ok: false, value: null };
+      }
+      return { ok: true, value };
+    }
+
     const getCardCount = id => Math.max(0, Number(wish.counts[id]) || (wish.owned.includes(id) ? 1 : 0));
     const getCardTier = id => {
       const n = getCardCount(id);
@@ -883,21 +910,34 @@ window.HuashengmiStudio?._register('cards', ctx => {
     }
 
     function executeDailyKoiDraw() {
-      if (!pool.length) return;
+      if (!pool.length) return false;
       const today = getTodayDateKey();
       if (wish.daily && wish.daily.date === today) {
         notifyToast('今日免费锦鲤首抽已经领过啦，明天 00:00 再来～');
-        return;
+        return false;
       }
       if (profile && !profile.getCheckin().checkedInToday) {
         notifyToast('请先完成今日签到，再开启免费锦鲤首抽哦～');
-        return;
+        return false;
       }
+      const snap = snapshotWish();
       const res = rollSingleWish();
       wish.daily = plus.buildDailyFortune(res.card);
       wish.daily.date = today;
-      saveWish();
-      profile?.consumeKoiDraw?.(res.card);
+      if (!saveWish()) {
+        restoreWish(snap);
+        syncHud();
+        notifyToast('浏览器存储空间不足或已禁用，今日免费锦鲤首抽未保存，请清理存储后重试');
+        return false;
+      }
+      const koiRes = profile?.consumeKoiDraw?.(res.card);
+      if (profile && koiRes && koiRes.saved === false) {
+        restoreWish(snap);
+        saveWish();
+        syncHud();
+        notifyToast('浏览器存储空间不足或已禁用，今日锦鲤领奖状态未保存，已自动回滚');
+        return false;
+      }
       showCard(res.card);
       renderDaily();
       syncProfileBar();
@@ -908,20 +948,30 @@ window.HuashengmiStudio?._register('cards', ctx => {
       revealQueue = [res];
       revealTotalDust = res.dustGained;
       playMeteorCinema(res.card.rarity, false, () => showRevealStep(0));
+      return true;
     }
 
     function syncProfileBar() {
       const badgeEl = document.getElementById('wishProfileBadge');
       const loginEl = document.getElementById('wishProfileLoginLink');
+      const claimBanner = document.getElementById('wishGuestClaimBanner');
+      const claimText = document.getElementById('wishGuestClaimText');
       const dailyBtn = document.getElementById('wishDailyKoiBtn');
       const dailyMeta = document.getElementById('wishDailyMeta');
-      const st = profile ? profile.getState() : { loggedIn: false, label: '游客本地档案' };
+      const st = profile ? profile.getState() : { loggedIn: false, label: '游客本地档案', pendingGuestMerge: false };
 
       if (badgeEl) {
         badgeEl.textContent = st.loggedIn ? `🐾 已绑定 ${st.label}` : '🐾 游客本地档案';
         badgeEl.classList.toggle('is-member', Boolean(st.loggedIn));
       }
       if (loginEl) loginEl.hidden = Boolean(st.loggedIn);
+      if (claimBanner) {
+        const showClaim = Boolean(st.loggedIn && st.pendingGuestMerge);
+        claimBanner.hidden = !showClaim;
+        if (showClaim && claimText) {
+          claimText.textContent = `检测到本机有未认领的游客小卡 / 桌宠 / 打卡记录，是否合并到当前账号 @${st.shortLabel}？`;
+        }
+      }
 
       if (!dailyBtn) return;
       const today = getTodayDateKey();
@@ -1847,17 +1897,21 @@ window.HuashengmiStudio?._register('cards', ctx => {
     }
 
     function drawCards(count) {
-      if (!pool.length) return;
-      const results = [];
-      let best = null;
-      let totalDust = 0;
-      for (let i = 0; i < count; i++) {
-        const res = rollSingleWish();
-        results.push(res);
-        totalDust += res.dustGained;
-        if (!best || (RANK_ORD[res.card.rarity] || 0) > (RANK_ORD[best.rarity] || 0)) best = res.card;
-      }
-      saveWish();
+      if (!pool.length) return false;
+      const tx = commitWishMutation(() => {
+        const results = [];
+        let best = null;
+        let totalDust = 0;
+        for (let i = 0; i < count; i++) {
+          const res = rollSingleWish();
+          results.push(res);
+          totalDust += res.dustGained;
+          if (!best || (RANK_ORD[res.card.rarity] || 0) > (RANK_ORD[best.rarity] || 0)) best = res.card;
+        }
+        return { results, best, totalDust };
+      }, '浏览器存储空间不足或无痕模式禁用，本次祈愿未保存，已自动回滚');
+      if (!tx.ok || !tx.value) return false;
+      const { results, best, totalDust } = tx.value;
       showCard(best);
       if (count >= 10) {
         lastTenResults = results;
@@ -2018,9 +2072,16 @@ window.HuashengmiStudio?._register('cards', ctx => {
         tx.textContent = `${c.rarity} ${c.title.slice(0, 5)}`;
         b.append(im, tx);
         b.addEventListener('click', () => {
-          page.slots[albumSlotIdx] = c.id;
+          const prevSlotIdx = albumSlotIdx;
+          const tx = commitWishMutation(() => {
+            wish.albumPages[albumPageIdx].slots[albumSlotIdx] = c.id;
+          }, '浏览器存储空间不足，活页卡位未能保存');
+          if (!tx.ok) {
+            albumSlotIdx = prevSlotIdx;
+            renderAlbum();
+            return;
+          }
           albumSlotIdx = (albumSlotIdx + 1) % 9;
-          saveWish();
           renderAlbum();
           WishAudio.playFlip();
         });
@@ -2431,38 +2492,47 @@ window.HuashengmiStudio?._register('cards', ctx => {
     });
     document.getElementById('albumAddPageBtn')?.addEventListener('click', () => {
       if (wish.albumPages.length >= 6) { notifyToast('活页卡册最多支持 6 页哦～'); return; }
-      wish.albumPages.push({ title: `✨ 我的第 ${wish.albumPages.length + 1} 页活页`, theme: 'cream', slots: Array(9).fill('') });
+      const prevIdx = albumPageIdx;
+      const tx = commitWishMutation(() => {
+        wish.albumPages.push({ title: `✨ 我的第 ${wish.albumPages.length + 1} 页活页`, theme: 'cream', slots: Array(9).fill('') });
+      }, '浏览器存储空间不足，未能新增活页');
+      if (!tx.ok) { albumPageIdx = prevIdx; renderAlbum(); return; }
       albumPageIdx = wish.albumPages.length - 1;
-      saveWish();
       renderAlbum();
     });
     document.getElementById('albumThemePills')?.addEventListener('click', e => {
       const btn = e.target.closest('button[data-album-theme]');
       if (!btn) return;
-      wish.albumPages[albumPageIdx].theme = btn.dataset.albumTheme || 'cream';
-      saveWish();
+      commitWishMutation(() => {
+        wish.albumPages[albumPageIdx].theme = btn.dataset.albumTheme || 'cream';
+      }, '浏览器存储空间不足，活页主题未能保存');
       renderAlbum();
     });
     document.getElementById('albumTitleInput')?.addEventListener('input', e => {
-      wish.albumPages[albumPageIdx].title = String(e.target.value || '').slice(0, 20);
+      const nextTitle = String(e.target.value || '').slice(0, 20);
+      const tx = commitWishMutation(() => {
+        wish.albumPages[albumPageIdx].title = nextTitle;
+      }, '浏览器存储空间不足，活页标题未能保存');
       const st = document.getElementById('albumSheetTitle');
       if (st) st.textContent = wish.albumPages[albumPageIdx].title || '我的练舞室活页手账';
-      saveWish();
+      if (!tx.ok && e.target) e.target.value = wish.albumPages[albumPageIdx].title || '';
     });
     document.getElementById('albumAutoFillBtn')?.addEventListener('click', () => {
       const owned = getAllCards().filter(c => wish.owned.includes(c.id));
       if (!owned.length) { notifyToast('还没有已收集的小卡，先去祈愿抽几张吧～'); return; }
-      const page = wish.albumPages[albumPageIdx];
-      for (let i = 0; i < 9; i++) {
-        if (!page.slots[i] && owned[i % owned.length]) page.slots[i] = owned[i % owned.length].id;
-      }
-      saveWish();
+      const tx = commitWishMutation(() => {
+        const page = wish.albumPages[albumPageIdx];
+        for (let i = 0; i < 9; i++) {
+          if (!page.slots[i] && owned[i % owned.length]) page.slots[i] = owned[i % owned.length].id;
+        }
+      }, '浏览器存储空间不足，自动填充未能保存');
       renderAlbum();
-      notifyToast('✨ 已用你的收藏小卡自动填满本页活页！');
+      if (tx.ok) notifyToast('✨ 已用你的收藏小卡自动填满本页活页！');
     });
     document.getElementById('albumClearSlotBtn')?.addEventListener('click', () => {
-      wish.albumPages[albumPageIdx].slots[albumSlotIdx] = '';
-      saveWish();
+      commitWishMutation(() => {
+        wish.albumPages[albumPageIdx].slots[albumSlotIdx] = '';
+      }, '浏览器存储空间不足，清空卡位未能保存');
       renderAlbum();
     });
     document.getElementById('albumExportBtn')?.addEventListener('click', () => {
@@ -2496,8 +2566,10 @@ window.HuashengmiStudio?._register('cards', ctx => {
       }
       const from = document.getElementById('giftFromInput')?.value || '热心米崽';
       const msg = document.getElementById('giftMsgInput')?.value || '送你一张练舞室好运小卡，祝你欧气爆棚！';
-      wish.counts[cid] = Math.max(1, getCardCount(cid) - 1);
-      saveWish();
+      const tx = commitWishMutation(() => {
+        wish.counts[cid] = Math.max(1, getCardCount(cid) - 1);
+      }, '浏览器存储空间不足或已禁用，扣卡未保存，盲盒口令未生成');
+      if (!tx.ok) return;
       const code = plus.GiftCodec?.encode({ cid, from, msg });
       const outEl = document.getElementById('giftOutCode');
       const copyBtn = document.getElementById('giftCopyBtn');

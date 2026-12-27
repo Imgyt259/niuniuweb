@@ -360,6 +360,7 @@ export function mountPvzGame(shadowRoot, hostEl) {
         currentScreen.destroy();
       }
       battleModals.close();
+      sfx.close?.();
       ro?.disconnect();
       dismissPortraitBtn?.removeEventListener('click', onDismissPortrait);
       reopenPortraitBtn?.removeEventListener('click', onReopenPortrait);

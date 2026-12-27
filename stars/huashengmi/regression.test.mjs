@@ -531,3 +531,159 @@ test('PR Review Blocking #2: async site-config syncs basePool (12 cards) & secre
   capturedCardsInst.updateConfig(cfgJson);
   assert.equal(capturedCardsInst.getBasePoolSize(), 12);
 });
+
+test('Audit 2026-12-26 P1-02 & P1-03 & P2-09: legacy v3 migrates to guest once, identity change dedups, and backup covers tier/encore/entryCardSeq', async () => {
+  const sharedStorage = createMockStorage();
+  sharedStorage._store.set('hm_holo_wish_v4', JSON.stringify({ owned: ['pc-01', 'pc-02'], dust: 88 }));
+
+  // Member A logs in -> must NOT silently inherit legacy v3 directly; instead it migrates to guest and waits for explicit claim
+  const { profile: profA } = loadProfileModule({
+    storage: sharedStorage,
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({ logged_in: true, member: { id: 101, username: 'alice', display_name: 'Alice' } })
+    })
+  });
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(profA.getState().scope, 'u_101');
+  assert.equal(profA.getState().pendingGuestMerge, true);
+  assert.equal(profA.read('wish', null), null, 'Member A must not silently inherit legacy v3 before explicit claim');
+
+  // Refreshing identical identity must not emit duplicate identity change events
+  let identityChanges = 0;
+  profA.onChange((_snap, reason) => { if (reason === 'identity') identityChanges++; });
+  await profA.refreshIdentity({ force: true });
+  assert.equal(identityChanges, 0, 'Unchanged refreshIdentity must not fire redundant identity event');
+
+  // Member A explicitly claims guest archive -> receives legacy v3 data
+  const claimRes = profA.claimGuestArchive(true);
+  assert.equal(claimRes.ok, true);
+  assert.equal(profA.read('wish', null)?.dust, 88);
+
+  // Member B logs in on same browser -> must NOT receive legacy v3 data or pendingGuestMerge
+  const { profile: profB } = loadProfileModule({
+    storage: sharedStorage,
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({ logged_in: true, member: { id: 202, username: 'bob', display_name: 'Bob' } })
+    })
+  });
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(profB.getState().scope, 'u_202');
+  assert.equal(profB.getState().pendingGuestMerge, false);
+  assert.equal(profB.read('wish', null), null, 'Member B must not inherit legacy v3 data');
+
+  // Backup round-trip includes tier, encore, and real integer entryCardSeq (both 0 and 42)
+  profA.write('tier_yes_or_yes_v1', { placements: { love: 'S' }, watched: {}, custom: [] });
+  profA.write('encore_setlist_v1', { openId: 'love', midId: '200-percent', encoreId: 'best-part', reason: '想再看一次', nick: 'Alice' });
+  profA.write('entry_card_seq_v2', 0);
+  const codeZero = profA.exportBackup();
+  assert.equal(profB.importBackup(codeZero).ok, true, 'entry_card_seq_v2 = 0 must round-trip cleanly');
+  assert.equal(profB.read('entry_card_seq_v2', null), 0);
+
+  profA.write('entry_card_seq_v2', 42);
+  const code = profA.exportBackup();
+  const impRes = profB.importBackup(code);
+  assert.equal(impRes.ok, true, 'entry_card_seq_v2 = 42 must round-trip cleanly');
+  assert.equal(profB.read('tier_yes_or_yes_v1', null)?.placements?.love, 'S');
+  assert.equal(profB.read('encore_setlist_v1', null)?.nick, 'Alice');
+  assert.equal(profB.read('entry_card_seq_v2', null), 42);
+
+  // Reject invalid entryCardSeq numbers (-1, non-integer, out-of-range) while keeping legacy string backward compatibility
+  const badSeqCode = 'HSM4-' + Buffer.from(JSON.stringify({ v: 4, entryCardSeq: -1 }), 'utf8').toString('base64');
+  assert.equal(profB.importBackup(badSeqCode).ok, false);
+  const badFloatCode = 'HSM4-' + Buffer.from(JSON.stringify({ v: 4, entryCardSeq: 1.5 }), 'utf8').toString('base64');
+  assert.equal(profB.importBackup(badFloatCode).ok, false);
+  const legacyStrCode = 'HSM4-' + Buffer.from(JSON.stringify({ v: 4, entryCardSeq: 'HM-0042' }), 'utf8').toString('base64');
+  assert.equal(profB.importBackup(legacyStrCode).ok, true);
+
+  // Guest entry_card_seq_v2 = 0 must NOT trigger false pendingGuestMerge; positive integer merges by Math.max
+  const seqStorage = createMockStorage();
+  seqStorage._store.set('hm:v4:guest:entry_card_seq_v2', '0');
+  const { profile: profZero } = loadProfileModule({
+    storage: seqStorage,
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({ logged_in: true, member: { id: 303, username: 'cara', display_name: 'Cara' } })
+    })
+  });
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(profZero.getState().pendingGuestMerge, false, 'Default 0 entryCardSeq must not trigger pendingGuestMerge');
+
+  const mergeSeqStorage = createMockStorage();
+  mergeSeqStorage._store.set('hm:v4:guest:entry_card_seq_v2', '42');
+  mergeSeqStorage._store.set('hm:v4:u_404:entry_card_seq_v2', '10');
+  const { profile: profMerge } = loadProfileModule({
+    storage: mergeSeqStorage,
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({ logged_in: true, member: { id: 404, username: 'dave', display_name: 'Dave' } })
+    })
+  });
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(profMerge.getState().pendingGuestMerge, true);
+  assert.equal(profMerge.claimGuestArchive(true).ok, true);
+  assert.equal(profMerge.read('entry_card_seq_v2', null), 42, 'Guest merge should keep max(memberSeq, guestSeq)');
+});
+
+test('Audit 2026-12-26 P1/P2/P3 contracts: guest claim UI, cards rollback, voice box, encore reset, danmu words tab, pet quiet, PvZ focus/sfx, local-media, badges', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+  const cardsSrc = fs.readFileSync(path.join(__dirname, 'studio-cards.js'), 'utf8');
+  const tierSrc = fs.readFileSync(path.join(__dirname, 'tier-list.js'), 'utf8');
+  const danmuSrc = fs.readFileSync(path.join(__dirname, 'danmu-board.js'), 'utf8');
+  const petSrc = fs.readFileSync(path.join(__dirname, 'pet.js'), 'utf8');
+  const plusSrc = fs.readFileSync(path.join(__dirname, 'cards-plus.js'), 'utf8');
+  const mediaSrc = fs.readFileSync(path.join(__dirname, 'local-media.js'), 'utf8');
+  const modalSrc = fs.readFileSync(path.join(__dirname, 'pvz', 'src', 'ui', 'battleModals.js'), 'utf8');
+  const sfxSrc = fs.readFileSync(path.join(__dirname, 'pvz', 'src', 'audio', 'sfx.js'), 'utf8');
+  const pvzMainSrc = fs.readFileSync(path.join(__dirname, 'pvz', 'src', 'main.js'), 'utf8');
+
+  // P1-01: guest claim banner UI present & wired
+  assert.match(html, /id="hmGuestClaimBar"/);
+  assert.match(html, /id="wishGuestClaimBanner"/);
+  assert.match(appSrc, /profile\.claimGuestArchive\(accept\)/);
+
+  // P1-04: transactional wish mutation guard
+  assert.match(cardsSrc, /function commitWishMutation\(/);
+
+  // P1-05: voice box button not gated behind totalVoices >= 3
+  assert.doesNotMatch(appSrc, /totalVoices >= 3\s*\?\s*'<button type="button" class="wow-card is-voice"/);
+  assert.match(appSrc, /data-open-voice/);
+
+  // P1-06: loadEncoreState resets state before reading
+  assert.match(tierSrc, /function loadEncoreState\(\) \{\s*encoreState = \{/);
+
+  // P2-01: diy-more-styles moved outside .diy-pills
+  assert.doesNotMatch(html, /id="diyFramePills"[\s\S]*?<details class="diy-more-styles">[\s\S]*?<\/div>\s*<div class="st-label">2\./);
+
+  // P2-02: danmu-board uses 'words' instead of 'hotwords'
+  assert.doesNotMatch(danmuSrc, /activeTab === 'hotwords'/);
+  assert.match(danmuSrc, /activeTab === 'words'/);
+
+  // P2-05 & P3-01: pet readingQuiet stops loop & invalid badge guarded
+  assert.match(petSrc, /let readingQuiet = false;/);
+  assert.match(petSrc, /function stopPetLoop\(/);
+  assert.doesNotMatch(petSrc, /earnBadge\('dance'\)/);
+  assert.match(petSrc, /const b = BADGES\.find\(item => item\.id === id\);\s*if \(!b \|\| store\.badges\.includes\(id\)\) return false;/);
+
+  // P2-06: Shadow DOM activeElement focus trap & AudioContext cleanup
+  assert.match(modalSrc, /container\.getRootNode/);
+  assert.match(sfxSrc, /close\(\)\s*\{/);
+  assert.match(pvzMainSrc, /sfx\.close\?\.\(\)/);
+
+  // P2-10: local-media safe decode retry & duration check
+  assert.match(mediaSrc, /decoded = null; throw err/);
+  assert.match(mediaSrc, /!\(buffer\.duration > 0\)/);
+
+  // P3-03: snack-up banner no longer references removed pc-15..pc-20
+  assert.doesNotMatch(plusSrc, /'pc-15'/);
+
+  // PR #116 review fixes: .diy-more-grid button styles, no leftover .fb-form-row, wall account switch guard, import resets entry card
+  const playCss = fs.readFileSync(path.join(__dirname, 'play.css'), 'utf8');
+  assert.match(playCss, /\.diy-pills button,\s*\.diy-more-grid button\b/);
+  assert.match(playCss, /\.diy-pills button\.is-on,\s*\.diy-more-grid button\.is-on\b/);
+  assert.doesNotMatch(playCss, /\.fb-form-row/);
+  assert.match(appSrc, /if \(reason === 'identity' \|\| reason === 'import'\)\s*\{\s*resetEntryCardForAccount\(\);/);
+  assert.match(appSrc, /const switchedFromMember = prevScope !== 'guest' && prevScope !== nextScope;/);
+});

@@ -91,5 +91,11 @@ export function createSfxEngine(getSettings) {
         );
       }
     },
+    close() {
+      if (!ctx) return;
+      const toClose = ctx;
+      ctx = null;
+      try { toClose.close?.().catch?.(() => {}); } catch {}
+    },
   };
 }

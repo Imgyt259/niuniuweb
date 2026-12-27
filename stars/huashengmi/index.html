@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fbfaf7">
   <title>花生米的练舞室 · 宇宙可观测最强 3500 | 牛牛宇宙</title>
-  <meta name="description" content="花生米的练舞室：翻跳与亲唱作品档案、近 30 天直播日志、名梗出处与米崽来信邮局。">
+  <meta name="description" content="花生米的练舞室：翻跳与亲唱精选、复古电视放映室、近 30 天直播日志、名梗出处与米崽来信邮局。">
   <link rel="icon" href="/assets/logo.png">
   <link rel="stylesheet" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
   <link rel="stylesheet" href="/stars/huashengmi/style.css?v=__V_CSS__">
@@ -197,6 +197,15 @@
   </header>
 
   <main>
+    <!-- 游客转登录本机档案认领提示条（仅在登录且本机存在未认领游客档时显示） -->
+    <section class="hm-guest-claim-bar" id="hmGuestClaimBar" hidden role="region" aria-label="认领本机游客档案">
+      <div class="hm-guest-claim-text" id="hmGuestClaimText">检测到本机有未认领的游客进度（小卡 / 桌宠 / 打卡记录），是否合并到当前账号？</div>
+      <div class="hm-guest-claim-actions">
+        <button type="button" class="hm-claim-btn is-primary" data-hm-claim-guest="accept">合并到当前账号</button>
+        <button type="button" class="hm-claim-btn" data-hm-claim-guest="decline">暂不合并（留给其他账号）</button>
+      </div>
+    </section>
+
     <div id="home">
       <!-- 全景沉浸主舞台 -->
       <section class="pano-hero" id="heroStage" aria-label="花生米的练舞室全景舞台">
@@ -436,23 +445,23 @@
           <button type="button" data-diy-frame="stamp">邮票明信片</button>
           <button type="button" data-diy-frame="ticket">演出票根</button>
           <button type="button" data-diy-frame="minimal">极简画报</button>
-          <details class="diy-more-styles">
-            <summary>展开更多趣味框（11 款）</summary>
-            <div class="diy-more-grid">
-              <button type="button" data-diy-frame="toploader">透明咕卡套</button>
-              <button type="button" data-diy-frame="lace">草莓花边</button>
-              <button type="button" data-diy-frame="tv">粉色小电视</button>
-              <button type="button" data-diy-frame="gingham">格纹胶带</button>
-              <button type="button" data-diy-frame="holoframe">糖果镭射框</button>
-              <button type="button" data-diy-frame="comic">漫画网点</button>
-              <button type="button" data-diy-frame="pixel">像素掌机</button>
-              <button type="button" data-diy-frame="notebook">卡通手账</button>
-              <button type="button" data-diy-frame="candy">糖果条纹</button>
-              <button type="button" data-diy-frame="pawframe">爪印奶油</button>
-              <button type="button" data-diy-frame="warning">搞怪警戒</button>
-            </div>
-          </details>
         </div>
+        <details class="diy-more-styles">
+          <summary>展开更多趣味框（11 款）</summary>
+          <div class="diy-more-grid">
+            <button type="button" data-diy-frame="toploader">透明咕卡套</button>
+            <button type="button" data-diy-frame="lace">草莓花边</button>
+            <button type="button" data-diy-frame="tv">粉色小电视</button>
+            <button type="button" data-diy-frame="gingham">格纹胶带</button>
+            <button type="button" data-diy-frame="holoframe">糖果镭射框</button>
+            <button type="button" data-diy-frame="comic">漫画网点</button>
+            <button type="button" data-diy-frame="pixel">像素掌机</button>
+            <button type="button" data-diy-frame="notebook">卡通手账</button>
+            <button type="button" data-diy-frame="candy">糖果条纹</button>
+            <button type="button" data-diy-frame="pawframe">爪印奶油</button>
+            <button type="button" data-diy-frame="warning">搞怪警戒</button>
+          </div>
+        </details>
 
         <div class="st-label">2. 选择背景（支持本地导入，选中后可拖动）</div>
         <div class="diy-pills" id="diyBgPills">
@@ -461,23 +470,23 @@
           <button type="button" data-diy-bg="music">唱片蓝</button>
           <button type="button" data-diy-bg="cinema">放映厅</button>
           <button type="button" data-diy-bg="lacecream">奶油蕾丝</button>
-          <details class="diy-more-styles">
-            <summary>展开更多背景（11 款）</summary>
-            <div class="diy-more-grid">
-              <button type="button" data-diy-bg="strawberry">草莓格子</button>
-              <button type="button" data-diy-bg="picnic">樱粉野餐</button>
-              <button type="button" data-diy-bg="sky">晴空云朵</button>
-              <button type="button" data-diy-bg="cheese">奶酪波点</button>
-              <button type="button" data-diy-bg="starry">紫粉星光</button>
-              <button type="button" data-diy-bg="holo">K-Pop 镭射</button>
-              <button type="button" data-diy-bg="mint">薄荷奶绿</button>
-              <button type="button" data-diy-bg="comicdots">漫画波点</button>
-              <button type="button" data-diy-bg="confetti">派对彩带</button>
-              <button type="button" data-diy-bg="rainbow">彩虹条纹</button>
-              <button type="button" data-diy-bg="pixelgrid">像素方格</button>
-            </div>
-          </details>
         </div>
+        <details class="diy-more-styles">
+          <summary>展开更多背景（11 款）</summary>
+          <div class="diy-more-grid">
+            <button type="button" data-diy-bg="strawberry">草莓格子</button>
+            <button type="button" data-diy-bg="picnic">樱粉野餐</button>
+            <button type="button" data-diy-bg="sky">晴空云朵</button>
+            <button type="button" data-diy-bg="cheese">奶酪波点</button>
+            <button type="button" data-diy-bg="starry">紫粉星光</button>
+            <button type="button" data-diy-bg="holo">K-Pop 镭射</button>
+            <button type="button" data-diy-bg="mint">薄荷奶绿</button>
+            <button type="button" data-diy-bg="comicdots">漫画波点</button>
+            <button type="button" data-diy-bg="confetti">派对彩带</button>
+            <button type="button" data-diy-bg="rainbow">彩虹条纹</button>
+            <button type="button" data-diy-bg="pixelgrid">像素方格</button>
+          </div>
+        </details>
 
         <div class="st-label">3. 添加贴纸、表情包与拍立得墙照片（点一下放进画布，自由拖拽缩放旋转）</div>
         <div class="diy-st-tabs" id="diyStTabs">
@@ -557,6 +566,14 @@
       </div>
     </div>
 
+    <div class="hm-guest-claim-bar is-inline" id="wishGuestClaimBanner" hidden role="region" aria-label="认领本机游客小卡档案">
+      <div class="hm-guest-claim-text" id="wishGuestClaimText">检测到本机有未认领的游客小卡 / 桌宠 / 打卡记录，是否合并到当前账号？</div>
+      <div class="hm-guest-claim-actions">
+        <button type="button" class="hm-claim-btn is-primary" data-hm-claim-guest="accept">合并到当前账号</button>
+        <button type="button" class="hm-claim-btn" data-hm-claim-guest="decline">不合并（留给其他账号）</button>
+      </div>
+    </div>
+
     <!-- 进阶玩法与保底数据默认折叠，保持默认界面清爽；原有节点与功能完整保留 -->
     <div class="wish-advanced-wrap" id="wishAdvancedWrap" hidden>
       <!-- 祈愿保底状态条 + 音效/战绩/爆率开关 -->
@@ -576,8 +593,8 @@
 
       <!-- 本地存档导出/导入面板 -->
       <div class="wish-rates-box wish-backup-box" id="wishBackupBox" hidden>
-        <div><strong>本地娱乐存档码（换设备迁移卡册 / 签到 / 桌宠 / 点赞标记）</strong></div>
-        <p class="wish-backup-tip">所有抽卡、每日签到、桌宠与点赞防重复状态均保存在本机浏览器；已登录水友会自动按账号隔离存档，换设备时可用下方存档码迁移。</p>
+        <div><strong>本地娱乐存档码（换设备迁移卡册 / 签到 / 桌宠 / 点赞 / 排榜 / 返场单 / 入坑卡编号）</strong></div>
+        <p class="wish-backup-tip">所有娱乐记录均保存在本机浏览器；已登录水友会自动按账号隔离存档，换设备时可用下方存档码迁移（塔防小游戏关卡进度按本机账号单独保存，不含在此存档码内）。</p>
         <div class="wish-backup-row">
           <input type="text" id="wishBackupInput" placeholder="点击「复制存档码」导出，或粘贴 HSM4-... 存档码后点导入" autocomplete="off" spellcheck="false">
           <button type="button" class="st-btn-soft" id="wishExportCodeBtn">复制存档码</button>

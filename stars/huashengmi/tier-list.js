@@ -314,6 +314,7 @@ window.HuashengmiTierList = (() => {
   let encoreState = { openId: 'love', midId: '200-percent', encoreId: 'best-part', reason: '', nick: '' };
 
   function loadEncoreState() {
+    encoreState = { openId: 'love', midId: '200-percent', encoreId: 'best-part', reason: '', nick: '' };
     try {
       const saved = profile
         ? profile.read(ENCORE_STORAGE_MOD, null)
@@ -350,7 +351,7 @@ window.HuashengmiTierList = (() => {
     ];
   }
 
-  function renderEncore() {
+  function renderEncore({ forceSyncInputs = false } = {}) {
     const slotsHost = document.getElementById('encoreSlotsHost');
     const previewEl = document.getElementById('encoreTicketPreview');
     const reasonEl = document.getElementById('encoreReason');
@@ -381,8 +382,8 @@ window.HuashengmiTierList = (() => {
       '</div>'
     ).join('');
 
-    if (reasonEl && document.activeElement !== reasonEl) reasonEl.value = encoreState.reason;
-    if (nickEl && document.activeElement !== nickEl) {
+    if (reasonEl && (forceSyncInputs || document.activeElement !== reasonEl)) reasonEl.value = encoreState.reason;
+    if (nickEl && (forceSyncInputs || document.activeElement !== nickEl)) {
       nickEl.value = encoreState.nick || (profile?.getState?.().loggedIn ? profile.getState().shortLabel : '');
     }
 
@@ -575,7 +576,7 @@ window.HuashengmiTierList = (() => {
         loadState();
         loadEncoreState();
         if (dialogEl?.open) {
-          if (activeMode === 'encore') renderEncore();
+          if (activeMode === 'encore') renderEncore({ forceSyncInputs: true });
           else render();
         }
       }

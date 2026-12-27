@@ -189,8 +189,8 @@
 .diy-upload-btn:hover { transform: translateY(-1px); }
 
 .diy-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.diy-pills button { padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 800; background: #fff; border: 1.5px solid var(--line); color: var(--cocoa); }
-.diy-pills button.is-on { background: var(--butter); border-color: transparent; color: #46230d; }
+.diy-pills button, .diy-more-grid button { padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 800; background: #fff; border: 1.5px solid var(--line); color: var(--cocoa); }
+.diy-pills button.is-on, .diy-more-grid button.is-on { background: var(--butter); border-color: transparent; color: #46230d; }
 .diy-st-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .diy-st-tabs button { padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 800; background: #fff5e3; color: #6e4a34; }
 .diy-st-tabs button.is-on { background: #ff9ebc; color: #fff; }
@@ -1205,45 +1205,6 @@
 .dex-speed-row button { padding: 5px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 12px; font-weight: 800; }
 .dex-speed-row button.is-on { background: #ff9ebc; color: #fff; border-color: transparent; }
 
-.footer-feedback-btn {
-  padding: 5px 12px; border-radius: 999px; background: var(--butter); color: #46230d;
-  font-size: 12.5px; font-weight: 850; border: 1.5px solid #e0a52c; transition: transform .14s;
-}
-.footer-feedback-btn:hover { transform: translateY(-1px); }
-
-#feedbackDialog { width: min(560px, 94vw); background: linear-gradient(160deg, #fffdf8 0%, #fff4e0 55%, #ffeef4 100%); }
-.fb-head p { font-size: 13px; color: var(--muted); margin: 4px 0 12px; line-height: 1.55; }
-.fb-form {
-  display: grid; gap: 9px; padding: 14px; border-radius: 18px;
-  background: rgba(255,255,255,.88); border: 1.5px solid #e9d2b5; margin-bottom: 14px;
-}
-.fb-form-row { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 8px; }
-.fb-form input, .fb-form select, .fb-form textarea {
-  width: 100%; min-width: 0; padding: 9px 11px; border-radius: 12px; border: 1.5px solid var(--line);
-  background: #fff; color: var(--cocoa); font: inherit; font-size: 13px;
-}
-.fb-form textarea { resize: vertical; min-height: 74px; }
-.fb-form-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
-.fb-list-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
-.fb-list-head strong { color: var(--cocoa); font-size: 13.5px; }
-.fb-list { display: grid; gap: 8px; max-height: 280px; overflow-y: auto; padding-right: 2px; }
-.fb-empty { padding: 14px; text-align: center; font-size: 12.5px; color: var(--muted); background: rgba(255,255,255,.7); border-radius: 14px; border: 1.5px dashed #e2c5a0; }
-.fb-item {
-  display: grid; gap: 6px; padding: 11px 13px; border-radius: 16px;
-  background: rgba(255,255,255,.92); border: 1.5px solid #ecd7bd;
-}
-.fb-item-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-.fb-cat { font-size: 11px; font-weight: 850; padding: 2px 8px; border-radius: 999px; background: #fff0c7; color: #7a4311; }
-.fb-author { font-size: 11.5px; color: var(--muted); font-weight: 700; }
-.fb-text { margin: 0; font-size: 13px; line-height: 1.55; color: var(--cocoa); overflow-wrap: anywhere; }
-.fb-item-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
-.fb-like-btn {
-  padding: 4px 10px; border-radius: 999px; background: #fff4df; border: 1px solid #e6c69b;
-  font-size: 12px; font-weight: 850; color: #5b2f13; transition: background .14s;
-}
-.fb-like-btn:hover:not(:disabled) { background: var(--butter); }
-.fb-like-btn:disabled { opacity: .65; }
-
 #petDexDialog { width: min(580px, 94vw); }
 .dex-head p { font-size: 13px; color: var(--muted); margin: 4px 0 12px; }
 .dex-level-card { padding: 14px 16px; border-radius: 18px; background: #fff; border: 1.5px solid var(--line); margin-bottom: 12px; }
@@ -1415,7 +1376,7 @@ body.cover-open .peanut-pet,
 }
 @media (max-width: 740px) {
   .wow-dock { width: 94%; padding: 15px; border-radius: 22px; }
-  .diy-import-row, .diy-text-grid, .vc-sub-grid, .fb-form-row, .quick-note-bar, .wish-banner-bar, .gift-form-row { grid-template-columns: minmax(0, 1fr); }
+  .diy-import-row, .diy-text-grid, .vc-sub-grid, .quick-note-bar, .wish-banner-bar, .gift-form-row { grid-template-columns: minmax(0, 1fr); }
   .daily-result-card { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .album-grid { gap: 6px; }
   .album-sheet { padding: 10px; }
@@ -1442,7 +1403,7 @@ body.cover-open .peanut-pet,
   .pet-stage .pet-dock button { min-height: 38px; font-size: 12.5px; padding-inline: 10px; }
   .wow-dock { backdrop-filter: blur(10px); }
   body:has(input:focus, textarea:focus) .peanut-pet { visibility: hidden; }
-  .bgm-submit-form input, .vc-submit-form input, .vc-submit-form select, .fb-form input, .fb-form select, .fb-form textarea, .quick-note-bar input, .diy-text-grid input { font-size: 16px; }
+  .bgm-submit-form input, .vc-submit-form input, .vc-submit-form select, .quick-note-bar input, .diy-text-grid input { font-size: 16px; }
   .disco-hotspot { top: 4%; right: 8%; width: 62px; height: 62px; }
   .peanut-pet { right: 8px; bottom: max(10px, env(safe-area-inset-bottom)); }
   .pet-mini-fab { padding: 3px; }
@@ -1517,6 +1478,11 @@ body.cover-open .peanut-pet,
 }
 .wish-profile-right {
   flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }
 .wish-daily-btn {
   display: inline-flex;
@@ -1604,10 +1570,11 @@ body.cover-open .peanut-pet,
 
 @media (max-width: 740px) {
   .wish-profile-bar { flex-direction: column; align-items: stretch; }
-  .wish-profile-right { width: 100%; }
-  .wish-daily-btn { width: 100%; white-space: normal; }
+  .wish-profile-right { width: 100%; flex-direction: column; align-items: stretch; gap: 8px; }
+  .wish-daily-btn, .wish-profile-right .wish-rate-btn { width: 100%; white-space: normal; }
   .wish-backup-row { flex-direction: column; align-items: stretch; }
   .wish-backup-row input { width: 100%; font-size: 16px; }
+  .diy-more-styles { width: 100%; margin-top: 8px; }
   .diy-pills, .diy-st-tabs {
     flex-wrap: nowrap;
     overflow-x: auto;

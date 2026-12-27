@@ -351,7 +351,7 @@ nav a:hover, .tools a:hover { color: var(--accent); }
   margin-top: 6px;
   padding: 7px 14px;
   border-radius: 999px;
-  background: rgba(34, 20, 14, 0.56);
+  background: rgba(34, 20, 14, 0.78);
   backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, 0.28);
   color: #fff6ea;
@@ -412,6 +412,70 @@ nav a:hover, .tools a:hover { color: var(--accent); }
 @media (hover: hover) {
   .shortcuts > *:hover { transform: translateY(-4px); }
   .shortcuts > *:hover img { transform: scale(1.035); }
+}
+
+/* 游客转登录本机档案认领提示条 */
+body.cover-open .hm-guest-claim-bar:not(.is-inline) {
+  display: none;
+}
+.hm-guest-claim-bar {
+  width: min(94%, 1300px);
+  margin: 12px auto 0;
+  padding: 12px 16px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, rgba(255, 250, 236, 0.97), rgba(255, 240, 208, 0.95));
+  border: 1.5px solid rgba(217, 155, 38, 0.45);
+  box-shadow: 0 8px 22px rgba(74, 38, 17, 0.14);
+  color: #4a2611;
+}
+.hm-guest-claim-bar[hidden] {
+  display: none;
+}
+.hm-guest-claim-bar.is-inline {
+  width: 100%;
+  margin: 0 0 12px;
+  box-shadow: none;
+}
+.hm-guest-claim-text {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.hm-guest-claim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.hm-claim-btn {
+  min-height: 36px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(176, 138, 102, 0.48);
+  color: #4a2611;
+  transition: transform .15s, background .15s;
+}
+.hm-claim-btn:hover {
+  transform: translateY(-1px);
+  background: #fff6de;
+}
+.hm-claim-btn.is-primary {
+  background: var(--butter);
+  border-color: rgba(185, 134, 46, 0.5);
+  color: #46230d;
+}
+.hm-claim-btn.is-primary:hover {
+  background: #ffd459;
 }
 
 /* 主内容区（毛玻璃浮在全景背景之上） */
@@ -612,6 +676,32 @@ dialog #toast { max-width: min(78vw, 380px); }
   .hero-actions { display: grid; width: 100%; gap: 8px; grid-template-columns: repeat(2, minmax(0,1fr)); }
   .hero-btn-primary, .hero-btn-glass { font-size: clamp(12.5px, 3.5vw, 14px); padding-inline: 8px; min-height: 44px; white-space: nowrap; }
   .pano-pager { background: rgba(77, 46, 28, .85); }
+  body:not(.is-inner) .pg-head-light .pg-title,
+  body:not(.is-inner) .pg-head-light .pg-meta {
+    color: var(--cocoa);
+    text-shadow: none;
+  }
+  body:not(.is-inner) .pg-head-light .pg-meta {
+    color: var(--muted);
+  }
+  body:not(.is-inner) footer {
+    color: var(--cocoa);
+    text-shadow: none;
+  }
+  body:not(.is-inner) footer a {
+    color: var(--cocoa);
+  }
+  body:not(.is-inner) footer a:hover {
+    color: #9b6809;
+  }
+  body:not(.is-inner) .footer-credit {
+    background: rgba(255, 250, 240, 0.88);
+    border-color: rgba(176, 138, 102, 0.35);
+    color: var(--cocoa);
+  }
+  body:not(.is-inner) .footer-credit strong {
+    color: #8a4f0a;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

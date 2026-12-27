@@ -451,11 +451,11 @@ window.HuashengmiDanmuBoard = (() => {
       if (mySeq !== reqSeq) return;
 
       const failedForTab = activeTab === 'chatters' ? !pack.roomOk : (!pack.roomOk && !pack.highlightsOk);
-      const partialFail = activeTab === 'hotwords' && !failedForTab && (!pack.roomOk || !pack.primaryHighlightOk || !pack.allHighlightsOk);
+      const partialFail = activeTab === 'words' && !failedForTab && (!pack.roomOk || !pack.primaryHighlightOk || !pack.allHighlightsOk);
       if (statusEl) {
         if (failedForTab) {
           statusEl.textContent = `虎牙 31456621 · ${rangeLabel}数据读取失败`;
-        } else if (activeTab === 'hotwords' && !pack.primaryHighlightOk && (activeRange === '7d' || activeRange === '30d')) {
+        } else if (activeTab === 'words' && !pack.primaryHighlightOk && (activeRange === '7d' || activeRange === '30d')) {
           statusEl.textContent = `虎牙 31456621 · ${rangeLabel}高光不可用（当前为近期样本）`;
         } else {
           statusEl.textContent = `虎牙 31456621 · ${rangeLabel}弹幕榜单`;

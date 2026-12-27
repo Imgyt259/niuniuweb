@@ -75,25 +75,30 @@ window.HuashengmiMedia = (() => {
       pause() {
         version++;
         if (!source) return;
-        offset += context.currentTime - started;
+        offset += Math.max(0, context.currentTime - started);
         source.onended = null;
-        source.stop();
-        gain.disconnect();
+        try { source.stop(); } catch {}
+        try { gain.disconnect(); } catch {}
         source = null;
       },
       async play() {
         if (source) return;
         const next = ++version;
         if (context.state !== 'running') await context.resume();
-        decoded ||= media.arrayBuffer().then(buf => context.decodeAudioData(buf));
+        decoded ||= media.arrayBuffer()
+          .then(buf => context.decodeAudioData(buf))
+          .catch(err => { decoded = null; throw err; });
         const buffer = await decoded;
         if (next !== version) return;
+        if (!buffer || !(buffer.duration > 0)) {
+          throw new Error('音频文件为空或时长异常，无法播放');
+        }
         source = context.createBufferSource();
         source.buffer = buffer;
         source.connect(gain);
         gain.connect(context.destination);
         source.onended = () => {
-          gain.disconnect();
+          try { gain.disconnect(); } catch {}
           source = null;
           offset = 0;
           this.onended?.();
