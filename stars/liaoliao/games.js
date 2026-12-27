@@ -84,8 +84,11 @@
     return activeTab === id;
   };
   const cleanups = [];
+  const loopSyncs = [];
 
   function registerCleanup(fn) { cleanups.push(fn); }
+  function registerLoopSync(fn) { loopSyncs.push(fn); }
+  function syncLoops() { loopSyncs.forEach((fn) => fn()); }
 
   // 手机底栏包含安全区，桌面导航则在页头内。
   function gameViewport() {
@@ -1103,10 +1106,23 @@
       updateHud();
     }
 
+    function syncBerryLoop() {
+      if (!running || !playing('berry')) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        return;
+      }
+      if (!rafId) {
+        lastTs = performance.now();
+        rafId = requestAnimationFrame(drawFrame);
+      }
+    }
+
     function drawFrame(ts) {
-      if (!running) return;
-      rafId = requestAnimationFrame(drawFrame);
-      if (!playing('berry')) { lastTs = ts; return; }
+      rafId = 0;
+      if (!running || !playing('berry')) return;
       const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
       lastTs = ts;
 
@@ -1239,6 +1255,7 @@
         g.fillText(f.text, f.x, f.y);
         g.restore();
       }
+      if (running && playing('berry')) rafId = requestAnimationFrame(drawFrame);
     }
 
     function movePointer(e) {
@@ -1274,12 +1291,15 @@
       lastTs = performance.now();
       updateHud();
       cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(drawFrame);
+      rafId = 0;
+      syncBerryLoop();
     });
 
+    registerLoopSync(syncBerryLoop);
     registerCleanup(() => {
       running = false;
       cancelAnimationFrame(rafId);
+      rafId = 0;
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     });
@@ -1444,6 +1464,7 @@
 
   // -------------------- 生命周期挂载与清理 --------------------
   function destroy() {
+    loopSyncs.length = 0;
     while (cleanups.length) {
       try { cleanups.pop()(); } catch {}
     }
@@ -1484,6 +1505,7 @@
     activeRoot.querySelectorAll('.lg-pane').forEach((p) => {
       p.classList.toggle('active', p.id === 'lg-pane-' + activeTab);
     });
+    syncLoops();
     (ride ? bar : lobby).querySelector('h2').focus({ preventScroll: true });
   }
 
@@ -1491,6 +1513,8 @@
     destroy();
     activeRoot = container;
     activeCtx = ctx || { data: null, toast: () => {} };
+    document.addEventListener('visibilitychange', syncLoops);
+    registerCleanup(() => document.removeEventListener('visibilitychange', syncLoops));
     scenery = window.LiaoliaoPark.setup(container.querySelector('.park-lobby'));
     registerCleanup(() => {
       scenery?.destroy();

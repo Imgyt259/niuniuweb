@@ -12,8 +12,8 @@
 | 优先级 | 文件与位置 | 已知问题 | 验收标准 |
 | :---: | :--- | :--- | :--- |
 | **发布期已收口** | `stars/liaoliao/index.html`（L18–89） | 源码保持零构建原样；发布期 `deploy/build-dist.mjs` 自动将多份本地 CSS/JS 合并压缩为带内容哈希的 `.br/.gz` 产物 | 后续源码侧可按需逐步整理补丁文件 |
-| **部分解决** | `stars/liaoliao/ambience.js`、`home.js`、`christmas.js`、`games.js` | `ambience.js`、`home.js`、`pet.js`、`christmas.js` 已补齐 `document.hidden` / `visibilitychange` 暂停与恢复；`games.js` 内部计时与 `rAF` 仍待后续核查收口 | 补齐剩余 `games.js` 后台暂停逻辑，实现全站后台零空转 |
-| **低** | `stars/liaoliao/index.html`（L207）、`scenes.css`、`journal.css`、`day.js`、`app.js` | 页脚链接硬编码线上域名 `https://nncm.top/`；部分资源手写 `?v=2/5/7`；代码沿用 `window.Bangbang*` 历史命名（当前仍在实际调用，非死代码） | 返回主站改用相对路径 `/`；受控资源统一用 `__V_CSS__` / `__V_JS__` 或换文件名 |
+| **已解决** | `stars/liaoliao/ambience.js`、`home.js`、`christmas.js`、`games.js` | `ambience.js`、`home.js`、`pet.js`、`christmas.js` 与 `games.js`（草莓接接乐 `rAF` 同步响应 `visibilitychange` 与切页暂停恢复）均已补齐后台暂停逻辑 | 保持后台零空转 |
+| **低** | `stars/liaoliao/scenes.css`、`journal.css`、`day.js`、`app.js` | 页脚链接已改为相对路径 `/`；部分资源仍手写 `?v=2/5/7`；代码沿用 `window.Bangbang*` 历史命名（当前仍在实际调用，非死代码） | 受控资源统一用 `__V_CSS__` / `__V_JS__` 或换文件名 |
 
 ---
 
@@ -24,7 +24,7 @@
 | **已解决** | `stars/bangbang/assets/bgm/*.m4a`、`music.js` | `LICENSE.txt` 已覆盖全部 3 首音频 CC0 1.0 来源；`music.js` 已改为 `<audio preload="none">` 流式播放，移除全量 `decodeAudioData` PCM 解码 | 保持流式播放与许可文件同步维护 |
 | **中（发布期兜底）** | `stars/bangbang/index.html` | 40 处静态引用手写固定 `?v=`（发布期 `deploy/build-dist.mjs` 会重算为内容哈希，但本地源码仍易误漏） | 后续统一替换为 `?v=__V_CSS__` / `?v=__V_JS__` |
 | **部分解决** | `stars/bangbang/app.js`、`pet.js`、`christmas.js` | `app.js`、`pet.js`、`christmas.js` 已补齐 `document.hidden` 保护、`hello` 轮询上限退出与 `${ALL}` 模板修复；`pet.js` 仍含 `new Image()` 预拉图 | 后续移除首屏预拉大图 |
-| **低** | `stars/bangbang/build-overture.mjs`、`build_christmas.py`、`lepidoptera.js` | 两个离线生成脚本与 1 个未被任何页面引用的 `lepidoptera.js` 留在源码目录（线上已由 `build-dist.mjs` 与 `Caddyfile` 拦截脚本） | 移出或清理不再使用的死文件与离线脚本 |
+| **低** | `stars/bangbang/build-overture.mjs`、`build_christmas.py` | 未引用死文件 `lepidoptera.js` 已清理；两个离线生成脚本留在源码目录（线上已由 `build-dist.mjs` 与 `Caddyfile` 拦截，保留供作者迭代使用） | 与作者确认后再决定是否迁出 |
 
 ---
 
