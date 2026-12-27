@@ -48,12 +48,17 @@
 
   const els = {
     topbar: document.getElementById('lwTopbar'),
+    topbarControls: document.getElementById('lwTopbarControls'),
     shell: document.getElementById('lwShell'),
     sidebar: document.getElementById('lwSidebar'),
     backdrop: document.getElementById('lwBackdrop'),
     togglePickerBtn: document.getElementById('lwTogglePickerBtn'),
+    mobilePickerBtn: document.getElementById('lwMobilePickerBtn'),
+    mobileCleanBtn: document.getElementById('lwMobileCleanBtn'),
+    mobileMoreBtn: document.getElementById('lwMobileMoreBtn'),
     closeSidebarBtn: document.getElementById('lwCloseSidebarBtn'),
     selectedCount: document.getElementById('lwSelectedCount'),
+    selectedCountMobile: document.getElementById('lwSelectedCountMobile'),
     liveSummary: document.getElementById('lwLiveSummary'),
     searchInput: document.getElementById('lwSearchInput'),
     liveOnlyCheck: document.getElementById('lwLiveOnlyCheck'),
@@ -66,7 +71,11 @@
     danmakuDensity: document.getElementById('lwDanmakuDensity'),
     muteAllBtn: document.getElementById('lwMuteAllBtn'),
     themeBtn: document.getElementById('lwThemeBtn'),
+    cleanBtn: document.getElementById('lwCleanBtn'),
+    shareBtn: document.getElementById('lwShareBtn'),
     fullscreenBtn: document.getElementById('lwFullscreenBtn'),
+    exitCleanPill: document.getElementById('lwExitCleanPill'),
+    toast: document.getElementById('lwToast'),
     stage: document.getElementById('lwStage'),
     noticeStrip: document.getElementById('lwNoticeStrip'),
     dismissNoticeBtn: document.getElementById('lwDismissNoticeBtn'),
@@ -91,14 +100,33 @@
     danmakuEnabled: true,
     danmakuDensity: 'normal',
     theme: 'light',
+    cleanMode: false,
+    mobileToolsOpen: false,
     noticeDismissed: false,
     liveOnly: false,
     searchQuery: '',
     sidebarCollapsedDesktop: false,
     mobileDrawerOpen: false,
+    draggingRoomId: '',
+    toastTimer: null,
     tiles: new Map(),
     pollTimer: null,
   };
+
+  function showToast(msg, ms = 2200) {
+    if (!els.toast || !msg) return;
+    els.toast.textContent = String(msg);
+    els.toast.hidden = false;
+    if (state.toastTimer) clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => {
+      els.toast.hidden = true;
+      state.toastTimer = null;
+    }, ms);
+  }
+
+  function isTouchOrCompactViewport() {
+    return Boolean(window.matchMedia && window.matchMedia('(max-width: 680px), (hover: none)').matches);
+  }
 
   function safeHttpUrl(raw) {
     const s = String(raw || '').trim();
@@ -161,6 +189,8 @@
       const qDm = qs.get('danmaku');
       if (qDm === '0' || qDm === 'false') state.danmakuEnabled = false;
       else if (qDm === '1' || qDm === 'true') state.danmakuEnabled = true;
+      const qDensity = qs.get('density');
+      if (qDensity && VALID_DENSITIES.has(qDensity)) state.danmakuDensity = qDensity;
       const qQuality = qs.get('quality');
       if (qQuality && VALID_QUALITY_MODES.has(qQuality)) state.qualityMode = qQuality;
     } catch {}
@@ -321,12 +351,14 @@
     function getBudget() {
       const base = DENSITY_CONFIG[state.danmakuDensity] || DENSITY_CONFIG.normal;
       const tileCount = Math.max(1, state.selectedIds.length);
-      const scale = tileCount >= 7 ? 0.55 : tileCount >= 4 ? 0.75 : 1;
+      const compact = Boolean(window.matchMedia && window.matchMedia('(max-width: 680px)').matches);
+      const scale = (tileCount >= 7 ? 0.55 : tileCount >= 4 ? 0.75 : 1) * (compact ? 0.65 : 1);
       return {
-        maxActive: Math.max(4, Math.floor(base.maxActive * scale)),
-        lanes: Math.max(3, Math.floor(base.lanes * (tileCount >= 7 ? 0.75 : 1))),
+        maxActive: Math.max(3, Math.floor(base.maxActive * scale)),
+        lanes: Math.max(2, Math.min(compact ? 4 : 99, Math.floor(base.lanes * (tileCount >= 7 ? 0.75 : 1)))),
         durationMs: base.durationMs,
         minGapMs: Math.round(base.minGapMs / scale),
+        compact,
       };
     }
 
@@ -366,8 +398,12 @@
       if (msg.color && /^#[0-9a-f]{6}$/i.test(msg.color)) {
         item.style.color = msg.color;
       }
-      const laneHeight = Math.min(26, Math.max(18, Math.floor((height * 0.48) / budget.lanes)));
-      item.style.top = `${42 + chosenLane * laneHeight}px`;
+      const topOffset = budget.compact ? 10 : 42;
+      const maxBand = budget.compact ? height * 0.48 : height * 0.48;
+      const laneHeight = budget.compact
+        ? Math.min(20, Math.max(15, Math.floor(maxBand / budget.lanes)))
+        : Math.min(26, Math.max(18, Math.floor(maxBand / budget.lanes)));
+      item.style.top = `${topOffset + chosenLane * laneHeight}px`;
       containerEl.append(item);
 
       const textWidth = item.offsetWidth || (msg.content.length * 14);
@@ -451,9 +487,12 @@
 
     videoStage.append(videoA, videoB, danmakuLayer);
 
-    // Corner Head HUD
+    // Corner Head HUD (draggable only on pointer/desktop devices to avoid touch drag ghosts)
     const head = document.createElement('div');
     head.className = 'lw-tile-head';
+    if (!isTouchOrCompactViewport()) {
+      head.draggable = true;
+    }
 
     const titleBox = document.createElement('div');
     titleBox.className = 'lw-tile-title-box';
@@ -484,6 +523,13 @@
     const headActions = document.createElement('div');
     headActions.className = 'lw-tile-head-actions';
 
+    const pinTopBtn = document.createElement('button');
+    pinTopBtn.type = 'button';
+    pinTopBtn.className = 'lw-ctl-btn lw-pin-top-btn';
+    pinTopBtn.textContent = '置顶';
+    pinTopBtn.title = '移动到第 1 格';
+    pinTopBtn.hidden = true;
+
     const focusBtn = document.createElement('button');
     focusBtn.type = 'button';
     focusBtn.className = 'lw-ctl-btn';
@@ -504,7 +550,7 @@
     removeBtn.title = `移出 ${roomMeta.name}`;
     removeBtn.setAttribute('aria-label', `移出 ${roomMeta.name}`);
 
-    headActions.append(focusBtn, extLink, removeBtn);
+    headActions.append(pinTopBtn, focusBtn, extLink, removeBtn);
     head.append(titleBox, headActions);
 
     // Status overlay
@@ -534,6 +580,7 @@
     const audioBtn = document.createElement('button');
     audioBtn.type = 'button';
     audioBtn.className = 'lw-ctl-btn';
+    audioBtn.title = '单击独立开关声音；双击或右键仅听这一路';
     const audioIconWrap = document.createElement('span');
     audioIconWrap.style.display = 'inline-flex';
     audioIconWrap.append(makeIcon(ICONS.muted, 14));
@@ -636,6 +683,54 @@
       autoHealCount: 0,
       mediaSig: '',
       lastMediaSwapAt: 0,
+      controlsHideTimer: null,
+      offlinePollCount: 0,
+
+      clearControlsTimer() {
+        if (ctrl.controlsHideTimer) {
+          clearTimeout(ctrl.controlsHideTimer);
+          ctrl.controlsHideTimer = null;
+        }
+      },
+
+      hideControls() {
+        ctrl.clearControlsTimer();
+        article.classList.remove('is-controls-open');
+      },
+
+      showControlsTemporarily(ms = 3500) {
+        if (ctrl.destroyed) return;
+        article.classList.add('is-controls-open');
+        ctrl.clearControlsTimer();
+        if (ms > 0) {
+          ctrl.controlsHideTimer = setTimeout(() => {
+            ctrl.controlsHideTimer = null;
+            if (!ctrl.destroyed && ctrl.status === 'playing') {
+              article.classList.remove('is-controls-open');
+            }
+          }, ms);
+        }
+      },
+
+      setPinVisible(visible) {
+        pinTopBtn.hidden = !visible;
+      },
+
+      markOfflineSmooth(titleText) {
+        ctrl.destroyPlayer();
+        ctrl.stopDanmaku();
+        ctrl.hideControls();
+        ctrl.setState('offline', '已下播');
+        ctrl.setOverlay(
+          '主播当前未开播',
+          titleText || '开播后会自动重新接入，或点击下方按钮手动刷新。',
+          [
+            { label: '刷新状态', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) },
+            { label: '去虎牙直播间 ↗', href: (ctrl.streamData && ctrl.streamData.huya_url) || roomMeta.huya_url },
+          ],
+          (ctrl.streamData && ctrl.streamData.cover_url) || roomMeta.avatar
+        );
+      },
 
       setOverlay(title, desc, actions = [], coverUrl = '') {
         overlayTitle.textContent = title || '';
@@ -956,6 +1051,14 @@
             }
             const extremeDrift = latency > 9.0;
 
+            // Keep badge tooltip updated with live latency and stream speed
+            const resInfo = formatResolutionLabel(ctrl.video);
+            const tipParts = [];
+            if (resInfo.full) tipParts.push(`分辨率 ${resInfo.full}`);
+            if (Number.isFinite(latency) && latency >= 0) tipParts.push(`延迟 ${latency.toFixed(1)}s`);
+            if (ctrl.streamSpeedKbps > 0) tipParts.push(`速度 ${Math.round(ctrl.streamSpeedKbps)} KB/s`);
+            if (tipParts.length) tagEl.title = tipParts.join(' · ');
+
             if (videoFrozenWithAudio) {
               ctrl.triggerAutoHeal('video-frozen-audio-playing', { rotateCdn: true });
             } else if (fullStall) {
@@ -1164,10 +1267,14 @@
           ctrl.attachActiveEventHandlers(ctrl.player, line, nextBitrate, activeToken);
 
           ctrl.setState('playing', `${line.label} · ${rateLabel}`);
+          ctrl.offlinePollCount = 0;
           ctrl.refreshResolutionBadge();
           ctrl.populateSelectors();
           ctrl.syncAudioUI();
           ctrl.startWatchdog();
+          if (isTouchOrCompactViewport()) {
+            ctrl.showControlsTemporarily(2500);
+          }
           swapPill.hidden = true;
           updateCdnStatsBar();
 
@@ -1279,11 +1386,15 @@
           const onPlaying = () => {
             if (ctrl.destroyed || currentToken !== ctrl.retryToken) return;
             ctrl.setState('playing', `${line.label} · ${rateLabel}`);
+            ctrl.offlinePollCount = 0;
             ctrl.refreshResolutionBadge();
             ctrl.hideOverlay();
             ctrl.syncAudioUI();
             ctrl.syncDanmakuState();
             ctrl.startWatchdog();
+            if (isTouchOrCompactViewport()) {
+              ctrl.showControlsTemporarily(2500);
+            }
           };
           ctrl.video.addEventListener('playing', onPlaying, { once: true });
           ctrl.attachActiveEventHandlers(player, line, ctrl.activeBitrate, currentToken);
@@ -1444,6 +1555,7 @@
 
       destroy() {
         ctrl.destroyed = true;
+        ctrl.clearControlsTimer();
         ctrl.stopDanmaku();
         ctrl.destroyPlayer();
         article.remove();
@@ -1455,7 +1567,22 @@
       else state.audibleRoomIds.add(roomId);
       syncAllTileAudio();
     };
+    const soloTileAudio = () => {
+      state.audibleRoomIds.clear();
+      state.audibleRoomIds.add(roomId);
+      syncAllTileAudio();
+      showToast(`已切换为仅听 ${roomMeta.name}`);
+    };
     audioBtn.addEventListener('click', toggleTileAudio);
+    audioBtn.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      soloTileAudio();
+    });
+    audioBtn.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      soloTileAudio();
+    });
     quickUnmuteBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       state.audibleRoomIds.add(roomId);
@@ -1522,10 +1649,65 @@
       ctrl.loadStream({ refresh: true });
     });
 
+    pinTopBtn.addEventListener('click', () => {
+      moveRoomToIndex(roomId, 0);
+      showToast(`已将 ${roomMeta.name} 置顶到第 1 格`);
+    });
+
     focusBtn.addEventListener('click', () => {
       state.focusedRoomId = roomId;
       setLayout('focus');
     });
+
+    // Desktop drag-and-drop reorder via tile header
+    head.addEventListener('dragstart', (e) => {
+      if (e.target && e.target.closest('button, a, select, input')) {
+        e.preventDefault();
+        return;
+      }
+      state.draggingRoomId = roomId;
+      article.classList.add('is-dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', roomId);
+      }
+    });
+    head.addEventListener('dragend', () => {
+      state.draggingRoomId = '';
+      article.classList.remove('is-dragging');
+      for (const tile of state.tiles.values()) tile.el.classList.remove('is-drag-over');
+    });
+    article.addEventListener('dragover', (e) => {
+      if (!state.draggingRoomId || state.draggingRoomId === roomId) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      article.classList.add('is-drag-over');
+    });
+    article.addEventListener('dragleave', (e) => {
+      if (!article.contains(e.relatedTarget)) {
+        article.classList.remove('is-drag-over');
+      }
+    });
+    article.addEventListener('drop', (e) => {
+      e.preventDefault();
+      article.classList.remove('is-drag-over');
+      const fromId = state.draggingRoomId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
+      state.draggingRoomId = '';
+      if (!fromId || fromId === roomId) return;
+      const targetIdx = state.selectedIds.indexOf(roomId);
+      if (targetIdx >= 0) {
+        moveRoomToIndex(fromId, targetIdx);
+      }
+    });
+
+    // Keep mobile HUD open while user is actively interacting with buttons/selects inside it
+    const keepHudAlive = () => {
+      if (isTouchOrCompactViewport() && article.classList.contains('is-controls-open')) {
+        ctrl.showControlsTemporarily(3500);
+      }
+    };
+    head.addEventListener('pointerdown', keepHudAlive);
+    foot.addEventListener('pointerdown', keepHudAlive);
 
     const toggleTileFullscreen = () => {
       if (document.fullscreenElement === article) {
@@ -1542,7 +1724,12 @@
     });
 
     videoStage.addEventListener('click', () => {
-      article.classList.toggle('is-controls-open');
+      if (isTouchOrCompactViewport()) {
+        if (article.classList.contains('is-controls-open')) ctrl.hideControls();
+        else ctrl.showControlsTemporarily(3500);
+      } else {
+        article.classList.toggle('is-controls-open');
+      }
     });
 
     videoStage.addEventListener('dblclick', () => {
@@ -1604,11 +1791,123 @@
 
   function syncNoticeUI() {
     if (els.noticeStrip) {
-      els.noticeStrip.hidden = state.noticeDismissed;
+      els.noticeStrip.hidden = state.noticeDismissed || state.cleanMode;
     }
     if (els.stage) {
-      els.stage.classList.toggle('is-notice-hidden', state.noticeDismissed);
+      els.stage.classList.toggle('is-notice-hidden', state.noticeDismissed || state.cleanMode);
     }
+  }
+
+  function syncCleanModeUI() {
+    const on = Boolean(state.cleanMode);
+    document.body.classList.toggle('is-clean-mode', on);
+    if (els.cleanBtn) {
+      els.cleanBtn.classList.toggle('is-on', on);
+      els.cleanBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const lbl = els.cleanBtn.querySelector('.lw-btn-label');
+      if (lbl) lbl.textContent = on ? '退出清屏' : '清屏';
+    }
+    if (els.mobileCleanBtn) {
+      els.mobileCleanBtn.classList.toggle('is-on', on);
+      els.mobileCleanBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      els.mobileCleanBtn.textContent = on ? '退出清屏' : '清屏';
+    }
+    if (els.exitCleanPill) {
+      els.exitCleanPill.hidden = !on;
+    }
+    if (on) {
+      setMobileToolsOpen(false);
+      for (const tile of state.tiles.values()) tile.hideControls();
+    }
+    syncNoticeUI();
+  }
+
+  function toggleCleanMode(force) {
+    const next = typeof force === 'boolean' ? force : !state.cleanMode;
+    state.cleanMode = next;
+    syncCleanModeUI();
+    const enterTip = isTouchOrCompactViewport()
+      ? '已进入清屏模式（点右下角退出）'
+      : '已进入清屏模式（移开鼠标隐藏浮层，按 C 或点顶栏退出）';
+    showToast(next ? enterTip : '已退出清屏模式', 2200);
+  }
+
+  function setMobileToolsOpen(open) {
+    state.mobileToolsOpen = Boolean(open);
+    if (els.topbar) {
+      els.topbar.classList.toggle('is-mobile-tools-open', state.mobileToolsOpen);
+    }
+    if (els.mobileMoreBtn) {
+      els.mobileMoreBtn.classList.toggle('is-on', state.mobileToolsOpen);
+      els.mobileMoreBtn.setAttribute('aria-expanded', state.mobileToolsOpen ? 'true' : 'false');
+      els.mobileMoreBtn.textContent = state.mobileToolsOpen ? '收起 ▴' : '设置 ▾';
+    }
+  }
+
+  async function shareCurrentWall() {
+    if (!state.selectedIds.length) {
+      showToast('请先添加至少 1 个直播间再分享');
+      return;
+    }
+    const qs = new URLSearchParams({
+      rooms: state.selectedIds.join(','),
+      layout: state.layout,
+      danmaku: state.danmakuEnabled ? '1' : '0',
+      density: state.danmakuDensity,
+      quality: state.qualityMode,
+    });
+    const shareUrl = `${window.location.origin}/live-wall?${qs.toString()}`;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(shareUrl);
+        showToast(`已复制当前同屏链接（${state.selectedIds.length} 个直播间）`);
+        return;
+      }
+    } catch {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = shareUrl;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.append(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast(`已复制当前同屏链接（${state.selectedIds.length} 个直播间）`);
+    } catch {
+      showToast('复制失败，请手动复制地址栏链接');
+    }
+  }
+
+  function moveRoomToIndex(roomId, targetIndex) {
+    const fromIdx = state.selectedIds.indexOf(roomId);
+    if (fromIdx < 0) return;
+    const bounded = Math.max(0, Math.min(state.selectedIds.length - 1, targetIndex));
+    if (fromIdx === bounded) return;
+    state.selectedIds.splice(fromIdx, 1);
+    state.selectedIds.splice(bounded, 0, roomId);
+    if (state.layout === 'focus' && bounded === 0) {
+      state.focusedRoomId = roomId;
+    }
+    const moveNode = (node, ref) => {
+      if ('moveBefore' in Element.prototype) {
+        els.grid.moveBefore(node, ref);
+      } else {
+        els.grid.insertBefore(node, ref);
+      }
+    };
+    for (let i = 0; i < state.selectedIds.length; i++) {
+      const tile = state.tiles.get(state.selectedIds[i]);
+      if (!tile) continue;
+      const currentAtI = els.grid.children[i] || null;
+      if (currentAtI !== tile.el) {
+        moveNode(tile.el, currentAtI);
+      }
+    }
+    applyLayoutToDom();
+    if (els.stage && bounded === 0) els.stage.scrollTop = 0;
+    persistState();
   }
 
   function applyQualityPolicyToPlayingTiles({ resetManual = false } = {}) {
@@ -1646,14 +1945,20 @@
       }
     }
 
+    const multi = state.selectedIds.length > 1;
     for (const [rid, tile] of state.tiles.entries()) {
       tile.el.classList.toggle('is-focused', state.layout === 'focus' && rid === state.focusedRoomId);
+      if (typeof tile.setPinVisible === 'function') {
+        tile.setPinVisible(multi && state.selectedIds[0] !== rid);
+      }
     }
 
     const hasTiles = state.selectedIds.length > 0;
     els.emptyState.hidden = hasTiles;
     els.grid.hidden = !hasTiles;
-    els.selectedCount.textContent = `${state.selectedIds.length}/${MAX_TILES}`;
+    const countLabel = `${state.selectedIds.length}/${MAX_TILES}`;
+    els.selectedCount.textContent = countLabel;
+    if (els.selectedCountMobile) els.selectedCountMobile.textContent = countLabel;
   }
 
   function setLayout(nextLayout) {
@@ -1864,8 +2169,12 @@
     state.mobileDrawerOpen = Boolean(open);
     els.shell.classList.toggle('is-mobile-drawer-open', state.mobileDrawerOpen);
     els.backdrop.hidden = !state.mobileDrawerOpen;
+    if (state.mobileDrawerOpen) setMobileToolsOpen(false);
     if (isMobileViewport()) {
       els.togglePickerBtn.setAttribute('aria-expanded', state.mobileDrawerOpen ? 'true' : 'false');
+      if (els.mobilePickerBtn) {
+        els.mobilePickerBtn.setAttribute('aria-expanded', state.mobileDrawerOpen ? 'true' : 'false');
+      }
     }
   }
 
@@ -1903,11 +2212,21 @@
           addRoom(id, { userInitiated: false });
         }
       } else {
-        // Auto-start any offline tile pinned on the wall as soon as its streamer goes live
+        // Auto-start offline tiles when streamer goes live; smoothly converge ended/errored tiles when streamer goes offline
         for (const [rid, tile] of state.tiles.entries()) {
           const room = state.roomsById.get(rid);
-          if (room && room.live_status === 'ON' && room.policy !== 'disabled' && tile.status === 'offline') {
-            tile.loadStream({ refresh: true });
+          if (!room) continue;
+          if (room.live_status === 'ON' && room.policy !== 'disabled') {
+            tile.offlinePollCount = 0;
+            if (tile.status === 'offline') {
+              tile.loadStream({ refresh: true });
+            }
+          } else if (room.live_status !== 'ON') {
+            tile.offlinePollCount = (tile.offlinePollCount || 0) + 1;
+            const streamEnded = tile.status === 'error' || (tile.video && tile.video.ended);
+            if (tile.status !== 'offline' && (streamEnded || tile.offlinePollCount >= 2 && tile.status !== 'playing')) {
+              tile.markOfflineSmooth();
+            }
           }
         }
       }
@@ -1925,6 +2244,24 @@
       btn.addEventListener('click', () => setLayout(btn.dataset.layout));
     }
     els.togglePickerBtn.addEventListener('click', toggleSidebar);
+    if (els.mobilePickerBtn) {
+      els.mobilePickerBtn.addEventListener('click', () => setMobileDrawer(!state.mobileDrawerOpen));
+    }
+    if (els.mobileCleanBtn) {
+      els.mobileCleanBtn.addEventListener('click', () => toggleCleanMode());
+    }
+    if (els.mobileMoreBtn) {
+      els.mobileMoreBtn.addEventListener('click', () => setMobileToolsOpen(!state.mobileToolsOpen));
+    }
+    if (els.cleanBtn) {
+      els.cleanBtn.addEventListener('click', () => toggleCleanMode());
+    }
+    if (els.exitCleanPill) {
+      els.exitCleanPill.addEventListener('click', () => toggleCleanMode(false));
+    }
+    if (els.shareBtn) {
+      els.shareBtn.addEventListener('click', shareCurrentWall);
+    }
     els.closeSidebarBtn.addEventListener('click', () => setMobileDrawer(false));
     els.backdrop.addEventListener('click', () => setMobileDrawer(false));
 
@@ -2012,6 +2349,7 @@
       else if (k === '0') setLayout('focus');
       else if (k === 's') toggleSidebar();
       else if (k === 'l') toggleTheme();
+      else if (k === 'c') toggleCleanMode();
       else if (k === 'd') {
         state.danmakuEnabled = !state.danmakuEnabled;
         syncGlobalDanmakuUI();
@@ -2059,7 +2397,7 @@
     if (els.qualityMode) els.qualityMode.value = state.qualityMode;
     syncThemeUI();
     syncGlobalDanmakuUI();
-    syncNoticeUI();
+    syncCleanModeUI();
     applyLayoutToDom();
 
     if (els.topbar) {

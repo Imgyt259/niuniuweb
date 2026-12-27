@@ -200,13 +200,24 @@ test('createLiveWallService enforces whitelist, policy, 30s cache, single-flight
   assert.notEqual(s1Al, s1Tx, 'each CDN line gets a distinct seqid');
   assert.notEqual(s1Al, s2Al, 'cached hits must re-sign with distinct seqid per request');
 
-  // Client EOF/ended/stream-dry recovery guardrails stay wired
+  // Client EOF/ended/stream-dry recovery, clean mode, mobile density, share, reorder, and solo guardrails stay wired
   const clientJs = fs.readFileSync('public/assets/live-wall.js', 'utf8');
+  const clientCss = fs.readFileSync('public/assets/live-wall.css', 'utf8');
+  const clientHtml = fs.readFileSync('public/live-wall.html', 'utf8');
   assert.match(clientJs, /Events\.LOADING_COMPLETE/);
   assert.match(clientJs, /Events\.STATISTICS_INFO/);
   assert.match(clientJs, /ctrl\.video\.onended/);
   assert.match(clientJs, /ctrl\.video\.ended/);
   assert.match(clientJs, /stream-eof/);
+  assert.match(clientJs, /toggleCleanMode/);
+  assert.match(clientJs, /shareCurrentWall/);
+  assert.match(clientJs, /moveRoomToIndex/);
+  assert.match(clientJs, /soloTileAudio/);
+  assert.match(clientHtml, /id="lwCleanBtn"/);
+  assert.match(clientHtml, /id="lwMobileMoreBtn"/);
+  assert.match(clientHtml, /id="lwShareBtn"/);
+  assert.match(clientHtml, /id="lwExitCleanPill"/);
+  assert.doesNotMatch(clientCss, /@media \(max-width: 680px\)[\s\S]*?\.lw-density-select\s*\{[^}]*display:\s*none/);
 
   // Refresh inside 5s cooldown after first refresh is throttled
   clock += 4000;

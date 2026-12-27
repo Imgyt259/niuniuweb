@@ -27,9 +27,17 @@
       <a href="/">星图</a>
       <a href="/data">数据中心</a>
     </nav>
+    <div class="lw-mobile-bar">
+      <button type="button" class="lw-btn lw-mobile-pill" id="lwMobilePickerBtn" aria-expanded="false" aria-controls="lwSidebar">
+        <span>选主播</span>
+        <span class="lw-count-pill" id="lwSelectedCountMobile">0/9</span>
+      </button>
+      <button type="button" class="lw-btn lw-mobile-pill" id="lwMobileCleanBtn" aria-pressed="false" title="清屏观看">清屏</button>
+      <button type="button" class="lw-btn lw-mobile-pill" id="lwMobileMoreBtn" aria-expanded="false" aria-controls="lwTopbarControls">设置 ▾</button>
+    </div>
   </div>
 
-  <div class="lw-topbar-controls">
+  <div class="lw-topbar-controls" id="lwTopbarControls">
     <div class="lw-layout-group" role="group" aria-label="分屏布局">
       <button type="button" class="lw-seg-btn" data-layout="1" aria-pressed="false" title="单屏模式 (快捷键 1)">1 屏</button>
       <button type="button" class="lw-seg-btn" data-layout="2" aria-pressed="false" title="双屏模式 (快捷键 2)">2 屏</button>
@@ -71,6 +79,16 @@
       <button type="button" class="lw-btn" id="lwThemeBtn" aria-pressed="false" title="切换关灯暗色影院背景 (快捷键 L)">
         <svg class="lw-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.2 12.2A6.5 6.5 0 0 1 7.8 3.8a6.5 6.5 0 1 0 8.4 8.4z"/></svg>
         <span class="lw-btn-label">关灯</span>
+      </button>
+
+      <button type="button" class="lw-btn" id="lwCleanBtn" aria-pressed="false" title="清屏：隐藏画面浮层只留纯视频 (快捷键 C)">
+        <svg class="lw-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="M6.5 10h7"/></svg>
+        <span class="lw-btn-label">清屏</span>
+      </button>
+
+      <button type="button" class="lw-btn" id="lwShareBtn" title="复制当前同屏组合分享链接">
+        <svg class="lw-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14.5" cy="5.5" r="2.2"/><circle cx="5.5" cy="10" r="2.2"/><circle cx="14.5" cy="14.5" r="2.2"/><path d="M7.5 9l5-2.6M7.5 11l5 2.6"/></svg>
+        <span class="lw-btn-label">分享</span>
       </button>
 
       <button type="button" class="lw-btn lw-btn-primary" id="lwFullscreenBtn" title="整墙全屏 (快捷键 F)">
@@ -123,8 +141,8 @@
   <main class="lw-stage" id="lwStage">
     <div class="lw-notice-strip" id="lwNoticeStrip" role="note">
       <span class="lw-notice-dot" aria-hidden="true"></span>
-      <span class="lw-notice-text">直连虎牙直播流，默认只开首路声音；点击任意画面喇叭可独立开关多路混音，顶栏全静音一键闭麦。网页观看不计入虎牙有效观时。</span>
-      <span class="lw-kbd-hints" aria-hidden="true">快捷键 1/2/4/9 布局 · S 侧栏 · D 弹幕 · M 静音 · L 关灯 · F 全屏</span>
+      <span class="lw-notice-text">直连虎牙直播流，默认只开首路声音；单击喇叭多路混音、双击或右键独听，拖拽标题栏可换位。网页观看不计入虎牙有效观时。</span>
+      <span class="lw-kbd-hints" aria-hidden="true">快捷键 1/2/4/9 布局 · S 侧栏 · D 弹幕 · M 静音 · L 关灯 · C 清屏 · F 全屏</span>
       <button type="button" class="lw-notice-dismiss" id="lwDismissNoticeBtn" aria-label="关闭提示条" title="收起提示，释放更多画面空间">✕</button>
     </div>
 
@@ -141,7 +159,7 @@
           <div class="lw-empty-meta">
             <span>自动跨 AL / TX / HS 分流</span>
             <span>·</span>
-            <span>单路互斥开声</span>
+            <span>独立多路混音</span>
             <span>·</span>
             <span>双画面无缝热切</span>
           </div>
@@ -152,6 +170,9 @@
     </section>
   </main>
 </div>
+
+<button type="button" class="lw-exit-clean-pill" id="lwExitCleanPill" hidden>退出清屏</button>
+<div class="lw-toast" id="lwToast" role="status" aria-live="polite" hidden></div>
 
 <script defer src="/assets/mpegts.min.js?v=__V_MPEGTS_JS__"></script>
 <script defer src="/assets/huya-danmaku.js?v=__V_HUYA_DANMAKU_JS__"></script>
