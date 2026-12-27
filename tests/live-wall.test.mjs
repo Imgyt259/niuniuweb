@@ -181,11 +181,32 @@ test('createLiveWallService enforces whitelist, policy, 30s cache, single-flight
   assert.equal(calls, 1);
   assert.ok(burst.every((r) => r.ok && r.status === 200 && r.data.lines.length === 2));
 
-  // Cached hit inside 30s window
+  // Cached hit inside 30s window still generates fresh unique anonymous viewer u + seqid per response & per CDN line
   clock += 2000;
   const hit = await svc.getStream('31460383');
   assert.equal(hit.cached, true);
   assert.equal(calls, 1);
+  const hit2 = await svc.getStream('31460383');
+  assert.equal(hit2.cached, true);
+  assert.equal(calls, 1);
+  const u1Al = new URL(hit.data.lines[0].flv_url).searchParams.get('u');
+  const u1Tx = new URL(hit.data.lines[1].flv_url).searchParams.get('u');
+  const u2Al = new URL(hit2.data.lines[0].flv_url).searchParams.get('u');
+  const s1Al = new URL(hit.data.lines[0].flv_url).searchParams.get('seqid');
+  const s1Tx = new URL(hit.data.lines[1].flv_url).searchParams.get('seqid');
+  const s2Al = new URL(hit2.data.lines[0].flv_url).searchParams.get('seqid');
+  assert.notEqual(u1Al, String(hit.data.presenter_uid), 'viewer u must not reuse presenter_uid');
+  assert.notEqual(u1Al, u1Tx, 'each CDN line gets a distinct viewer u');
+  assert.notEqual(s1Al, s1Tx, 'each CDN line gets a distinct seqid');
+  assert.notEqual(s1Al, s2Al, 'cached hits must re-sign with distinct seqid per request');
+
+  // Client EOF/ended/stream-dry recovery guardrails stay wired
+  const clientJs = fs.readFileSync('public/assets/live-wall.js', 'utf8');
+  assert.match(clientJs, /Events\.LOADING_COMPLETE/);
+  assert.match(clientJs, /Events\.STATISTICS_INFO/);
+  assert.match(clientJs, /ctrl\.video\.onended/);
+  assert.match(clientJs, /ctrl\.video\.ended/);
+  assert.match(clientJs, /stream-eof/);
 
   // Refresh inside 5s cooldown after first refresh is throttled
   clock += 4000;

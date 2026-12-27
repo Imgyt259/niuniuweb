@@ -12,7 +12,7 @@
 
 1. **后端签名与缓存（[live-wall.mjs](../live-wall.mjs)、[server.mjs](../server.mjs)）**
    - `GET /api/live-wall/rooms`：合并 `rooms` 表开播状态与配置白名单，按房间开播状态排序，10 秒 `SnapshotCache` 缓存，单 IP 每分钟 120 次限流。
-   - `GET /api/live-wall/stream/<roomId>`：校验房间号格式（`400`）、白名单（`404`）与房间策略（`disabled` 返回 `403`），按房间做 **30 秒内存缓存 + 同键请求合并（single-flight）**，支持 `?refresh=1`（按房间 5 秒冷却），单 IP 每分钟 60 次（刷新 20 次）限流。上游波动时优先回退短时旧缓存，冷启动失败返回 `502`。
+   - `GET /api/live-wall/stream/<roomId>`：校验房间号格式（`400`）、白名单（`404`）与房间策略（`disabled` 返回 `403`），按房间缓存上游元数据 **30 秒 + 同键请求合并（single-flight）**，并在每次响应时为各条线路独立签发匿名观众 `u` 与不重复 `seqid`（不增加上游请求且避免复用签名触发虎牙节点提前 EOF），支持 `?refresh=1`（按房间 5 秒冷却），单 IP 每分钟 60 次（刷新 20 次）限流。上游波动时优先回退短时旧缓存，冷启动失败返回 `502`。
    - 返回结构同时包含 `AL` / `TX` / `HS` 三条线的签名 `flv_url` / `hls_url`、清晰度列表 `bitrates` 及弹幕房间标识 `presenter_uid` / `channel_id` / `sub_channel_id`。
 2. **浏览器直连播放（[public/live-wall.html](../public/live-wall.html)、[public/assets/live-wall.js](../public/assets/live-wall.js)）**
    - 自托管 `mpegts.js` v1.8.2（Apache-2.0，见 [mpegts.min.js](../public/assets/mpegts.min.js) 与 [mpegts.LICENSE.txt](../public/assets/mpegts.LICENSE.txt)），零外部第三方脚本。

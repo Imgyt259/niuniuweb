@@ -54,7 +54,11 @@ function normalizeCdnPrefix(rawUrl) {
   }
 }
 
-export function signHuyaAntiCode({ streamName, antiCode, uid, nowMs = Date.now() }) {
+export function generateAnonymousViewerUid() {
+  return 1400000000000 + crypto.randomInt(0, 99999999999);
+}
+
+export function signHuyaAntiCode({ streamName, antiCode, uid, nowMs = Date.now(), seqOffset = 0 }) {
   const sName = String(streamName ?? '').trim();
   if (!sName || !antiCode) return null;
   const params = new URLSearchParams(String(antiCode));
@@ -78,8 +82,8 @@ export function signHuyaAntiCode({ streamName, antiCode, uid, nowMs = Date.now()
   const numericUid = Number(uid);
   const safeUid = Number.isSafeInteger(numericUid) && numericUid > 0
     ? numericUid
-    : 1463993859134;
-  const seqid = String(safeUid + Math.floor(nowMs));
+    : generateAnonymousViewerUid();
+  const seqid = String(safeUid + Math.floor(nowMs) + Math.floor(Number(seqOffset) || 0));
   const ctype = params.get('ctype') || 'tars_mp';
   const t = params.get('t') || '102';
   const fs = params.get('fs') || 'bgct';
@@ -128,7 +132,36 @@ function normalizeBitrates(rawList) {
   return out;
 }
 
-export function parseProfileRoomPayload(roomId, payload, { policy = 'allow', nowMs = Date.now(), ttlMs = 30000 } = {}) {
+function buildSignedLines(lineTemplates, { nowMs = Date.now(), viewerUid } = {}) {
+  const lines = [];
+  const baseUid = Number.isSafeInteger(Number(viewerUid)) && Number(viewerUid) > 0
+    ? Number(viewerUid)
+    : generateAnonymousViewerUid();
+
+  for (let idx = 0; idx < lineTemplates.length; idx++) {
+    const tpl = lineTemplates[idx];
+    const lineUid = baseUid + idx;
+    const flvQs = tpl.flvBase
+      ? signHuyaAntiCode({ streamName: tpl.streamName, antiCode: tpl.flvAntiCode, uid: lineUid, nowMs, seqOffset: idx * 7 + 1 })
+      : null;
+    const hlsQs = tpl.hlsBase
+      ? signHuyaAntiCode({ streamName: tpl.streamName, antiCode: tpl.hlsAntiCode || tpl.flvAntiCode, uid: lineUid, nowMs, seqOffset: idx * 7 + 2 })
+      : null;
+    if (!flvQs && !hlsQs) continue;
+
+    lines.push({
+      cdn: tpl.cdn,
+      label: tpl.label,
+      host: tpl.flvBase ? tpl.flvBase.host : (tpl.hlsBase ? tpl.hlsBase.host : ''),
+      hls_host: tpl.hlsBase ? tpl.hlsBase.host : '',
+      flv_url: tpl.flvBase && flvQs ? `${tpl.flvBase.origin}${tpl.flvBase.pathname}/${encodeURIComponent(tpl.streamName)}.${tpl.flvSuffix}?${flvQs}` : '',
+      hls_url: tpl.hlsBase && hlsQs ? `${tpl.hlsBase.origin}${tpl.hlsBase.pathname}/${encodeURIComponent(tpl.streamName)}.${tpl.hlsSuffix}?${hlsQs}` : '',
+    });
+  }
+  return lines;
+}
+
+function extractRoomTemplate(roomId, payload, { policy = 'allow', nowMs = Date.now(), ttlMs = 30000 } = {}) {
   const data = payload && typeof payload === 'object' ? payload.data : null;
   if (!data || typeof data !== 'object') {
     return null;
@@ -146,7 +179,7 @@ export function parseProfileRoomPayload(roomId, payload, { policy = 'allow', now
 
   const bitrates = normalizeBitrates(stream.vMultiStreamInfo || stream.flv?.rateArray || []);
   const rawLines = Array.isArray(stream.baseSteamInfoList) ? stream.baseSteamInfoList : [];
-  const lines = [];
+  const lineTemplates = [];
   const seenCdn = new Set();
 
   if (isLive) {
@@ -160,43 +193,60 @@ export function parseProfileRoomPayload(roomId, payload, { policy = 'allow', now
       const hlsBase = normalizeCdnPrefix(item.sHlsUrl);
       const flvSuffix = String(item.sFlvUrlSuffix || 'flv').replace(/[^a-z0-9]/gi, '') || 'flv';
       const hlsSuffix = String(item.sHlsUrlSuffix || 'm3u8').replace(/[^a-z0-9]/gi, '') || 'm3u8';
-
-      const flvQs = flvBase ? signHuyaAntiCode({ streamName, antiCode: item.sFlvAntiCode, uid: presenterUid, nowMs }) : null;
-      const hlsQs = hlsBase ? signHuyaAntiCode({ streamName, antiCode: item.sHlsAntiCode || item.sFlvAntiCode, uid: presenterUid, nowMs }) : null;
-      if (!flvQs && !hlsQs) continue;
+      if (!flvBase && !hlsBase) continue;
+      if (!item.sFlvAntiCode && !item.sHlsAntiCode) continue;
 
       seenCdn.add(cdn);
-      lines.push({
+      lineTemplates.push({
         cdn,
         label: CDN_LABELS[cdn] || `${cdn}线`,
-        host: flvBase ? flvBase.host : (hlsBase ? hlsBase.host : ''),
-        hls_host: hlsBase ? hlsBase.host : '',
-        flv_url: flvBase && flvQs ? `${flvBase.origin}${flvBase.pathname}/${encodeURIComponent(streamName)}.${flvSuffix}?${flvQs}` : '',
-        hls_url: hlsBase && hlsQs ? `${hlsBase.origin}${hlsBase.pathname}/${encodeURIComponent(streamName)}.${hlsSuffix}?${hlsQs}` : '',
+        streamName,
+        flvBase,
+        hlsBase,
+        flvSuffix,
+        hlsSuffix,
+        flvAntiCode: String(item.sFlvAntiCode || ''),
+        hlsAntiCode: String(item.sHlsAntiCode || item.sFlvAntiCode || ''),
       });
     }
   }
 
   return {
-    room_id: String(roomId),
-    policy: normalizePolicy(policy),
-    live_status: isLive ? 'ON' : 'OFF',
-    is_live: isLive,
-    nick: String(profile.nick || liveData.nick || '').trim().slice(0, 64),
-    title: String(liveData.introduction || liveData.roomName || '').trim().slice(0, 120),
-    category: String(liveData.gameFullName || '').trim().slice(0, 48),
-    cover_url: sanitizeHttpsUrl(liveData.screenshot || '', ALLOWED_COVER_HOST_RE),
-    avatar_url: sanitizeHttpsUrl(profile.avatar180 || '', ALLOWED_COVER_HOST_RE),
-    viewer_count: viewerCount,
-    presenter_uid: presenterUid,
-    channel_id: channelId,
-    sub_channel_id: subChannelId,
-    bitrates,
-    lines,
-    huya_url: `https://www.huya.com/${encodeURIComponent(String(roomId))}`,
-    fetched_at: nowMs,
-    expires_at: nowMs + ttlMs,
+    meta: {
+      room_id: String(roomId),
+      policy: normalizePolicy(policy),
+      live_status: isLive ? 'ON' : 'OFF',
+      is_live: isLive,
+      nick: String(profile.nick || liveData.nick || '').trim().slice(0, 64),
+      title: String(liveData.introduction || liveData.roomName || '').trim().slice(0, 120),
+      category: String(liveData.gameFullName || '').trim().slice(0, 48),
+      cover_url: sanitizeHttpsUrl(liveData.screenshot || '', ALLOWED_COVER_HOST_RE),
+      avatar_url: sanitizeHttpsUrl(profile.avatar180 || '', ALLOWED_COVER_HOST_RE),
+      viewer_count: viewerCount,
+      presenter_uid: presenterUid,
+      channel_id: channelId,
+      sub_channel_id: subChannelId,
+      bitrates,
+      huya_url: `https://www.huya.com/${encodeURIComponent(String(roomId))}`,
+      fetched_at: nowMs,
+      expires_at: nowMs + ttlMs,
+    },
+    lineTemplates,
   };
+}
+
+function materializeStreamResponse(template, { nowMs = Date.now(), viewerUid } = {}) {
+  const lines = buildSignedLines(template.lineTemplates, { nowMs, viewerUid });
+  return {
+    ...template.meta,
+    lines,
+  };
+}
+
+export function parseProfileRoomPayload(roomId, payload, { policy = 'allow', nowMs = Date.now(), ttlMs = 30000, viewerUid } = {}) {
+  const template = extractRoomTemplate(roomId, payload, { policy, nowMs, ttlMs });
+  if (!template) return null;
+  return materializeStreamResponse(template, { nowMs, viewerUid });
 }
 
 export async function defaultFetchHuyaProfileRoom(roomId, { timeoutMs = 8000 } = {}) {
@@ -251,11 +301,26 @@ export function createLiveWallService({
     const canBypassCache = refresh && (currentMs - (lastRefreshAt.get(roomId) || 0) >= refreshCooldownMs);
 
     if (cached && cached.expiresAt > currentMs && !canBypassCache) {
-      return { ok: true, status: 200, data: cached.data, cached: true };
+      return {
+        ok: true,
+        status: 200,
+        data: materializeStreamResponse(cached.template, { nowMs: currentMs }),
+        cached: true,
+      };
     }
 
     if (inFlight.has(roomId)) {
-      return inFlight.get(roomId);
+      const shared = await inFlight.get(roomId);
+      if (shared && shared.ok && shared.template) {
+        return {
+          ok: true,
+          status: 200,
+          data: materializeStreamResponse(shared.template, { nowMs: now() }),
+          cached: Boolean(shared.cached),
+          ...(shared.stale ? { stale: true } : {}),
+        };
+      }
+      return shared;
     }
 
     if (canBypassCache) {
@@ -266,22 +331,22 @@ export function createLiveWallService({
       try {
         const raw = await fetchProfileRoom(roomId);
         const fetchedAt = now();
-        const parsed = parseProfileRoomPayload(roomId, raw, {
+        const template = extractRoomTemplate(roomId, raw, {
           policy,
           nowMs: fetchedAt,
           ttlMs: cacheTtlMs,
         });
-        if (!parsed) {
+        if (!template) {
           return { ok: false, status: 502, error: '虎牙直播间信息解析失败' };
         }
-        if (!parsed.nick && entry.name) parsed.nick = entry.name;
-        if (!parsed.category && entry.category) parsed.category = entry.category;
+        if (!template.meta.nick && entry.name) template.meta.nick = entry.name;
+        if (!template.meta.category && entry.category) template.meta.category = entry.category;
         evictIfNeeded();
-        cache.set(roomId, { data: parsed, expiresAt: fetchedAt + cacheTtlMs });
-        return { ok: true, status: 200, data: parsed, cached: false };
+        cache.set(roomId, { template, expiresAt: fetchedAt + cacheTtlMs });
+        return { ok: true, status: 200, template, cached: false };
       } catch (err) {
-        if (cached && cached.data) {
-          return { ok: true, status: 200, data: cached.data, cached: true, stale: true };
+        if (cached && cached.template) {
+          return { ok: true, status: 200, template: cached.template, cached: true, stale: true };
         }
         return {
           ok: false,
@@ -295,7 +360,17 @@ export function createLiveWallService({
     })();
 
     inFlight.set(roomId, work);
-    return work;
+    const settled = await work;
+    if (settled && settled.ok && settled.template) {
+      return {
+        ok: true,
+        status: 200,
+        data: materializeStreamResponse(settled.template, { nowMs: now() }),
+        cached: Boolean(settled.cached),
+        ...(settled.stale ? { stale: true } : {}),
+      };
+    }
+    return settled;
   }
 
   function clearCache(roomId) {

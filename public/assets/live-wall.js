@@ -208,13 +208,18 @@
     const pool = candidates.length ? candidates : list;
     const hostCounts = getHostLoadCounts(excludeRoomId);
 
+    // AL is measured most stable (0 early EOFs); allow up to 2 streams on AL before spilling to HS then TX,
+    // while keeping max connections per origin well below Chrome's 6 HTTP/1.1 limit.
+    const cdnRank = { AL: 0, HS: 1, TX: 2 };
     let best = pool[0];
     let bestScore = Infinity;
     for (let i = 0; i < pool.length; i++) {
       const line = pool[i];
       const host = line.host || line.hls_host || '';
-      const load = hostCounts.get(host) || 0;
-      const score = load * 10 + i;
+      const rawLoad = hostCounts.get(host) || 0;
+      const effectiveLoad = line.cdn === 'AL' && rawLoad < 2 ? 0 : rawLoad;
+      const rank = Object.hasOwn(cdnRank, line.cdn) ? cdnRank[line.cdn] : (3 + i);
+      const score = effectiveLoad * 10 + rank;
       if (score < bestScore) {
         bestScore = score;
         best = line;
@@ -771,10 +776,15 @@
         ctrl.stopFrameTracker();
         if (!videoEl || typeof videoEl.requestVideoFrameCallback !== 'function') return;
         ctrl.rvfcVideo = videoEl;
-        const onFrame = () => {
+        ctrl.lastPaintedMediaTime = -1;
+        const onFrame = (_now, metadata) => {
           if (ctrl.destroyed || ctrl.rvfcVideo !== videoEl) return;
-          ctrl.paintedFrames++;
-          ctrl.lastPaintedAt = performance.now();
+          const mediaTime = metadata && Number.isFinite(metadata.mediaTime) ? metadata.mediaTime : null;
+          if (mediaTime === null || mediaTime !== ctrl.lastPaintedMediaTime) {
+            if (mediaTime !== null) ctrl.lastPaintedMediaTime = mediaTime;
+            ctrl.paintedFrames++;
+            ctrl.lastPaintedAt = performance.now();
+          }
           try {
             ctrl.rvfcHandle = videoEl.requestVideoFrameCallback(onFrame);
           } catch {
@@ -795,24 +805,65 @@
         return Math.max(0, (Number(q.totalVideoFrames) || 0) - (Number(q.droppedVideoFrames) || 0));
       },
 
-      triggerAutoHeal(reason) {
-        if (ctrl.destroyed || ctrl.standbyPlayer) return;
+      async triggerAutoHeal(reason, { rotateCdn = false, forceRefreshUpstream = false } = {}) {
+        if (ctrl.destroyed || ctrl.healingInFlight) return;
         const now = Date.now();
-        if (now - ctrl.lastHealAt < 6500) return;
-        const rapidRepeat = ctrl.lastHealAt > 0 && (now - ctrl.lastHealAt < 45000);
+        if (now - ctrl.lastHealAt < 3500) return;
+        const rapidRepeat = ctrl.lastHealAt > 0 && (now - ctrl.lastHealAt < 60000);
         ctrl.lastHealAt = now;
+        ctrl.lastHealReason = reason || 'auto';
         ctrl.autoHealCount++;
+        ctrl.healingInFlight = true;
 
-        if (ctrl.activeLine) {
-          let nextLine = ctrl.activeLine;
-          if (rapidRepeat && ctrl.streamData && Array.isArray(ctrl.streamData.lines) && ctrl.streamData.lines.length > 1) {
+        try {
+          if (ctrl.activeLine && (rotateCdn || rapidRepeat)) {
             ctrl.failedCdns.add(ctrl.activeLine.cdn);
-            const alt = pickLeastLoadedLine(ctrl.streamData.lines, '', roomId, ctrl.failedCdns);
-            if (alt) nextLine = alt;
           }
-          ctrl.hotSwapPlayback(nextLine, ctrl.activeBitrate, { isRecovery: true, reason });
-        } else {
-          ctrl.loadStream({ refresh: true });
+          // Fetch fresh per-request signed URLs (hits 30s RAM cache on NNCM with zero upstream Huya load unless forceRefreshUpstream)
+          const qs = forceRefreshUpstream ? '?refresh=1' : '';
+          let freshData = null;
+          try {
+            const res = await fetch(`/api/live-wall/stream/${encodeURIComponent(roomId)}${qs}`, {
+              headers: { Accept: 'application/json' },
+              cache: 'no-store',
+            });
+            if (res.ok) {
+              const payload = await res.json().catch(() => null);
+              if (payload && payload.is_live && Array.isArray(payload.lines) && payload.lines.length) {
+                freshData = payload;
+                ctrl.streamData = payload;
+              } else if (payload && !payload.is_live) {
+                ctrl.destroyPlayer();
+                ctrl.stopDanmaku();
+                ctrl.setState('offline', '暂未开播');
+                ctrl.setOverlay('主播暂未开播', '稍后可点击刷新重试，或直接前往虎牙原直播间。', [
+                  { label: '刷新状态', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) },
+                  { label: '去虎牙直播间 ↗', href: payload.huya_url || roomMeta.huya_url },
+                ], payload.cover_url || roomMeta.avatar);
+                return;
+              }
+            }
+          } catch {}
+
+          if (ctrl.destroyed) return;
+          const lines = (freshData && freshData.lines) || (ctrl.streamData && ctrl.streamData.lines) || [];
+          if (!lines.length) {
+            ctrl.loadStream({ refresh: true, forceDirect: true });
+            return;
+          }
+          if (ctrl.failedCdns.size >= lines.length) {
+            ctrl.failedCdns.clear();
+          }
+          const preferredCdn = (rotateCdn || rapidRepeat) ? '' : (ctrl.activeLine ? ctrl.activeLine.cdn : '');
+          const nextLine = pickLeastLoadedLine(lines, preferredCdn, roomId, ctrl.failedCdns) || lines[0];
+          const isDead = !ctrl.video || ctrl.video.ended || ctrl.video.readyState < 2;
+          if (isDead) {
+            ctrl.startPlayback(nextLine, ctrl.activeBitrate, { hotSwap: false });
+          } else {
+            ctrl.hotSwapPlayback(nextLine, ctrl.activeBitrate, { isRecovery: true, reason });
+          }
+        } finally {
+          ctrl.healingInFlight = false;
         }
       },
 
@@ -827,20 +878,39 @@
         ctrl.lastWatchRendered = 0;
         ctrl.lastWatchTickAt = 0;
         ctrl.stallTicks = 0;
+        ctrl.pauseTicks = 0;
       },
 
       startWatchdog() {
         ctrl.stopWatchdog();
         ctrl.startFrameTracker(ctrl.video);
-        ctrl.lastWatchTickAt = performance.now();
+        const nowStart = performance.now();
+        ctrl.lastWatchTickAt = nowStart;
+        ctrl.lastStreamDataAt = nowStart;
         ctrl.lastWatchTime = Number(ctrl.video && ctrl.video.currentTime) || 0;
         ctrl.lastWatchPainted = ctrl.paintedFrames;
         ctrl.lastWatchRendered = ctrl.getRenderedFrames(ctrl.video);
 
         ctrl.watchdogTimer = setInterval(() => {
-          if (ctrl.destroyed || document.hidden || ctrl.status !== 'playing' || !ctrl.video || ctrl.video.paused) {
+          if (ctrl.destroyed || document.hidden || ctrl.status !== 'playing' || !ctrl.video) {
             return;
           }
+          // Live streams have no user pause control: ended or stuck paused must self-heal immediately!
+          if (ctrl.video.ended) {
+            ctrl.triggerAutoHeal('video-ended', { rotateCdn: true });
+            return;
+          }
+          if (ctrl.video.paused) {
+            ctrl.pauseTicks++;
+            ctrl.video.play().catch(() => {});
+            if (ctrl.pauseTicks >= 2) {
+              ctrl.pauseTicks = 0;
+              ctrl.triggerAutoHeal('unexpected-pause', { rotateCdn: true });
+            }
+            return;
+          }
+          ctrl.pauseTicks = 0;
+
           const nowPerf = performance.now();
           const ct = Number(ctrl.video.currentTime) || 0;
           const painted = ctrl.paintedFrames;
@@ -852,16 +922,19 @@
             const dp = painted - ctrl.lastWatchPainted;
             const dr = rendered >= 0 && ctrl.lastWatchRendered >= 0 ? (rendered - ctrl.lastWatchRendered) : -1;
 
-            // Case 1: Audio/media clock advanced >= 1.6s while ZERO painted/rendered frames arrived (classic Chrome MSE video freeze with audio)
+            // Case 1: Audio/media clock advanced >= 1.6s while ZERO painted/rendered frames arrived (Chrome MSE video freeze with audio)
             const hasRvfc = typeof ctrl.video.requestVideoFrameCallback === 'function';
             const videoFrozenWithAudio = dt >= 1.6 && ((hasRvfc && dp === 0) || (!hasRvfc && dr === 0));
 
-            // Case 2: Both audio & video stalled (currentTime not moving for 2 consecutive ticks ~= 5s)
+            // Case 2: Both audio & video stalled (currentTime not moving for 2 consecutive ticks ~= 4.5s)
             if (dt < 0.15) ctrl.stallTicks++;
             else ctrl.stallTicks = 0;
             const fullStall = ctrl.stallTicks >= 2;
 
-            // Case 3: Excessive live latency (> 9s behind buffer edge)
+            // Case 3: HTTP stream delivered 0 bytes for >= 5.5s while playing (silent CDN stall / hung socket)
+            const streamDry = ctrl.lastStreamDataAt > 0 && (nowPerf - ctrl.lastStreamDataAt >= 5500);
+
+            // Case 4: Excessive live latency (> 9s behind buffer edge)
             let latency = 0;
             if (ctrl.video.buffered && ctrl.video.buffered.length) {
               latency = ctrl.video.buffered.end(ctrl.video.buffered.length - 1) - ct;
@@ -869,12 +942,15 @@
             const extremeDrift = latency > 9.0;
 
             if (videoFrozenWithAudio) {
-              ctrl.triggerAutoHeal('video-frozen-audio-playing');
+              ctrl.triggerAutoHeal('video-frozen-audio-playing', { rotateCdn: true });
             } else if (fullStall) {
               ctrl.stallTicks = 0;
-              ctrl.triggerAutoHeal('playback-stalled');
+              ctrl.triggerAutoHeal('playback-stalled', { rotateCdn: true });
+            } else if (streamDry) {
+              ctrl.lastStreamDataAt = nowPerf;
+              ctrl.triggerAutoHeal('stream-dry', { rotateCdn: true });
             } else if (extremeDrift) {
-              ctrl.triggerAutoHeal('extreme-latency');
+              ctrl.triggerAutoHeal('extreme-latency', { rotateCdn: false });
             }
           }
 
@@ -939,6 +1015,7 @@
 
       attachActiveEventHandlers(player, line, bitrate, token) {
         ctrl.mediaSig = '';
+        ctrl.lastStreamDataAt = performance.now();
         player.on(window.mpegts.Events.MEDIA_INFO, (info) => {
           if (ctrl.destroyed || token !== ctrl.retryToken || ctrl.player !== player || !info) return;
           const sig = `${info.width || 0}x${info.height || 0}:${info.videoCodec || ''}`;
@@ -951,9 +1028,38 @@
           if (sig !== ctrl.mediaSig && (Date.now() - ctrl.lastMediaSwapAt > 5000)) {
             ctrl.mediaSig = sig;
             ctrl.lastMediaSwapAt = Date.now();
-            ctrl.triggerAutoHeal('sps-change');
+            ctrl.triggerAutoHeal('sps-change', { rotateCdn: false });
           }
         });
+
+        // Huya TX/HS edge nodes sometimes terminate live HTTP-FLV with a clean HTTP 200 EOF instead of an error.
+        // mpegts.js emits LOADING_COMPLETE (not ERROR), which would otherwise drain the buffer and freeze forever.
+        if (window.mpegts.Events.LOADING_COMPLETE) {
+          player.on(window.mpegts.Events.LOADING_COMPLETE, () => {
+            if (ctrl.destroyed || token !== ctrl.retryToken || ctrl.player !== player) return;
+            ctrl.eofCount = (ctrl.eofCount || 0) + 1;
+            ctrl.triggerAutoHeal('stream-eof', { rotateCdn: true });
+          });
+        }
+
+        if (window.mpegts.Events.STATISTICS_INFO) {
+          player.on(window.mpegts.Events.STATISTICS_INFO, (info) => {
+            if (ctrl.destroyed || token !== ctrl.retryToken || ctrl.player !== player || !info) return;
+            const speed = Number(info.speed) || 0;
+            ctrl.streamSpeedKbps = Math.round(speed * 10) / 10;
+            if (speed > 0.5) {
+              ctrl.lastStreamDataAt = performance.now();
+            }
+          });
+        }
+
+        if (ctrl.video) {
+          ctrl.video.onended = () => {
+            if (ctrl.destroyed || token !== ctrl.retryToken || ctrl.player !== player) return;
+            ctrl.eofCount = (ctrl.eofCount || 0) + 1;
+            ctrl.triggerAutoHeal('video-ended', { rotateCdn: true });
+          };
+        }
 
         player.on(window.mpegts.Events.ERROR, (errType, errDetail, info) => {
           if (ctrl.destroyed || token !== ctrl.retryToken || ctrl.player !== player) return;
@@ -1037,6 +1143,7 @@
           ctrl.standbyVideo.classList.add('is-standby');
           ctrl.standbyVideo.classList.remove('is-active');
           ctrl.standbyVideo.muted = true;
+          ctrl.standbyVideo.onended = null;
 
           const activeToken = ++ctrl.retryToken;
           ctrl.attachActiveEventHandlers(ctrl.player, line, nextBitrate, activeToken);
@@ -1100,6 +1207,11 @@
         standbyPlayer.on(window.mpegts.Events.ERROR, (errType, _errDetail, info) => {
           onStandbyFail(errType, info);
         });
+        if (window.mpegts.Events.LOADING_COMPLETE) {
+          standbyPlayer.on(window.mpegts.Events.LOADING_COMPLETE, () => {
+            onStandbyFail('eof', {});
+          });
+        }
 
         ctrl.standbyTimer = setTimeout(() => {
           if (!committed && !ctrl.destroyed && mySwap === ctrl.swapToken) {
@@ -1958,11 +2070,17 @@
         bitrate: t.activeBitrate,
         resolution: v ? `${v.videoWidth}x${v.videoHeight}` : '',
         currentTime: v ? Math.round((Number(v.currentTime) || 0) * 100) / 100 : 0,
+        paused: v ? Boolean(v.paused) : true,
+        ended: v ? Boolean(v.ended) : false,
+        readyState: v ? Number(v.readyState) : 0,
         latency,
         paintedFrames: t.paintedFrames,
         totalFrames: q ? q.totalVideoFrames : -1,
         droppedFrames: q ? q.droppedVideoFrames : -1,
         autoHealCount: t.autoHealCount,
+        eofCount: t.eofCount || 0,
+        lastHealReason: t.lastHealReason || '',
+        streamSpeedKbps: t.streamSpeedKbps || 0,
         mediaSig: t.mediaSig,
       };
     });
