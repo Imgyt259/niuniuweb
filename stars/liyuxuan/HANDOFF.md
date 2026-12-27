@@ -2,17 +2,18 @@
 
 更新于 2026 年 12 月 28 日。继续开发请使用 [Imgyt259/niuniuweb 的 codex/liyuxuan-pages-remix](https://github.com/Imgyt259/niuniuweb/tree/codex/liyuxuan-pages-remix/stars/liyuxuan)。默认分支和早期原型分支都缺少这次改动。
 
-[自适应首页](https://imgyt259.github.io/niuniuweb/?v=pond-8abdc7f#/home) · [电脑 1440 × 900](https://imgyt259.github.io/niuniuweb/desktop/?v=pond-8abdc7f) · [手机 390 × 844](https://imgyt259.github.io/niuniuweb/mobile/?v=pond-8abdc7f) · [使用说明](https://github.com/Imgyt259/niuniuweb/blob/codex/liyuxuan-pages-remix/stars/liyuxuan/README.md)
+[自适应首页](https://imgyt259.github.io/niuniuweb/?v=pond-24a7849#/home) · [电脑 1440 × 900](https://imgyt259.github.io/niuniuweb/desktop/?v=pond-24a7849) · [手机 390 × 844](https://imgyt259.github.io/niuniuweb/mobile/?v=pond-24a7849) · [使用说明](https://github.com/Imgyt259/niuniuweb/blob/codex/liyuxuan-pages-remix/stars/liyuxuan/README.md)
 
 ## 1. 接手版本
 
 | 用途 | 提交 | 核对要点 |
 | --- | --- | --- |
-| 个人 Fork 源码 | [8abdc7f](https://github.com/Imgyt259/niuniuweb/commit/8abdc7f576aa41ec9a77a1975614fbccea86802b) | 放大小炫，快捷导航移出角色。分支随后追加交接文档，换机时取最新分支头。 |
-| 个人 Fork 预览 | [gh-pages · c007c18](https://github.com/Imgyt259/niuniuweb/commit/c007c1801c8cb5443ad048a285514ffd926955f4) | 页面标记 `pond-8abdc7f`。原来的[首页网址](https://imgyt259.github.io/niuniuweb/#/home) 也可用。 |
+| 个人 Fork 源码 | [24a7849](https://github.com/Imgyt259/niuniuweb/commit/24a7849e2f0d45a8acca7e4fad5e6898867c9bc8) | 引入 `ee29952` 的金鲤领游聚字开场。后续提交更新本文，换机时取最新分支头。 |
+| 桌宠与导航 | [8abdc7f](https://github.com/Imgyt259/niuniuweb/commit/8abdc7f576aa41ec9a77a1975614fbccea86802b) | 保留放大后的小炫，快捷导航在「小炫陪伴」旁。 |
+| 个人 Fork 预览 | [gh-pages · f858826](https://github.com/Imgyt259/niuniuweb/commit/f858826e136a7e4a35cf7ea69f0277a346eb6386) | 页面标记 `pond-24a7849`。原来的[首页网址](https://imgyt259.github.io/niuniuweb/#/home) 也可用。 |
 | 本轮整合 | [c6d67e4](https://github.com/Imgyt259/niuniuweb/commit/c6d67e446a96494c89033ef8d9ee470ad50415ac) | 基于 [Soonkeira 的 6c4d03b](https://github.com/Soonkeira/niuniuweb/commit/6c4d03b8e473616504bb399ed82141991d46cee5)，只修改 `stars/liyuxuan/`。 |
 | 用户指定的六页原版 | [旧预览 d52b9ed](https://github.com/Imgyt259/niuniuweb/tree/d52b9edd7159cc4c9804553b4bc837a79178b5d7) | 对照样式、结构、交互和公开快照时固定这个提交。当前 Pages 地址已更新。 |
-| 选用的功能来源 | [LiLiangF 的 ee29952](https://github.com/LiLiangF/niuniuweb/tree/ee29952d69e32d4811b8394f9513b041565cc703/stars/liyuxuan) | 首页写真、完整小炫、档案名场面与动态时间轴、三种瓶身。 |
+| 选用的功能来源 | [LiLiangF 的 ee29952](https://github.com/LiLiangF/niuniuweb/tree/ee29952d69e32d4811b8394f9513b041565cc703/stars/liyuxuan) | 进站聚字、首页写真、完整小炫、档案名场面与动态时间轴、三种瓶身。 |
 
 个人 Fork 的源码分支及只读预览已更新。未向上游推送、创建 PR、评论、合并到任何主分支或部署正式站。历史 [#91](https://github.com/Soonkeira/niuniuweb/pull/91) 和 [#92](https://github.com/Soonkeira/niuniuweb/pull/92) 的记录单独保留，不能用于判断本轮功能是否已上线。
 
@@ -40,6 +41,8 @@ git diff --stat upstream/main...HEAD
 
 ## 3. 必须保留的界面和行为
 
+- 首次进入首页或在首页刷新时播放对方版本的开场，约 8.06 秒。三条金鲤引导鱼群沿笔画组成「鲤鱼炫」，横屏横排、竖屏竖排。保留近景鱼影、笔画避让、扫光、转向和游散。鱼群散开后金鲤回到原池，写真、小炫和导航正常出现。
+- 点击、轻触、滚轮、Esc、Enter、空格、Tab 均可跳过开场，切走标签页暂停。系统开启减少动态效果或直接进入内页时不播放。从内页返回首页也不重复播放。
 - 首页保留蓝色鱼塘、左右栏、公告、天气和看板。首页写真改用半透明题字相框，横单竖双，默认停留 7 秒。每轮随机不重复，支持选集、组号链接、暂停、手动切换和点击原图。六个内页保留原版木板与环游锦鲤。前景操作优先于投食。
 - 首页默认显示小炫。桌面上位于相框右下方，快捷导航与「小炫陪伴」并排。窄屏下位于标题右侧，默认随标题滚出，点「小炫陪伴」可唤回。点击角色打开圆形菜单，保留分部位反馈、连点、拖动、隐藏恢复、五套换装、导航、喂鱼、钓鱼和八种图鉴。
 - 互动期间首页相框离场，结束后回到原组并保留暂停状态。等浮漂下沉再收竿，提前收竿不计数。图鉴在当前浏览器的同一站点内共用，不提供积分或服务器奖励。
@@ -47,15 +50,16 @@ git diff --stat upstream/main...HEAD
 
 | 页面 | 当前边界 |
 | --- | --- |
-| [鱼塘档案](https://imgyt259.github.io/niuniuweb/?v=pond-8abdc7f#/archive) | 增加可翻组的名场面和动态时间轴，保留简介、日常、粉丝牌和梗百科。 |
-| [水下切片](https://imgyt259.github.io/niuniuweb/?v=pond-8abdc7f#/clips) | 保留全部片单、封面、简介、播放量、搜索、推荐、排序和播放。 |
-| [倒影图库](https://imgyt259.github.io/niuniuweb/?v=pond-8abdc7f#/gallery) | 保留分类、组图、原图、下载与复制表情包。 |
-| [漂流瓶](https://imgyt259.github.io/niuniuweb/?v=pond-8abdc7f#/wall) | 只替换瓶身图案。每池 12 封、署名、换池、搜索、阅读、写信与草稿交互沿用原版。 |
-| [每日一曲](https://imgyt259.github.io/niuniuweb/?v=pond-8abdc7f#/song-admin) | 保留播放器、曲单、本地试听和原有管理权限。 |
-| [投稿](https://imgyt259.github.io/niuniuweb/?v=pond-8abdc7f#/submit) | 保留四类投稿、核对预览、临时草稿和审核路径。 |
+| [鱼塘档案](https://imgyt259.github.io/niuniuweb/?v=pond-24a7849#/archive) | 增加可翻组的名场面和动态时间轴，保留简介、日常、粉丝牌和梗百科。 |
+| [水下切片](https://imgyt259.github.io/niuniuweb/?v=pond-24a7849#/clips) | 保留全部片单、封面、简介、播放量、搜索、推荐、排序和播放。 |
+| [倒影图库](https://imgyt259.github.io/niuniuweb/?v=pond-24a7849#/gallery) | 保留分类、组图、原图、下载与复制表情包。 |
+| [漂流瓶](https://imgyt259.github.io/niuniuweb/?v=pond-24a7849#/wall) | 只替换瓶身图案。每池 12 封、署名、换池、搜索、阅读、写信与草稿交互沿用原版。 |
+| [每日一曲](https://imgyt259.github.io/niuniuweb/?v=pond-24a7849#/song-admin) | 保留播放器、曲单、本地试听和原有管理权限。 |
+| [投稿](https://imgyt259.github.io/niuniuweb/?v=pond-24a7849#/submit) | 保留四类投稿、核对预览、临时草稿和审核路径。 |
 
 ## 4. 代码与预览的区别
 
+- 本轮开场只改 `pond.js` 和 `style.css`，同步更新本站 README 和本文。对方实际入口为 `pond.js` 的 `startOpening()`，无需加载其未引用的 `intro.js`。临时画布 `.ly-shoal` 专画聚字鱼群。完成或跳过时，`finishOpening()` 移除画布、发出一次 `ly-pond-ready`，再由原有写真逻辑接手。
 - 路由、数据和内页在 `app.js`、`style.css`、`index.html`。鱼塘和岸景见 `pond.js`、`habitat.js`。首页相框见 `portraits.js`、`portraits.css`。桌宠布局从 `companion.js` 的 `homeSpot()`、`#dock`、`#buddy` 和 `companion.css` 入手。素材、字体及许可见本站 `assets/` 和 README。
 - 源码沿用原有接口、会员身份、天气授权、投稿和管理鉴权。未修改共享代码、其他站点、作者信息、接口契约、数据表、生产配置或依赖，接口和数据库文档无需变更。
 - Pages 使用 2026 年 12 月 26 日的公开快照，含 224 条切片和 24 封示例信件。关闭接口访问和表单提交，天气采用本地时间，正式曲目、实时数据和后台操作需要实际环境。照片、视频外链依赖原站可用性。
@@ -64,11 +68,12 @@ git diff --stat upstream/main...HEAD
 
 ## 5. 验证记录与限制
 
+- 新开场在 Edge 的 1440 × 900、390 × 844 下自然播放约 8.06 秒，结束后画布移除，写真和桌宠菜单可用。23 种尺寸分别测试开场和跳过，另测横竖旋转、直接进入六个内页和模拟标签页隐藏后恢复。公开预览的三个入口和八个脚本或样式文件均返回 200，文本与发布分支一致。
 - Edge 检查 23 种视口 × 7 页，共 161 组。对照横向溢出、可见控件点击位置、角色与相框、工具栏、页脚链接的位置。1440 × 900 下角色约 166 × 208，390 × 844 下约 112 × 140。桌面快捷导航可用键盘打开并按 Esc 恢复焦点。
-- 实测角色头部点击、拖动、隐藏恢复、五套换装、喂鱼、提前和成功收竿、图鉴计数、原组暂停恢复。和原版对照了档案、片单、图库、漂流瓶及投稿。线上预览的三个入口与七个脚本或样式文件均返回 200，文本与发布分支一致。
+- 上一轮实测角色头部点击、拖动、隐藏恢复、五套换装、喂鱼、提前和成功收竿、图鉴计数、原组暂停恢复。和原版对照了档案、片单、图库、漂流瓶及投稿。
 - 对站点所有脚本运行 `node --check`。执行 `node --test tests/phase3-frontend-kernel.test.mjs tests/liyuxuan-weather.test.mjs`，14 通过、0 失败、1 跳过。缺少隔离 PostgreSQL，未验证真实会员天气授权跨设备保存、真实账号切换、数据库写入和审核。没有向线上写入测试内容。
 - 新克隆可用 `git diff --check upstream/main HEAD` 及 `bash stars/liyuxuan/check-pr-scope.sh upstream/main HEAD` 核对整段差异。若上游已前进，先核对基线再判断范围。桌面和手机验收要覆盖自然开场、减少动画、滚动、横竖屏、导航和深链回访。
 
 ## 6. 可复制到新对话
 
-> 我继续开发鲤鱼炫个人站。请先阅读仓库规则和 stars/liyuxuan/HANDOFF.md，核对工作树、远程和个人 Fork 的 codex/liyuxuan-pages-remix。以当前分支和新版预览为准，六个内页以 d52b9ed 为原版参照，保留首页相框、放大后的小炫、独立导航按钮、档案名场面和时间轴、漂流瓶图案。只处理 stars/liyuxuan。先说明当前版本、差异和未验证项，等我指定下一步。未经另行授权不要推送、评论、建 PR、合并或部署。
+> 我继续开发鲤鱼炫个人站。请先阅读仓库规则和 stars/liyuxuan/HANDOFF.md，核对工作树、远程和个人 Fork 的 codex/liyuxuan-pages-remix。以当前分支和新版预览为准，六个内页以 d52b9ed 为原版参照，保留 ee29952 的金鲤领游聚字开场、首页相框、放大后的小炫、独立导航按钮、档案名场面和时间轴、漂流瓶图案。只处理 stars/liyuxuan。先说明当前版本、差异和未验证项，等我指定下一步。未经另行授权不要推送、评论、建 PR、合并或部署。
