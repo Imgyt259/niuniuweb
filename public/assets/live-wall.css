@@ -756,6 +756,7 @@ a:focus-visible {
 
 /* ==================== Stage ==================== */
 .lw-stage {
+  --lw-stage-chrome: 78px;
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
@@ -763,6 +764,10 @@ a:focus-visible {
   padding: 12px 14px;
   gap: 10px;
   overflow-y: auto;
+}
+
+.lw-stage.is-notice-hidden {
+  --lw-stage-chrome: 32px;
 }
 
 .lw-notice-strip {
@@ -923,13 +928,8 @@ a:focus-visible {
 }
 
 .lw-grid[data-layout="1"] .lw-tile {
-  max-block-size: calc(100dvh - var(--lw-topbar-h) - 74px);
-  max-inline-size: calc((100dvh - var(--lw-topbar-h) - 74px) * 16 / 9);
-}
-
-.lw-shell.is-theater .lw-grid[data-layout="1"] .lw-tile {
-  max-block-size: calc(100dvh - var(--lw-topbar-h) - 36px);
-  max-inline-size: calc((100dvh - var(--lw-topbar-h) - 36px) * 16 / 9);
+  max-block-size: calc(100dvh - var(--lw-topbar-h) - var(--lw-stage-chrome));
+  max-inline-size: calc((100dvh - var(--lw-topbar-h) - var(--lw-stage-chrome)) * 16 / 9);
 }
 
 .lw-grid[data-layout="2"] {
@@ -937,19 +937,45 @@ a:focus-visible {
   align-content: safe center;
 }
 
+/* 2x2 quad fits all 4 16:9 tiles inside one viewport without vertical scrolling */
 .lw-grid[data-layout="4"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-content: start;
+  max-inline-size: calc((100dvh - var(--lw-topbar-h) - var(--lw-stage-chrome) - 12px) * 16 / 9 + 12px);
+  margin-inline: auto;
+  align-content: safe center;
 }
 
+/* 3x3 grid fits all 9 16:9 tiles inside one viewport without vertical scrolling */
 .lw-grid[data-layout="9"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-content: start;
+  gap: 10px;
+  max-inline-size: calc((100dvh - var(--lw-topbar-h) - var(--lw-stage-chrome) - 20px) * 16 / 9 + 20px);
+  margin-inline: auto;
+  align-content: safe center;
 }
 
 .lw-grid[data-layout="focus"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-content: start;
+  max-inline-size: calc((100dvh - var(--lw-topbar-h) - var(--lw-stage-chrome) - 12px) * 8 / 3 + 24px);
+  margin-inline: auto;
+  align-content: safe center;
+}
+
+.lw-wall-wrap:fullscreen .lw-grid[data-layout="1"] .lw-tile {
+  max-block-size: calc(100dvh - 16px);
+  max-inline-size: calc((100dvh - 16px) * 16 / 9);
+}
+
+.lw-wall-wrap:fullscreen .lw-grid[data-layout="4"] {
+  max-inline-size: calc((100dvh - 28px) * 16 / 9 + 12px);
+}
+
+.lw-wall-wrap:fullscreen .lw-grid[data-layout="9"] {
+  max-inline-size: calc((100dvh - 36px) * 16 / 9 + 20px);
+}
+
+.lw-wall-wrap:fullscreen .lw-grid[data-layout="focus"] {
+  max-inline-size: calc((100dvh - 28px) * 8 / 3 + 24px);
 }
 
 .lw-grid[data-layout="focus"] .lw-tile.is-focused {
@@ -1385,7 +1411,11 @@ body.lw-body[data-lw-theme="dark"] .lw-tile {
 
   .lw-grid,
   .lw-grid[data-layout="1"],
-  .lw-grid[data-layout="2"] {
+  .lw-grid[data-layout="2"],
+  .lw-grid[data-layout="4"],
+  .lw-grid[data-layout="9"],
+  .lw-grid[data-layout="focus"] {
+    max-inline-size: none;
     align-content: start;
     place-items: stretch;
   }
@@ -1493,8 +1523,7 @@ body.lw-body[data-lw-theme="dark"] .lw-tile {
   }
 
   .lw-vol-slider,
-  .lw-density-select,
-  #lwTheaterBtn {
+  .lw-density-select {
     display: none;
   }
 

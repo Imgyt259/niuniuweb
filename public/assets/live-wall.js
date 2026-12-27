@@ -66,8 +66,8 @@
     danmakuDensity: document.getElementById('lwDanmakuDensity'),
     muteAllBtn: document.getElementById('lwMuteAllBtn'),
     themeBtn: document.getElementById('lwThemeBtn'),
-    theaterBtn: document.getElementById('lwTheaterBtn'),
     fullscreenBtn: document.getElementById('lwFullscreenBtn'),
+    stage: document.getElementById('lwStage'),
     noticeStrip: document.getElementById('lwNoticeStrip'),
     dismissNoticeBtn: document.getElementById('lwDismissNoticeBtn'),
     wallWrap: document.getElementById('lwWallWrap'),
@@ -92,7 +92,6 @@
     danmakuDensity: 'normal',
     theme: 'light',
     noticeDismissed: false,
-    theaterMode: false,
     liveOnly: false,
     searchQuery: '',
     sidebarCollapsedDesktop: false,
@@ -1603,17 +1602,12 @@
     persistState();
   }
 
-  function syncTheaterAndNoticeUI() {
+  function syncNoticeUI() {
     if (els.noticeStrip) {
-      els.noticeStrip.hidden = state.noticeDismissed || state.theaterMode;
+      els.noticeStrip.hidden = state.noticeDismissed;
     }
-    if (els.themeBtn) {
-      els.themeBtn.addEventListener('click', toggleTheme);
-    }
-
-    if (els.theaterBtn) {
-      els.theaterBtn.classList.toggle('is-on', state.theaterMode);
-      els.theaterBtn.setAttribute('aria-pressed', state.theaterMode ? 'true' : 'false');
+    if (els.stage) {
+      els.stage.classList.toggle('is-notice-hidden', state.noticeDismissed);
     }
   }
 
@@ -1887,18 +1881,6 @@
       return;
     }
     setDesktopSidebarCollapsed(!state.sidebarCollapsedDesktop);
-    if (!state.sidebarCollapsedDesktop && state.theaterMode) {
-      state.theaterMode = false;
-      syncTheaterAndNoticeUI();
-    }
-  }
-
-  function toggleTheaterMode() {
-    state.theaterMode = !state.theaterMode;
-    if (!isMobileViewport()) {
-      setDesktopSidebarCollapsed(state.theaterMode);
-    }
-    syncTheaterAndNoticeUI();
   }
 
   async function fetchRooms({ autoRestore = false } = {}) {
@@ -1950,14 +1932,10 @@
       els.themeBtn.addEventListener('click', toggleTheme);
     }
 
-    if (els.theaterBtn) {
-      els.theaterBtn.addEventListener('click', toggleTheaterMode);
-    }
-
     if (els.dismissNoticeBtn) {
       els.dismissNoticeBtn.addEventListener('click', () => {
         state.noticeDismissed = true;
-        syncTheaterAndNoticeUI();
+        syncNoticeUI();
         persistState();
       });
     }
@@ -2034,7 +2012,6 @@
       else if (k === '0') setLayout('focus');
       else if (k === 's') toggleSidebar();
       else if (k === 'l') toggleTheme();
-      else if (k === 't') toggleTheaterMode();
       else if (k === 'd') {
         state.danmakuEnabled = !state.danmakuEnabled;
         syncGlobalDanmakuUI();
@@ -2082,7 +2059,7 @@
     if (els.qualityMode) els.qualityMode.value = state.qualityMode;
     syncThemeUI();
     syncGlobalDanmakuUI();
-    syncTheaterAndNoticeUI();
+    syncNoticeUI();
     applyLayoutToDom();
 
     if (els.topbar) {
