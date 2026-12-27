@@ -114,7 +114,7 @@ a:focus-visible {
   flex-wrap: wrap;
   row-gap: 8px;
   column-gap: 12px;
-  min-block-size: var(--lw-topbar-h);
+  min-block-size: 60px;
   padding-inline: 14px;
   padding-block: 8px;
   background: var(--lw-topbar-bg);
