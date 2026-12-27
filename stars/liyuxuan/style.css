@@ -27,7 +27,9 @@ body.ly-font-pending { opacity: .98; }
   body.ly-opening { overflow: hidden; }
   .ly-opening .ly-shell > :not(.ly-pond-scene) { visibility: hidden; pointer-events: none; }
   .ly-opening .ly-enter-card { animation: none; }
-  .ly-arrived :is(.ly-topbar, .ly-bottle-cta, .ly-footer, .ly-global-player) {
+  /* The opening has its own ripples. Avoid blending two full-screen water effects. */
+  .ly-opening .ly-pond-sheen, .ly-opening .ly-pond-scene::after { display: none; }
+  .ly-arrived :is(.ly-topbar, .ly-bottle-cta, .ly-footer, .ly-global-player, .poem, .folio, #dock) {
     animation: lySurface .65s ease-out both;
   }
   @keyframes lySurface { from { opacity: 0; } }
@@ -41,6 +43,13 @@ a { color: inherit; }
 .ly-pond-scene::before { content: ''; position: absolute; inset: 0; }
 .ly-pond-scene::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(circle at 18% 26%, rgba(132, 232, 255, .1) 0 1px, transparent 2px), radial-gradient(circle at 73% 54%, rgba(246, 212, 139, .1) 0 1px, transparent 2px); background-size: 125px 125px, 180px 180px; opacity: .7; animation: lyDrift 28s linear infinite; }
 #lyPondCanvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+.ly-shoal {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 .ly-pond-sheen { position: absolute; inset: -10%; pointer-events: none; background: repeating-radial-gradient(ellipse at 38% 40%, transparent 0 42px, rgba(169, 239, 247, .065) 43px 45px, transparent 46px 92px); opacity: .45; mix-blend-mode: screen; animation: lyWater 18s ease-in-out infinite alternate; }
 .ly-pond-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 40%, transparent 48%, #0013264a); }
 
