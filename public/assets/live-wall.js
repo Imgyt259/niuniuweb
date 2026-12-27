@@ -86,6 +86,7 @@
     layout: '4',
     focusedRoomId: '',
     audibleRoomIds: new Set(),
+    volumes: {},
     qualityMode: 'auto',
     danmakuEnabled: true,
     danmakuDensity: 'normal',
@@ -136,6 +137,15 @@
           if (VALID_QUALITY_MODES.has(String(parsed.qualityMode))) state.qualityMode = String(parsed.qualityMode);
           if (parsed.theme === 'dark' || parsed.theme === 'light') state.theme = parsed.theme;
           if (typeof parsed.noticeDismissed === 'boolean') state.noticeDismissed = parsed.noticeDismissed;
+          if (parsed.volumes && typeof parsed.volumes === 'object') {
+            const nextVols = {};
+            for (const [k, v] of Object.entries(parsed.volumes).slice(0, 32)) {
+              if (/^\d{1,16}$/.test(k) && Number.isFinite(Number(v))) {
+                nextVols[k] = Math.round(Math.max(0, Math.min(1, Number(v))) * 20) / 20;
+              }
+            }
+            state.volumes = nextVols;
+          }
         }
       }
     } catch {}
@@ -168,6 +178,7 @@
         danmakuDensity: state.danmakuDensity,
         theme: state.theme,
         noticeDismissed: state.noticeDismissed,
+        volumes: state.volumes,
       }));
     } catch {}
   }
@@ -531,13 +542,17 @@
     audioText.textContent = '静音';
     audioBtn.append(audioIconWrap, audioText);
 
+    const savedVol = Number.isFinite(Number(state.volumes[roomId]))
+      ? Math.max(0, Math.min(1, Number(state.volumes[roomId])))
+      : 0.8;
+
     const volSlider = document.createElement('input');
     volSlider.type = 'range';
     volSlider.className = 'lw-vol-slider';
     volSlider.min = '0';
     volSlider.max = '1';
     volSlider.step = '0.05';
-    volSlider.value = '0.8';
+    volSlider.value = String(savedVol);
     volSlider.setAttribute('aria-label', `${roomMeta.name} 音量`);
 
     const tileDmBtn = document.createElement('button');
@@ -604,7 +619,7 @@
       retryToken: 0,
       swapToken: 0,
       status: 'loading',
-      volume: 0.8,
+      volume: savedVol,
       tileDanmakuOn: true,
       dmClient: null,
       dmUid: 0,
@@ -1451,6 +1466,7 @@
     volSlider.addEventListener('input', () => {
       const v = Math.max(0, Math.min(1, Number(volSlider.value) || 0));
       ctrl.volume = v;
+      state.volumes[roomId] = Math.round(v * 20) / 20;
       if (v > 0 && !state.audibleRoomIds.has(roomId)) {
         state.audibleRoomIds.add(roomId);
         syncAllTileAudio();
@@ -1460,6 +1476,9 @@
       } else {
         ctrl.video.volume = v;
       }
+    });
+    volSlider.addEventListener('change', () => {
+      persistState();
     });
 
     tileDmBtn.addEventListener('click', () => {
@@ -1901,6 +1920,14 @@
         for (const id of validIds) {
           addRoom(id, { userInitiated: false });
         }
+      } else {
+        // Auto-start any offline tile pinned on the wall as soon as its streamer goes live
+        for (const [rid, tile] of state.tiles.entries()) {
+          const room = state.roomsById.get(rid);
+          if (room && room.live_status === 'ON' && room.policy !== 'disabled' && tile.status === 'offline') {
+            tile.loadStream({ refresh: true });
+          }
+        }
       }
       applyLayoutToDom();
     } catch {
@@ -2059,16 +2086,30 @@
     applyLayoutToDom();
 
     if (els.topbar) {
-      const syncTopbarHeight = () => {
+      let lastTopbarH = 0;
+      let topbarRaf = 0;
+      const applyTopbarHeight = () => {
+        topbarRaf = 0;
         const h = Math.ceil(els.topbar.getBoundingClientRect().height);
-        if (h > 0) document.documentElement.style.setProperty('--lw-topbar-h', `${h}px`);
+        if (h > 0 && h !== lastTopbarH) {
+          lastTopbarH = h;
+          document.documentElement.style.setProperty('--lw-topbar-h', `${h}px`);
+        }
       };
-      syncTopbarHeight();
+      const scheduleTopbarHeight = () => {
+        if (topbarRaf) return;
+        if (typeof requestAnimationFrame === 'function') {
+          topbarRaf = requestAnimationFrame(applyTopbarHeight);
+        } else {
+          applyTopbarHeight();
+        }
+      };
+      applyTopbarHeight();
       if (typeof ResizeObserver === 'function') {
-        const ro = new ResizeObserver(syncTopbarHeight);
+        const ro = new ResizeObserver(scheduleTopbarHeight);
         ro.observe(els.topbar);
       } else {
-        window.addEventListener('resize', syncTopbarHeight);
+        window.addEventListener('resize', scheduleTopbarHeight);
       }
     }
 

@@ -70,6 +70,15 @@ caddy_has_releases_mount() {
   [[ " $mounts " == *" /srv/releases "* && " $mounts " == *" /run/nncm-edge-cache "* ]]
 }
 
+caddy_caddyfile_matches() {
+  local cid=$1 host_inode ctr_inode
+  [[ -f ./Caddyfile ]] || return 0
+  host_inode=$(stat -c '%i' ./Caddyfile 2>/dev/null || stat -f '%i' ./Caddyfile 2>/dev/null || true)
+  [[ -n $host_inode ]] || return 1
+  ctr_inode=$(docker exec "$cid" stat -c '%i' /etc/caddy/Caddyfile 2>/dev/null || true)
+  [[ -n $ctr_inode && $host_inode == "$ctr_inode" ]]
+}
+
 # Never rebuild an existing tag, even when the rollback switch was omitted.
 if docker image inspect "$image" >/dev/null 2>&1; then
   [[ $mode == rollback ]] || fail 'tag exists; use a new tag or --rollback'
@@ -170,14 +179,24 @@ done
 flip_current_link "$releases_dir" "$active_base"
 proxy=$(compose ps -q caddy || true)
 caddy_reloaded=0
+caddy_inode_drifted=0
 if [[ ${NNCM_FORCE_CADDY_RECREATE:-0} != 1 && -n $proxy && $(docker inspect -f '{{.State.Status}}' "$proxy" 2>/dev/null || true) == running ]] && caddy_has_releases_mount "$proxy"; then
-  if compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile; then
-    caddy_reloaded=1
-    echo "[deploy] reloaded caddy in-place (0 dropped connections)"
+  if caddy_caddyfile_matches "$proxy"; then
+    if compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile; then
+      caddy_reloaded=1
+      echo "[deploy] reloaded caddy in-place (0 dropped connections)"
+    fi
+  else
+    caddy_inode_drifted=1
+    echo "[deploy] Caddyfile inode changed on host; recreating caddy to rebind"
   fi
 fi
 if (( ! caddy_reloaded )); then
-  compose up -d --no-deps --no-build --pull never caddy
+  if (( caddy_inode_drifted )); then
+    compose up -d --no-deps --no-build --pull never --force-recreate caddy
+  else
+    compose up -d --no-deps --no-build --pull never caddy
+  fi
   proxy=$(compose ps -q caddy)
 fi
 [[ -n $proxy && $(docker inspect -f '{{.State.Status}}' "$proxy") == running ]] || fail 'proxy not running'

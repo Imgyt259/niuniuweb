@@ -12,10 +12,10 @@ sleep(){ if [[ $SCENARIO == *timeout ]]; then SECONDS=$((SECONDS+160)); fi; }
 docker(){
   echo "$*" >> calls
   case "$*" in
-    'image inspect niuniu-data-board:test') [[ $SCENARIO != missing && $SCENARIO != new && $SCENARIO != collector-skip && $SCENARIO != collector-changed && $SCENARIO != collector-force && $SCENARIO != caddy-reload ]] ;;
+    'image inspect niuniu-data-board:test') [[ $SCENARIO != missing && $SCENARIO != new && $SCENARIO != collector-skip && $SCENARIO != collector-changed && $SCENARIO != collector-force && $SCENARIO != caddy-reload && $SCENARIO != caddy-inode-drift ]] ;;
     'image inspect -f {{.Id}} '*) echo sha256:test ;;
     'image inspect -f {{index .Config.Labels "org.nncm.collector-hash"}} '*)
-      if [[ $SCENARIO == collector-skip || $SCENARIO == collector-force || $SCENARIO == caddy-reload ]]; then echo hash-same
+      if [[ $SCENARIO == collector-skip || $SCENARIO == collector-force || $SCENARIO == caddy-reload || $SCENARIO == caddy-inode-drift ]]; then echo hash-same
       elif [[ $SCENARIO == collector-changed ]]; then echo hash-new
       else echo ''; fi ;;
     'create '*) echo extracted ;;
@@ -26,7 +26,7 @@ docker(){
     'inspect -f {{.State.Status}} {{.State.Health.Status}} '*) echo 'running healthy' ;;
     'inspect -f {{.State.Status}} '*) echo running ;;
     'inspect -f {{index .Config.Labels "org.nncm.collector-hash"}} '*)
-      if [[ $SCENARIO == collector-skip || $SCENARIO == collector-force || $SCENARIO == caddy-reload ]]; then echo hash-same
+      if [[ $SCENARIO == collector-skip || $SCENARIO == collector-force || $SCENARIO == caddy-reload || $SCENARIO == caddy-inode-drift ]]; then echo hash-same
       elif [[ $SCENARIO == collector-changed ]]; then echo hash-old
       else echo ''; fi ;;
     'inspect -f {{.Image}} {{.State.Status}} {{.RestartCount}} {{.State.Health.Status}} '*)
@@ -34,14 +34,17 @@ docker(){
       elif [[ $SCENARIO == api-timeout && $4 == api ]]; then echo 'sha256:test running 0 starting'
       elif [[ $SCENARIO == restart && $4 == collector ]]; then echo 'sha256:test running 1 healthy'
       elif [[ $SCENARIO == mismatch ]]; then echo 'sha256:old running 0 healthy'
-      elif [[ ( $SCENARIO == collector-skip || $SCENARIO == caddy-reload ) && $4 == collector ]]; then echo 'sha256:prev-collector running 0 healthy'
+      elif [[ ( $SCENARIO == collector-skip || $SCENARIO == caddy-reload || $SCENARIO == caddy-inode-drift ) && $4 == collector ]]; then echo 'sha256:prev-collector running 0 healthy'
       else echo 'sha256:test running 0 healthy'; fi ;;
     'inspect -f {{.Image}} '*)
-      if [[ ( $SCENARIO == collector-skip || $SCENARIO == caddy-reload ) && $4 == collector ]]; then echo sha256:prev-collector
+      if [[ ( $SCENARIO == collector-skip || $SCENARIO == caddy-reload || $SCENARIO == caddy-inode-drift ) && $4 == collector ]]; then echo sha256:prev-collector
       else echo sha256:test; fi ;;
     'inspect -f {{range .Mounts}}{{.Destination}} {{end}} '*)
-      if [[ $SCENARIO == caddy-reload ]]; then echo '/srv/releases /run/nncm-edge-cache '
+      if [[ $SCENARIO == caddy-reload || $SCENARIO == caddy-inode-drift ]]; then echo '/srv/releases /run/nncm-edge-cache '
       else echo '/srv/assets /srv/stars '; fi ;;
+    'exec caddy stat -c %i /etc/caddy/Caddyfile')
+      if [[ $SCENARIO == caddy-inode-drift ]]; then echo '999999999'
+      else stat -c '%i' ./Caddyfile 2>/dev/null || stat -f '%i' ./Caddyfile 2>/dev/null || echo '1'; fi ;;
     'exec '*)
       if [[ $SCENARIO == timeout ]]; then echo stale-heartbeat
       elif [[ $* == *' 0' ]]; then echo heartbeat:123
@@ -69,6 +72,7 @@ const scenarios=[
   'collector-changed',
   'collector-force',
   'caddy-reload',
+  'caddy-inode-drift',
 ];
 for (const scenario of scenarios) {
   test('deployment script: '+scenario,t=>{
@@ -76,7 +80,7 @@ for (const scenario of scenarios) {
     t.after(()=>rmSync(root,{recursive:true,force:true}));
     const cwd=join(root,'src','deploy');
     mkdirSync(cwd,{recursive:true});
-    for(const f of ['deploy.sh','check-release.mjs']) copyFileSync(join('deploy',f),join(cwd,f));
+    for(const f of ['deploy.sh','check-release.mjs','Caddyfile']) copyFileSync(join('deploy',f),join(cwd,f));
     const validCfg=JSON.stringify({rooms:[{room:'10188',nick:'DANK1NG'}]});
     const exampleCfg=JSON.stringify({rooms:[{room:'100001',nick:'示例主播A'}]});
     let original='KEY=preserve\nTAG=before\n';
@@ -91,7 +95,7 @@ for (const scenario of scenarios) {
       writeFileSync(join(root,'src','config.json'),validCfg);
     }
     writeFileSync(join(cwd,'.env'),original);
-    const release=['new','data-dir-config','collision','missing-config','example-config','collector-skip','collector-changed','collector-force','caddy-reload'].includes(scenario);
+    const release=['new','data-dir-config','collision','missing-config','example-config','collector-skip','collector-changed','collector-force','caddy-reload','caddy-inode-drift'].includes(scenario);
     const args=release?['test']:['--rollback','test'];
     const env={
       ...process.env,
@@ -102,11 +106,11 @@ for (const scenario of scenarios) {
       cwd,encoding:'utf8',timeout:10000,env,
     });
     assert.ifError(res.error);
-    const success=['new','data-dir-config','rollback','collector-skip','collector-changed','collector-force','caddy-reload'].includes(scenario);
+    const success=['new','data-dir-config','rollback','collector-skip','collector-changed','collector-force','caddy-reload','caddy-inode-drift'].includes(scenario);
     assert.equal(res.status===0,success,res.stderr+res.stdout);
     const calls=existsSync(join(cwd,'calls'))?readFileSync(join(cwd,'calls'),'utf8'):'';
     const settings=readFileSync(join(cwd,'.env'),'utf8');
-    if(['new','data-dir-config','collector-skip','collector-changed','collector-force','caddy-reload'].includes(scenario)) assert.match(calls,/compose build --pull api/);
+    if(['new','data-dir-config','collector-skip','collector-changed','collector-force','caddy-reload','caddy-inode-drift'].includes(scenario)) assert.match(calls,/compose build --pull api/);
     else assert.doesNotMatch(calls,/compose (build|pull)|image (tag|pull)/);
     if(!success) assert.equal(settings,original);
     if(['collision','missing','missing-config','example-config'].includes(scenario)) assert.doesNotMatch(calls,/compose up/);
@@ -131,7 +135,7 @@ for (const scenario of scenarios) {
       const jobsIdx=calls.indexOf('compose up -d --no-deps --no-build --pull never --force-recreate jobs');
       const execIdx=calls.indexOf('exec -i api');
 
-      if(scenario==='collector-skip' || scenario==='caddy-reload'){
+      if(scenario==='collector-skip' || scenario==='caddy-reload' || scenario==='caddy-inode-drift'){
         assert.doesNotMatch(calls,/--force-recreate collector/,calls);
       } else {
         const collectorIdx=calls.indexOf('compose up -d --no-deps --no-build --pull never --force-recreate collector');
@@ -140,9 +144,13 @@ for (const scenario of scenarios) {
 
       if(scenario==='caddy-reload'){
         const reloadIdx=calls.indexOf('compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile');
-        assert.doesNotMatch(calls,/compose up -d --no-deps --no-build --pull never caddy/,calls);
+        assert.doesNotMatch(calls,/compose up -d --no-deps --no-build --pull never( --force-recreate)? caddy/,calls);
         assert.ok(reloadIdx>apiIdx && jobsIdx>reloadIdx && execIdx>jobsIdx,calls);
         assert.doesNotMatch(calls.slice(apiIdx,reloadIdx),/collector|jobs|exec -i api/);
+      } else if(scenario==='caddy-inode-drift'){
+        const caddyIdx=calls.indexOf('compose up -d --no-deps --no-build --pull never --force-recreate caddy');
+        assert.doesNotMatch(calls,/caddy reload/,calls);
+        assert.ok(caddyIdx>apiIdx && jobsIdx>caddyIdx && execIdx>jobsIdx,calls);
       } else {
         const caddyIdx=calls.indexOf('compose up -d --no-deps --no-build --pull never caddy');
         assert.ok(caddyIdx>apiIdx && jobsIdx>caddyIdx && execIdx>jobsIdx,calls);
