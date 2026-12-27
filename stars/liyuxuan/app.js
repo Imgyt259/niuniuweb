@@ -5,9 +5,19 @@
   var SLUG = 'liyuxuan';
   var view = document.getElementById('kzView');
   var liveEl = document.getElementById('lyLive');
+  var loadingHtml = view.innerHTML;
+  var retryBox = document.getElementById('lyRetry');
+  var retryButton = retryBox.querySelector('button');
+  var refreshing = false;
   var lightboxDialog = document.getElementById('lightboxDialog');
   var lbTitle = document.getElementById('lbTitle');
-  var lbBody = document.getElementById('lbBody');
+  var lbStage = document.getElementById('lbStage');
+  var lbZoom = document.getElementById('lbZoom');
+  var lbStatus = document.getElementById('lbStatus');
+  var lbRetry = document.getElementById('lbRetry');
+  var lbDownload = document.getElementById('lbDownload');
+  var galleryItems = [], lightboxItems = [], lightboxIndex = 0;
+  var galleryPending = false;
   var toastEl = document.getElementById('kzToast');
   var playerEl = document.getElementById('lyGlobalPlayer');
   var audioEl = document.getElementById('lyGlobalAudio');
@@ -20,6 +30,7 @@
   var reflectionIndex = 0;
   var photoTowAnimation = null;
   var photoTowObserver = null;
+  var towVisibility = null;
   var playerSpaceObserver = null;
   var towMotion = null;
   var photoTowGeneration = 0;
@@ -29,10 +40,13 @@
   var photoTowRemaining = 0;
   var photoTowCallback = null;
   var photoTowPaused = false;
-  var photoTowPauseReasons = { hover: false, focus: false, dialog: false, hidden: false };
+  var photoTowPauseReasons = {};
   var songState = { songs: [], activeId: '', ready: false, error: '', serverActiveId: '' };
   var ui = { clipPlat: 'all', galFilter: null, memeQ: '', memeCat: 'all', openMemeId: 0, submitKind: 'clip', selectedNoteId: 0, wallPage: 0 };
   var state = { data: null, route: 'home', realLoaded: false };
+  var clipBatchSize = 20, clipCount = 0, clipScroll = 0, clipQuery = '';
+  var clipResults = [], clipObserver = null;
+  var submissionDrafts = new Map();
   var avatarUrl = '/stars/liyuxuan/assets/liyuxuan-avatar.jpg';
   var galleryLabels = { desktop: '横屏壁纸', mobile: '竖屏写真', fanart: '粉丝二创', stickers: '表情包' };
   var PHOTO_TOW_CONFIG_KEY = 'ly-photo-tow-config-v1';
@@ -81,9 +95,76 @@
     }
     return ['home', 'archive', 'clips', 'wall', 'submit', 'song-admin'].includes(h) ? h : 'home';
   }
-  function syncNav() { document.querySelectorAll('[data-route]').forEach(function (a) { a.classList.toggle('is-on', a.getAttribute('data-route') === state.route); }); }
+  var nav = document.getElementById('lyNav');
+  var more = document.getElementById('lyMore');
+  function closeMore() { more.setAttribute('aria-expanded', 'false'); }
+  var navInk = document.createElement('span');
+  navInk.className = 'ly-nav-ink';
+  navInk.setAttribute('aria-hidden', 'true');
+  var inkMotion = null;
+  function syncNav(animate) {
+    closeMore();
+    var current;
+    nav.querySelectorAll('[data-route]').forEach(function (link) {
+      var active = link.dataset.route === state.route;
+      link.classList.toggle('is-on', active);
+      if (active) {
+        link.setAttribute('aria-current', 'page');
+        current = link;
+      } else link.removeAttribute('aria-current');
+    });
+    if (!current) return;
+    var folded = compactNav.matches && !!current.closest('.ly-nav-extra');
+    more.classList.toggle('is-on', folded);
+    var target = folded ? more : current;
+    if (navInk.parentElement === target) return;
+    // 连续切换从水纹当前所在位置接着游，选中态与 Hash 始终同步。
+    var glide = animate && navInk.isConnected && navInk.animate &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var from = glide && navInk.getBoundingClientRect();
+    if (inkMotion) inkMotion.cancel();
+    target.appendChild(navInk);
+    if (!from || !from.width) return;
+    var to = navInk.getBoundingClientRect();
+    if (!to.width) return;
+    var dx = from.left - to.left + (from.width - to.width) / 2;
+    inkMotion = navInk.animate([
+      { transform: 'translateX(' + dx + 'px) scaleX(' + from.width / to.width + ')' },
+      { transform: 'translateX(' + dx * .38 + 'px) scale(1.15,.9)', offset: .52 },
+      { transform: 'translateX(0) scale(1)' }
+    ], { duration: 550, easing: 'cubic-bezier(.35,.12,.18,1)' });
+    // 使用当前帧的时间，避免连续选中多个栏目时一直等待合成线程起播。
+    if (document.timeline && document.timeline.currentTime != null) inkMotion.startTime = document.timeline.currentTime;
+  }
+  more.addEventListener('click', function () {
+    more.setAttribute('aria-expanded', String(more.getAttribute('aria-expanded') !== 'true'));
+  });
+  document.addEventListener('click', function (e) {
+    if (!more.contains(e.target)) closeMore();
+  });
+  nav.addEventListener('focusout', function (e) {
+    if (e.relatedTarget && !nav.contains(e.relatedTarget)) closeMore();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && more.getAttribute('aria-expanded') === 'true') {
+      closeMore();
+      more.focus();
+    }
+  });
+  var compactNav = window.matchMedia('(max-width: 760px)');
+  function reflowNav() { syncNav(false); }
+  if (compactNav.addEventListener) compactNav.addEventListener('change', reflowNav);
+  else compactNav.addListener(reflowNav);
   function syncTopbar() { var topbar = document.getElementById('lyTopbar'); if (topbar) topbar.classList.toggle('is-scrolled', window.scrollY > 22); }
-  function updateLive(d) { if (!liveEl) return; var live = d.star && d.star.live ? d.star.live : {}; var on = live.live_status === 'ON'; liveEl.classList.toggle('is-on', on); liveEl.innerHTML = '<i></i><span>' + (on ? ('LIVE · ' + fmtDur(live.live_seconds)) : ('OFF AIR · 今日弹幕 ' + fmtInt(live.chats))) + '</span>'; }
+  function connectionText() { return !state.realLoaded && (retryBox.hidden || refreshing) ? '连接中…' : '暂时无法获取'; }
+  function updateLive(d) {
+    if (!liveEl) return;
+    var live = d.star.live || {};
+    var on = live.live_status === 'ON';
+    liveEl.classList.toggle('is-on', state.realLoaded && on);
+    var status = on ? 'LIVE · ' + fmtDur(live.live_seconds) : 'OFF AIR · 今日弹幕 ' + fmtInt(live.chats);
+    liveEl.innerHTML = '<i></i><span>' + (state.realLoaded && live.live_status ? status : connectionText()) + '</span>';
+  }
   function itemCount(d) { return (d.clips || []).length + (d.wallpapers || []).length + (d.fanart || []).length + (d.stickers || []).length + (d.memes || []).length; }
 
   function activeSong() { return songState.songs.find(function (s) { return String(s.id) === String(songState.activeId); }) || songState.songs[0] || null; }
@@ -132,6 +213,11 @@
     var stateEl = card.querySelector('.ly-live-state');
     if (stateEl) { stateEl.classList.toggle('is-on', on); stateEl.innerHTML = '<i></i>' + (on ? '开播中' : '休息中'); }
     var values = { duration: on ? fmtDur(live.live_seconds) : '未开播', chats: fmtInt(live.chats), items: itemCount(d) + ' 项', room: d.star.room_id || '25294100', badge: d.star.badge_name || '电饭煲' };
+    if (!state.realLoaded || !live.live_status) {
+      stateEl.textContent = connectionText();
+      values.duration = values.chats = '—';
+      if (!state.realLoaded) values.items = '—';
+    }
     card.querySelectorAll('[data-live-value]').forEach(function (el) { var key = el.getAttribute('data-live-value'); if (values[key] != null) el.textContent = values[key]; });
   }
 
@@ -172,21 +258,11 @@
     });
   }
 
-  function reflectionOrientation(photo) {
-    if (photo.tags === galleryLabels.desktop) return Promise.resolve('landscape');
-    if (photo.tags === galleryLabels.mobile) return Promise.resolve('portrait');
-    return Promise.resolve(null);
-  }
-
-  async function reflectionScenes(d, cycleIndex) {
-    var candidates = reflectionPhotos(d);
-    var resolved = await Promise.all(candidates.map(async function (photo) {
-      return { photo: photo, orientation: await reflectionOrientation(photo) };
-    }));
+  function reflectionScenes(d, cycleIndex) {
     var landscape = [], portrait = [];
-    resolved.forEach(function (item) {
-      if (item.orientation === 'landscape') landscape.push(item.photo);
-      else if (item.orientation === 'portrait') portrait.push(item.photo);
+    reflectionPhotos(d).forEach(function (photo) {
+      if (photo.tags === galleryLabels.desktop) landscape.push(photo);
+      else portrait.push(photo);
     });
     if (portrait.length % 2) portrait.splice((Number(cycleIndex) || 0) % portrait.length, 1);
     var scenes = [], portraitIndex = 0, landscapeIndex = 0;
@@ -225,7 +301,9 @@
     if (photoTowHost) photoTowHost.replaceChildren();
     photoTowHost = null;
     photoTowPaused = false;
-    photoTowPauseReasons = { hover: false, focus: false, dialog: false, hidden: !!document.hidden };
+    if (towVisibility) towVisibility.disconnect();
+    towVisibility = null;
+    photoTowPauseReasons = { hover: false, focus: false, dialog: false, hidden: document.hidden, outside: false };
   }
 
   function schedulePhotoTow(callback, delay, generation) {
@@ -261,9 +339,13 @@
   }
 
   function setPhotoTowPause(reason, paused) {
-    if (!(reason in photoTowPauseReasons)) return;
+    if (!(reason in photoTowPauseReasons) || photoTowPauseReasons[reason] === paused) return;
     photoTowPauseReasons[reason] = paused;
     syncPhotoTowPause();
+  }
+
+  function imageUrl(value) {
+    return /^(?:https?:\/\/|\/(?![\/\\]))/i.test(value || '') ? value : '';
   }
 
   function preloadPhoto(photo) {
@@ -274,12 +356,14 @@
         if (image.decode) await image.decode().catch(function () {});
         resolve(image.naturalHeight ? image : null);
       };
-      var primary = photo.preview_url || photo.thumb_url || photo.image_url;
+      var original = imageUrl(photo.image_url);
+      var primary = imageUrl(photo.preview_url) || imageUrl(photo.thumb_url) || original;
+      if (!primary) return resolve(null);
       var triedFallback = false;
       image.onerror = function () {
-        if (!triedFallback && primary !== photo.image_url && photo.image_url) {
+        if (!triedFallback && primary !== original && original) {
           triedFallback = true;
-          image.src = photo.image_url;
+          image.src = original;
           return;
         }
         resolve(null);
@@ -334,9 +418,14 @@
       }
     };
     towMotion = motion;
+    var layoutKey = '';
     function layout() {
       if (!track.isConnected || motion !== towMotion) return;
       var style = getComputedStyle(board);
+      // 首次 observe 也会回调。不重复重设同尺寸的护航画布。
+      var key = [host.clientWidth, host.clientHeight, style.paddingLeft, style.getPropertyValue('--school'), window.devicePixelRatio].join('/');
+      if (key === layoutKey) return;
+      layoutKey = key;
       var gaps = parseFloat(style.columnGap) * (images.length - 1);
       var width = host.clientWidth - 2 * parseFloat(style.paddingLeft) - gaps;
       var height = host.clientHeight - 2 * parseFloat(style.paddingTop);
@@ -381,21 +470,19 @@
   function startReflectionCarousel(d) {
     stopReflectionCarousel();
     if (state.route !== 'home') return;
-    if (document.body.classList.contains('ly-opening')) {
-      var openingGeneration = photoTowGeneration;
-      photoTowReadyHandler = function () {
-        photoTowReadyHandler = null;
-        if (openingGeneration === photoTowGeneration && state.route === 'home') startReflectionCarousel(d);
-      };
-      document.addEventListener('ly-pond-ready', photoTowReadyHandler, { once: true });
-      return;
-    }
     var host = document.querySelector('[data-photo-tow-layer]');
     if (!host) return;
     photoTowHost = host;
     var generation = photoTowGeneration;
     var reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    photoTowPauseReasons.hidden = !!document.hidden;
+    if (window.IntersectionObserver) {
+      // 观察固定的展示区，不能观察正从画面外游入的木板。
+      towVisibility = new IntersectionObserver(function (entries) {
+        if (generation === photoTowGeneration) setPhotoTowPause('outside', !entries[entries.length - 1].isIntersecting);
+      });
+      towVisibility.observe(host);
+    }
+    photoTowPauseReasons.hidden = document.hidden;
     syncPhotoTowPause();
     if (!host.dataset.towEventsBound) {
       // A stationary pointer crossed by a passing board must not strand it half offscreen.
@@ -433,57 +520,78 @@
     }
 
     function startSceneCycle(cycleIndex) {
-      reflectionScenes(d, cycleIndex).then(function (scenes) {
+      var scenes = reflectionScenes(d, cycleIndex);
+      if (generation !== photoTowGeneration || !host.isConnected || state.route !== 'home') return;
+      if (!scenes.length) { photoTowHost = null; return; }
+      reflectionIndex = 0;
+      // Keep the decoded next scene even when the preview proxy disables HTTP caching.
+      var queued = null;
+      function advanceScene() {
+        if (reflectionIndex + 1 < scenes.length) showScene(reflectionIndex + 1, 0);
+        else startSceneCycle(cycleIndex + 1);
+      }
+      function showScene(index, attempts) {
         if (generation !== photoTowGeneration || !host.isConnected || state.route !== 'home') return;
-        if (!scenes.length) { photoTowHost = null; return; }
-        reflectionIndex = 0;
-        // Keep the decoded next scene even when the preview proxy disables HTTP caching.
-        var queued = null;
-        function advanceScene() {
-          if (reflectionIndex + 1 < scenes.length) showScene(reflectionIndex + 1, 0);
-          else startSceneCycle(cycleIndex + 1);
-        }
-        function showScene(index, attempts) {
+        reflectionIndex = index % scenes.length;
+        attempts = Number(attempts) || 0;
+        var scene = scenes[reflectionIndex];
+        var nextScene = scenes[reflectionIndex + 1];
+        var current = queued || Promise.all(scene.photos.map(preloadPhoto));
+        queued = null;
+        current.then(function (loaded) {
           if (generation !== photoTowGeneration || !host.isConnected || state.route !== 'home') return;
-          reflectionIndex = index % scenes.length;
-          attempts = Number(attempts) || 0;
-          var scene = scenes[reflectionIndex];
-          var nextScene = scenes[reflectionIndex + 1];
-          var current = queued || Promise.all(scene.photos.map(preloadPhoto));
-          var nextReady = nextScene ? Promise.all(nextScene.photos.map(preloadPhoto)) : null;
-          queued = nextReady;
-          current.then(function (loaded) {
-            if (generation !== photoTowGeneration || !host.isConnected || state.route !== 'home') return;
-            if (loaded.some(function (ok) { return !ok; })) {
-              if (attempts + 1 < scenes.length) showScene((reflectionIndex + 1) % scenes.length, attempts + 1);
-              else photoTowHost = null;
-              return;
-            }
-            var track = buildTowTrack(host, scene, loaded);
-            if (reducedMotion) { track.dataset.phase = 'rest'; return; }
-            animatePhotoTow(track, 'enter', generation).then(function (entered) {
-              if (!entered || generation !== photoTowGeneration) return;
-              track.dataset.phase = 'rest';
-              schedulePhotoTow(function () {
-                // Keep the current photo on screen until the next scene is decoded.
-                // This avoids a blank pond when a large portrait is still loading.
-                function leaveCurrentScene() {
-                  if (generation !== photoTowGeneration || !track.isConnected) return;
-                  animatePhotoTow(track, 'exit', generation).then(function (exited) {
-                    if (!exited || generation !== photoTowGeneration) return;
-                    detachTow();
-                    track.remove();
-                    advanceScene();
-                  });
-                }
-                if (nextReady) nextReady.then(leaveCurrentScene);
-                else leaveCurrentScene();
-              }, photoTowDuration('hold'), generation);
-            });
+          if (loaded.some(function (ok) { return !ok; })) {
+            // 图片服务异常时不要一次扫完整个相册。三组连续失败后允许手动重试。
+            var backoff = attempts + 1;
+            function retry() { showScene((index + 1) % scenes.length, backoff); }
+            if (backoff < scenes.length && backoff % 3) return retry();
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'ly-btn ly-btn-ghost';
+            button.textContent = '照片加载失败，点击重试';
+            button.addEventListener('click', function () { startReflectionCarousel(state.data); });
+            host.replaceChildren(button);
+            if (backoff < scenes.length) schedulePhotoTow(retry, 10000, generation);
+            else photoTowHost = null;
+            return;
+          }
+          // 聚字期间仅准备首组，开场结束后才挂载木板，避免重复下载或提前漂过。
+          if (document.body.classList.contains('ly-opening')) {
+            photoTowReadyHandler = function () {
+              photoTowReadyHandler = null;
+              present(loaded);
+            };
+            document.addEventListener('ly-pond-ready', photoTowReadyHandler, { once: true });
+          } else present(loaded);
+        });
+
+        function present(loaded) {
+          if (generation !== photoTowGeneration || !host.isConnected) return;
+          var track = buildTowTrack(host, scene, loaded);
+          if (reducedMotion) { track.dataset.phase = 'rest'; return; }
+          animatePhotoTow(track, 'enter', generation).then(function (entered) {
+            if (!entered || generation !== photoTowGeneration) return;
+            track.dataset.phase = 'rest';
+            queued = nextScene ? Promise.all(nextScene.photos.map(preloadPhoto)) : null;
+            schedulePhotoTow(function () {
+              // Keep the current photo on screen until the next scene is decoded.
+              // This avoids a blank pond when a large portrait is still loading.
+              function leaveCurrentScene() {
+                if (generation !== photoTowGeneration || !track.isConnected) return;
+                animatePhotoTow(track, 'exit', generation).then(function (exited) {
+                  if (!exited || generation !== photoTowGeneration) return;
+                  detachTow();
+                  track.remove();
+                  advanceScene();
+                });
+              }
+              if (queued) queued.then(leaveCurrentScene);
+              else leaveCurrentScene();
+            }, photoTowDuration('hold'), generation);
           });
         }
-        showScene(0);
-      }).catch(function () { /* A missing gallery image leaves the pond and page usable. */ });
+      }
+      showScene(0);
     }
     startSceneCycle(0);
   }
@@ -616,6 +724,8 @@
   }
 
   function renderHomeNotices(star) {
+    if (!state.realLoaded) return '<section class="ly-pool-card ly-notice-card">' +
+      homeHeading('notice', '公告 &amp; 请假记录') + '<span class="ly-status">' + connectionText() + '</span></section>';
     var notices = Array.isArray(star.notices) ? star.notices : [];
     return '<section class="ly-pool-card ly-notice-card">' +
       homeHeading('notice', '公告 &amp; 请假记录', '<small>' + notices.length + ' 条记录</small>') +
@@ -631,6 +741,7 @@
   function renderHomePortals(d) {
     var note = d.notes[0], photo = d.wallpapers[0] || d.fanart[0];
     function portal(route, icon, label, count, text) {
+      if (!state.realLoaded) { count = '—'; text = connectionText(); }
       return '<a class="sm-portal" href="#/' + route + '">' + homeIcon(icon) +
         '<div><div class="sm-p-t">' + label + '<small>' + count + '</small></div><div class="sm-p-s">' + esc(text) + '</div></div>' +
         homeIcon('arrow') + '</a>';
@@ -670,14 +781,14 @@
     '<span class="ly-bottle-cap"></span><span class="ly-bottle-glass">' +
     '<span class="ly-bottle-paper"></span><span class="ly-bottle-shine"></span></span></span>';
   function bottlePosition(index) { var positions = [[11, 18], [30, 11], [50, 19], [70, 12], [86, 26], [17, 47], [38, 43], [60, 42], [82, 52], [12, 73], [36, 72], [65, 71]]; return positions[index % positions.length]; }
-  function noteDetail(note) { if (!note) return '<div class="ly-wall-detail-empty"><span class="ly-bottle-big">◌</span><h3>点一只漂流瓶</h3><p>每一只瓶子里，都有水友写给鲤鱼炫的一句话。</p></div>'; var vBadge = Number(note.member_verified) === 1 ? ' <span class="ly-verified-badge">✓ 已认证虎牙</span>' : ''; return '<div class="ly-wall-detail-note"><div class="ly-detail-kicker">BOTTLE #' + String(note.id).padStart(2, '0') + '</div><h3>@' + esc(note.nick || '水友') + vBadge + '</h3><p>' + esc(note.content || '') + '</p><div class="ly-detail-foot"><span>' + esc(note.created_at ? new Date(note.created_at).toLocaleDateString('zh-CN') : '刚刚') + '</span><button type="button" class="ly-like-btn" data-sm-like="' + esc(note.id) + '">♥ ' + fmtInt(note.likes) + '</button></div></div>'; }
-  function renderWall(d) {
+  function noteDetail(note) { if (!note) return '<div class="ly-wall-detail-empty"><span class="ly-bottle-big">◌</span><h3>点一只漂流瓶</h3><p>每一只瓶子里，都有水友写给鲤鱼炫的一句话。</p></div>'; var vBadge = Number(note.member_verified) === 1 ? ' <span class="ly-verified-badge">✓ 已认证虎牙</span>' : ''; return '<div class="ly-wall-detail-note"><div class="ly-detail-kicker">BOTTLE #' + esc(String(note.id).padStart(2, '0')) + '</div><h3>@' + esc(note.nick || '水友') + vBadge + '</h3><p>' + esc(note.content || '') + '</p><div class="ly-detail-foot"><span>' + esc(note.created_at ? new Date(note.created_at).toLocaleDateString('zh-CN') : '刚刚') + '</span><button type="button" class="ly-like-btn" data-sm-like="' + esc(note.id) + '">♥ ' + fmtInt(note.likes) + '</button></div></div>'; }
+  function wallPond(d) {
     var notes = Array.isArray(d.notes) ? d.notes : [];
     var totalPages = Math.max(1, Math.ceil(notes.length / BOTTLES_PER_PAGE));
     ui.wallPage = Math.max(0, Math.min(totalPages - 1, Number(ui.wallPage) || 0));
     var start = ui.wallPage * BOTTLES_PER_PAGE;
     var pageNotes = notes.slice(start, start + BOTTLES_PER_PAGE);
-    var selected = notes.find(function (n) { return Number(n.id) === Number(ui.selectedNoteId); }) || null;
+    var selected = pageNotes.find(function (n) { return Number(n.id) === Number(ui.selectedNoteId); }) || null;
     var bottles = pageNotes.map(function (n, i) {
       var pos = bottlePosition(i);
       var nick = n.nick || '水友', content = n.content || '', mark = Number(n.member_verified) === 1 ? ' ✓' : '';
@@ -696,7 +807,13 @@
         '</div>'
       : '';
     var cleanName = String((d.star && d.star.name) || '鲤鱼炫').replace(/【牛牛】/g, '');
-    return '<section class="ly-page ly-wall-page" data-route-page="wall"><div class="ly-page-head"><div><div class="ly-kicker">DRIFT BOTTLE BAY · 漂流瓶湾</div><h1>把一句话，放进池心</h1><p>每池展示 12 只漂流瓶，点击瓶子查看完整留言，翻页可看全部。</p></div><span class="ly-count-badge">' + String(notes.length).padStart(2, '0') + ' 瓶</span></div><div class="ly-wall-grid"><div class="ly-wall-pond"><div class="ly-wall-water-label">' + esc(cleanName) + ' 的水友留言湾</div>' + bottles + (pager || '<div class="ly-wall-pond-hint">点一只瓶子查看留言</div>') + '</div><aside class="ly-wall-side"><div class="ly-wall-detail" id="lyWallDetail">' + noteDetail(selected) + '</div><form class="ly-wall-form" id="smWallForm"><div class="ly-card-kicker">THROW A BOTTLE · 投放一只新瓶</div><input class="ly-input sm-inp" name="nick" required maxlength="24" placeholder="你的昵称"><textarea class="ly-textarea sm-ta" name="content" required maxlength="240" placeholder="写下一句给 ' + esc(cleanName) + ' 的话"></textarea><button type="submit" class="ly-btn ly-btn-primary">放入漂流瓶 <span>↗</span></button></form></aside></div></section>';
+    var html = '<div class="ly-wall-water-label">' + esc(cleanName) + ' 的水友留言湾</div>' + bottles +
+      (pager || '<div class="ly-wall-pond-hint">点一只瓶子查看留言</div>');
+    return { html: html, selected: selected, name: cleanName, count: notes.length };
+  }
+  function renderWall(d) {
+    var pond = wallPond(d);
+    return '<section class="ly-page ly-wall-page" data-route-page="wall"><div class="ly-page-head"><div><div class="ly-kicker">DRIFT BOTTLE BAY · 漂流瓶湾</div><h1>把一句话，放进池心</h1><p>每池展示 12 只漂流瓶，点击瓶子查看完整留言，翻页可看全部。</p></div><span class="ly-count-badge">' + String(pond.count).padStart(2, '0') + ' 瓶</span></div><div class="ly-wall-grid"><div class="ly-wall-pond">' + pond.html + '</div><aside class="ly-wall-side"><div class="ly-wall-detail" id="lyWallDetail" aria-live="polite">' + noteDetail(pond.selected) + '</div><form class="ly-wall-form" id="smWallForm"><div class="ly-card-kicker">THROW A BOTTLE · 投放一只新瓶</div><input class="ly-input sm-inp" name="nick" required maxlength="24" aria-label="你的昵称" placeholder="你的昵称"><textarea class="ly-textarea sm-ta" name="content" required maxlength="240" aria-label="给鲤鱼炫的留言" placeholder="写下一句给 ' + esc(pond.name) + ' 的话"></textarea><button type="submit" class="ly-btn ly-btn-primary">放入漂流瓶 <span>↗</span></button></form></aside></div></section>';
   }
   function renderInner(route, content) { var names = { archive: '鱼塘档案', clips: '水下切片', gallery: '倒影图库', submit: '投放投稿' }, english = { archive: 'ARCHIVE', clips: 'CLIPS', gallery: 'GALLERY', submit: 'SUBMIT' }; return '<section class="ly-page ly-inner-page" data-route-page="' + route + '"><div class="ly-page-head"><div><div class="ly-kicker">' + english[route] + ' · 鲤鱼炫鱼塘</div><h1>' + names[route] + '</h1><p>从池面往下看，直播档案、切片、写真和水友投稿都在这里沉着光。</p></div><span class="ly-watermark">LIYUXUAN / POND</span></div><div class="ly-inner-content">' + content + '</div></section>'; }
 
@@ -831,6 +948,21 @@
   // 旧投稿的方向可能是接口默认值。新投稿有对应的分类标签，优先尊重投稿人的选择。
   var photoDirections = new Map();
   var galleryFrame = 0;
+  var directionChecks = 0;
+  function refreshGallery() {
+    if (state.route !== 'gallery') return;
+    if (lightboxDialog.open) { galleryPending = true; return; }
+    var active = document.activeElement;
+    var id = active.dataset.smLb, filter = active.dataset.smGfilt;
+    var content = view.querySelector('.ly-inner-content');
+    content.innerHTML = renderMedia('gallery', state.data, window.NiuniuStarModules);
+    if (id || filter) {
+      var old = Array.from(content.querySelectorAll('[data-sm-lb], [data-sm-gfilt]')).find(function (el) {
+        return id ? el.dataset.smLb === id : el.dataset.smGfilt === filter;
+      });
+      if (old) old.focus({ preventScroll: true });
+    }
+  }
   function checkPhotoDirections(photos) {
     photos.forEach(function (photo) {
       var url = photo.image_url;
@@ -840,30 +972,122 @@
         return;
       }
       photoDirections.set(url, null);
+      directionChecks++;
       var img = new Image();
       function finish(direction) {
         photoDirections.set(url, direction);
-        if (galleryFrame || state.route !== 'gallery') return;
+        directionChecks--;
+        if (directionChecks || galleryFrame || state.route !== 'gallery') return;
         galleryFrame = requestAnimationFrame(function () {
           galleryFrame = 0;
-          if (state.route === 'gallery') render();
+          refreshGallery();
         });
       }
       img.onload = function () { finish(img.naturalHeight > img.naturalWidth ? 'mobile' : 'desktop'); };
       img.onerror = function () { finish(photo.aspect === 'mobile' ? 'mobile' : 'desktop'); };
-      img.src = photo.thumb_url || photo.preview_url || url;
+      var source = imageUrl(photo.thumb_url) || imageUrl(photo.preview_url) || imageUrl(url);
+      if (source) img.src = source;
+      else img.onerror();
     });
   }
 
-  // 公共切片页自带独立表情包区，本站统一使用图库的展品卡片。
-  function renderMedia(route, d, modules) {
+  // 在完整列表上筛选，再交给公共组件生成这一批卡片。翻批期间保持同一份顺序。
+  function clipBatch(d, offset, count) {
+    var clips = clipResults.slice(offset, offset + count).map(function (clip) {
+      var cover = imageUrl(clip.cover_thumb_url) || imageUrl(clip.cover_preview_url) || imageUrl(clip.cover_url);
+      return { ...clip, cover_url: cover, url: imageUrl(clip.url) || '#', featured: !offset && clip.featured };
+    });
     var template = document.createElement('template');
-    if (route === 'clips') {
-      template.innerHTML = modules.renderClipsPage({ ...d, stickers: [] }, ui);
-      template.content.querySelector('#smStickersSec')?.remove();
-      return template.innerHTML;
+    template.innerHTML = window.NiuniuStarModules.renderClipsPage({ ...d, clips: clips, stickers: [] }, ui);
+    var content = template.content;
+    content.querySelector('#smStickersSec')?.remove();
+    content.querySelectorAll('video').forEach(function (video) { video.preload = 'none'; });
+    content.querySelectorAll('img').forEach(function (img) { img.decoding = 'async'; });
+    clipCount = offset + clips.length;
+    if (clipQuery.trim() && !clipCount) {
+      var empty = content.querySelector('.sm-empty');
+      empty.querySelector('h3').textContent = '没有找到匹配的切片';
+      empty.querySelector('p').textContent = '试试其他标题、作者或平台。';
     }
+    return template;
+  }
 
+  function filterClips(d) {
+    var keyword = clipQuery.trim().toLowerCase();
+    clipResults = d.clips.filter(function (clip) {
+      return (ui.clipPlat === 'all' || ui.clipPlat === clip.platform) &&
+        (!keyword || [clip.title, clip.author_nick].join(' ').toLowerCase().includes(keyword));
+    });
+  }
+
+  function updateClipControls(root) {
+    var moreClips = root.querySelector('[data-ly-more-clips]');
+    moreClips.hidden = clipCount >= clipResults.length;
+    var total = state.data.clips.length;
+    root.querySelector('.sm-sec-meta').textContent = clipQuery.trim() || ui.clipPlat !== 'all'
+      ? '匹配 ' + clipResults.length + ' / ' + total + ' 条'
+      : String(total).padStart(2, '0') + ' CLIPS';
+    root.querySelector('.ly-clip-count').textContent = '已显示 ' + clipCount + ' / ' + clipResults.length + ' 条';
+    root.querySelectorAll('[data-sm-cplat]').forEach(function (button) {
+      var active = button.dataset.smCplat === ui.clipPlat;
+      button.classList.toggle('is-on', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+  }
+
+  function renderClips(d) {
+    filterClips(d);
+    var template = clipBatch(d, 0, Math.max(clipCount, clipBatchSize));
+    var root = template.content;
+    var filters = root.querySelector('.sm-lex-bar');
+    filters.insertAdjacentHTML('beforeend', '<label class="ly-clip-search">' +
+      '<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>' +
+      '<input type="search" aria-label="搜索切片标题或作者" placeholder="搜索标题或作者" value="' + esc(clipQuery) + '" maxlength="100"></label>');
+    root.querySelector('.sm-sec').insertAdjacentHTML('beforeend', '<div class="ly-clip-footer"><span class="ly-clip-count" role="status"></span>' +
+      '<button class="ly-btn ly-btn-ghost" type="button" data-ly-more-clips>加载更多</button></div>');
+    updateClipControls(root);
+    return template.innerHTML;
+  }
+
+  function updateClips(append) {
+    var grid = view.querySelector('.sm-bili-grid, .sm-empty');
+    if (!grid || state.route !== 'clips') return;
+    if (append && clipCount >= clipResults.length) return;
+    if (!append) filterClips(state.data);
+    var batch = clipBatch(state.data, append ? clipCount : 0, clipBatchSize);
+    var next = batch.content.querySelector('.sm-bili-grid, .sm-empty');
+    if (append) {
+      var first = next.firstElementChild;
+      grid.append(...next.children);
+      if (document.activeElement.matches('[data-ly-more-clips]:focus-visible')) {
+        (first.querySelector('video') || first).focus({ preventScroll: true });
+      }
+    } else grid.replaceWith(next);
+    updateClipControls(view);
+  }
+
+  function bindClips() {
+    var search = view.querySelector('.ly-clip-search input');
+    function searchClips(e) {
+      if (e.isComposing || search.value === clipQuery) return;
+      clipQuery = search.value;
+      updateClips(false);
+    }
+    search.addEventListener('input', searchClips);
+    search.addEventListener('compositionend', searchClips);
+    var moreClips = view.querySelector('[data-ly-more-clips]');
+    moreClips.addEventListener('click', function () { updateClips(true); });
+    if (window.IntersectionObserver) {
+      clipObserver = new IntersectionObserver(function (entries) {
+        if (moreClips.isConnected && !moreClips.hidden && entries[entries.length - 1].isIntersecting) updateClips(true);
+      }, { rootMargin: '0px 0px 240px' });
+      clipObserver.observe(moreClips);
+    }
+  }
+
+  function renderMedia(route, d, modules) {
+    if (route === 'clips') return renderClips(d);
+    var template = document.createElement('template');
     var groups = { desktop: [], mobile: [], fanart: d.fanart.slice(), stickers: d.stickers };
     var photos = [];
     d.wallpapers.forEach(function (item) {
@@ -882,9 +1106,23 @@
     var activeTab = ui.galFilter || candidates.find(function (key) { return groups[key].length; }) || 'desktop';
     var onlyStickers = activeTab === 'stickers';
     // 只把选中分类传给公共组件，避免按接口的默认方向重复筛选。
-    var galleryData = { ...d, wallpapers: groups[activeTab], fanart: [] };
+    galleryItems = groups[activeTab];
+    var galleryData = { ...d, wallpapers: galleryItems.map(function (item) {
+      var original = imageUrl(item.image_url);
+      var preview = imageUrl(item.preview_url);
+      var thumb = imageUrl(item.thumb_url);
+      return { ...item, id: Number(item.id), image_url: original, thumb_url: thumb,
+        preview_url: original.toLowerCase().endsWith('.gif') ? (preview || original) : (thumb || preview) };
+    }), fanart: [] };
     template.innerHTML = modules.renderGalleryPage(galleryData, { ...ui, galFilter: 'all' });
     var gallery = template.content;
+    var masonry = gallery.querySelector('.sm-gal-masonry');
+    if (masonry) masonry.dataset.lyLayout = activeTab;
+    gallery.querySelectorAll('[data-sm-lb]').forEach(function (img) {
+      img.tabIndex = 0;
+      img.setAttribute('role', 'button');
+      img.setAttribute('aria-label', '查看原图 ' + img.alt);
+    });
     var filters = gallery.querySelector('.sm-lex-bar');
     gallery.querySelector('.sm-sec-h2').textContent = '写真、二创与表情包';
     var labels = galleryLabels;
@@ -1059,6 +1297,20 @@
 
   function bindSubmission(d) {
     var form = view.querySelector('#smSubmitForm');
+    var kind = ui.submitKind;
+    form.addEventListener('reset', function () {
+      submissionDrafts.delete(kind);
+      // 公共模块发布成功后 reset。同步清除上次识别的提示与校验状态。
+      setTimeout(function () {
+        if (!form.isConnected) return;
+        if (kind === 'clip') form.elements.url.dispatchEvent(new Event('input'));
+        if (kind === 'gallery') form.elements.kind.dispatchEvent(new Event('change'));
+        if (kind === 'meme') {
+          form.querySelector('.ly-new-category').setCustomValidity('');
+          form.querySelector('select').dispatchEvent(new Event('change'));
+        }
+      }, 0);
+    });
     if (ui.submitKind === 'meme') bindMemeForm(form, d.memes);
     else if (ui.submitKind === 'clip') bindClipForm(form);
     else bindGalleryForm(form);
@@ -1069,12 +1321,37 @@
     });
   }
 
-  function render() {
+  // 同一投稿页内切换类型时暂存表单节点（含文件），不把用户输入写进持久存储。
+  function switchSubmission() {
+    var previous = view.querySelector('#smSubmitForm');
+    if (!previous || previous.dataset.smKind === ui.submitKind) return;
+    var draft = submissionDrafts.get(ui.submitKind);
+    view.querySelectorAll('[data-sm-skind]').forEach(function (button) {
+      button.classList.toggle('is-on', button.dataset.smSkind === ui.submitKind);
+    });
+    if (draft) {
+      previous.replaceWith(draft);
+      submissionDrafts.delete(ui.submitKind);
+      if (ui.submitKind === 'meme') populateMemeCategories(draft, state.data.memes);
+      if (ui.submitKind === 'gallery') draft.elements.kind.dispatchEvent(new Event('change'));
+    } else {
+      var template = document.createElement('template');
+      template.innerHTML = window.NiuniuStarModules.renderSubmitPage(state.data, ui);
+      previous.replaceWith(template.content.querySelector('#smSubmitForm'));
+      bindSubmission(state.data);
+    }
+  }
+
+  function render(changePage) {
     if (!state.data || !window.NiuniuStarModules || !view) return;
     stopReflectionCarousel();
-    syncNav(); updateLive(state.data); syncTopbar();
+    if (clipObserver) { clipObserver.disconnect(); clipObserver = null; }
+    view.classList.toggle('ly-new-page', changePage === true);
+    syncNav(changePage === true); updateLive(state.data); syncTopbar();
     var d = state.data, M = window.NiuniuStarModules, html = '';
-    if (state.route === 'home') html = renderHome(d);
+    var waiting = !state.realLoaded && !['home', 'song-admin', 'submit'].includes(state.route);
+    if (waiting) html = retryBox.hidden ? loadingHtml : '';
+    else if (state.route === 'home') html = renderHome(d);
     else if (state.route === 'wall') html = renderWall(d);
     else if (state.route === 'song-admin') html = renderSongAdmin();
     else if (state.route === 'archive') html = renderInner('archive', renderArchive(d, M));
@@ -1083,21 +1360,37 @@
     view.innerHTML = html;
     if (state.route === 'submit') bindSubmission(d);
     if (state.route === 'archive') syncMemeActions();
-    if (state.route === 'wall') bindWallBottles();
+    if (!waiting && state.route === 'wall') bindWallBottles();
+    if (!waiting && state.route === 'clips') bindClips();
     if (state.route === 'home') {
       syncHomeLiveCard(d);
       var weatherButton = view.querySelector('.ly-sky-trigger');
       if (weatherButton && window.LyWeather) window.LyWeather.bind(weatherButton);
       else if (weatherButton) weatherButton.hidden = true;
-      startReflectionCarousel(state.data);
+      if (state.realLoaded) startReflectionCarousel(state.data);
     }
     if (state.route === 'home' && window.LyPondScene) window.LyPondScene.setMode('home');
     if (state.route !== 'home' && state.route !== 'wall' && window.LyPondScene) window.LyPondScene.setMode('ambient');
     if (state.route === 'wall' && window.LyPondScene) window.LyPondScene.setMode('wall');
-    syncPlayer(false);
+    if (!songState.ready) syncPlayer(false);
     if (playerEl) playerEl.classList.toggle('is-collapsed', state.route !== 'home');
     syncPlayerCollapse();
     syncHomePlayer();
+  }
+
+  // 保持同一个表单节点，翻页和刷新都不会清空未发送的昵称或正文。
+  function updateWall(page, focus) {
+    ui.wallPage = page;
+    ui.selectedNoteId = 0;
+    var pond = wallPond(state.data);
+    view.querySelector('.ly-wall-pond').innerHTML = pond.html;
+    view.querySelector('.ly-count-badge').textContent = String(pond.count).padStart(2, '0') + ' 瓶';
+    view.querySelector('#lyWallDetail').innerHTML = noteDetail(null);
+    bindWallBottles();
+    if (focus) {
+      var target = view.querySelector(focus + ':enabled') || view.querySelector('.ly-pager-btn:enabled');
+      if (target) target.focus({ preventScroll: true });
+    }
   }
 
   function bindWallBottles() {
@@ -1115,53 +1408,181 @@
           var selected = notes.find(function (n) { return Number(n.id) === nextId; }) || null;
           detail.innerHTML = noteDetail(selected);
           if (window.innerWidth < 900) {
-            detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            detail.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'nearest' });
           }
         }
       });
     });
     var empty = view.querySelector('[data-ly-empty-bottle]');
     if (empty) empty.addEventListener('click', function () { var input = view.querySelector('[name="nick"]'); if (input) input.focus(); });
-    var notesLen = (state.data && Array.isArray(state.data.notes) ? state.data.notes.length : 0);
-    var totalPages = Math.max(1, Math.ceil(notesLen / BOTTLES_PER_PAGE));
+    var totalPages = Math.max(1, Math.ceil(notes.length / BOTTLES_PER_PAGE));
     var prevBtn = view.querySelector('[data-wall-prev]');
     var nextBtn = view.querySelector('[data-wall-next]');
     var randBtn = view.querySelector('[data-wall-rand]');
-    if (prevBtn) prevBtn.addEventListener('click', function () { if (ui.wallPage > 0) { ui.wallPage--; render(); } });
-    if (nextBtn) nextBtn.addEventListener('click', function () { if (ui.wallPage < totalPages - 1) { ui.wallPage++; render(); } });
+    if (prevBtn) prevBtn.addEventListener('click', function () { if (ui.wallPage > 0) updateWall(ui.wallPage - 1, '[data-wall-prev]'); });
+    if (nextBtn) nextBtn.addEventListener('click', function () { if (ui.wallPage < totalPages - 1) updateWall(ui.wallPage + 1, '[data-wall-next]'); });
     if (randBtn) randBtn.addEventListener('click', function () {
       if (totalPages <= 1) return;
       var next = ui.wallPage;
       while (next === ui.wallPage) next = Math.floor(Math.random() * totalPages);
-      ui.wallPage = next;
-      render();
+      updateWall(next, '[data-wall-rand]');
     });
   }
-  function refreshStarData() {
-    return fetch('/api/cosmos/star/' + encodeURIComponent(SLUG), { cache: 'no-store' })
-      .then(function (r) { return r.json(); })
-      .then(function (fresh) {
-        if (fresh && fresh.star) {
-          var firstLoad = !state.realLoaded;
-          state.realLoaded = true;
-          state.data = normalizeData(fresh);
-          updateLive(state.data);
-          syncHomeLiveCard(state.data);
-          // 接口返回时只补齐分类，保留用户已填写的内容和已选择的文件。
-          if (state.route === 'submit') {
-            if (firstLoad && ui.submitKind === 'meme') populateMemeCategories(view.querySelector('#smSubmitForm'), state.data.memes);
-          } else if (firstLoad) render();
-          else if (state.route === 'home' && !photoTowHost && !photoTowReadyHandler) startReflectionCarousel(state.data);
-        }
-        return state.data;
-      }).catch(function () { return state.data; });
+  function updateHomeContent() {
+    var d = state.data;
+    // 连接状态改变时保留现场的天气按钮、相框和播放器。
+    view.querySelector('.sm-home-portal-wrap').outerHTML = renderHomePortals(d);
+    view.querySelector('.ly-notice-card').outerHTML = renderHomeNotices(d.star);
+    syncHomeLiveCard(d);
   }
+
+  async function refreshStarData() {
+    if (refreshing) return;
+    refreshing = true;
+    retryButton.disabled = true;
+    var firstLoad = !state.realLoaded;
+    var status = document.getElementById('lyRetryText');
+    if (!retryBox.hidden) status.textContent = '正在重新连接鱼塘…';
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 15000);
+    try {
+      var response = await fetch('/api/cosmos/star/' + encodeURIComponent(SLUG), { cache: 'no-store', signal: controller.signal });
+      if (!response.ok) throw new Error('请求失败');
+      var fresh = await response.json();
+      if (!fresh || !fresh.star || typeof fresh.star !== 'object') throw new Error('数据不完整');
+      state.data = normalizeData(fresh);
+      state.realLoaded = true;
+      retryBox.hidden = true;
+    } catch (_) {
+      status.textContent = firstLoad ? '鱼塘数据暂时无法获取，请检查网络。' : '刷新失败，当前显示上次加载的内容。';
+      retryBox.hidden = false;
+    } finally {
+      clearTimeout(timer);
+      refreshing = false;
+      retryButton.disabled = false;
+    }
+    updateLive(state.data);
+    if (state.route === 'home') {
+      if (firstLoad) updateHomeContent();
+      else syncHomeLiveCard(state.data);
+      if (state.realLoaded && !photoTowHost && !photoTowReadyHandler) startReflectionCarousel(state.data);
+    } else if (state.route === 'submit') {
+      // 只补齐分类，保留已经填写的文字和选择的文件。
+      if (firstLoad && state.realLoaded && ui.submitKind === 'meme') populateMemeCategories(view.querySelector('#smSubmitForm'), state.data.memes);
+    } else if (firstLoad && state.route !== 'song-admin') render();
+  }
+  retryButton.addEventListener('click', refreshStarData);
+
+  function setZoom(zoomed) {
+    var img = lbStage.querySelector('img');
+    var width = img && img.clientWidth;
+    lbStage.classList.toggle('is-zoomed', zoomed);
+    lbZoom.setAttribute('aria-pressed', String(zoomed));
+    lbZoom.textContent = zoomed ? '还原' : '放大';
+    if (!img) return;
+    img.style.width = zoomed ? (width * 2) + 'px' : '';
+    if (zoomed) {
+      lbStage.scrollLeft = (lbStage.scrollWidth - lbStage.clientWidth) / 2;
+      lbStage.scrollTop = (lbStage.scrollHeight - lbStage.clientHeight) / 2;
+    }
+  }
+
+  function showImage(step) {
+    if (!lightboxItems.length) return;
+    lightboxIndex = (lightboxIndex + step + lightboxItems.length) % lightboxItems.length;
+    var item = lightboxItems[lightboxIndex];
+    var src = imageUrl(item.image_url);
+    lbTitle.textContent = item.title || '倒影原图';
+    lbTitle.title = lbTitle.textContent;
+    lbDownload.href = src;
+    lbDownload.hidden = !src;
+    document.getElementById('lbPager').hidden = lightboxItems.length < 2;
+    document.getElementById('lbCount').textContent = (lightboxIndex + 1) + ' / ' + lightboxItems.length;
+    lbStage.querySelector('img')?.remove();
+    setZoom(false);
+    lbZoom.disabled = true;
+    lbRetry.hidden = true;
+    lbStatus.parentNode.hidden = false;
+    lbStatus.textContent = '正在加载原图…';
+    var img = new Image();
+    img.alt = item.title || '倒影原图';
+    img.decoding = 'async';
+    img.hidden = true;
+    lbStage.append(img);
+    img.onload = function () {
+      if (!img.isConnected) return;
+      img.hidden = false;
+      lbStatus.parentNode.hidden = true;
+      lbZoom.disabled = false;
+    };
+    img.onerror = function () {
+      if (!img.isConnected) return;
+      lbStatus.textContent = '原图暂时无法显示';
+      lbRetry.hidden = !src;
+    };
+    if (src) img.src = src;
+    else img.onerror();
+  }
+
   function openLightbox(item) {
     if (!lightboxDialog || !item) return;
+    // 池面只看点中的照片，图库在当前分类内连续浏览。
+    var index = state.route === 'gallery' ? galleryItems.findIndex(function (photo) { return photo.id === item.id; }) : -1;
+    lightboxItems = index < 0 ? [item] : galleryItems;
+    lightboxIndex = Math.max(0, index);
     setPhotoTowPause('dialog', true);
-    lbTitle.textContent = item.title || '倒影原图';
-    lbBody.innerHTML = '<img src="' + esc(item.image_url) + '" alt="' + esc(item.title) + '"><div style="margin-top:14px"><a class="ly-btn ly-btn-primary" href="' + esc(item.image_url) + '" download>下载原图</a></div>';
+    showImage(0);
     lightboxDialog.showModal();
+  }
+
+  function bindLightbox() {
+    view.addEventListener('error', function (event) {
+      var img = event.target;
+      if (!img.matches('img[data-sm-lb]') || img.dataset.lyTried) return;
+      var item = galleryItems.find(function (photo) { return String(photo.id) === img.dataset.smLb; });
+      var preview = item && imageUrl(item.preview_url);
+      if (preview && preview !== img.getAttribute('src')) {
+        img.dataset.lyTried = '1';
+        img.src = preview;
+      }
+    }, true);
+    document.getElementById('lbClose').addEventListener('click', function () { lightboxDialog.close(); });
+    document.getElementById('lbPrev').addEventListener('click', function () { showImage(-1); });
+    document.getElementById('lbNext').addEventListener('click', function () { showImage(1); });
+    lbRetry.addEventListener('click', function () { showImage(0); });
+    lbZoom.addEventListener('click', function () { setZoom(!lbStage.classList.contains('is-zoomed')); });
+    lbStage.addEventListener('dblclick', function (e) { if (e.target.tagName === 'IMG') lbZoom.click(); });
+    lightboxDialog.addEventListener('keydown', function (e) {
+      if (lightboxItems.length < 2 || lbStage.classList.contains('is-zoomed') || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        showImage(e.key === 'ArrowRight' ? 1 : -1);
+      }
+    });
+    view.addEventListener('keydown', function (e) {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-sm-lb]')) {
+        e.preventDefault();
+        e.target.click();
+      }
+    });
+    var start;
+    lbStage.addEventListener('touchstart', function (e) {
+      start = e.touches.length === 1 && lightboxItems.length > 1 && !lbStage.classList.contains('is-zoomed') ? e.touches[0] : null;
+    }, { passive: true });
+    lbStage.addEventListener('touchcancel', function () { start = null; });
+    lbStage.addEventListener('touchend', function (e) {
+      if (!start) return;
+      var dx = e.changedTouches[0].clientX - start.clientX;
+      var dy = e.changedTouches[0].clientY - start.clientY;
+      start = null;
+      if (Math.abs(dx) > Math.max(44, Math.abs(dy) * 1.5)) showImage(dx < 0 ? 1 : -1);
+    }, { passive: true });
+    lightboxDialog.addEventListener('close', function () {
+      if (lightboxDialog.open) return;
+      lightboxItems = [];
+      lbStage.querySelector('img')?.remove();
+      if (galleryPending) { galleryPending = false; refreshGallery(); }
+    });
   }
 
   function bindSongEvents() {
@@ -1211,7 +1632,7 @@
     }
   }
 
-  if (document.getElementById('lbClose')) document.getElementById('lbClose').onclick = function () { lightboxDialog.close(); };
+  bindLightbox();
   var thanksDialog = document.getElementById('lyThanks');
   document.getElementById('lyThanksTrigger').addEventListener('click', function () {
     thanksDialog.showModal();
@@ -1222,7 +1643,12 @@
     if (event.target === thanksDialog) thanksDialog.close();
   });
   bindRotationControls();
-  window.addEventListener('hashchange', function () { if (thanksDialog.open) thanksDialog.close(); });
+  window.addEventListener('hashchange', function () {
+    if (thanksDialog.open) thanksDialog.close();
+    if (lightboxDialog.open) lightboxDialog.close();
+    var rotation = document.getElementById('lyRotationDialog');
+    if (rotation.open) rotation.close();
+  });
   // 筛选仍由公共模块处理，地址同步后可直接分享或刷新当前分类。
   view.addEventListener('click', function (event) {
     var submit = event.target.closest('[data-sm-skind]');
@@ -1232,8 +1658,9 @@
         event.stopImmediatePropagation();
         return;
       }
+      submissionDrafts.set(ui.submitKind, view.querySelector('#smSubmitForm'));
       ui.submitTab = 'desktop';
-      ui.submitCategory = null;
+      ui.submitCategory = submissionDrafts.get(kind)?.querySelector('select')?.value ?? null;
       history.replaceState(history.state, '', submitUrl(kind));
     }
     var filter = event.target.closest('[data-sm-gfilt]');
@@ -1242,14 +1669,29 @@
       history.replaceState(history.state, '', '#/gallery?tab=' + encodeURIComponent(tab));
     }
   });
-  window.NiuniuStarModules.bindInteractions({ root: view, slug: SLUG, getData: function () { return state.data; }, ui: ui, rerender: render, toast: toast, openLightbox: openLightbox });
+  function refreshModule() {
+    if (state.route === 'clips') updateClips(false);
+    else if (state.route === 'wall') updateWall(ui.wallPage);
+    else if (state.route === 'gallery') refreshGallery();
+    else if (state.route === 'submit') switchSubmission();
+    else render();
+  }
+  window.NiuniuStarModules.bindInteractions({ root: view, slug: SLUG, getData: function () { return state.data; }, ui: ui, rerender: refreshModule, toast: toast, openLightbox: openLightbox });
   bindSongEvents();
-  window.addEventListener('hashchange', function () { state.route = parseRoute(); checkMemeAccess(); render(); window.scrollTo({ top: 0, behavior: 'instant' }); });
+  window.addEventListener('hashchange', function () {
+    if (state.route === 'clips') clipScroll = window.scrollY;
+    submissionDrafts.clear();
+    var previous = state.route;
+    state.route = parseRoute();
+    checkMemeAccess();
+    render(previous !== state.route);
+    window.scrollTo({ top: state.route === 'clips' ? clipScroll : 0, behavior: 'instant' });
+  });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) checkMemeAccess(); });
   window.addEventListener('scroll', syncTopbar, { passive: true });
   state.route = parseRoute(); state.data = normalizeData(fallbackData()); render();
   checkMemeAccess();
-  loadSongs().then(function () { if (state.route === 'song-admin') render(); else syncPlayer(false); });
+  loadSongs().then(function () { if (state.route === 'song-admin') render(); });
   refreshStarData();
   refreshTimer = setInterval(function () { if (!document.hidden) refreshStarData(); }, 60000);
   document.fonts && document.fonts.ready ? document.fonts.ready.then(function () { document.body.classList.remove('ly-font-pending'); document.body.classList.add('ly-font-ready'); }) : document.body.classList.add('ly-font-ready');
