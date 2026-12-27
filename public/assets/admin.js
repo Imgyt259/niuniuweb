@@ -434,7 +434,10 @@
       clip: '名场面切片',
       gallery: (it.kind === 'sticker' ? '表情包' : (it.kind === 'fanart' ? '粉丝二创' : '写真/壁纸')),
     };
-    var hashMap = { wall: '#/wall', meme: '#/archive', clip: '#/clips', gallery: (it.kind === 'sticker' ? '#/clips' : '#/gallery') };
+    var galleryHash = it.kind === 'sticker'
+      ? (it.star_slug === 'huashengmi' ? '#/stickers' : (it.star_slug === 'liyuxuan' ? '#/gallery?tab=stickers' : '#/clips'))
+      : '#/gallery';
+    var hashMap = { wall: '#/wall', meme: '#/archive', clip: '#/clips', gallery: galleryHash };
     var thumbUrl = '';
     if (t === 'gallery') thumbUrl = safeUrl(it.thumb_url || it.preview_url || it.image_url);
     else if (t === 'clip') thumbUrl = safeUrl(it.thumb_url || it.cover_url);
@@ -443,6 +446,17 @@
     var author = '@' + esc(it.nick || it.author_nick || '水友');
     var chips = '<span class="a-chip is-hot">' + esc(starNameOf(it.star_slug)) + '</span>' +
       '<span class="a-chip">' + esc(typeLabels[t] || t) + '</span>';
+    if (it.star_slug === 'huashengmi') {
+      if (t === 'wall') {
+        var noteText = String(it.content || '').trim();
+        if (/^\[意见反馈\]/.test(noteText)) chips += '<span class="a-chip is-hot">意见反馈 · 需置顶</span>';
+        else if (/^\[档案手账(?:投稿)?\]/.test(noteText)) chips += '<span class="a-chip is-hot">档案手账 · 需置顶</span>';
+      } else if (t === 'clip') {
+        var clipTitle = String(it.title || '').trim();
+        if (/^\[亲唱\]/.test(clipTitle)) chips += '<span class="a-chip is-hot">留声机亲唱 · 需设精选</span>';
+        else if (/^\[语音\]/.test(clipTitle)) chips += '<span class="a-chip is-hot">语音盒 · 需设精选</span>';
+      }
+    }
     if (t === 'clip') {
       var isAuto = it.source === 'bili_auto';
       chips += '<span class="a-chip ' + (isAuto ? '' : 'is-ok') + '">' + (isAuto ? 'B站自动采集' : '手动投稿/发布') + '</span>';

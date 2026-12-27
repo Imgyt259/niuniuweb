@@ -1885,6 +1885,11 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     return entry.until;
   }
 
+  const GLOBAL_PUBLIC_CLIP_FILTER_SQL =
+    "NOT (star_slug = 'huashengmi' AND (btrim(title) LIKE '[亲唱]%' OR btrim(title) LIKE '[语音]%'))";
+  const GLOBAL_PUBLIC_NOTE_FILTER_SQL =
+    "NOT (star_slug = 'huashengmi' AND (btrim(content) LIKE '[意见反馈]%' OR btrim(content) LIKE '[档案手账]%' OR btrim(content) LIKE '[档案手账投稿]%'))";
+
   async function buildCosmosHome() {
     const [
       { overview, byRoom },
@@ -1908,10 +1913,10 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       db.qAll(`
         SELECT id, star_slug, title, platform, url, cover_url, duration, tags, featured, author_nick,
                bvid, description, play_count, pub_ts, source, member_verified, created_at
-        FROM clips WHERE status = 'approved'
+        FROM clips WHERE status = 'approved' AND ${GLOBAL_PUBLIC_CLIP_FILTER_SQL}
         ORDER BY featured DESC, COALESCE(NULLIF(pub_ts, 0), created_at) DESC, play_count DESC LIMIT 360
       `),
-      db.qGet("SELECT COUNT(*) AS c FROM clips WHERE status = 'approved'"),
+      db.qGet(`SELECT COUNT(*) AS c FROM clips WHERE status = 'approved' AND ${GLOBAL_PUBLIC_CLIP_FILTER_SQL}`),
       db.qAll(`
         SELECT id, star_slug, kind, title, image_url, aspect, tags, author_nick, downloads, likes, member_verified, created_at
         FROM gallery_items WHERE status = 'approved'
@@ -1919,7 +1924,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
       `),
       db.qAll(`
         SELECT id, star_slug, nick, content, pinned, likes, member_verified, created_at, member_id
-        FROM wall_notes WHERE status = 'approved'
+        FROM wall_notes WHERE status = 'approved' AND ${GLOBAL_PUBLIC_NOTE_FILTER_SQL}
         ORDER BY pinned DESC, created_at DESC LIMIT 12
       `),
       typeof getLivePulse === 'function' ? Promise.resolve(getLivePulse()).catch(() => ({ chats: [], gifts: [] })) : Promise.resolve({ chats: [], gifts: [] }),
@@ -3079,7 +3084,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
     const lim = Math.max(6, Math.min(48, Number.parseInt(limit, 10) || 24));
     const offset = (pg - 1) * lim;
 
-    const where = ["status = 'approved'"];
+    const where = ["status = 'approved'", GLOBAL_PUBLIC_CLIP_FILTER_SQL];
     const params = [];
     if (filterStar) {
       where.push('star_slug = ?');
@@ -3097,7 +3102,7 @@ export async function createCosmosService({ db, dataDir, log, getLiveOverviewTod
 
     const [totRow, starCntRows, rows, profileRows] = await Promise.all([
       db.qGet(`SELECT COUNT(*) AS c FROM clips WHERE ${whereSql}`, ...params),
-      db.qAll("SELECT star_slug, COUNT(*) AS c FROM clips WHERE status = 'approved' GROUP BY star_slug"),
+      db.qAll(`SELECT star_slug, COUNT(*) AS c FROM clips WHERE status = 'approved' AND ${GLOBAL_PUBLIC_CLIP_FILTER_SQL} GROUP BY star_slug`),
       db.qAll(
         `SELECT id, star_slug, title, platform, url, cover_url, duration, tags, featured, author_nick,
                 bvid, description, play_count, pub_ts, source, member_verified, created_at

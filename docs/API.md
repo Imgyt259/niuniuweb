@@ -32,7 +32,8 @@ window.addEventListener('nn-member-change', event => {
 | --- | --- |
 | `GET /api/live-wall/rooms`、`GET /api/live-wall/stream/<roomId>` | 同屏直播控制面（零视频流量中转）。`rooms` 返回 NNCM 白名单房间与开播状态（10s 缓存、每 IP 120 次/分）；`stream/<roomId>` 严格校验数字房间号（`400`）、白名单（`404`）与房间策略（`disabled` 返回 `403`），按房间做 30s 内存缓存与 single-flight 合并（`?refresh=1` 5s 冷却），单 IP 每分钟 60 次（刷新 20 次），返回虎牙 `AL`/`TX`/`HS` 签名直链与 `presenter_uid` 等弹幕参数。详见[同屏直播说明](live-wall.md) |
 | `GET /api/highlights?range=today&sort=time&limit=30` | 首页「今日高光」按需复用数据中心查询。仅展示前 8 条的房间名、时间和每个统计时段的弹幕峰值。首页不轮询此接口，成功结果在当前页面复用 30 秒。 |
-| `GET /api/cosmos/home` | 主站首页聚合（含 `site_notice` 全站顶部公告字段），分站不应为一个数值反复拉取全量首页。匿名 GET 支持预压缩 `br`/`gzip`、`ETag`/`If-None-Match`（`304`）、`Vary: Accept-Encoding` 及边缘 `tmpfs` 快照直出 |
+| `GET /api/cosmos/home` | 主站首页聚合（含 `site_notice` 全站顶部公告字段），分站不应为一个数值反复拉取全量首页。全站聚合切片与留言自动过滤花生米站内部前缀投稿（`[意见反馈]`、`[档案手账]`、`[档案手账投稿]`、`[亲唱]`、`[语音]`），单站 `/api/cosmos/star/huashengmi` 与 `/admin` 保留。匿名 GET 支持预压缩 `br`/`gzip`、`ETag`/`If-None-Match`（`304`）、`Vary: Accept-Encoding` 及边缘 `tmpfs` 快照直出 |
+| `GET /api/cosmos/clips` | 全站切片广场分页检索（`star`、`q`、`sort`、`page`、`limit`），同样过滤花生米站 `[亲唱]` / `[语音]` 内部前缀投稿 |
 | `POST /api/cosmos/visit` | 异步记录匿名访客站点 UV/PV 轻量信标接口（供边缘缓存命中时上报访问量）。校验同源来源（跨站 `403`）、每 IP 每分钟 30 次限流（`429`），成功直接返回 `204 No Content`，不阻塞响应 |
 | `GET /api/cosmos/site-notice` | 全站顶部公告栏公开读取（`{ notice }`，关闭或正文为空时返回 `null`；不含 `updated_by` 等后台字段，缓存 15s；支持预压缩 `ETag`/`304` 与边缘快照；供 `/data` 与通过 `member-ui.js` 自动挂载的 `/live-wall`、`/wallet`、`/exam` 与首页同步展示，共用关闭版本键 `nncm_site_notice_dismissed_v1`） |
 | `GET /api/cosmos/star/<slug>` | 目标站档案与内容，如 `star`、`notes`、`clips` 和 `memes`。按返回的可用字段渲染；匿名 GET 支持预压缩 `ETag`/`304` 与边缘快照 |
