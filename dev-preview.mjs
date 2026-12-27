@@ -19,6 +19,26 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { starterGuides } from './liaoliao-guides.mjs';
+import { createLiveWallService } from './live-wall.mjs';
+
+const PREVIEW_LIVE_WALL_ROSTER = [
+  { room_id: '10188', slug: 'dank1ng', name: 'DANK1NG', badge_name: '黑心大老板', category: 'CS2', role: '黑心大老板', accent_color: '#C8963E', is_core: 1 },
+  { room_id: '116864', slug: 'sudi', name: 'Karsamzing苏弟', badge_name: 'SU神', category: '无畏契约', role: '牛牛老板', accent_color: '#FF6A1A', is_core: 1 },
+  { room_id: '31460383', slug: 'liaoliao', name: '了了【牛牛】', badge_name: 'i了', category: 'CS2', role: 'CS2 主播', accent_color: '#9F2B3F', is_core: 0 },
+  { room_id: '31442620', slug: 'qiaoqiao', name: '乔乔乔大王', badge_name: 'ihu', category: '无畏契约', role: '无畏契约核心', accent_color: '#F45D7A', is_core: 0 },
+  { room_id: '31456621', slug: 'huashengmi', name: '花生米【牛牛】', badge_name: '米崽', category: 'CS2', role: 'CS2 主播', accent_color: '#D9822B', is_core: 0 },
+  { room_id: '31461014', slug: 'xiaowei', name: '小唯【牛牛】', badge_name: '豆奶', category: 'CS2', role: 'CS2 主播', accent_color: '#EC4899', is_core: 0 },
+  { room_id: '31460373', slug: 'bangbang', name: '邦邦【牛牛】', badge_name: 'i邦', category: 'CS2', role: 'CS2 主播', accent_color: '#E11D48', is_core: 0 },
+  { room_id: '25294100', slug: 'liyuxuan', name: '鲤鱼炫【牛牛】', badge_name: '电饭煲', category: 'CS2', role: 'CS2 主播', accent_color: '#EA580C', is_core: 0 },
+  { room_id: '30279668', slug: 'kevin', name: '凯文KING【牛牛】', badge_name: '凯文', category: 'CS2', role: 'CS2 主播', accent_color: '#2563EB', is_core: 0 },
+  { room_id: '31460449', slug: 'xiaoshuang', name: '小爽【牛牛】', badge_name: '爽儿', category: 'CS2', role: 'CS2 主播', accent_color: '#0EA5E9', is_core: 0 },
+];
+const previewWhitelistMap = new Map(PREVIEW_LIVE_WALL_ROSTER.map((r) => [r.room_id, { ...r, policy: 'allow' }]));
+const previewLiveWall = createLiveWallService({
+  getWhitelistMap: () => previewWhitelistMap,
+  cacheTtlMs: 30000,
+  refreshCooldownMs: 5000,
+});
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -331,6 +351,64 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // 同屏直播本地预览接口（直接签名虎牙公开流，零依赖本地数据库）
+  if (p === '/api/live-wall/rooms') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8', Allow: 'GET, HEAD' });
+      res.end(JSON.stringify({ error: 'method not allowed' }));
+      return;
+    }
+    const liveMap = new Map();
+    if (!OFFLINE_MODE) {
+      try {
+        const { status, buf } = await fetchUpstreamDedupe('/api/cosmos/home');
+        if (status === 200) {
+          const parsed = JSON.parse(buf.toString('utf8'));
+          for (const st of Array.isArray(parsed && parsed.stars) ? parsed.stars : []) {
+            if (st && st.room_id) liveMap.set(String(st.room_id), st);
+          }
+        }
+      } catch {}
+    }
+    const rooms = PREVIEW_LIVE_WALL_ROSTER.map((r) => {
+      const up = liveMap.get(r.room_id);
+      const isLive = Boolean(up && up.live && up.live.live_status === 'ON');
+      return {
+        ...r,
+        avatar: `/api/room-avatar/${encodeURIComponent(r.room_id)}`,
+        star_url: `/star/${encodeURIComponent(r.slug)}`,
+        huya_url: `https://www.huya.com/${encodeURIComponent(r.room_id)}`,
+        live_status: isLive ? 'ON' : 'OFF',
+        live_since: null,
+        policy: 'allow',
+      };
+    });
+    rooms.sort((a, b) => (a.live_status === b.live_status ? b.is_core - a.is_core : (a.live_status === 'ON' ? -1 : 1)));
+    const body = JSON.stringify({ generated_at: Date.now(), rooms });
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(req.method === 'HEAD' ? undefined : body);
+    return;
+  }
+
+  if (p.startsWith('/api/live-wall/stream/')) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8', Allow: 'GET, HEAD' });
+      res.end(JSON.stringify({ error: 'method not allowed' }));
+      return;
+    }
+    let decodedId = p.slice('/api/live-wall/stream/'.length);
+    try { decodedId = decodeURIComponent(decodedId); } catch {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '无效的房间号' }));
+      return;
+    }
+    const result = await previewLiveWall.getStream(decodedId, { refresh: u.searchParams.get('refresh') === '1' });
+    const body = JSON.stringify(result.ok ? result.data : { error: result.error, ...(result.policy ? { policy: result.policy } : {}) });
+    res.writeHead(result.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(req.method === 'HEAD' ? undefined : body);
+    return;
+  }
+
   if (p.startsWith('/api/') || p.startsWith('/uploads/')) {
     await proxyUpstream(req, res, p, p + u.search);
     return;
@@ -338,6 +416,20 @@ const server = http.createServer(async (req, res) => {
   if (p === '/' || p === '/cosmos.html') {
     sendLocalFile(res, path.join(PUBLIC_DIR, 'cosmos.html'), true);
     return;
+  }
+  if (p === '/live-wall' || p === '/live-wall/') {
+    const filePath = path.join(PUBLIC_DIR, 'live-wall.html');
+    if (fs.existsSync(filePath)) {
+      const v = String(Date.now());
+      const html = fs.readFileSync(filePath, 'utf8').replace(/__V_[A-Z0-9_]+__/g, v);
+      res.writeHead(200, {
+        'Content-Type': MIME['.html'],
+        'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer',
+      });
+      res.end(html);
+      return;
+    }
   }
   if (p === '/data' || p === '/data/') {
     sendLocalFile(res, path.join(PUBLIC_DIR, 'index.html'), true);

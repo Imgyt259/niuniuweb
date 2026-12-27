@@ -260,6 +260,18 @@ button { cursor: pointer; }
 .stage-visit-chip { font-size: 12px; color: #eef4ff; }
 .stage-visit-chip svg { flex: none; }
 .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: #64eab6; box-shadow: 0 0 0 4px rgba(52,211,153,.2); }
+.stage-actions-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.stage-livewall-cta {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 34px;
+  padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  color: #fff; text-decoration: none;
+  background: rgba(185, 71, 8, 0.84); border: 1px solid rgba(255, 210, 170, 0.42);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-shadow: 0 8px 20px -10px rgba(15, 20, 35, 0.55);
+  transition: background-color .16s ease, transform .16s ease, border-color .16s ease;
+}
+.stage-livewall-cta:hover { background: #d55208; border-color: rgba(255, 232, 205, 0.72); transform: translateY(-1px); }
+.stage-livewall-arrow { font-size: 12px; opacity: .9; }
 .stage-corner-right { position: absolute; top: 32px; right: clamp(28px, 4vw, 84px); z-index: 8; }
 .motion-pill {
   display: inline-flex; align-items: center; gap: 7px; min-height: 36px;
@@ -781,6 +793,8 @@ button { cursor: pointer; }
 
   .stage-lead { font-size: 12px; margin-top: 5px; max-width: 310px; }
   .stage-chips-row { margin-top: 8px; gap: 0; font-size: 12px; }
+  .stage-actions-row { margin-top: 6px; }
+  .stage-livewall-cta { min-height: 30px; padding: 4px 11px; font-size: 12px; }
   .stage-corner-right { top: 14px; right: 12px; }
   .motion-pill { padding: 0; width: 38px; height: 38px; justify-content: center; }
   .motion-pill #motionLabel { display: none; }

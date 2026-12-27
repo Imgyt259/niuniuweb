@@ -33,7 +33,8 @@ import {
   shouldPersistDigestSnapshot,
   VERIFICATION_CHAT_SQL_REGEX,
 } from './rollup.mjs';
-import { createCosmosService, STAR_BY_SLUG } from './cosmos.mjs';
+import { createCosmosService, STAR_BY_SLUG, STAR_ROSTER } from './cosmos.mjs';
+import { createLiveWallService, normalizePolicy, parseRoomId } from './live-wall.mjs';
 import {
   aggregateConsumers,
   aggregateConsumerDetail,
@@ -388,6 +389,10 @@ function buildRosterMetaMap(list) {
       role: String(item.role || '主播'),
       tier: String(item.tier || '核心'),
       tagline: String(item.tagline || ''),
+      nick: String(item.nick || ''),
+      category: String(item.category || ''),
+      badge_name: String(item.badge_name || ''),
+      live_wall_policy: item.live_wall_policy ? normalizePolicy(item.live_wall_policy) : '',
     });
   }
   return map;
@@ -409,6 +414,108 @@ function getRosterMetaMap() {
     }
   } catch {}
   return cachedRosterMeta.map;
+}
+
+function parseRoomIdEnvSet(raw) {
+  const out = new Set();
+  for (const part of String(raw || '').split(',')) {
+    const id = parseRoomId(part);
+    if (id) out.add(id);
+  }
+  return out;
+}
+
+const LIVE_WALL_DISABLED_ENV = parseRoomIdEnvSet(process.env.NNCM_LIVE_WALL_DISABLED_ROOMS);
+const LIVE_WALL_GUARD_ENV = parseRoomIdEnvSet(process.env.NNCM_LIVE_WALL_GUARD_ROOMS);
+const STAR_BY_ROOM_ID = new Map(STAR_ROSTER.map((s) => [String(s.room_id), s]));
+
+function getLiveWallWhitelistMap() {
+  const out = new Map();
+  const rosterMeta = getRosterMetaMap();
+
+  for (const star of STAR_ROSTER) {
+    const rid = parseRoomId(star.room_id);
+    if (!rid) continue;
+    const cfg = rosterMeta.get(rid);
+    let policy = cfg && cfg.live_wall_policy ? cfg.live_wall_policy : 'allow';
+    if (LIVE_WALL_GUARD_ENV.has(rid)) policy = 'client_guard';
+    if (LIVE_WALL_DISABLED_ENV.has(rid)) policy = 'disabled';
+    out.set(rid, {
+      room_id: rid,
+      slug: star.slug,
+      name: (cfg && cfg.nick) || star.name,
+      badge_name: (cfg && cfg.badge_name) || star.badge_name || '',
+      category: (cfg && cfg.category) || star.category || '',
+      role: (cfg && cfg.role) || star.role || '主播',
+      accent_color: star.accent_color || '#2563EB',
+      star_url: `/star/${encodeURIComponent(star.slug)}`,
+      huya_url: `https://www.huya.com/${encodeURIComponent(rid)}`,
+      policy,
+    });
+  }
+
+  for (const [rid, cfg] of rosterMeta.entries()) {
+    const cleanId = parseRoomId(rid);
+    if (!cleanId || out.has(cleanId)) continue;
+    if (process.env.NODE_ENV === 'production' && (cleanId === '100001' || cleanId === '100002')) continue;
+    let policy = cfg && cfg.live_wall_policy ? cfg.live_wall_policy : 'allow';
+    if (LIVE_WALL_GUARD_ENV.has(cleanId)) policy = 'client_guard';
+    if (LIVE_WALL_DISABLED_ENV.has(cleanId)) policy = 'disabled';
+    out.set(cleanId, {
+      room_id: cleanId,
+      slug: '',
+      name: cfg.nick || `直播间 ${cleanId}`,
+      badge_name: cfg.badge_name || '',
+      category: cfg.category || '',
+      role: cfg.role || '主播',
+      accent_color: '#2563EB',
+      star_url: '',
+      huya_url: `https://www.huya.com/${encodeURIComponent(cleanId)}`,
+      policy,
+    });
+  }
+  return out;
+}
+
+const liveWallRoomsCache = new SnapshotCache('liveWallRooms', 4);
+const liveWallService = createLiveWallService({
+  getWhitelistMap: getLiveWallWhitelistMap,
+  cacheTtlMs: 30000,
+  refreshCooldownMs: 5000,
+});
+
+async function loadLiveWallRoomsPayload() {
+  const whitelist = getLiveWallWhitelistMap();
+  const dbRows = await qAll('SELECT room_id, nick, avatar, live_status, live_since, updated_at FROM rooms').catch(() => []);
+  const byRoom = new Map(dbRows.map((r) => [String(r.room_id), r]));
+  const rooms = [];
+  for (const [rid, meta] of whitelist.entries()) {
+    const row = byRoom.get(rid);
+    const liveOn = row ? row.live_status === 'ON' : false;
+    const star = STAR_BY_ROOM_ID.get(rid);
+    rooms.push({
+      room_id: rid,
+      slug: meta.slug,
+      name: (row && row.nick) || meta.name,
+      badge_name: meta.badge_name,
+      category: meta.category,
+      role: meta.role,
+      accent_color: meta.accent_color,
+      avatar: `/api/room-avatar/${encodeURIComponent(rid)}`,
+      star_url: meta.star_url,
+      huya_url: meta.huya_url,
+      is_core: star ? Number(star.is_core || 0) : 0,
+      live_status: liveOn ? 'ON' : 'OFF',
+      live_since: liveOn && row && row.live_since ? Number(row.live_since) : null,
+      policy: meta.policy,
+    });
+  }
+  rooms.sort((a, b) => {
+    if (a.live_status !== b.live_status) return a.live_status === 'ON' ? -1 : 1;
+    if (a.is_core !== b.is_core) return b.is_core - a.is_core;
+    return a.room_id.localeCompare(b.room_id);
+  });
+  return { generated_at: Date.now(), rooms };
 }
 
 function matchGroupFilter(metaGroup, filter) {
@@ -4856,6 +4963,58 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/live-wall/rooms') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        sendJson(res, 405, { error: 'method not allowed' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const rl = checkRateLimitInfo(getClientIp(req), 'live_wall_rooms_ip', 120, 60000);
+      if (!rl.ok) {
+        sendJson(res, 429, { error: '请求过于频繁，请稍后再试', retry_after_sec: rl.retryAfterSec }, { 'Retry-After': String(rl.retryAfterSec) });
+        return;
+      }
+      const payload = await liveWallRoomsCache.get('rooms', 10000, loadLiveWallRoomsPayload, { stale: 60000 });
+      sendJson(res, 200, payload, { 'Cache-Control': 'public, max-age=10' });
+      return;
+    }
+
+    if (pathname.startsWith('/api/live-wall/stream/')) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        sendJson(res, 405, { error: 'method not allowed' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      const rawId = pathname.slice('/api/live-wall/stream/'.length);
+      const decodedId = safeDecodePathParam(rawId);
+      if (decodedId === null) {
+        sendJson(res, 400, { error: '无效的房间号' });
+        return;
+      }
+      const refresh = url.searchParams.get('refresh') === '1';
+      const ip = getClientIp(req);
+      const rl = checkRateLimitInfo(ip, 'live_wall_stream_ip', 60, 60000);
+      if (!rl.ok) {
+        sendJson(res, 429, { error: '请求过于频繁，请稍后再试', retry_after_sec: rl.retryAfterSec }, { 'Retry-After': String(rl.retryAfterSec) });
+        return;
+      }
+      if (refresh) {
+        const rlf = checkRateLimitInfo(ip, 'live_wall_stream_refresh_ip', 20, 60000);
+        if (!rlf.ok) {
+          sendJson(res, 429, { error: '刷新过于频繁，请稍后再试', retry_after_sec: rlf.retryAfterSec }, { 'Retry-After': String(rlf.retryAfterSec) });
+          return;
+        }
+      }
+      const result = await liveWallService.getStream(decodedId, { refresh });
+      if (!result.ok) {
+        sendJson(res, result.status, {
+          error: result.error,
+          ...(result.policy ? { policy: result.policy } : {}),
+        });
+        return;
+      }
+      sendJson(res, 200, result.data, { 'Cache-Control': 'public, max-age=15' });
+      return;
+    }
+
     // 牛牛宇宙社区与多管理员 API + 上传文件托管（支持 GET/HEAD/POST）
     if (pathname === '/api/cosmos/home' || pathname.startsWith('/api/cosmos/star/')) {
       req.privacyVersion = privacyVersion;
@@ -4903,6 +5062,19 @@ const server = http.createServer(async (req, res) => {
         __V_COSMOS_BG__: 'cosmos-bg.jpg',
         __V_LOGO__: 'logo.png',
       });
+      return;
+    }
+
+    if (pathname === '/live-wall' || pathname === '/live-wall/') {
+      sendHtmlPage(req, res, 'live-wall.html', {
+        __V_COSMOS_CSS__: 'cosmos.css',
+        __V_LIVE_WALL_CSS__: 'live-wall.css',
+        __V_MPEGTS_JS__: 'mpegts.min.js',
+        __V_HUYA_DANMAKU_JS__: 'huya-danmaku.js',
+        __V_LIVE_WALL_JS__: 'live-wall.js',
+        __V_MEMBER_UI_JS__: 'member-ui.js',
+        __V_LOGO__: 'logo.png',
+      }, { 'Referrer-Policy': 'no-referrer' });
       return;
     }
 

@@ -1,0 +1,42 @@
+# 同屏直播（`/live-wall`）
+
+多路同屏直播观看页，采用「控制面走 NNCM，数据面直连虎牙」架构。NNCM 服务器只返回白名单直播间列表与短时签名的虎牙拉流地址，视频流与弹幕均由用户浏览器直接连接虎牙节点，不经过 NNCM 服务器中转，不会随在线人数增加视频带宽费用。
+
+## 入口与权限
+
+- 页面路径：`/live-wall`（同时在首页顶栏直接显示「同屏直播」入口按钮、首屏「牛牛宇宙」舞台底部提供「进入同屏直播 ↗」CTA，并在「宇宙中心」下拉菜单与移动端抽屉菜单保留直达入口）
+- 可见性：游客与登录会员均可直接观看；页面顶部复用 `/assets/member-ui.js` 显示主站账号状态，不新建独立账号体系
+- 房间白名单：仅允许查询 NNCM 已配置的直播间（`STAR_ROSTER` 与 `config.json` 并集），拒绝透传任意外部房间号（返回 `404`）
+
+## 核心架构
+
+1. **后端签名与缓存（[live-wall.mjs](../live-wall.mjs)、[server.mjs](../server.mjs)）**
+   - `GET /api/live-wall/rooms`：合并 `rooms` 表开播状态与配置白名单，按房间开播状态排序，10 秒 `SnapshotCache` 缓存，单 IP 每分钟 120 次限流。
+   - `GET /api/live-wall/stream/<roomId>`：校验房间号格式（`400`）、白名单（`404`）与房间策略（`disabled` 返回 `403`），按房间做 **30 秒内存缓存 + 同键请求合并（single-flight）**，支持 `?refresh=1`（按房间 5 秒冷却），单 IP 每分钟 60 次（刷新 20 次）限流。上游波动时优先回退短时旧缓存，冷启动失败返回 `502`。
+   - 返回结构同时包含 `AL` / `TX` / `HS` 三条线的签名 `flv_url` / `hls_url`、清晰度列表 `bitrates` 及弹幕房间标识 `presenter_uid` / `channel_id` / `sub_channel_id`。
+2. **浏览器直连播放（[public/live-wall.html](../public/live-wall.html)、[public/assets/live-wall.js](../public/assets/live-wall.js)）**
+   - 自托管 `mpegts.js` v1.8.2（Apache-2.0，见 [mpegts.min.js](../public/assets/mpegts.min.js) 与 [mpegts.LICENSE.txt](../public/assets/mpegts.LICENSE.txt)），零外部第三方脚本。
+   - 视觉与主站保持一致（珍珠浅灰底 `#f5f5f7` + 暖橙强调 `#b94708`），同时在顶栏提供「关灯 / 开灯」（快捷键 `L`）一键切换暗色影院观影主题。
+   - 支持 `1 / 2 / 4 / 9 宫格` 与 `聚焦模式`（1 大 + 多小），上限 9 路；声音采用单路互斥机制，首次主动点选主播自动为第 1 格开启声音，刷新自动恢复而处于全静音状态时在视频顶栏常驻「点击开声」胶囊，点击即可开声。
+   - **画质策略与真实分辨率角标**：顶栏提供「画质智能 / 全部原画 / 全部超清 / 全部流畅」全局切换。智能模式下 1 屏、2 屏与聚焦主画面默认直接拉 `ratio=0`（原画 / 最高清晰度），3 至 4 屏优先 `超清 2000`（无此档时回退原画），5 至 9 屏默认低码率省客户端带宽；每格标题栏实时读取 `<video>.videoWidth × videoHeight` 显示实际分辨率（如 `1080p`、`720p`、`450p`）。切换画质仅改浏览器直连虎牙的 URL 参数，不增加 NNCM 服务器流量或请求。
+   - **影院交互与快捷键**：侧栏按「正在直播 / 暂未开播」分组，整卡点击即可加入或移出同屏；支持顶栏「沉浸」模式（一键收起侧栏与提示条最大化画面）、双击画面切聚焦或单格全屏，以及键盘快捷键（`1/2/4/9/0` 切布局、`S` 侧栏、`T` 沉浸、`D` 弹幕、`M` 全静音、`L` 关灯/开灯、`F` 全屏）。
+   - **跨线路分流**：虎牙 HTTP-FLV 节点实测为 HTTP/1.1，前端按各域名当前活跃连接数自动把多路画面分散到 `al.flv.huya.com`、`tx.flv.huya.com`、`hs.flv.huya.com`，绕开浏览器单域名 6 连接上限。
+   - **双 `<video>` 无缝热切线与画面防卡死自愈**：每格内置主/备两个 `<video>`，切线路、切清晰度或刷新重连时先在备用标签拉流并等待首帧（`requestVideoFrameCallback` / `loadeddata`）再原子切换并销毁旧实例，避免黑屏闪烁；启用 `liveSync` 柔性追帧替代硬跳 seek、基于 `requestVideoFrameCallback` 真实已渲染帧数的看门狗、流内 `MEDIA_INFO` 分辨率切换主动重建 MSE 解码器、`visibilitychange` 回前台追帧，以及连续冻帧自动跨 CDN 轮换。
+   - Safari 等不支持 MSE 的环境自动降级为原生 HLS（`m3u8`）。
+3. **浏览器直连弹幕（[public/assets/huya-danmaku.js](../public/assets/huya-danmaku.js)）**
+   - 复用站内 JCE/Tars 协议思路实现零依赖浏览器端编解码器，直接连接 `wss://cdnws.api.huya.com` 订阅 `live:<uid>` / `chat:<uid>` 并维持 25 秒应用层心跳。
+   - 支持全局弹幕开关、单格弹幕开关与 `精简 / 适中 / 密集` 密度限流，所有弹幕文本使用 `textContent` 安全渲染；页面切后台（`document.hidden`）自动丢弃新弹幕与跳过轮询。
+
+## 房间策略与运维开关
+
+- 可在 `config.json` 为单间配置 `"live_wall_policy": "allow" | "client_guard" | "disabled"`（默认 `allow`）。
+- 支持环境变量即时覆写（无需改代码）：
+  - `NNCM_LIVE_WALL_DISABLED_ROOMS`：逗号分隔的禁用房间号列表（接口返回 `403`）。
+  - `NNCM_LIVE_WALL_GUARD_ROOMS`：逗号分隔的观时提醒房间号列表（前端播放前弹出虎牙有效观时提示）。
+- [deploy/Caddyfile](../deploy/Caddyfile) 仅对 `/live-wall` 与 `/live-wall/` 局部放行 `Referrer-Policy: no-referrer`、`connect-src`（`'self' https: wss://cdnws.api.huya.com`，兼容虎牙 `TX` 等线路 302 重定向到运营商边缘节点域）、`media-src`（`'self' blob: https:`）与 `worker-src`（`'self' blob:`）；`script-src` 与其余所有页面保持原严格策略不变。
+
+## 已知限制
+
+- 网页直连虎牙流不计入虎牙官方账号的有效观时与粉丝牌亲密度，页面已提供明确提示与原直播间直达外链。
+- 虎牙 `mp.huya.com` 拉流签名与 `wss://cdnws.api.huya.com` 属于非公开接口，若虎牙后续调整风控参数，仅需更新 `live-wall.mjs` 或 `huya-danmaku.js` 即可恢复，异常时单格自动降级为封面卡与原直播间外链。
+- 移动端受硬件解码器与带宽限制，小屏自动切为单列纵向排版。

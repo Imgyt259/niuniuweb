@@ -15,7 +15,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
-COPY analysis-control.mjs config-loader.mjs runtime.mjs collector.mjs server.mjs cosmos.mjs edge-cache.mjs jobs-worker.mjs bili-sync.mjs backfill-clip-bvid.mjs media-pipeline.mjs media-backfill.mjs exam-engine.mjs exam-beta.mjs qiaoqiao-pet.mjs qiaoqiao-week.mjs xiaowei-save.mjs liaoliao-guides.mjs kevin-contributors.mjs db.mjs jce.mjs migrate.mjs migrate-pg.mjs migrate-phase2.mjs migrate-phase3-partitions.mjs rollup.mjs spending.mjs config*.json lottery_catalog.json ./
+COPY analysis-control.mjs config-loader.mjs runtime.mjs collector.mjs server.mjs cosmos.mjs live-wall.mjs edge-cache.mjs jobs-worker.mjs bili-sync.mjs backfill-clip-bvid.mjs media-pipeline.mjs media-backfill.mjs exam-engine.mjs exam-beta.mjs qiaoqiao-pet.mjs qiaoqiao-week.mjs xiaowei-save.mjs liaoliao-guides.mjs kevin-contributors.mjs db.mjs jce.mjs migrate.mjs migrate-pg.mjs migrate-phase2.mjs migrate-phase3-partitions.mjs rollup.mjs spending.mjs config*.json lottery_catalog.json ./
 COPY deploy/precompress-static.mjs ./
 COPY --from=builder /app/dist/public ./public
 COPY --from=builder /app/dist/stars ./stars

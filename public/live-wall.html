@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f5f5f7">
+<title>同屏直播 · 牛牛宇宙</title>
+<meta name="description" content="牛牛宇宙多屏直播影院：浏览器直连虎牙直播流与实时弹幕，支持 1/2/4/9 宫格与聚焦模式。">
+<link rel="icon" type="image/png" href="/assets/logo.png?v=__V_LOGO__">
+<link rel="apple-touch-icon" href="/assets/logo.png?v=__V_LOGO__">
+<link rel="stylesheet" href="/assets/cosmos.css?v=__V_COSMOS_CSS__">
+<link rel="stylesheet" href="/assets/live-wall.css?v=__V_LIVE_WALL_CSS__">
+</head>
+<body class="lw-body">
+
+<header class="lw-topbar" id="lwTopbar">
+  <div class="lw-topbar-left">
+    <a class="lw-brand" href="/" aria-label="返回牛牛宇宙首页">
+      <img src="/assets/logo.png?v=__V_LOGO__" alt="" width="26" height="26">
+      <span class="lw-brand-main">牛牛宇宙</span>
+      <span class="lw-brand-sep" aria-hidden="true">/</span>
+      <strong class="lw-brand-sub">同屏影院</strong>
+    </a>
+    <nav class="lw-nav" aria-label="主站导航">
+      <a href="/">星图</a>
+      <a href="/data">数据中心</a>
+      <a class="is-active" aria-current="page" href="/live-wall">同屏直播</a>
+    </nav>
+  </div>
+
+  <div class="lw-topbar-controls">
+    <div class="lw-layout-group" role="group" aria-label="分屏布局">
+      <button type="button" class="lw-seg-btn" data-layout="1" aria-pressed="false" title="单屏模式 (快捷键 1)">1 屏</button>
+      <button type="button" class="lw-seg-btn" data-layout="2" aria-pressed="false" title="双屏模式 (快捷键 2)">2 屏</button>
+      <button type="button" class="lw-seg-btn is-active" data-layout="4" aria-pressed="true" title="四宫格 (快捷键 4)">4 屏</button>
+      <button type="button" class="lw-seg-btn" data-layout="9" aria-pressed="false" title="九宫格 (快捷键 9)">9 屏</button>
+      <button type="button" class="lw-seg-btn" data-layout="focus" aria-pressed="false" title="一大带多小聚焦模式 (快捷键 0)">聚焦</button>
+    </div>
+
+    <div class="lw-action-group">
+      <button type="button" class="lw-btn" id="lwTogglePickerBtn" aria-expanded="true" aria-controls="lwSidebar" title="展开或收起主播列表 (快捷键 S)">
+        <svg class="lw-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13"/></svg>
+        <span>选主播</span>
+        <span class="lw-count-pill" id="lwSelectedCount">0/9</span>
+      </button>
+
+      <select class="lw-top-select lw-quality-select" id="lwQualityMode" aria-label="全局画质" title="全局画质策略">
+        <option value="auto" selected>画质智能</option>
+        <option value="source">全部原画</option>
+        <option value="hd">全部超清</option>
+        <option value="sd">全部流畅</option>
+      </select>
+
+      <button type="button" class="lw-btn is-on" id="lwDanmakuToggleBtn" aria-pressed="true" title="开关全部弹幕 (快捷键 D)">
+        <svg class="lw-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5h9M6 10h11M3 14.5h7"/></svg>
+        <span class="lw-btn-label">弹幕开</span>
+      </button>
+
+      <select class="lw-top-select lw-density-select" id="lwDanmakuDensity" aria-label="弹幕密度" title="弹幕密度">
+        <option value="low">弹幕精简</option>
+        <option value="normal" selected>弹幕适中</option>
+        <option value="high">弹幕密集</option>
+      </select>
+
+      <button type="button" class="lw-btn" id="lwMuteAllBtn" title="全部静音 (快捷键 M)">
+        <svg class="lw-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 4.5L5.8 7.5H3v5h2.8l3.7 3v-11z"/><path d="M13.5 8l3.5 4M17 8l-3.5 4"/></svg>
+        <span class="lw-btn-label">全静音</span>
+      </button>
+
+      <button type="button" class="lw-btn" id="lwThemeBtn" aria-pressed="false" title="切换关灯暗色影院背景 (快捷键 L)">
+        <svg class="lw-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.2 12.2A6.5 6.5 0 0 1 7.8 3.8a6.5 6.5 0 1 0 8.4 8.4z"/></svg>
+        <span class="lw-btn-label">关灯</span>
+      </button>
+
+      <button type="button" class="lw-btn" id="lwTheaterBtn" aria-pressed="false" title="沉浸模式：收起侧栏铺满画面 (快捷键 T)">
+        <svg class="lw-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M6 15.5v1.5M14 15.5v1.5"/></svg>
+        <span class="lw-btn-label">沉浸</span>
+      </button>
+
+      <button type="button" class="lw-btn lw-btn-primary" id="lwFullscreenBtn" title="整墙全屏 (快捷键 F)">
+        <svg class="lw-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5V4a.5.5 0 0 1 .5-.5h3.5M12.5 3.5H16a.5.5 0 0 1 .5.5v3.5M16.5 12.5V16a.5.5 0 0 1-.5.5h-3.5M7.5 16.5H4a.5.5 0 0 1-.5-.5v-3.5"/></svg>
+        <span>全屏</span>
+      </button>
+    </div>
+
+    <div id="memberNavSlot" class="tb-member-slot lw-member-slot"></div>
+  </div>
+</header>
+
+<div class="lw-shell" id="lwShell">
+  <div class="lw-drawer-backdrop" id="lwBackdrop" hidden></div>
+
+  <aside class="lw-sidebar" id="lwSidebar" aria-label="主播列表">
+    <div class="lw-sidebar-head">
+      <div class="lw-sidebar-title-row">
+        <h2>直播间</h2>
+        <span class="lw-live-summary" id="lwLiveSummary">加载中…</span>
+        <button type="button" class="lw-icon-close" id="lwCloseSidebarBtn" aria-label="收起主播列表">✕</button>
+      </div>
+      <div class="lw-search-row">
+        <svg class="lw-search-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13.5 13.5L17 17" stroke-linecap="round"/></svg>
+        <input type="search" id="lwSearchInput" class="lw-search-input" placeholder="搜索主播、房间号或分区…" autocomplete="off" aria-label="搜索直播间">
+      </div>
+      <div class="lw-sidebar-tools">
+        <label class="lw-check-label">
+          <input type="checkbox" id="lwLiveOnlyCheck">
+          <span>仅看开播</span>
+        </label>
+        <div class="lw-sidebar-btns">
+          <button type="button" class="lw-mini-btn lw-mini-btn-accent" id="lwLoadAllLiveBtn">加载开播</button>
+          <button type="button" class="lw-mini-btn" id="lwClearWallBtn">清空</button>
+          <button type="button" class="lw-mini-btn" id="lwRefreshRoomsBtn" title="刷新开播状态">刷新</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="lw-room-list" id="lwRoomList" role="list" aria-live="polite">
+      <div class="lw-list-empty">正在读取牛牛宇宙直播间…</div>
+    </div>
+
+    <footer class="lw-sidebar-foot">
+      <div class="lw-foot-cdn" id="lwCdnStats" aria-live="polite"></div>
+      <p>浏览器直连虎牙节点，零服务器视频中转。网页播放不计入虎牙官方有效观时。双击画面可切换聚焦或全屏。</p>
+    </footer>
+  </aside>
+
+  <main class="lw-stage" id="lwStage">
+    <div class="lw-notice-strip" id="lwNoticeStrip" role="note">
+      <span class="lw-notice-dot" aria-hidden="true"></span>
+      <span class="lw-notice-text">直连虎牙直播流，默认静音防串音；点击任意画面喇叭单路开声，双击画面聚焦或全屏。网页观看不计入虎牙有效观时。</span>
+      <span class="lw-kbd-hints" aria-hidden="true">快捷键 1/2/4/9 布局 · S 侧栏 · D 弹幕 · M 静音 · L 关灯 · T 沉浸</span>
+      <button type="button" class="lw-notice-dismiss" id="lwDismissNoticeBtn" aria-label="关闭提示条" title="收起提示，释放更多画面空间">✕</button>
+    </div>
+
+    <section class="lw-wall-wrap" id="lwWallWrap" aria-label="同屏播放区域">
+      <div class="lw-empty-state" id="lwEmptyState">
+        <div class="lw-empty-card">
+          <div class="lw-empty-badge">DIRECT STREAMING · ZERO RELAY</div>
+          <h1>牛牛宇宙同屏影院</h1>
+          <p>同时观看 1 至 9 间牛牛宇宙直播间，浏览器直连虎牙原画与实时弹幕，跨线路自动分流，切线切画质无缝衔接。</p>
+          <div class="lw-empty-actions">
+            <button type="button" class="lw-btn lw-btn-primary lw-btn-lg" id="lwEmptyLoadLiveBtn">一键加载当前开播主播</button>
+            <button type="button" class="lw-btn lw-btn-lg" id="lwEmptyOpenPickerBtn">手动挑选直播间</button>
+          </div>
+          <div class="lw-empty-meta">
+            <span>自动跨 AL / TX / HS 分流</span>
+            <span>·</span>
+            <span>单路互斥开声</span>
+            <span>·</span>
+            <span>双画面无缝热切</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="lw-grid" id="lwGrid" data-layout="4" hidden></div>
+    </section>
+  </main>
+</div>
+
+<script defer src="/assets/mpegts.min.js?v=__V_MPEGTS_JS__"></script>
+<script defer src="/assets/huya-danmaku.js?v=__V_HUYA_DANMAKU_JS__"></script>
+<script defer src="/assets/member-ui.js?v=__V_MEMBER_UI_JS__"></script>
+<script defer src="/assets/live-wall.js?v=__V_LIVE_WALL_JS__"></script>
+</body>
+</html>

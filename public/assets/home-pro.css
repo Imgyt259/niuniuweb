@@ -82,6 +82,13 @@ body.hp-lock { overflow: hidden; }
 .hp-cmd .kbd { font-size: 10.5px; padding: 2px 5px; border-radius: 6px; background: #fff; border: 1px solid rgba(20, 20, 25, .1); color: #77777f; }
 
 .hp-ico { width: 16px; height: 16px; flex: none; display: inline-block; }
+.hp-livewall-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px;
+  border-radius: 999px; border: 1px solid rgba(180, 70, 8, .28); background: var(--accent-soft);
+  font-size: 13px; font-weight: 650; color: var(--accent); white-space: nowrap;
+  transition: background .2s, color .2s, border-color .2s, box-shadow .2s, transform .2s var(--hp-e-spring);
+}
+.hp-livewall-btn:hover { background: var(--cta-bg); color: #fff; border-color: transparent; box-shadow: 0 6px 16px -8px rgba(180, 70, 8, .48); transform: translateY(-1px); }
 .hp-menu-wrap { position: relative; }
 .hp-center-btn {
   display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px;
@@ -895,7 +902,7 @@ a.arch-planet:hover { transform: translateY(-2px); box-shadow: 0 7px 14px -7px c
 }
 @media (max-width: 960px) {
   .hp-topbar { height: 58px; padding: 0 16px; }
-  .hp-nav, .hp-center-btn, .hp-cmd, .hp-live-badge { display: none; }
+  .hp-nav, .hp-center-btn, .hp-livewall-btn, .hp-cmd, .hp-live-badge { display: none; }
   .hp-burger { display: inline-flex; }
   .mob-search-btn { display: inline-flex; }
   .hp-panel { display: none !important; }
@@ -1241,6 +1248,8 @@ a.arch-planet:hover { transform: translateY(-2px); box-shadow: 0 7px 14px -7px c
 .night :is(.hp-link.is-on,.hp-link:hover) { color:white; }
 .night .hp-panel-item.is-feature { background:#342b30; }
 .night .hp-panel-item.is-feature b { color:#ffb27e; }
+.night .hp-livewall-btn { background:#342b30; color:#ffb27e; border-color:rgba(255,178,126,.34); }
+.night .hp-livewall-btn:hover { background:#bd510f; color:#fff; border-color:transparent; }
 .night :is(.pulse-band,.cinema-bento,.builders-bento,.claim-bento,.architect-card) { background:#152541; border-color:#abc7ee2b; box-shadow:inset 0 1px #ffffff19; }
 .night .btn-cta { background:#bd510f; color:white; }
 .night .star-note { --ink:#1d1d1f; --ink-2:#555463; color:var(--ink); }

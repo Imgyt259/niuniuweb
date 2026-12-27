@@ -3,10 +3,25 @@
     request_body {
         max_size 12MB
     }
-    # Only the pond document can request IP geolocation and local weather.
-    map {path} {pond_connect} {
+    # Route-scoped connect-src / media-src / worker-src / Referrer-Policy exceptions.
+    # Huya CDN lines (e.g. tx.flv.huya.com) issue 302 redirects to regional ISP edge hosts (e.g. *.bytefcdnrd.com),
+    # so /live-wall allows https: in connect-src/media-src while keeping script-src and all other routes locked down.
+    map {path} {doc_connect} {
         ~^/star/liyuxuan/?$ "'self' https://get.geojs.io https://api.open-meteo.com"
-        default "'self'"
+        ~^/live-wall/?$     "'self' https: wss://cdnws.api.huya.com"
+        default             "'self'"
+    }
+    map {path} {doc_media} {
+        ~^/live-wall/?$ "'self' blob: https:"
+        default         "'self'"
+    }
+    map {path} {doc_worker} {
+        ~^/live-wall/?$ "'self' blob:"
+        default         "'self'"
+    }
+    map {path} {doc_referrer} {
+        ~^/live-wall/?$ "no-referrer"
+        default         "strict-origin-when-cross-origin"
     }
     # Anonymous GET edge micro-cache filenames written by api into /run/nncm-edge-cache.
     map {uri} {edge_cache_file} {
@@ -22,9 +37,9 @@
         Strict-Transport-Security "max-age=31536000; includeSubDomains"
         X-Content-Type-Options nosniff
         X-Frame-Options SAMEORIGIN
-        Referrer-Policy strict-origin-when-cross-origin
+        Referrer-Policy {doc_referrer}
         Permissions-Policy "camera=(), microphone=(), geolocation=()"
-        Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https://*.msstatic.com https://downhdlogo.yy.com https://thirdwx.qlogo.cn https://thirdqq.qlogo.cn; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src {pond_connect}; font-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+        Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https://*.msstatic.com https://downhdlogo.yy.com https://thirdwx.qlogo.cn https://thirdqq.qlogo.cn; media-src {doc_media}; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src {doc_connect}; worker-src {doc_worker}; font-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
         -Server
     }
 

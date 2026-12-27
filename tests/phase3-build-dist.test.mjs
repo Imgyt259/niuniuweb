@@ -186,11 +186,15 @@ test('build-dist.mjs compiles real NNCM repo deterministically, reduces requests
     );
   }
 
-  // Specific site assertions
+  // Specific site assertions: verify heavy multi-file sites (like liaoliao) collapse cleanly without pinning exact source file counts
   const liaoliao = rows.find((r) => r.slug === 'liaoliao');
-  assert.equal(liaoliao.before.totalReqs, 70, 'liaoliao baseline should be 70 CSS+JS requests');
+  assert.ok(liaoliao.before.localReqs >= 50, `liaoliao baseline should remain a multi-file site (>= 50 local CSS+JS), got ${liaoliao.before.localReqs}`);
   assert.ok(liaoliao.after.localReqs <= 6, `liaoliao local CSS+JS requests must be <= 6, got ${liaoliao.after.localReqs}`);
   assert.ok(liaoliao.after.totalReqs <= 8, `liaoliao total CSS+JS requests must be <= 8, got ${liaoliao.after.totalReqs}`);
+  assert.ok(
+    liaoliao.after.totalReqs <= Math.floor(liaoliao.before.totalReqs * 0.2),
+    `liaoliao build-dist must cut total CSS+JS requests by >= 80%, got ${liaoliao.before.totalReqs} -> ${liaoliao.after.totalReqs}`
+  );
 
   // qiaoqiao preserves id="filmStyle" for cinema/cafe theme toggle
   const qiaoHtml = fs.readFileSync(path.join(out1, 'stars', 'qiaoqiao', 'index.html'), 'utf8');
