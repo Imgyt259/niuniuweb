@@ -39,6 +39,6 @@ export function loadPrivateExamPool(file=process.env.NNCM_EXAM_BANK_PATH, appDir
  if(!/^4\.\d+$/.test(String(bank.version))||Number(String(bank.version).split('.')[1])<3)throw Error('Use refined version 4.3 or newer');
  const pool=validateBank(bank,{graduate:kind==='graduate'});
  const graduate=kind==='graduate';
- if(pool.length<(graduate?LEVELS.graduate.count:200)||(!graduate&&PEOPLE.some(p=>pool.filter(q=>q.person===p).length<60))||!pool.every(q=>isCurrentQuestion(q)&&q.id.startsWith('v4-grad-')===graduate))throw Error('Private bank version/size/type invalid');
+ if(pool.length<(graduate?LEVELS.graduate.count:120)||(!graduate&&PEOPLE.some(p=>pool.filter(q=>q.person===p).length<60))||!pool.every(q=>isCurrentQuestion(q)&&q.id.startsWith('v4-grad-')===graduate))throw Error('Private bank version/size/type invalid');
  cached.set(cacheKey,{mtime:stat.mtimeMs,size:stat.size,pool});return pool;
 }
