@@ -1,6 +1,6 @@
 # 鲤鱼炫 · 蓝色鱼塘
 
-入口为 [池面](/star/liyuxuan)。页面结构以 [Imgyt259 的六页预览](https://imgyt259.github.io/niuniuweb/#/home) 对应的 `gh-pages` 版本 `d52b9ed` 为准。首页写真、小炫、名场面、时间轴动效与手绘瓶身来自 [LiLiangF 的 ee29952](https://github.com/LiLiangF/niuniuweb/tree/ee29952d69e32d4811b8394f9513b041565cc703/stars/liyuxuan)。站点从公开接口读取内容。静态预览的快照、示例信件与预览用的脚本不随站点发布。
+入口为 [池面](/star/liyuxuan)。页面结构以 [Imgyt259 的六页预览](https://github.com/Imgyt259/niuniuweb/tree/d52b9ed) 对应的 `gh-pages` 版本 `d52b9ed` 为准。首页写真、小炫、名场面、时间轴动效与手绘瓶身来自 [LiLiangF 的 ee29952](https://github.com/LiLiangF/niuniuweb/tree/ee29952d69e32d4811b8394f9513b041565cc703/stars/liyuxuan)。站点从公开接口读取内容。静态预览的快照、示例信件与预览用的脚本不随站点发布。
 
 ## 首页写真
 
@@ -11,7 +11,7 @@
 
 ## 小炫陪伴
 
-- 小炫在首页默认显示。拖动可以换位置，点击不同部位或连点有不同反馈。点击「小炫陪伴」展开圆形菜单，选择钓鱼、喂鱼、图鉴、换装、导航或隐藏。「显示小炫」可以恢复显示。
+- 小炫在首页默认显示，随屏幕大小调整。宽屏时站在相框右下方，快捷导航移到「小炫陪伴」旁。窄屏时小炫随标题滚动，导航可从圆形菜单打开。拖动可以换位置，点击不同部位或连点有不同反馈。点击「小炫陪伴」展开圆形菜单，选择钓鱼、喂鱼、图鉴、换装、导航或隐藏。「显示小炫」可以恢复显示。
 - 绒耳、初雪、春日、花朝、星光支持各自的动作，按需预取，慢速网络下减少预取。点击小炫身前的水面也能触发喂鱼。钓鱼时等鱼漂下沉、收竿按钮亮起再点。提前收竿不增加收获。
 - 互动开始时相框游出，结束后回场，保持原来的暂停状态。八种锦鲤按实际收获解锁和计数。同一浏览器、同一站点下的账号共用图鉴和偏好，清除站点数据会重置。使用 `xuan-visible`、`xuan-look`、`liyuxuan:koi-book:1` 存储，不涉及账号积分和服务器奖励。
 - 动作和菜单使用 `companion.js`、`companion.css`、`assets/companion/`，题字字体在 `assets/pond-inscription-v1.woff2`、`assets/pond-italic-v1.woff2`。新增素材约 2.37 MiB，字体许可见 [Noto Sans](assets/noto-sans-OFL.txt) 和 [Cormorant](assets/cormorant-OFL.txt)。

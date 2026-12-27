@@ -41,6 +41,21 @@
   launcher.setAttribute('aria-haspopup', 'dialog');
   launcher.innerHTML = '<i aria-hidden="true"></i>小炫陪伴';
   launcher.addEventListener('click', showHomeBuddy);
+  // Keep the map with the other controls, outside the character's touch target.
+  const shortcut = document.createElement('button');
+  shortcut.type = 'button';
+  shortcut.className = 'quick';
+  shortcut.dataset.do = 'quick';
+  shortcut.title = '导航';
+  shortcut.setAttribute('aria-label', '导航');
+  shortcut.setAttribute('aria-controls', 'friend');
+  shortcut.setAttribute('aria-haspopup', 'dialog');
+  shortcut.setAttribute('aria-expanded', 'false');
+  shortcut.innerHTML = ic('map');
+  shortcut.addEventListener('click', e => {
+    if (!fly.hidden && wheel === 'map') closeFly();
+    else showFly('map', shortcut, e.detail === 0);
+  });
   const fly = document.createElement('section');
   fly.id = 'friend';
   fly.className = 'lyx';
@@ -66,6 +81,12 @@
     launcher.querySelector('i').innerHTML = '<span class="model model-' + skin + '"></span>';
     launcher.lastChild.textContent = active ? '小炫陪伴' : '显示小炫';
     launcher.classList.add('lyx-face');
+    shortcut.hidden = !active;
+    if (!active) {
+      const lake = q('#lake');
+      lake?.style.removeProperty('--portrait-limit');
+      lake?.style.removeProperty('--toolbar-shift');
+    }
     launcher.title = active ? '小炫陪伴' : '重新显示小炫';
     launcher.setAttribute('aria-label', active ? '小炫陪伴' : '小炫陪伴，重新显示小炫');
   }
@@ -310,6 +331,7 @@
     }
     fly.hidden = true;
     fly.replaceChildren();
+    shortcut.setAttribute('aria-expanded', 'false');
     launcher.classList.remove('chosen');
     pet.classList.remove('wheel-open');
     pet.querySelector('.mini-model')?.setAttribute('aria-expanded', 'false');
@@ -319,6 +341,7 @@
   function showFly(page, trigger, focus = false) {
     still?.stop();
     if (route !== 'home' || pet.hidden) return;
+    if (pet.classList.contains('by-heading') && scrollY > 9) window.scrollTo({ top: 0, behavior: 'instant' });
     if (page === 'closet') prioritizeCloset();
     if (page === 'main' && skin !== 4 && !saver && !motionPref.matches) loadWater();
     if (trigger && !fly.contains(trigger)) lastTrigger = trigger;
@@ -336,6 +359,7 @@
     pet.classList.add('wheel-open');
     pet.querySelector('.mini-model')?.setAttribute('aria-expanded', 'true');
     launcher.setAttribute('aria-expanded', 'true');
+    shortcut.setAttribute('aria-expanded', String(page === 'map'));
     fly.dataset.ring = page;
     fly.setAttribute('aria-label', { main: '小炫陪伴', closet: '换装', map: '导航' }[page]);
     fly.innerHTML =
@@ -376,24 +400,47 @@
   }
 
   function homeSpot() {
-    if (route !== 'home' || pet.hidden || !automatic || pet.dataset.play || !q('.ly-photo-tow')) return;
+    const lake = q('#lake');
+    if (route !== 'home' || !lake || pet.hidden || !automatic || pet.dataset.play) return;
+    const top = q('#lyTopbar').offsetHeight;
+    const tools = lake.querySelector('.ly-photo-tools');
+    const area = lake.querySelector('.ly-photo-tow');
     const small = innerWidth <= 1040;
-    const height = small ? clip(innerHeight * .105, 52, 91) : clip(innerHeight * .158, 92, 162);
+    const landscape = small && innerHeight <= 540 && innerWidth >= 540;
+    const height = small
+      ? landscape ? clip(innerHeight * .32, 96, 152) : clip(Math.min(innerWidth * .36, innerHeight * .19), 110, 180)
+      : clip(innerHeight * .23, 140, 280);
     pet.style.width = Math.round(height * .8) + 'px';
-    const top = q('#lyTopbar').getBoundingClientRect().bottom;
-    const area = q('.ly-photo-tow').getBoundingClientRect();
-    const controls = q('.ly-photo-tools').getBoundingClientRect();
+    pet.classList.toggle('by-heading', small);
+    if (small) {
+      // The upper right corner is beside the two-line heading on narrow screens.
+      position(innerWidth - pet.offsetWidth - 12, top + 9);
+      clipAtHeader();
+      return;
+    }
     const bank = q('.ly-home-right').getBoundingClientRect();
-    const narrow = !small && (bank.left - controls.right < pet.offsetWidth + 22 ||
-      innerHeight - area.bottom < height + 6);
-    if (narrow) pet.style.width = Math.round(clip((area.top - top - 10) * .75, 47, 91)) + 'px';
-    const x = small ? innerWidth - pet.offsetWidth - 12 :
-      narrow ? area.right - pet.offsetWidth : Math.min(bank.left - pet.offsetWidth - 10, Math.max(controls.right + 8, area.right - pet.offsetWidth * .58));
-    const y = (small || narrow) ? top + 9 : area.bottom + 5;
-    position(x, y);
+    const slot = lake.getBoundingClientRect();
+    const width = Math.min(pet.offsetWidth, Math.max(100, slot.width - tools.offsetWidth - 10));
+    pet.style.width = width + 'px';
+    const space = innerHeight - pet.offsetHeight - 22;
+    const start = area.getBoundingClientRect().top + scrollY;
+    lake.style.setProperty('--portrait-limit', Math.max(130, Math.floor(space - start)) + 'px');
+    const x = Math.min(bank.left - width - 12, slot.right - width);
+    const center = slot.left + (slot.width + tools.offsetWidth) / 2;
+    lake.style.setProperty('--toolbar-shift', Math.min(0, Math.floor(x - center - 10)) + 'px');
+    position(x, start + area.offsetHeight + 7);
   }
-  // Recheck after fonts and changes of orientation have settled.
-  new ResizeObserver(() => { if (route === 'home' && !drag) homeSpot(); }).observe(q('#lyTopbar'));
+  // On a stacked page the default spot scrolls away with the heading, behind the sticky header.
+  function clipAtHeader() {
+    if (pet.hidden || !pet.classList.contains('by-heading')) return;
+    pet.style.setProperty('--page-offset', clip(scrollY, 0, 220) + 'px');
+  }
+  window.addEventListener('scroll', clipAtHeader, { passive: true });
+  const layoutObserver = new ResizeObserver(() => {
+    if (route === 'home' && !drag) homeSpot();
+  });
+  layoutObserver.observe(q('#lyTopbar'));
+  layoutObserver.observe(q('#lake .ly-photo-tools'));
   // Keep the shoreline controls clear of the board, navigation and content cards.
   function openSpot(x, y, margin, avoid = []) {
     const rects = [...document.querySelectorAll(
@@ -428,8 +475,7 @@
     }
     pet.innerHTML =
       '<div class="say" role="status"></div>' +
-      btn('buddy', avatar(), '小炫，点击展开互动菜单，拖动换位置', 'mini-model') +
-      btn('quick', ic('map'), '导航', 'quick');
+      btn('buddy', avatar(), '小炫，点击展开互动菜单，拖动换位置', 'mini-model');
     pet.querySelector('.mini-model').setAttribute('aria-expanded', 'false');
     pet.querySelector('.mini-model').setAttribute('aria-controls', 'friend');
     homeSpot();
@@ -440,16 +486,16 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !document.querySelector('dialog[open]') && !fly.hidden) {
       e.preventDefault();
-      if (wheel === 'main') closeFly(true);
+      if (wheel === 'main' || (wheel === 'map' && lastTrigger === shortcut)) closeFly(true);
       else showFly('main', null, true);
     }
   });
   document.addEventListener('pointerdown', (e) => {
-    if (!fly.contains(e.target) && !pet.contains(e.target) && !launcher.contains(e.target) && !document.querySelector('dialog[open]'))
+    if (!fly.contains(e.target) && !pet.contains(e.target) && !launcher.contains(e.target) && !shortcut.contains(e.target) && !document.querySelector('dialog[open]'))
       closeFly();
   });
   document.addEventListener('focusin', (e) => {
-    if (!fly.contains(e.target) && !pet.contains(e.target) && !launcher.contains(e.target) && !document.querySelector('dialog[open]'))
+    if (!fly.contains(e.target) && !pet.contains(e.target) && !launcher.contains(e.target) && !shortcut.contains(e.target) && !document.querySelector('dialog[open]'))
       closeFly();
   });
   new ResizeObserver(() => {
@@ -3320,6 +3366,7 @@
       if (!skipClick) requestPose('carry');
       skipClick = true;
       automatic = false;
+      pet.classList.remove('by-heading');
       closeFly();
       position(drag[2] + dx, drag[3] + dy);
       const b = pet.getBoundingClientRect();
@@ -3380,10 +3427,6 @@
       const k = touchKind(b, e);
       requestPose(k);
     }
-    if (a === 'quick') {
-      if (!fly.hidden && wheel === 'map') closeFly();
-      else showFly('map', b);
-    }
     if (a === 'dismiss') closeFly(true);
     if (a === 'orbit') showFly('main', null, b.matches(':focus-visible'));
     if (a === 'hide') {
@@ -3400,7 +3443,7 @@
     if (a === 'closet' || a === 'map') showFly(a, null, b.matches(':focus-visible'));
   });
   function render(name) {
-    if (name === 'home') q('#dock')?.append(launcher);
+    if (name === 'home') q('#dock')?.append(launcher, shortcut);
     if (route === name) { homeSpot(); return; }
     closeFly();
     still?.stop();
