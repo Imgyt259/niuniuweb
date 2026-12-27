@@ -85,7 +85,7 @@
     selectedIds: [],
     layout: '4',
     focusedRoomId: '',
-    audibleRoomId: '',
+    audibleRoomIds: new Set(),
     qualityMode: 'auto',
     danmakuEnabled: true,
     danmakuDensity: 'normal',
@@ -676,7 +676,7 @@
       },
 
       syncAudioUI() {
-        const isAudible = state.audibleRoomId === roomId;
+        const isAudible = state.audibleRoomIds.has(roomId);
         if (isAudible && !(ctrl.volume > 0)) {
           ctrl.volume = 0.8;
           volSlider.value = '0.8';
@@ -691,8 +691,8 @@
         audioBtn.classList.toggle('is-on', isAudible);
         audioIconWrap.replaceChildren(makeIcon(isAudible ? ICONS.sound : ICONS.muted, 14));
         audioText.textContent = isAudible ? '开声' : '静音';
-        // Show an always-visible one-click unmute pill in the header when no tile is audible and this tile is playing
-        quickUnmuteBtn.hidden = !(ctrl.status === 'playing' && !state.audibleRoomId);
+        // Show an always-visible one-click unmute pill in the header when all tiles are muted and this tile is playing
+        quickUnmuteBtn.hidden = !(ctrl.status === 'playing' && state.audibleRoomIds.size === 0);
       },
 
       stopDanmaku() {
@@ -1275,7 +1275,7 @@
           ctrl.attachActiveEventHandlers(player, line, ctrl.activeBitrate, currentToken);
 
           player.load();
-          const wantAudio = state.audibleRoomId === roomId;
+          const wantAudio = state.audibleRoomIds.has(roomId);
           ctrl.video.muted = !wantAudio;
           ctrl.video.volume = ctrl.volume;
           const playPromise = ctrl.video.play();
@@ -1283,7 +1283,7 @@
             playPromise.catch(() => {
               if (ctrl.destroyed || currentToken !== ctrl.retryToken) return;
               ctrl.video.muted = true;
-              if (state.audibleRoomId === roomId) state.audibleRoomId = '';
+              state.audibleRoomIds.delete(roomId);
               syncAllTileAudio();
               ctrl.video.play().catch(() => {
                 ctrl.setOverlay('浏览器限制自动播放', '点击下方按钮开始播放该画面。', [
@@ -1292,7 +1292,7 @@
                     primary: true,
                     onClick: () => {
                       ctrl.hideOverlay();
-                      state.audibleRoomId = roomId;
+                      state.audibleRoomIds.add(roomId);
                       syncAllTileAudio();
                       ctrl.video.play().catch(() => {});
                     },
@@ -1437,21 +1437,25 @@
     };
 
     const toggleTileAudio = () => {
-      state.audibleRoomId = state.audibleRoomId === roomId ? '' : roomId;
+      if (state.audibleRoomIds.has(roomId)) state.audibleRoomIds.delete(roomId);
+      else state.audibleRoomIds.add(roomId);
       syncAllTileAudio();
     };
     audioBtn.addEventListener('click', toggleTileAudio);
     quickUnmuteBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      state.audibleRoomId = roomId;
+      state.audibleRoomIds.add(roomId);
       syncAllTileAudio();
     });
 
     volSlider.addEventListener('input', () => {
       const v = Math.max(0, Math.min(1, Number(volSlider.value) || 0));
       ctrl.volume = v;
-      if (v > 0 && state.audibleRoomId !== roomId) {
-        state.audibleRoomId = roomId;
+      if (v > 0 && !state.audibleRoomIds.has(roomId)) {
+        state.audibleRoomIds.add(roomId);
+        syncAllTileAudio();
+      } else if (v === 0 && state.audibleRoomIds.has(roomId)) {
+        state.audibleRoomIds.delete(roomId);
         syncAllTileAudio();
       } else {
         ctrl.video.volume = v;
@@ -1657,8 +1661,8 @@
     if (!clean || state.tiles.has(clean)) return;
     if (state.selectedIds.length >= MAX_TILES) return;
     state.selectedIds.push(clean);
-    if (userInitiated && !state.audibleRoomId) {
-      state.audibleRoomId = clean;
+    if (userInitiated && state.audibleRoomIds.size === 0) {
+      state.audibleRoomIds.add(clean);
     }
     const tile = createTileController(clean);
     state.tiles.set(clean, tile);
@@ -1677,7 +1681,7 @@
       state.tiles.delete(clean);
     }
     state.selectedIds = state.selectedIds.filter((id) => id !== clean);
-    if (state.audibleRoomId === clean) state.audibleRoomId = '';
+    state.audibleRoomIds.delete(clean);
     if (state.focusedRoomId === clean) state.focusedRoomId = state.selectedIds[0] || '';
     applyLayoutToDom();
     renderRoomList();
@@ -1691,7 +1695,7 @@
     }
     state.tiles.clear();
     state.selectedIds = [];
-    state.audibleRoomId = '';
+    state.audibleRoomIds.clear();
     state.focusedRoomId = '';
     applyLayoutToDom();
     renderRoomList();
@@ -1959,7 +1963,7 @@
     }
 
     els.muteAllBtn.addEventListener('click', () => {
-      state.audibleRoomId = '';
+      state.audibleRoomIds.clear();
       syncAllTileAudio();
     });
 
@@ -2009,7 +2013,7 @@
         syncGlobalDanmakuUI();
         persistState();
       } else if (k === 'm') {
-        state.audibleRoomId = '';
+        state.audibleRoomIds.clear();
         syncAllTileAudio();
       } else if (k === 'f') {
         toggleWallFullscreen();
