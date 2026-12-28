@@ -25,6 +25,7 @@
   let epoch = 0;
   let statusMessage = '';
   let barEl = null;
+  let clubInlineEl = null;
   let initReceived = false;
 
   function readLocal(key, fallback = null) {
@@ -113,6 +114,83 @@
     );
   }
 
+  function handleAction(act) {
+    if (act === 'login') {
+      notifyParent({ type: 'xiaowei:open-login' });
+    } else if (act === 'retry') {
+      if (member) loadCloud(member, false);
+    } else if (act === 'import' && pendingLegacy) {
+      submitChoice('import', pendingLegacy.payload);
+    } else if (act === 'create') {
+      submitChoice('create');
+    } else if (act === 'choice') {
+      promptChoice();
+    }
+  }
+
+  function renderInlineTip(scopeLabel = '当前活动') {
+    const label = esc(scopeLabel);
+    const canPromptLogin = parent !== window;
+    if (status === 'guest') {
+      return (
+        '<div class="xw-inline-cloud" data-state="guest"><span>' +
+        label +
+        (canPromptLogin
+          ? '当前仅保存在本机浏览器，登录后可云端同步</span><button type="button" class="xw-inline-cloud-btn" data-cloud-act="login">去登录 →</button></div>'
+          : '当前仅保存在本机浏览器，请登录后同步云端</span></div>')
+      );
+    }
+    if (status === 'loading') {
+      return (
+        '<div class="xw-inline-cloud" data-state="loading"><span>正在同步云存档（' +
+        esc(member?.name || '水友') +
+        '）…</span></div>'
+      );
+    }
+    if (status === 'needs_choice') {
+      return (
+        '<div class="xw-inline-cloud" data-state="choice"><span>已登录账号，请先在顶部选择继承本机记录或全新开始</span>' +
+        '<button type="button" class="xw-inline-cloud-btn" data-cloud-act="choice">去选择 →</button></div>'
+      );
+    }
+    if (status === 'ready') {
+      return (
+        '<div class="xw-inline-cloud" data-state="ready"><span>☁ ' +
+        label +
+        '已同步至云端账号（' +
+        esc(member?.name || '水友') +
+        ' · 北京时间结算）</span></div>'
+      );
+    }
+    if (status === 'unavailable') {
+      return (
+        '<div class="xw-inline-cloud" data-state="unavailable"><span>云存档暂未启用，' +
+        label +
+        '已自动保存在本机浏览器</span></div>'
+      );
+    }
+    return (
+      '<div class="xw-inline-cloud" data-state="error"><span>云存档连接异常，请稍后重试</span>' +
+      '<button type="button" class="xw-inline-cloud-btn" data-cloud-act="retry">重试</button></div>'
+    );
+  }
+
+  function renderClubInlineTip() {
+    if (embedMode !== 'club' || typeof document.querySelector !== 'function') return;
+    const anchor = document.querySelector('.cozy-legacy-title');
+    if (!anchor) return;
+    if (!clubInlineEl || !clubInlineEl.isConnected) {
+      clubInlineEl = document.getElementById('clubInlineCloudTip');
+      if (!clubInlineEl) {
+        clubInlineEl = document.createElement('div');
+        clubInlineEl.id = 'clubInlineCloudTip';
+        clubInlineEl.className = 'xw-club-inline-tip';
+        if (typeof anchor.append === 'function') anchor.append(clubInlineEl);
+      }
+    }
+    clubInlineEl.innerHTML = renderInlineTip('豆奶便利店、秘密发现册与签到护照');
+  }
+
   function ensureBar() {
     if (!syncEnabled) return null;
     const host = document.getElementById('wonderland');
@@ -127,23 +205,15 @@
     barEl.setAttribute('aria-label', '云存档同步状态');
     host.prepend(barEl);
     barEl.addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-cloud-act]');
+      const btn = e.target?.closest?.('button[data-cloud-act]');
       if (!btn || btn.disabled) return;
-      const act = btn.dataset.cloudAct;
-      if (act === 'login') {
-        notifyParent({ type: 'xiaowei:open-login' });
-      } else if (act === 'retry') {
-        if (member) loadCloud(member, false);
-      } else if (act === 'import' && pendingLegacy) {
-        submitChoice('import', pendingLegacy.payload);
-      } else if (act === 'create') {
-        submitChoice('create');
-      }
+      handleAction(btn.dataset.cloudAct);
     });
     return barEl;
   }
 
   function renderBar() {
+    renderClubInlineTip();
     const el = ensureBar();
     if (!el) return;
     if (status === 'guest') {
@@ -432,6 +502,15 @@
     if (e.data?.type === 'xiaowei:member') applyMemberState(e.data);
   });
 
+  if (syncEnabled && typeof document.addEventListener === 'function') {
+    document.addEventListener('click', (e) => {
+      const btn = e.target?.closest?.('button[data-cloud-act]');
+      if (!btn || btn.disabled) return;
+      if (barEl && typeof barEl.contains === 'function' && barEl.contains(btn)) return;
+      handleAction(btn.dataset.cloudAct);
+    });
+  }
+
   // 独立打开或父页尚未推送时兜底拉取一次 /api/member/me
   async function bootProbe() {
     if (!syncEnabled || initReceived || location.protocol === 'file:') return;
@@ -470,6 +549,7 @@
     todayKey: () => snapshot?.todayKey ?? '',
     act,
     promptChoice,
+    renderInlineTip,
     openLogin: () => notifyParent({ type: 'xiaowei:open-login' }),
     refresh: () => (member ? loadCloud(member, false) : Promise.resolve()),
     _applyMemberState: applyMemberState,

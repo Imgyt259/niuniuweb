@@ -621,3 +621,156 @@ test('rabbit-stage guards legacy slideshow timer, reuses subset font, lazy-loads
  assert.match(rsJs,/cancelAnimationFrame\(starRaf\);\s*starRaf = 0;/);
  assert.match(rsJs,/cancelAnimationFrame\(meadowRaf\);\s*meadowRaf = 0;/);
 });
+
+test('cloud-saved activities show non-blocking login reminders across header, home, submit, wall, and legacy dialogs',async()=>{
+ const html=read('stars/xiaowei/index.html');
+ const rsJs=read('stars/xiaowei/rabbit-stage.js');
+ const cloudCode=read('stars/xiaowei/legacy/cloud-save.js');
+ const legacyApp=read('stars/xiaowei/legacy/app.js');
+ const universeJs=read('stars/xiaowei/legacy/universe.js');
+
+ // 1) Header login pill, home burrow rooms 02/04/06, and #/submit banner reuse NNMemberUI without custom auth
+ assert.match(html,/id="headerMemberBtn"/);
+ assert.match(app,/headerMemberBtn=\$\('#headerMemberBtn'\)/);
+ assert.match(app,/id="submitMemberTip"/);
+ assert.match(app,/openLogin' in d/);
+ assert.match(rsJs,/id="xwrRoomCloudCards"/);
+ assert.match(rsJs,/id="xwrRoomCloudClub"/);
+ assert.match(rsJs,/id="xwrRoomCloudWall"/);
+ assert.match(rsJs,/updateMember/);
+
+ // 2) Legacy dialogs & collector hint render inline cloud tips and refresh open passport on cloud change
+ assert.match(legacyApp,/cloudTip\('签到护照'\)/);
+ assert.match(legacyApp,/cloudTip\('秘密发现册'\)/);
+ assert.match(legacyApp,/cloudTip\('豆奶便利店'\)/);
+ assert.match(legacyApp,/cloudTip\('69 款小卡与卡册'\)/);
+ assert.match(legacyApp,/deckCloudTip\.id = 'deckCloudTip'/);
+ assert.match(legacyApp,/if \(box\.open && \$\('#heading'\)\.textContent === 'My Passport'\) passport\(false\);/);
+
+ // 3) #/wall passively listens to same-origin xiaowei:member without fetching /api/member/*
+ assert.match(universeJs,/id="wallMemberTip"/);
+ assert.match(universeJs,/e\.origin !== location\.origin/);
+ assert.match(universeJs,/e\.data\?\.type !== 'xiaowei:member'/);
+ assert.match(universeJs,/type: 'xiaowei:open-login'/);
+ assert.doesNotMatch(universeJs,/\/api\/member\//);
+
+ // 4) XiaoweiCloud.renderInlineTip covers guest/choice/ready/unavailable/error, escapes names, mounts club inline tip, and delegates clicks cleanly
+ const listeners={};
+ const docClickListeners=[];
+ const posted=[];
+ const clubAnchor={appended:[],append(child){this.appended.push(child);}};
+ const mkEl=()=>{
+   const elListeners={};
+   return {
+     id:'',isConnected:true,dataset:{},innerHTML:'',textContent:'',hidden:true,className:'',firstElementChild:null,
+     classList:{add(){},remove(){}},setAttribute(){},
+     addEventListener(t,fn){(elListeners[t] ||= []).push(fn);},
+     contains(){return false;},
+     prepend(child){this.firstElementChild=child;},scrollIntoView(){},
+   };
+ };
+ const wonderland=mkEl(), notice=mkEl();
+ let clubTipEl=null;
+ let fetchHandler=async()=>({ok:false,status:404,json:async()=>({error:'not found'})});
+ const win={
+   location:{origin:'https://preview.example',search:'?mode=club',protocol:'https:'},
+   parent:{postMessage:msg=>posted.push(msg)},
+   XW:{get:(k,d)=>d,signal:()=>undefined},
+   addEventListener:(t,fn)=>{(listeners[t] ||= []).push(fn)},
+ };
+ const doc={
+   readyState:'complete',
+   getElementById:id=>id==='wonderland'?wonderland:id==='notice10'?notice:id==='clubInlineCloudTip'?clubTipEl:null,
+   querySelector:sel=>sel==='.cozy-legacy-title'?clubAnchor:null,
+   createElement:()=>{const el=mkEl();return el;},
+   dispatchEvent(){},
+   addEventListener(t,fn){if(t==='click')docClickListeners.push(fn);},
+ };
+ const sandbox={
+   window:win,parent:win.parent,document:doc,location:win.location,URLSearchParams,
+   CustomEvent:class{constructor(type,init){this.type=type;this.detail=init?.detail;}},
+   fetch:(...args)=>fetchHandler(...args),setTimeout:()=>0,clearTimeout(){},
+ };
+ vm.runInNewContext(cloudCode,sandbox);
+ const api=win.XiaoweiCloud;
+
+ // Guest state renders login button and mounts club inline tip inside .cozy-legacy-title
+ const guestHtml=api.renderInlineTip('豆奶便利店');
+ assert.match(guestHtml,/data-state="guest"/);
+ assert.match(guestHtml,/data-cloud-act="login"/);
+ assert.equal(clubAnchor.appended.length,1);
+ clubTipEl=clubAnchor.appended[0];
+ assert.equal(clubTipEl.id,'clubInlineCloudTip');
+ assert.match(clubTipEl.innerHTML,/豆奶便利店、秘密发现册与签到护照/);
+ assert.match(clubTipEl.innerHTML,/data-cloud-act="login"/);
+
+ // Delegated click on inline login button posts xiaowei:open-login once
+ for(const fn of docClickListeners) fn({target:{closest:()=>({dataset:{cloudAct:'login'},disabled:false})}});
+ assert.deepEqual(posted.map(m=>({...m})),[{type:'xiaowei:open-login'}]);
+
+ // Ready state escapes member name and drops login prompt
+ fetchHandler=async()=>({ok:true,status:200,json:async()=>({memberId:7,revision:2,today:20446,todayKey:'2026-12-28',signed:true,streak:1,limit:7,left:7,totalCards:1,milkUsed:false,state:{dates:[20446],counts:Array(69).fill(0),used:{},pending:null,binder:{order:Array.from({length:69},(_,i)=>i+1),skin:0,pin:0,locks:[]},fridge:[],milkDay:-1,found:[],pats:0}})});
+ for(const fn of listeners.message||[]) fn({origin:'https://preview.example',data:{type:'xiaowei:member',logged_in:true,member:{id:7,name:'<img src=x>'}}});
+ await new Promise(r=>setTimeout(r,10));
+ const readyHtml=api.renderInlineTip('签到护照');
+ assert.match(readyHtml,/data-state="ready"/);
+ assert.match(readyHtml,/&lt;img src=x&gt;/);
+ assert.doesNotMatch(readyHtml,/data-cloud-act="login"/);
+ assert.match(clubTipEl.innerHTML,/data-state="ready"/);
+
+ // Unavailable state hides login CTA cleanly
+ fetchHandler=async()=>({ok:false,status:404,json:async()=>({error:'not found'})});
+ for(const fn of listeners.message||[]) fn({origin:'https://preview.example',data:{type:'xiaowei:member',logged_in:true,member:{id:8,name:'fallback'}}});
+ await new Promise(r=>setTimeout(r,10));
+ const unavailHtml=api.renderInlineTip('秘密发现册');
+ assert.match(unavailHtml,/data-state="unavailable"/);
+ assert.doesNotMatch(unavailHtml,/data-cloud-act="login"/);
+
+ // 5) XiaoweiRabbitStage renders guest vs logged-in cloud hints and updates live via updateMember()
+ {
+   const escFn=(v)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+   const slots={cards:{innerHTML:''},club:{innerHTML:''},wall:{innerHTML:''}};
+   const rsWin={
+     innerWidth:1440,innerHeight:900,devicePixelRatio:1,
+     matchMedia:()=>({matches:true}),
+     XiaoweiTheme:{getResolved:()=>'light',setPref(){}},
+     addEventListener(){},removeEventListener(){},
+     requestAnimationFrame:()=>1,cancelAnimationFrame(){},
+   };
+   const rsDoc={hidden:false,addEventListener(){},removeEventListener(){}};
+   vm.runInNewContext(rsJs,{
+     window:rsWin,document:rsDoc,localStorage:{getItem:()=>null},
+     setTimeout:()=>0,clearTimeout(){},
+     requestAnimationFrame:()=>1,cancelAnimationFrame(){},
+     Image:class{},
+   });
+   const stage=rsWin.XiaoweiRabbitStage;
+   const baseCtx={data:{clips:[],notes:[]},library:{},esc:escFn,safe:u=>u,renderCover:()=>'',toast(){},openLightbox(){}};
+   const guestHome=stage.renderHome({...baseCtx,member:{logged_in:false,member:null},memberName:'水友'});
+   assert.match(guestHome,/data-cloud-room="cards" data-logged="0"/);
+   assert.match(guestHome,/data-cloud-room="club" data-logged="0"/);
+   assert.match(guestHome,/data-cloud-room="wall" data-logged="0"/);
+   assert.match(guestHome,/data-open-login/);
+   const mockRoot={
+     querySelector:sel=>({'#xwrRoomCloudCards':slots.cards,'#xwrRoomCloudClub':slots.club,'#xwrRoomCloudWall':slots.wall}[sel]||null),
+     querySelectorAll:()=>[],
+   };
+   stage.mount(mockRoot,{...baseCtx,member:{logged_in:false,member:null},memberName:'水友'});
+   stage.updateMember({...baseCtx,member:{logged_in:true,member:{id:999}},memberName:'<b>豆奶测试号</b>'});
+   assert.match(slots.cards.innerHTML,/data-logged="1"/);
+   assert.match(slots.cards.innerHTML,/&lt;b&gt;豆奶测试号&lt;\/b&gt;/);
+   assert.doesNotMatch(slots.cards.innerHTML,/data-open-login/);
+   assert.match(slots.club.innerHTML,/data-logged="1"/);
+   assert.match(slots.wall.innerHTML,/data-logged="1"/);
+   stage.updateMember({...baseCtx,member:{logged_in:false,member:null},memberName:'水友'});
+   assert.match(slots.cards.innerHTML,/data-logged="0"/);
+   assert.match(slots.cards.innerHTML,/data-open-login/);
+   stage.unmount();
+ }
+
+ // 6) QA layout regression locks: arch-centered wing hint and embedMode-aware mobile pet anchoring + wall form avoidance
+ const rsCss=read('stars/xiaowei/rabbit-stage.css');
+ assert.match(rsCss,/\.xwr-wing-hint\s*\{[^}]*left:\s*50%[^}]*white-space:\s*nowrap/);
+ assert.match(legacyApp,/const embeddedPet = Boolean\(embedMode \|\| document\.documentElement\.dataset\.embed\)/);
+ assert.match(legacyApp,/\.form-panel :is\(h3,p\),\.wall-member-tip/);
+});
