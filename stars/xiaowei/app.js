@@ -207,7 +207,7 @@
     clearTimeout(toastTimer);
     toastTimer=setTimeout(()=>out.hidden=true,3200);
   }
-  const items=$('#items'), sound=$('#sound'), themeToggle=$('#themeToggle'), memberBtn=$('#memberBtn'), memberLogout=$('#memberLogout');
+  const items=$('#items'), sound=$('#sound'), themeToggle=$('#themeToggle'), memberBtn=$('#memberBtn'), memberLogout=$('#memberLogout'), headerMemberBtn=$('#headerMemberBtn');
   const icons={
     home:'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
     archive:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0',
@@ -304,31 +304,59 @@
       if(win)try{win.postMessage(msg,location.origin)}catch{}
     }
   }
+  function openMemberLogin(){
+    if(!menu.hidden)openMenu(false);
+    if(window.NNMemberUI)window.NNMemberUI.openModal('login');
+    else toast('登录组件暂不可用，请刷新重试');
+  }
+  function renderSubmitMemberTipHtml(){
+    const logged=Boolean(memberSnapshot.logged_in&&memberSnapshot.member?.id);
+    if(logged){
+      const name=memberDisplayName(memberSnapshot.member);
+      return `<div class="xwr-member-copy"><strong>☁ 已登录：${esc(name)}</strong><span>投稿将自动关联当前会员身份，绑定虎牙后展示认证署名并享更高切片额度。</span></div>`;
+    }
+    return `<div class="xwr-member-copy"><strong>游客投稿模式</strong><span>未登录也可直接投稿；登录并绑定虎牙后，可展示认证署名并获得更高切片投稿额度。</span></div><button type="button" class="xwr-member-btn" data-open-login>登录账号</button>`;
+  }
+  function updateSubmitMemberTip(){
+    const el=$('#submitMemberTip');
+    if(!el)return;
+    const logged=Boolean(memberSnapshot.logged_in&&memberSnapshot.member?.id);
+    el.dataset.state=logged?'logged':'guest';
+    el.innerHTML=renderSubmitMemberTipHtml();
+  }
   function updateMemberUi(detail){
     memberSnapshot={logged_in:Boolean(detail?.logged_in),member:detail?.member||null};
+    const logged=Boolean(memberSnapshot.logged_in&&memberSnapshot.member?.id);
+    const label=logged?memberDisplayName(memberSnapshot.member):'水友登录 · 云存档';
     if(memberBtn){
-      const logged=Boolean(memberSnapshot.logged_in&&memberSnapshot.member?.id);
-      const label=logged?memberDisplayName(memberSnapshot.member):'水友登录 · 云存档';
       memberBtn.classList.toggle('is-logged',logged);
       memberBtn.title=logged?'当前账号：'+label+'（云存档已开启）':'登录牛牛宇宙水友账号，跨设备同步小卡与签到';
       memberBtn.innerHTML=`${icon('M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0')}<span>${esc(label)}</span>`;
       if(memberLogout)memberLogout.hidden=!logged;
     }
+    if(headerMemberBtn){
+      headerMemberBtn.classList.toggle('is-logged',logged);
+      headerMemberBtn.title=logged?'已登录：'+label+'（云存档已开启，可在菜单退出）':'登录水友账号，云端同步小卡、签到与认证徽章';
+      headerMemberBtn.setAttribute('aria-label',logged?'已登录：'+label+'，云存档已开启':'登录水友账号，开启云端同步');
+      headerMemberBtn.innerHTML=logged
+        ?`${icon('M17.5 19H9a5 5 0 0 1-.8-9.94A6 6 0 0 1 19.6 10.5 4.2 4.2 0 0 1 17.5 19Z')}<span class="xwr-hm-name">${esc(label)}</span>`
+        :`${icon('M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0')}<span class="xwr-hm-full">登录 · 云存档</span><span class="xwr-hm-short">登录</span>`;
+    }
+    if(route==='home')window.XiaoweiRabbitStage?.updateMember?.(rabbitCtx());
+    if(route==='submit')updateSubmitMemberTip();
     broadcastMember();
   }
   updateMemberUi(memberSnapshot);
-  if(memberBtn){
-    memberBtn.onclick=()=>{
+  const handleMemberTrigger=()=>{
+    if(memberSnapshot.logged_in&&memberSnapshot.member?.id){
       if(!menu.hidden)openMenu(false);
-      if(memberSnapshot.logged_in&&memberSnapshot.member?.id){
-        toast('已登录：'+memberDisplayName(memberSnapshot.member)+'（云存档同步中）');
-      }else if(window.NNMemberUI){
-        window.NNMemberUI.openModal('login');
-      }else{
-        toast('登录组件暂不可用，请刷新重试');
-      }
-    };
-  }
+      toast('已登录：'+memberDisplayName(memberSnapshot.member)+'（云存档同步中 · 菜单可退出）');
+    }else{
+      openMemberLogin();
+    }
+  };
+  if(memberBtn)memberBtn.onclick=handleMemberTrigger;
+  if(headerMemberBtn)headerMemberBtn.onclick=handleMemberTrigger;
   if(memberLogout){
     memberLogout.onclick=async()=>{
       if(!menu.hidden)openMenu(false);
@@ -573,7 +601,7 @@
     lightbox(idx||0);
   }
   function rabbitCtx(){
-    return {data,library,esc,safe,renderCover,toast,openLightbox:openHomeLightbox};
+    return {data,library,esc,safe,renderCover,toast,openLightbox:openHomeLightbox,member:memberSnapshot,memberName:memberDisplayName(memberSnapshot.member),openLogin:openMemberLogin};
   }
   function home(){
     if(window.XiaoweiRabbitStage)return window.XiaoweiRabbitStage.renderHome(rabbitCtx());
@@ -764,7 +792,10 @@
     $('#record').innerHTML=`<a class="media" href="${safe(v.url)}" ${ext}>${cover(match?.cover_url ? match : v)}</a><h2>${esc(v.title)}</h2><small>${pad(track+1)}　/　${pad(library.dances.length)}　　 ${esc(v.duration)}　·　 BILIBILI ↗</small>`;
     $('.tracklist').innerHTML=library.dances.map((item,i)=>`<button data-track="${i}" aria-pressed="${track===i}">${esc(item.title)}</button>`).join('');
   }
-  function submit(){return modules.renderSubmitPage(data,ui)}
+  function submit(){
+    const logged=Boolean(memberSnapshot.logged_in&&memberSnapshot.member?.id);
+    return `<div id="submitMemberTip" class="xwr-member-banner" data-state="${logged?'logged':'guest'}" aria-label="投稿账号提示">${renderSubmitMemberTipHtml()}</div>${modules.renderSubmitPage(data,ui)}`;
+  }
   const legacyRoutes=new Set(['cards','cheer','club','wall']);
   // Stage in the final DOM position. Reparenting an iframe would reload it.
   function stageFeature(mode){
@@ -905,6 +936,7 @@
     const btn=e.target.closest('button');
     if(!btn)return;
     const d=btn.dataset;
+    if('openLogin' in d){openMemberLogin();return;}
     if('step' in d)change(+d.step);
     if('photo' in d)lightbox(+d.photo);
     if('track' in d){change(+d.track-track)}

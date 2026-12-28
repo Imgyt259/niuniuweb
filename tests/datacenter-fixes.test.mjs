@@ -969,8 +969,8 @@ test('server: buildConsumers blocks group=bosses when !canSeeRevenue and passes 
 
   // Verify lookback + windowFrom/windowTo wiring in both getConsumersBaseCached and buildConsumerDetail
   const cacheAndDetailSlice = extractSlice(serverSrc, 'const consumersBaseCache =', 'async function buildLotteryDiscover(');
-  assert.match(cacheAndDetailSlice, /queryPaidGiftsForSpending\(\{ from: attrLookbackFrom\(range\.from\), to: range\.to, roomIds \}\)/);
-  assert.match(cacheAndDetailSlice, /buildConsumersBase\(rows, \{ roomNickMap: nickMap, windowFrom: range\.from, windowTo: range\.to \}\)/);
+  assert.match(cacheAndDetailSlice, /spendingQuery\(\{ from: attrLookbackFrom\(range\.from\), to: range\.to, roomIds \}, true\)/);
+  assert.match(cacheAndDetailSlice, /buildConsumersFromBatches\(batches, \{\s*roomNickMap: nickMap, windowFrom: range\.from, windowTo: range\.to,/);
   assert.match(cacheAndDetailSlice, /queryPaidGiftsForSpending\(\{ from: attrLookbackFrom\(range\.from\), to: range\.to, roomIds, uid: id \}\)/);
   assert.match(cacheAndDetailSlice, /aggregateConsumerDetail\(rows, \{ roomInfoMap, sort: opts\.sort, windowFrom: range\.from, windowTo: range\.to \}\)/);
 });

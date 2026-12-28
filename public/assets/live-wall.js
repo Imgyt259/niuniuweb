@@ -5,6 +5,8 @@
   const MAX_TILES = 9;
   const ROOMS_POLL_MS = 60000;
   const HOT_SWAP_TIMEOUT_MS = 8500;
+  const STARTUP_FALLBACK_TIMEOUT_MS = 7500;
+  const HLS_STARTUP_TIMEOUT_MS = 9000;
   const VALID_LAYOUTS = new Set(['1', '2', '4', '9', 'focus']);
   const VALID_DENSITIES = new Set(['low', 'normal', 'high']);
   const VALID_QUALITY_MODES = new Set(['auto', 'source', 'hd', 'sd']);
@@ -73,8 +75,11 @@
     themeBtn: document.getElementById('lwThemeBtn'),
     cleanBtn: document.getElementById('lwCleanBtn'),
     shareBtn: document.getElementById('lwShareBtn'),
+    singleStreamBtn: document.getElementById('lwSingleStreamBtn'),
     fullscreenBtn: document.getElementById('lwFullscreenBtn'),
     exitCleanPill: document.getElementById('lwExitCleanPill'),
+    standbyBar: document.getElementById('lwStandbyBar'),
+    exitStandbyBtn: document.getElementById('lwExitStandbyBtn'),
     toast: document.getElementById('lwToast'),
     stage: document.getElementById('lwStage'),
     noticeStrip: document.getElementById('lwNoticeStrip'),
@@ -108,10 +113,194 @@
     sidebarCollapsedDesktop: false,
     mobileDrawerOpen: false,
     draggingRoomId: '',
+    singleAudibleBrowser: false,
+    videoOnlyMutedMse: false,
+    singleActiveVideoMode: false,
+    activeSingleRoomId: '',
+    lastAudioFocusRoomId: '',
+    lastAudioFocusAt: 0,
+    recentSwitchPauseCount: 0,
     toastTimer: null,
     tiles: new Map(),
     pollTimer: null,
   };
+
+  function safePlay(videoEl) {
+    if (!videoEl || typeof videoEl.play !== 'function') return Promise.resolve();
+    try {
+      const p = videoEl.play();
+      if (p && typeof p.then === 'function') return p;
+      return Promise.resolve();
+    } catch (err) {
+      return Promise.reject(err);
+    }
+  }
+
+  function getFullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function exitDocumentFullscreen() {
+    try {
+      if (typeof document.exitFullscreen === 'function') {
+        const p = document.exitFullscreen();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+        return;
+      }
+      if (typeof document.webkitExitFullscreen === 'function') {
+        document.webkitExitFullscreen();
+      }
+    } catch {}
+  }
+
+  function requestElementFullscreen(el) {
+    if (!el) return Promise.resolve(false);
+    try {
+      const fn = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (typeof fn !== 'function') return Promise.resolve(false);
+      const res = fn.call(el);
+      if (res && typeof res.then === 'function') {
+        return res.then(() => true, () => false);
+      }
+      return Promise.resolve(true);
+    } catch {
+      return Promise.resolve(false);
+    }
+  }
+
+  function setTileCssFullscreen(articleEl, active) {
+    if (!articleEl) return;
+    if (active) {
+      for (const tile of state.tiles.values()) {
+        if (tile.el !== articleEl) tile.el.classList.remove('is-css-fullscreen');
+      }
+    }
+    articleEl.classList.toggle('is-css-fullscreen', Boolean(active));
+    const anyActive = Boolean(document.querySelector('.lw-tile.is-css-fullscreen'));
+    document.body.classList.toggle('has-css-fullscreen', anyActive);
+  }
+
+  function resolveSingleAudibleConflict(victimRoomId) {
+    const winnerId =
+      state.lastAudioFocusRoomId && state.lastAudioFocusRoomId !== victimRoomId && state.tiles.has(state.lastAudioFocusRoomId)
+        ? state.lastAudioFocusRoomId
+        : Array.from(state.audibleRoomIds).find((id) => id !== victimRoomId) || '';
+    state.singleAudibleBrowser = true;
+    state.lastAudioFocusRoomId = winnerId;
+    state.lastAudioFocusAt = Date.now();
+    state.recentSwitchPauseCount = 0;
+    state.audibleRoomIds.clear();
+    if (winnerId) state.audibleRoomIds.add(winnerId);
+    syncAllTileAudio();
+    const winnerMeta = winnerId ? state.roomsById.get(winnerId) : null;
+    const winnerLabel = winnerMeta ? winnerMeta.name : (winnerId ? `直播间 ${winnerId}` : '当前房间');
+    showToast(`当前浏览器仅支持单路出声，已切换为听 ${winnerLabel}（多路画面保持播放）`, 3200);
+  }
+
+  function hasAnyMutedMseWithAudioTrack() {
+    for (const [rid, tile] of state.tiles.entries()) {
+      if (!state.audibleRoomIds.has(rid) && tile.status === 'playing' && tile.player && tile.playerHasAudio) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function enableVideoOnlyMutedMseMode() {
+    if (state.videoOnlyMutedMse) return;
+    state.videoOnlyMutedMse = true;
+    for (const [rid, tile] of state.tiles.entries()) {
+      if (!state.audibleRoomIds.has(rid) && tile.status === 'playing' && tile.player && tile.playerHasAudio) {
+        tile.ensureAudioTrackMode(false);
+      }
+    }
+  }
+
+  function syncSingleStreamUI() {
+    const on = Boolean(state.singleActiveVideoMode);
+    if (els.singleStreamBtn) {
+      els.singleStreamBtn.classList.toggle('is-on', on);
+      els.singleStreamBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const lbl = els.singleStreamBtn.querySelector('.lw-btn-label');
+      if (lbl) lbl.textContent = on ? '单播保底中' : '单播保底';
+    }
+    if (els.standbyBar) {
+      els.standbyBar.hidden = !(on && state.selectedIds.length > 1);
+    }
+  }
+
+  function activateSingleStreamRoom(targetRoomId, { keepToast = false } = {}) {
+    const target = state.tiles.get(targetRoomId);
+    if (!target) return;
+    state.activeSingleRoomId = targetRoomId;
+    state.lastAudioFocusRoomId = targetRoomId;
+    state.lastAudioFocusAt = Date.now();
+    state.recentSwitchPauseCount = 0;
+
+    // First release all other decoders cleanly so single-MediaPlayer browsers never see 2 active videos
+    for (const [rid, tile] of state.tiles.entries()) {
+      if (rid !== targetRoomId) {
+        tile.enterStandby();
+      }
+    }
+
+    state.audibleRoomIds.clear();
+    state.audibleRoomIds.add(targetRoomId);
+    syncAllTileAudio();
+    syncSingleStreamUI();
+
+    if (target.status === 'playing' && target.video && !target.video.paused) {
+      target.syncAudioUI();
+      return;
+    }
+    if (target.streamData && target.streamData.is_live && Array.isArray(target.streamData.lines) && target.streamData.lines.length) {
+      const bitrate = pickBitrateForTile(target.streamData.bitrates, targetRoomId);
+      const line = pickLeastLoadedLine(target.streamData.lines, '', targetRoomId, target.failedCdns);
+      target.startPlayback(line, bitrate, { hotSwap: false });
+      try { target.syncDanmakuState(); } catch {}
+    } else {
+      target.loadStream({ refresh: false, forceDirect: true });
+    }
+    if (!keepToast) {
+      const meta = state.roomsById.get(targetRoomId);
+      showToast(`已切换至 ${meta ? meta.name : targetRoomId}`, 1800);
+    }
+  }
+
+  function setSingleActiveVideoMode(enabled, { preferredRoomId = '', reason = 'manual' } = {}) {
+    const next = Boolean(enabled);
+    state.singleActiveVideoMode = next;
+    if (next) {
+      const pick =
+        (preferredRoomId && state.tiles.has(preferredRoomId) && preferredRoomId) ||
+        Array.from(state.audibleRoomIds).find((id) => state.tiles.has(id)) ||
+        state.selectedIds.find((id) => {
+          const t = state.tiles.get(id);
+          return t && t.status === 'playing' && t.video && !t.video.paused;
+        }) ||
+        state.selectedIds[0] ||
+        '';
+      syncSingleStreamUI();
+      if (pick) {
+        activateSingleStreamRoom(pick, { keepToast: true });
+      }
+      if (reason === 'browser-lock') {
+        showToast('已自动开启单播保底（防卡顿），点任意待机卡片可秒切', 3600);
+      } else {
+        showToast('已开启单播保底，仅解码 1 路画面、点其他卡片秒切', 2600);
+      }
+      return;
+    }
+
+    state.activeSingleRoomId = '';
+    syncSingleStreamUI();
+    for (const tile of state.tiles.values()) {
+      if (tile.status === 'standby') {
+        tile.loadStream({ refresh: false, forceDirect: true });
+      }
+    }
+    showToast('已恢复多路同播模式', 2000);
+  }
 
   function showToast(msg, ms = 2200) {
     if (!els.toast || !msg) return;
@@ -311,7 +500,16 @@
 
     const tileCount = Math.max(1, state.selectedIds.length);
     const isFocusedMain = state.layout === 'focus' && state.focusedRoomId === roomId;
-    if (state.layout === '1' || state.layout === '2' || tileCount <= 2 || isFocusedMain) {
+    if (state.layout === '1' || tileCount <= 1 || state.singleActiveVideoMode) {
+      return 0;
+    }
+    // On mobile phones with 2+ concurrent streams, cap auto mode to lightweight HD/SD instead of dual 蓝光
+    // to prevent main-thread MSE demux stutter and mobile hardware decoder contention.
+    if (isTouchOrCompactViewport() && tileCount >= 2) {
+      const mobileHd = nonZero.find((r) => r >= 1200 && r <= 2500);
+      return mobileHd || (nonZero.length ? nonZero[0] : 0);
+    }
+    if (state.layout === '2' || tileCount <= 2 || isFocusedMain) {
       return 0;
     }
     if (tileCount <= 4) {
@@ -344,7 +542,17 @@
   }
 
   function supportsMpegtsFlv() {
-    return typeof window.mpegts !== 'undefined' && typeof window.mpegts.isSupported === 'function' && window.mpegts.isSupported();
+    if (typeof window.mpegts === 'undefined' || typeof window.mpegts.isSupported !== 'function') {
+      return false;
+    }
+    if (!window.mpegts.isSupported()) return false;
+    if (typeof window.mpegts.getFeatureList === 'function') {
+      try {
+        const features = window.mpegts.getFeatureList();
+        if (features && features.mseLivePlayback === false) return false;
+      } catch {}
+    }
+    return true;
   }
 
   function supportsNativeHls(videoEl) {
@@ -358,8 +566,9 @@
     if (player) {
       try { player.destroy(); } catch {}
     }
-    if (videoEl && !player) {
+    if (videoEl) {
       videoEl.removeAttribute('src');
+      videoEl.muted = true;
       try { videoEl.load(); } catch {}
     }
   }
@@ -491,17 +700,21 @@
     const videoStage = document.createElement('div');
     videoStage.className = 'lw-video-stage';
 
-    const videoA = document.createElement('video');
-    videoA.className = 'lw-video is-active';
-    videoA.playsInline = true;
-    videoA.muted = true;
-    videoA.autoplay = true;
+    const configureInlineVideo = (v, cls) => {
+      v.className = cls;
+      v.playsInline = true;
+      v.setAttribute('playsinline', '');
+      v.setAttribute('webkit-playsinline', '');
+      v.setAttribute('x5-playsinline', 'true');
+      v.setAttribute('x5-video-player-type', 'h5');
+      v.disableRemotePlayback = true;
+      v.muted = true;
+      v.autoplay = true;
+      return v;
+    };
 
-    const videoB = document.createElement('video');
-    videoB.className = 'lw-video is-standby';
-    videoB.playsInline = true;
-    videoB.muted = true;
-    videoB.autoplay = true;
+    const videoA = configureInlineVideo(document.createElement('video'), 'lw-video is-active');
+    const videoB = configureInlineVideo(document.createElement('video'), 'lw-video is-standby');
 
     const danmakuLayer = document.createElement('div');
     danmakuLayer.className = 'lw-danmaku-layer';
@@ -724,12 +937,43 @@
       mediaSig: '',
       lastMediaSwapAt: 0,
       controlsHideTimer: null,
+      startupTimer: null,
+      autoResumeTimer: null,
+      stablePlayTimer: null,
+      autoResumeWindowAt: 0,
+      autoResumeCount: 0,
+      browserSingleVideoPaused: false,
+      inNativeFullscreen: false,
+      suppressPause: false,
+      playerHasAudio: true,
+      pendingAudioMode: null,
       offlinePollCount: 0,
 
       clearControlsTimer() {
         if (ctrl.controlsHideTimer) {
           clearTimeout(ctrl.controlsHideTimer);
           ctrl.controlsHideTimer = null;
+        }
+      },
+
+      clearStartupTimer() {
+        if (ctrl.startupTimer) {
+          clearTimeout(ctrl.startupTimer);
+          ctrl.startupTimer = null;
+        }
+      },
+
+      clearAutoResumeTimer() {
+        if (ctrl.autoResumeTimer) {
+          clearTimeout(ctrl.autoResumeTimer);
+          ctrl.autoResumeTimer = null;
+        }
+      },
+
+      clearStablePlayTimer() {
+        if (ctrl.stablePlayTimer) {
+          clearTimeout(ctrl.stablePlayTimer);
+          ctrl.stablePlayTimer = null;
         }
       },
 
@@ -767,6 +1011,29 @@
           [
             { label: '刷新状态', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) },
             { label: '去虎牙直播间 ↗', href: (ctrl.streamData && ctrl.streamData.huya_url) || roomMeta.huya_url },
+          ],
+          (ctrl.streamData && ctrl.streamData.cover_url) || roomMeta.avatar
+        );
+      },
+
+      enterStandby() {
+        if (ctrl.destroyed) return;
+        ctrl.clearAutoResumeTimer();
+        ctrl.clearStablePlayTimer();
+        ctrl.destroyPlayer();
+        ctrl.stopDanmaku();
+        ctrl.hideControls();
+        ctrl.browserSingleVideoPaused = false;
+        ctrl.setState('standby', '待机 · 点此秒切');
+        ctrl.setOverlay(
+          `${roomMeta.name} · 单播保底待机`,
+          '点击此卡片即可切换观看，释放后台解码避免手机卡顿。',
+          [
+            {
+              label: '点击切换观看',
+              primary: true,
+              onClick: () => activateSingleStreamRoom(roomId),
+            },
           ],
           (ctrl.streamData && ctrl.streamData.cover_url) || roomMeta.avatar
         );
@@ -833,8 +1100,17 @@
         ctrl.video.muted = !isAudible;
         ctrl.video.volume = ctrl.volume;
         ctrl.standbyVideo.muted = true;
-        if (isAudible && ctrl.status === 'playing' && ctrl.video.paused) {
-          ctrl.video.play().catch(() => {});
+        if (state.videoOnlyMutedMse && ctrl.status === 'playing' && ctrl.player) {
+          if (!isAudible && ctrl.playerHasAudio) {
+            ctrl.ensureAudioTrackMode(false);
+          } else if (isAudible && !ctrl.playerHasAudio) {
+            ctrl.ensureAudioTrackMode(true);
+          } else if (ctrl.playerHasAudio === isAudible && ctrl.pendingAudioMode !== null) {
+            ctrl.abortStandby();
+          }
+        }
+        if (isAudible && ctrl.status === 'playing' && ctrl.video.paused && !ctrl.standbyPlayer && ctrl.pendingAudioMode !== true) {
+          safePlay(ctrl.video).catch(() => {});
         }
         article.classList.toggle('is-audible', isAudible);
         audioBtn.classList.toggle('is-on', isAudible);
@@ -900,6 +1176,7 @@
 
       abortStandby() {
         ctrl.swapToken++;
+        ctrl.pendingAudioMode = null;
         if (ctrl.standbyTimer) {
           clearTimeout(ctrl.standbyTimer);
           ctrl.standbyTimer = null;
@@ -912,6 +1189,57 @@
           ctrl.standbyVideo.removeAttribute('src');
         }
         swapPill.hidden = true;
+      },
+
+      async ensureAudioTrackMode(wantAudio) {
+        const targetAudio = Boolean(wantAudio);
+        if (ctrl.destroyed || ctrl.status !== 'playing' || !ctrl.player || !ctrl.activeLine) return;
+        if (ctrl.playerHasAudio === targetAudio) {
+          if (ctrl.pendingAudioMode !== null) ctrl.abortStandby();
+          return;
+        }
+        if (ctrl.pendingAudioMode === targetAudio) return;
+        if (!supportsMpegtsFlv()) return;
+        ctrl.abortStandby();
+        ctrl.pendingAudioMode = targetAudio;
+        const myReqSwap = ctrl.swapToken;
+
+        // Immediately mute & pause outgoing audible MSE video (keeping its last painted frame visible)
+        // so Android Chromium releases AudioFocus right away before incoming tile unmutes.
+        if (!targetAudio && ctrl.video) {
+          ctrl.clearAutoResumeTimer();
+          ctrl.video.muted = true;
+          try { ctrl.video.pause(); } catch {}
+        }
+
+        let targetLine = ctrl.activeLine;
+        try {
+          const res = await fetch(`/api/live-wall/stream/${encodeURIComponent(roomId)}`, {
+            headers: { Accept: 'application/json' },
+            cache: 'no-store',
+          });
+          if (res.ok) {
+            const payload = await res.json().catch(() => null);
+            if (payload && payload.is_live && Array.isArray(payload.lines) && payload.lines.length) {
+              ctrl.streamData = payload;
+              const matched = payload.lines.find((l) => l.cdn === ctrl.activeLine.cdn);
+              targetLine = matched || pickLeastLoadedLine(payload.lines, '', roomId, ctrl.failedCdns) || payload.lines[0];
+            }
+          }
+        } catch {}
+
+        if (ctrl.destroyed || ctrl.status !== 'playing' || ctrl.swapToken !== myReqSwap || ctrl.pendingAudioMode !== targetAudio) {
+          if (ctrl.swapToken === myReqSwap && ctrl.pendingAudioMode === targetAudio) {
+            ctrl.pendingAudioMode = null;
+          }
+          return;
+        }
+        ctrl.hotSwapPlayback(targetLine, ctrl.activeBitrate, {
+          isRecovery: false,
+          hasAudio: targetAudio,
+          immediateRetire: true,
+          silentPill: true,
+        });
       },
 
       stopFrameTracker() {
@@ -1007,10 +1335,11 @@
           const preferredCdn = (rotateCdn || rapidRepeat) ? '' : (ctrl.activeLine ? ctrl.activeLine.cdn : '');
           const nextLine = pickLeastLoadedLine(lines, preferredCdn, roomId, ctrl.failedCdns) || lines[0];
           const isDead = !ctrl.video || ctrl.video.ended || ctrl.video.readyState < 2;
+          const keepAudio = state.videoOnlyMutedMse ? state.audibleRoomIds.has(roomId) : true;
           if (isDead) {
-            ctrl.startPlayback(nextLine, ctrl.activeBitrate, { hotSwap: false });
+            ctrl.startPlayback(nextLine, ctrl.activeBitrate, { hotSwap: false, hasAudio: keepAudio });
           } else {
-            ctrl.hotSwapPlayback(nextLine, ctrl.activeBitrate, { isRecovery: true, reason });
+            ctrl.hotSwapPlayback(nextLine, ctrl.activeBitrate, { isRecovery: true, reason, hasAudio: keepAudio });
           }
         } finally {
           ctrl.healingInFlight = false;
@@ -1051,8 +1380,19 @@
             return;
           }
           if (ctrl.video.paused) {
+            if (ctrl.inNativeFullscreen || ctrl.browserSingleVideoPaused || ctrl.autoResumeTimer || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null) {
+              return;
+            }
+            // If browser forcibly paused this tile due to multi-audio conflict, mute victim before resuming
+            const otherAudible = state.audibleRoomIds.has(roomId) && state.audibleRoomIds.size > 1;
+            if (otherAudible) {
+              resolveSingleAudibleConflict(roomId);
+              ctrl.pauseTicks = 0;
+              safePlay(ctrl.video).catch(() => {});
+              return;
+            }
             ctrl.pauseTicks++;
-            ctrl.video.play().catch(() => {});
+            safePlay(ctrl.video).catch(() => {});
             if (ctrl.pauseTicks >= 2) {
               ctrl.pauseTicks = 0;
               ctrl.triggerAutoHeal('unexpected-pause', { rotateCdn: true });
@@ -1062,6 +1402,7 @@
           ctrl.pauseTicks = 0;
 
           const nowPerf = performance.now();
+          const isMse = Boolean(ctrl.player);
           const ct = Number(ctrl.video.currentTime) || 0;
           const painted = ctrl.paintedFrames;
           const rendered = ctrl.getRenderedFrames(ctrl.video);
@@ -1072,24 +1413,25 @@
             const dp = painted - ctrl.lastWatchPainted;
             const dr = rendered >= 0 && ctrl.lastWatchRendered >= 0 ? (rendered - ctrl.lastWatchRendered) : -1;
 
-            // Case 1: Audio/media clock advanced >= 1.6s while ZERO painted/rendered frames arrived (Chrome MSE video freeze with audio)
+            // Case 1: Audio/media clock advanced >= 1.6s while ZERO painted/rendered frames arrived (Chrome MSE only;
+            // native HLS MediaPlayerRenderer on Android/iOS does not reliably increment rvfc or totalVideoFrames)
             const hasRvfc = typeof ctrl.video.requestVideoFrameCallback === 'function';
-            const videoFrozenWithAudio = dt >= 1.6 && ((hasRvfc && dp === 0) || (!hasRvfc && dr === 0));
+            const videoFrozenWithAudio = isMse && dt >= 1.6 && ((hasRvfc && dp === 0) || (!hasRvfc && dr === 0));
 
-            // Case 2: Both audio & video stalled (currentTime not moving for 2 consecutive ticks ~= 4.5s)
+            // Case 2: Both audio & video stalled (currentTime not moving for 2 consecutive ticks ~= 5s)
             if (dt < 0.15) ctrl.stallTicks++;
             else ctrl.stallTicks = 0;
             const fullStall = ctrl.stallTicks >= 2;
 
-            // Case 3: HTTP stream delivered 0 bytes for >= 5.5s while playing (silent CDN stall / hung socket)
-            const streamDry = ctrl.lastStreamDataAt > 0 && (nowPerf - ctrl.lastStreamDataAt >= 5500);
+            // Case 3: HTTP stream delivered 0 bytes for >= 5.5s (STATISTICS_INFO only exists on mpegts.js MSE)
+            const streamDry = isMse && ctrl.lastStreamDataAt > 0 && (nowPerf - ctrl.lastStreamDataAt >= 5500);
 
-            // Case 4: Excessive live latency (> 9s behind buffer edge)
+            // Case 4: Excessive live latency (> 9s behind buffer edge, MSE only; native HLS sliding window is 12-30s)
             let latency = 0;
             if (ctrl.video.buffered && ctrl.video.buffered.length) {
               latency = ctrl.video.buffered.end(ctrl.video.buffered.length - 1) - ct;
             }
-            const extremeDrift = latency > 9.0;
+            const extremeDrift = isMse && latency > 9.0;
 
             // Keep badge tooltip updated with live latency and stream speed
             const resInfo = formatResolutionLabel(ctrl.video);
@@ -1120,10 +1462,17 @@
       },
 
       destroyPlayer() {
+        ctrl.clearStartupTimer();
         ctrl.stopWatchdog();
         ctrl.abortStandby();
-        disposeMpegtsPlayer(ctrl.player, ctrl.video);
+        ctrl.suppressPause = true;
+        try {
+          disposeMpegtsPlayer(ctrl.player, ctrl.video);
+        } finally {
+          ctrl.suppressPause = false;
+        }
         ctrl.player = null;
+        ctrl.playerHasAudio = true;
         ctrl.activeHost = '';
         updateCdnStatsBar();
       },
@@ -1151,9 +1500,13 @@
         }
       },
 
-      buildMpegtsPlayer(url) {
+      buildMpegtsPlayer(url, { hasAudio = true } = {}) {
+        const mediaDataSource = { type: 'flv', isLive: true, url, cors: true };
+        if (hasAudio === false) {
+          mediaDataSource.hasAudio = false;
+        }
         return window.mpegts.createPlayer(
-          { type: 'flv', isLive: true, url, cors: true },
+          mediaDataSource,
           {
             enableWorker: false,
             enableStashBuffer: true,
@@ -1226,6 +1579,11 @@
             ctrl.startPlayback(line, 0, { hotSwap: false });
             return;
           }
+          // On iOS WKWebView / OEM browsers where MSE/FLV fails before first frame, fall back to native HLS
+          if (ctrl.status !== 'playing' && supportsNativeHls(ctrl.video) && line.hls_url) {
+            ctrl.startNativeHls(line, bitrate, token);
+            return;
+          }
           ctrl.failedCdns.add(line.cdn);
           const nextLine = pickLeastLoadedLine(ctrl.streamData && ctrl.streamData.lines, '', roomId, ctrl.failedCdns);
           if (nextLine && !ctrl.failedCdns.has(nextLine.cdn)) {
@@ -1246,26 +1604,137 @@
         });
       },
 
-      hotSwapPlayback(line, bitrate, { isRecovery = false } = {}) {
+      startNativeHls(line, bitrate, token) {
+        if (ctrl.destroyed || token !== ctrl.retryToken) return false;
+        const hlsUrl = appendRatioToUrl(line && line.hls_url, bitrate);
+        if (!supportsNativeHls(ctrl.video) || !hlsUrl) return false;
+
+        ctrl.destroyPlayer();
+        ctrl.activeHost = line.hls_host || '';
+        updateCdnStatsBar();
+        ctrl.browserSingleVideoPaused = false;
+
+        const wantAudio = state.audibleRoomIds.has(roomId);
+        if (wantAudio) {
+          if (state.singleAudibleBrowser) {
+            state.audibleRoomIds.clear();
+            state.audibleRoomIds.add(roomId);
+            syncAllTileAudio();
+          }
+          state.lastAudioFocusRoomId = roomId;
+          state.lastAudioFocusAt = Date.now();
+        }
+        ctrl.video.muted = !state.audibleRoomIds.has(roomId);
+        ctrl.video.volume = ctrl.volume;
+
+        const onPlaying = () => {
+          if (ctrl.destroyed || token !== ctrl.retryToken) return;
+          ctrl.clearStartupTimer();
+          ctrl.setState('playing', `${line.label} · HLS`);
+          ctrl.offlinePollCount = 0;
+          ctrl.browserSingleVideoPaused = false;
+          ctrl.refreshResolutionBadge();
+          ctrl.hideOverlay();
+          ctrl.syncAudioUI();
+          ctrl.syncDanmakuState();
+          ctrl.startWatchdog();
+          if (isTouchOrCompactViewport()) {
+            ctrl.showControlsTemporarily(2500);
+          }
+        };
+        const onError = (reasonText = '当前浏览器无法加载该 HLS 线路，可重试或前往虎牙观看。') => {
+          if (ctrl.destroyed || token !== ctrl.retryToken) return;
+          ctrl.clearStartupTimer();
+          ctrl.failedCdns.add(line.cdn);
+          const nextLine = pickLeastLoadedLine(ctrl.streamData && ctrl.streamData.lines, '', roomId, ctrl.failedCdns);
+          if (nextLine && !ctrl.failedCdns.has(nextLine.cdn)) {
+            ctrl.startPlayback(nextLine, bitrate, { hotSwap: false });
+            return;
+          }
+          ctrl.setState('error', '播放失败');
+          ctrl.setOverlay(
+            '直播流播放失败',
+            typeof reasonText === 'string' ? reasonText : '当前浏览器无法加载该 HLS 线路，可重试或前往虎牙观看。',
+            [
+              { label: '重新拉流', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) },
+              { label: '去虎牙观看 ↗', href: (ctrl.streamData && ctrl.streamData.huya_url) || roomMeta.huya_url },
+            ],
+            ctrl.streamData && ctrl.streamData.cover_url
+          );
+        };
+        ctrl.video.addEventListener('playing', onPlaying, { once: true });
+        ctrl.video.addEventListener('error', () => onError(), { once: true });
+        ctrl.clearStartupTimer();
+        ctrl.startupTimer = setTimeout(() => {
+          ctrl.startupTimer = null;
+          if (ctrl.destroyed || token !== ctrl.retryToken || ctrl.status === 'playing') return;
+          onError('HLS 起播超时，当前浏览器可能拦截或不支持该直播流，可重试或前往虎牙观看。');
+        }, HLS_STARTUP_TIMEOUT_MS);
+        ctrl.video.src = hlsUrl;
+        safePlay(ctrl.video).catch((err) => {
+          if (ctrl.destroyed || token !== ctrl.retryToken || ctrl.status === 'error' || ctrl.status === 'offline' || ctrl.status === 'standby') return;
+          if ((err && err.name === 'NotSupportedError') || ctrl.video.error) return;
+          ctrl.video.muted = true;
+          state.audibleRoomIds.delete(roomId);
+          syncAllTileAudio();
+          safePlay(ctrl.video).catch((err2) => {
+            if (ctrl.destroyed || token !== ctrl.retryToken || ctrl.status === 'error' || ctrl.status === 'offline' || ctrl.status === 'standby') return;
+            if ((err2 && err2.name === 'NotSupportedError') || ctrl.video.error) return;
+            ctrl.setOverlay('浏览器限制自动播放', '点击下方按钮开始播放该画面。', [
+              {
+                label: '点击播放',
+                primary: true,
+                onClick: () => {
+                  ctrl.hideOverlay();
+                  if (state.singleAudibleBrowser) state.audibleRoomIds.clear();
+                  state.audibleRoomIds.add(roomId);
+                  state.lastAudioFocusRoomId = roomId;
+                  state.lastAudioFocusAt = Date.now();
+                  state.recentSwitchPauseCount = 0;
+                  syncAllTileAudio();
+                  safePlay(ctrl.video).catch(() => {});
+                },
+              },
+            ], ctrl.streamData && ctrl.streamData.cover_url);
+          });
+        });
+        return true;
+      },
+
+      hotSwapPlayback(line, bitrate, { isRecovery = false, hasAudio = undefined, immediateRetire = false, silentPill = false } = {}) {
         if (ctrl.destroyed) return;
         const nextBitrate = Number(bitrate) || 0;
+        const wantAudioTrack = typeof hasAudio === 'boolean'
+          ? hasAudio
+          : (state.videoOnlyMutedMse ? state.audibleRoomIds.has(roomId) : true);
         const flvUrl = appendRatioToUrl(line.flv_url, nextBitrate);
         if (!supportsMpegtsFlv() || !flvUrl) {
-          ctrl.startPlayback(line, nextBitrate, { hotSwap: false });
+          ctrl.startPlayback(line, nextBitrate, { hotSwap: false, hasAudio: wantAudioTrack });
           return;
         }
 
         ctrl.abortStandby();
+        if (wantAudioTrack !== ctrl.playerHasAudio && (typeof hasAudio === 'boolean' || state.videoOnlyMutedMse)) {
+          ctrl.pendingAudioMode = wantAudioTrack;
+        }
         const mySwap = ++ctrl.swapToken;
         const rateLabel = ((ctrl.streamData && ctrl.streamData.bitrates) || []).find((b) => b.bitrate === nextBitrate)?.name || '原画';
-        swapPill.textContent = isRecovery ? '自动恢复画面…' : `热切 ${line.label} · ${rateLabel}…`;
-        swapPill.hidden = false;
+        if (!silentPill) {
+          swapPill.textContent = isRecovery ? '自动恢复画面…' : `热切 ${line.label} · ${rateLabel}…`;
+          swapPill.hidden = false;
+        }
 
         const targetVideo = ctrl.standbyVideo;
         targetVideo.muted = true;
-        const standbyPlayer = ctrl.buildMpegtsPlayer(flvUrl);
-        ctrl.standbyPlayer = standbyPlayer;
-        standbyPlayer.attachMediaElement(targetVideo);
+        let standbyPlayer;
+        try {
+          standbyPlayer = ctrl.buildMpegtsPlayer(flvUrl, { hasAudio: wantAudioTrack });
+          ctrl.standbyPlayer = standbyPlayer;
+          standbyPlayer.attachMediaElement(targetVideo);
+        } catch (err) {
+          ctrl.abortStandby();
+          throw err;
+        }
 
         let committed = false;
         let fallbackCommitTimer = null;
@@ -1291,6 +1760,8 @@
           ctrl.video = targetVideo;
           ctrl.standbyVideo = oldVideo;
           ctrl.player = standbyPlayer;
+          ctrl.playerHasAudio = wantAudioTrack;
+          ctrl.pendingAudioMode = null;
           ctrl.standbyPlayer = null;
           ctrl.activeLine = line;
           ctrl.activeBitrate = nextBitrate;
@@ -1303,6 +1774,11 @@
           ctrl.standbyVideo.muted = true;
           ctrl.standbyVideo.onended = null;
 
+          if (immediateRetire) {
+            ctrl.flushRetiringPlayer();
+            disposeMpegtsPlayer(oldPlayer, oldVideo);
+          }
+
           const activeToken = ++ctrl.retryToken;
           ctrl.attachActiveEventHandlers(ctrl.player, line, nextBitrate, activeToken);
 
@@ -1312,18 +1788,20 @@
           ctrl.populateSelectors();
           ctrl.syncAudioUI();
           ctrl.startWatchdog();
-          if (isTouchOrCompactViewport()) {
+          if (isTouchOrCompactViewport() && !silentPill) {
             ctrl.showControlsTemporarily(2500);
           }
           swapPill.hidden = true;
           updateCdnStatsBar();
 
-          ctrl.flushRetiringPlayer();
-          ctrl.retiringPlayer = oldPlayer;
-          ctrl.retiringVideo = oldVideo;
-          ctrl.retiringTimer = setTimeout(() => {
+          if (!immediateRetire) {
             ctrl.flushRetiringPlayer();
-          }, 180);
+            ctrl.retiringPlayer = oldPlayer;
+            ctrl.retiringVideo = oldVideo;
+            ctrl.retiringTimer = setTimeout(() => {
+              ctrl.flushRetiringPlayer();
+            }, 180);
+          }
         };
 
         const waitForFirstFrame = () => {
@@ -1344,15 +1822,15 @@
           const code = info && info.code ? Number(info.code) : 0;
           ctrl.abortStandby();
           if (nextBitrate > 0 && (code === 403 || code === 404 || errType === window.mpegts.ErrorTypes.NETWORK_ERROR)) {
-            ctrl.hotSwapPlayback(line, 0, { isRecovery });
+            ctrl.hotSwapPlayback(line, 0, { isRecovery, hasAudio: wantAudioTrack, immediateRetire, silentPill });
             return;
           }
-          if (isRecovery) {
+          if (isRecovery || silentPill) {
             // Never silently leave a frozen video unhealed: rotate CDN or refresh fresh signed URL
             ctrl.failedCdns.add(line.cdn);
             const altLine = pickLeastLoadedLine(ctrl.streamData && ctrl.streamData.lines, '', roomId, ctrl.failedCdns);
             if (altLine && altLine.cdn !== line.cdn) {
-              ctrl.startPlayback(altLine, nextBitrate, { hotSwap: false });
+              ctrl.startPlayback(altLine, nextBitrate, { hotSwap: false, hasAudio: wantAudioTrack });
             } else {
               ctrl.loadStream({ refresh: true, forceDirect: true });
             }
@@ -1381,14 +1859,22 @@
           }
         }, HOT_SWAP_TIMEOUT_MS);
 
-        standbyPlayer.load();
-        targetVideo.play().catch(() => {});
+        try {
+          standbyPlayer.load();
+        } catch {
+          onStandbyFail('load-error', {});
+          return;
+        }
+        safePlay(targetVideo).catch(() => {});
       },
 
-      startPlayback(line, bitrate, { hotSwap = false } = {}) {
+      startPlayback(line, bitrate, { hotSwap = false, hasAudio = undefined } = {}) {
         if (ctrl.destroyed) return;
+        const wantAudioTrack = typeof hasAudio === 'boolean'
+          ? hasAudio
+          : (state.videoOnlyMutedMse ? state.audibleRoomIds.has(roomId) : true);
         if (hotSwap && ctrl.status === 'playing' && ctrl.player && line) {
-          ctrl.hotSwapPlayback(line, bitrate);
+          ctrl.hotSwapPlayback(line, bitrate, { hasAudio: wantAudioTrack });
           return;
         }
 
@@ -1414,77 +1900,114 @@
         ctrl.setOverlay('正在连接直播流…', `${line.label} (${rateLabel})`, [], ctrl.streamData && ctrl.streamData.cover_url);
 
         const currentToken = ++ctrl.retryToken;
+        ctrl.browserSingleVideoPaused = false;
 
         if (supportsMpegtsFlv() && flvUrl) {
-          ctrl.activeHost = line.host || '';
-          updateCdnStatsBar();
+          try {
+            ctrl.activeHost = line.host || '';
+            updateCdnStatsBar();
 
-          const player = ctrl.buildMpegtsPlayer(flvUrl);
-          ctrl.player = player;
-          player.attachMediaElement(ctrl.video);
+            const player = ctrl.buildMpegtsPlayer(flvUrl, { hasAudio: wantAudioTrack });
+            ctrl.player = player;
+            ctrl.playerHasAudio = wantAudioTrack;
+            player.attachMediaElement(ctrl.video);
 
-          const onPlaying = () => {
-            if (ctrl.destroyed || currentToken !== ctrl.retryToken) return;
-            ctrl.setState('playing', `${line.label} · ${rateLabel}`);
-            ctrl.offlinePollCount = 0;
-            ctrl.refreshResolutionBadge();
-            ctrl.hideOverlay();
-            ctrl.syncAudioUI();
-            ctrl.syncDanmakuState();
-            ctrl.startWatchdog();
-            if (isTouchOrCompactViewport()) {
-              ctrl.showControlsTemporarily(2500);
-            }
-          };
-          ctrl.video.addEventListener('playing', onPlaying, { once: true });
-          ctrl.attachActiveEventHandlers(player, line, ctrl.activeBitrate, currentToken);
-
-          player.load();
-          const wantAudio = state.audibleRoomIds.has(roomId);
-          ctrl.video.muted = !wantAudio;
-          ctrl.video.volume = ctrl.volume;
-          const playPromise = ctrl.video.play();
-          if (playPromise && typeof playPromise.catch === 'function') {
-            playPromise.catch(() => {
+            const onPlaying = () => {
               if (ctrl.destroyed || currentToken !== ctrl.retryToken) return;
+              ctrl.clearStartupTimer();
+              ctrl.setState('playing', `${line.label} · ${rateLabel}`);
+              ctrl.offlinePollCount = 0;
+              ctrl.browserSingleVideoPaused = false;
+              ctrl.refreshResolutionBadge();
+              ctrl.hideOverlay();
+              ctrl.syncAudioUI();
+              ctrl.syncDanmakuState();
+              ctrl.startWatchdog();
+              if (isTouchOrCompactViewport()) {
+                ctrl.showControlsTemporarily(2500);
+              }
+            };
+            ctrl.video.addEventListener('playing', onPlaying, { once: true });
+            ctrl.attachActiveEventHandlers(player, line, ctrl.activeBitrate, currentToken);
+
+            // Reliable startup timeout: if FLV stays stuck loading without firing ERROR, fall back to native HLS or rotate CDN
+            ctrl.clearStartupTimer();
+            ctrl.startupTimer = setTimeout(() => {
+              ctrl.startupTimer = null;
+              if (ctrl.destroyed || currentToken !== ctrl.retryToken || ctrl.status === 'playing') return;
+              if (supportsNativeHls(ctrl.video) && hlsUrl) {
+                ctrl.startNativeHls(line, ctrl.activeBitrate, currentToken);
+                return;
+              }
+              ctrl.failedCdns.add(line.cdn);
+              const nextLine = pickLeastLoadedLine(ctrl.streamData && ctrl.streamData.lines, '', roomId, ctrl.failedCdns);
+              if (nextLine && !ctrl.failedCdns.has(nextLine.cdn)) {
+                ctrl.startPlayback(nextLine, ctrl.activeBitrate, { hotSwap: false });
+                return;
+              }
+              ctrl.destroyPlayer();
+              ctrl.setState('error', '连接超时');
+              ctrl.setOverlay(
+                '直播流连接超时',
+                '当前浏览器首帧加载超时，可尝试重新拉流或更换浏览器观看。',
+                [
+                  { label: '重新拉流', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) },
+                  { label: '去虎牙观看 ↗', href: (ctrl.streamData && ctrl.streamData.huya_url) || roomMeta.huya_url },
+                ],
+                ctrl.streamData && ctrl.streamData.cover_url
+              );
+            }, STARTUP_FALLBACK_TIMEOUT_MS);
+
+            player.load();
+            const wantAudio = state.audibleRoomIds.has(roomId);
+            if (wantAudio) {
+              if (state.singleAudibleBrowser) {
+                state.audibleRoomIds.clear();
+                state.audibleRoomIds.add(roomId);
+                syncAllTileAudio();
+              }
+              state.lastAudioFocusRoomId = roomId;
+              state.lastAudioFocusAt = Date.now();
+            }
+            ctrl.video.muted = !state.audibleRoomIds.has(roomId);
+            ctrl.video.volume = ctrl.volume;
+            safePlay(ctrl.video).catch((err) => {
+              if (ctrl.destroyed || currentToken !== ctrl.retryToken || ctrl.status === 'error' || ctrl.status === 'offline' || ctrl.status === 'standby') return;
+              if ((err && err.name === 'NotSupportedError') || ctrl.video.error) return;
               ctrl.video.muted = true;
               state.audibleRoomIds.delete(roomId);
               syncAllTileAudio();
-              ctrl.video.play().catch(() => {
+              safePlay(ctrl.video).catch((err2) => {
+                if (ctrl.destroyed || currentToken !== ctrl.retryToken || ctrl.status === 'error' || ctrl.status === 'offline' || ctrl.status === 'standby') return;
+                if ((err2 && err2.name === 'NotSupportedError') || ctrl.video.error) return;
                 ctrl.setOverlay('浏览器限制自动播放', '点击下方按钮开始播放该画面。', [
                   {
                     label: '点击播放',
                     primary: true,
                     onClick: () => {
                       ctrl.hideOverlay();
+                      if (state.singleAudibleBrowser) state.audibleRoomIds.clear();
                       state.audibleRoomIds.add(roomId);
+                      state.lastAudioFocusRoomId = roomId;
+                      state.lastAudioFocusAt = Date.now();
+                      state.recentSwitchPauseCount = 0;
                       syncAllTileAudio();
-                      ctrl.video.play().catch(() => {});
+                      safePlay(ctrl.video).catch(() => {});
                     },
                   },
                 ], ctrl.streamData && ctrl.streamData.cover_url);
               });
             });
+            return;
+          } catch {
+            ctrl.destroyPlayer();
+            if (ctrl.startNativeHls(line, ctrl.activeBitrate, currentToken)) {
+              return;
+            }
           }
-          return;
         }
 
-        if (supportsNativeHls(ctrl.video) && hlsUrl) {
-          ctrl.activeHost = line.hls_host || '';
-          updateCdnStatsBar();
-          ctrl.video.src = hlsUrl;
-          ctrl.video.addEventListener('playing', () => {
-            if (ctrl.destroyed || currentToken !== ctrl.retryToken) return;
-            ctrl.setState('playing', `${line.label} · HLS`);
-            ctrl.refreshResolutionBadge();
-            ctrl.hideOverlay();
-            ctrl.syncAudioUI();
-            ctrl.syncDanmakuState();
-          }, { once: true });
-          ctrl.video.play().catch(() => {
-            ctrl.video.muted = true;
-            ctrl.video.play().catch(() => {});
-          });
+        if (ctrl.startNativeHls(line, ctrl.activeBitrate, currentToken)) {
           return;
         }
 
@@ -1509,82 +2032,15 @@
           swapPill.hidden = false;
         }
 
+        let res;
+        let payload = {};
         try {
           const qs = refresh ? '?refresh=1' : '';
-          const res = await fetch(`/api/live-wall/stream/${encodeURIComponent(roomId)}${qs}`, {
+          res = await fetch(`/api/live-wall/stream/${encodeURIComponent(roomId)}${qs}`, {
             headers: { Accept: 'application/json' },
             cache: 'no-store',
           });
-          const payload = await res.json().catch(() => ({}));
-          if (ctrl.destroyed) return;
-          if (!res.ok) {
-            swapPill.hidden = true;
-            ctrl.stopDanmaku();
-            ctrl.setState(res.status === 403 ? 'blocked' : 'error', res.status === 403 ? '已关闭' : '获取失败');
-            ctrl.setOverlay(
-              res.status === 403 ? '该直播间暂未开启同屏' : '无法获取直播流',
-              payload.error || `请求失败 (HTTP ${res.status})`,
-              [
-                ...(res.status === 403 ? [] : [{ label: '重试', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) }]),
-                { label: '去虎牙观看 ↗', href: roomMeta.huya_url },
-              ]
-            );
-            return;
-          }
-
-          ctrl.streamData = payload;
-          if (payload.nick) nameEl.textContent = payload.nick;
-          if (payload.huya_url) extLink.href = safeHttpUrl(payload.huya_url) || extLink.href;
-
-          if (!payload.is_live || !Array.isArray(payload.lines) || !payload.lines.length) {
-            ctrl.destroyPlayer();
-            ctrl.stopDanmaku();
-            ctrl.setState('offline', '未开播');
-            const offlineActions = [
-              { label: '刷新状态', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) },
-              { label: '实时数据', href: `/data#/room/${encodeURIComponent(roomId)}` },
-            ];
-            if (!roomMeta.is_core && roomMeta.star_url && String(roomMeta.star_url).startsWith('/star/')) {
-              offlineActions.push({ label: '专属星球', href: roomMeta.star_url });
-            }
-            offlineActions.push({ label: '去虎牙直播间 ↗', href: payload.huya_url || roomMeta.huya_url });
-            ctrl.setOverlay(
-              '主播当前未开播',
-              payload.title || '开播后点击刷新即可自动拉流。',
-              offlineActions,
-              payload.cover_url
-            );
-            return;
-          }
-
-          if (payload.policy === 'client_guard' && !ctrl.guardAccepted) {
-            ctrl.setState('blocked', '观时提示');
-            ctrl.setOverlay(
-              '虎牙有效观时提示',
-              '网页同屏播放不计入虎牙官方有效观时。建议先在虎牙客户端打开直播间，或点击下方继续同屏观看。',
-              [
-                {
-                  label: '继续同屏观看',
-                  primary: true,
-                  onClick: () => {
-                    ctrl.guardAccepted = true;
-                    const bitrate = pickBitrateForTile(payload.bitrates, roomId);
-                    const line = pickLeastLoadedLine(payload.lines, '', roomId, ctrl.failedCdns);
-                    ctrl.startPlayback(line, bitrate, { hotSwap: false });
-                  },
-                },
-                { label: '去虎牙客户端看 ↗', href: payload.huya_url || roomMeta.huya_url },
-              ],
-              payload.cover_url
-            );
-            return;
-          }
-
-          const preferredCdn = canHotSwap && ctrl.activeLine ? ctrl.activeLine.cdn : '';
-          const preferredRate = canHotSwap ? ctrl.activeBitrate : pickBitrateForTile(payload.bitrates, roomId);
-          const line = pickLeastLoadedLine(payload.lines, preferredCdn, roomId, ctrl.failedCdns);
-          ctrl.startPlayback(line, preferredRate, { hotSwap: canHotSwap });
-          ctrl.syncDanmakuState();
+          payload = await res.json().catch(() => ({}));
         } catch {
           if (ctrl.destroyed) return;
           swapPill.hidden = true;
@@ -1595,26 +2051,134 @@
               { label: '去虎牙观看 ↗', href: roomMeta.huya_url },
             ]);
           }
+          return;
         }
+
+        if (ctrl.destroyed) return;
+        if (!res.ok) {
+          swapPill.hidden = true;
+          ctrl.stopDanmaku();
+          ctrl.setState(res.status === 403 ? 'blocked' : 'error', res.status === 403 ? '已关闭' : '获取失败');
+          ctrl.setOverlay(
+            res.status === 403 ? '该直播间暂未开启同屏' : '无法获取直播流',
+            payload.error || `请求失败 (HTTP ${res.status})`,
+            [
+              ...(res.status === 403 ? [] : [{ label: '重试', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) }]),
+              { label: '去虎牙观看 ↗', href: roomMeta.huya_url },
+            ]
+          );
+          return;
+        }
+
+        ctrl.streamData = payload;
+        if (payload.nick) nameEl.textContent = payload.nick;
+        if (payload.huya_url) extLink.href = safeHttpUrl(payload.huya_url) || extLink.href;
+
+        if (!payload.is_live || !Array.isArray(payload.lines) || !payload.lines.length) {
+          ctrl.destroyPlayer();
+          ctrl.stopDanmaku();
+          ctrl.setState('offline', '未开播');
+          const offlineActions = [
+            { label: '刷新状态', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) },
+            { label: '实时数据', href: `/data#/room/${encodeURIComponent(roomId)}` },
+          ];
+          if (!roomMeta.is_core && roomMeta.star_url && String(roomMeta.star_url).startsWith('/star/')) {
+            offlineActions.push({ label: '专属星球', href: roomMeta.star_url });
+          }
+          offlineActions.push({ label: '去虎牙直播间 ↗', href: payload.huya_url || roomMeta.huya_url });
+          ctrl.setOverlay(
+            '主播当前未开播',
+            payload.title || '开播后点击刷新即可自动拉流。',
+            offlineActions,
+            payload.cover_url
+          );
+          return;
+        }
+
+        if (payload.policy === 'client_guard' && !ctrl.guardAccepted) {
+          ctrl.setState('blocked', '观时提示');
+          ctrl.setOverlay(
+            '虎牙有效观时提示',
+            '网页同屏播放不计入虎牙官方有效观时。建议先在虎牙客户端打开直播间，或点击下方继续同屏观看。',
+            [
+              {
+                label: '继续同屏观看',
+                primary: true,
+                onClick: () => {
+                  ctrl.guardAccepted = true;
+                  const bitrate = pickBitrateForTile(payload.bitrates, roomId);
+                  const line = pickLeastLoadedLine(payload.lines, '', roomId, ctrl.failedCdns);
+                  ctrl.startPlayback(line, bitrate, { hotSwap: false });
+                },
+              },
+              { label: '去虎牙客户端看 ↗', href: payload.huya_url || roomMeta.huya_url },
+            ],
+            payload.cover_url
+          );
+          return;
+        }
+
+        const preferredCdn = canHotSwap && ctrl.activeLine ? ctrl.activeLine.cdn : '';
+        const preferredRate = canHotSwap ? ctrl.activeBitrate : pickBitrateForTile(payload.bitrates, roomId);
+        const line = pickLeastLoadedLine(payload.lines, preferredCdn, roomId, ctrl.failedCdns);
+        try {
+          ctrl.startPlayback(line, preferredRate, { hotSwap: canHotSwap });
+        } catch (err) {
+          if (ctrl.destroyed) return;
+          swapPill.hidden = true;
+          if (!canHotSwap) {
+            const detail = err && err.message ? String(err.message).slice(0, 80) : '播放器初始化异常';
+            ctrl.setState('error', '播放异常');
+            ctrl.setOverlay('浏览器播放器初始化失败', `${detail}，可尝试刷新或更换系统浏览器。`, [
+              { label: '重试', primary: true, onClick: () => ctrl.loadStream({ refresh: true }) },
+              { label: '去虎牙观看 ↗', href: payload.huya_url || roomMeta.huya_url },
+            ], payload.cover_url);
+          }
+          return;
+        }
+        try {
+          ctrl.syncDanmakuState();
+        } catch {}
       },
 
       destroy() {
         ctrl.destroyed = true;
         ctrl.clearControlsTimer();
+        ctrl.clearStartupTimer();
+        ctrl.clearAutoResumeTimer();
+        ctrl.clearStablePlayTimer();
+        setTileCssFullscreen(article, false);
         ctrl.stopDanmaku();
         ctrl.destroyPlayer();
         article.remove();
       },
     };
 
-    const toggleTileAudio = () => {
-      if (state.audibleRoomIds.has(roomId)) state.audibleRoomIds.delete(roomId);
-      else state.audibleRoomIds.add(roomId);
+    const enableTileAudio = () => {
+      if (state.singleAudibleBrowser) {
+        state.audibleRoomIds.clear();
+      }
+      state.audibleRoomIds.add(roomId);
+      state.lastAudioFocusRoomId = roomId;
+      state.lastAudioFocusAt = Date.now();
+      state.recentSwitchPauseCount = 0;
       syncAllTileAudio();
+    };
+
+    const toggleTileAudio = () => {
+      if (state.audibleRoomIds.has(roomId)) {
+        state.audibleRoomIds.delete(roomId);
+        syncAllTileAudio();
+      } else {
+        enableTileAudio();
+      }
     };
     const soloTileAudio = () => {
       state.audibleRoomIds.clear();
       state.audibleRoomIds.add(roomId);
+      state.lastAudioFocusRoomId = roomId;
+      state.lastAudioFocusAt = Date.now();
+      state.recentSwitchPauseCount = 0;
       syncAllTileAudio();
       showToast(`已切换为仅听 ${roomMeta.name}`);
     };
@@ -1630,8 +2194,7 @@
     });
     quickUnmuteBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      state.audibleRoomIds.add(roomId);
-      syncAllTileAudio();
+      enableTileAudio();
     });
 
     volSlider.addEventListener('input', () => {
@@ -1639,8 +2202,7 @@
       ctrl.volume = v;
       state.volumes[roomId] = Math.round(v * 20) / 20;
       if (v > 0 && !state.audibleRoomIds.has(roomId)) {
-        state.audibleRoomIds.add(roomId);
-        syncAllTileAudio();
+        enableTileAudio();
       } else if (v === 0 && state.audibleRoomIds.has(roomId)) {
         state.audibleRoomIds.delete(roomId);
         syncAllTileAudio();
@@ -1688,6 +2250,146 @@
       };
       v.addEventListener('loadedmetadata', onMetaOrResize);
       v.addEventListener('resize', onMetaOrResize);
+
+      // Keep iOS Safari/WKWebView rolling after exiting native video fullscreen
+      v.addEventListener('webkitbeginfullscreen', () => {
+        if (ctrl.video === v) ctrl.inNativeFullscreen = true;
+      });
+      v.addEventListener('webkitendfullscreen', () => {
+        if (ctrl.video === v) {
+          ctrl.inNativeFullscreen = false;
+          if (!ctrl.destroyed && ctrl.status === 'playing' && v.paused) {
+            safePlay(v).catch(() => {});
+          }
+        }
+      });
+
+      // Reset consecutive pause counter once playback stays stable long enough (15s > HLS stall reconnect cycle)
+      v.addEventListener('playing', () => {
+        if (ctrl.destroyed || ctrl.video !== v) return;
+        ctrl.browserSingleVideoPaused = false;
+        ctrl.clearStablePlayTimer();
+        ctrl.stablePlayTimer = setTimeout(() => {
+          ctrl.stablePlayTimer = null;
+          if (!ctrl.destroyed && ctrl.video === v && ctrl.status === 'playing' && !v.paused) {
+            ctrl.autoResumeCount = 0;
+          }
+        }, 15000);
+      });
+
+      // Runtime single-AudioFocus detection with 3-tier recovery:
+      // Tier 1: mute victim & resume after 220ms handoff (WeChat XWeb / simple single-AudioFocus)
+      // Tier 2: if resuming muted MSE tile still pauses sibling (Chromium WasAlwaysMuted() trap),
+      //         hot-swap muted MSE tiles to video-only (hasAudio: false) so multi-stream keeps playing
+      // Tier 3: if browser enforces a hard single-video lock (e.g. Quark native player), enter singleActiveVideoMode
+      v.addEventListener('pause', () => {
+        if (ctrl.destroyed || ctrl.suppressPause || ctrl.video !== v || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null || !v.paused || document.hidden || ctrl.status !== 'playing' || v.ended || ctrl.inNativeFullscreen) {
+          return;
+        }
+        ctrl.clearStablePlayTimer();
+        const now = Date.now();
+        const isMultiAudioConflict =
+          state.audibleRoomIds.has(roomId) &&
+          (state.audibleRoomIds.size > 1 ||
+            (state.lastAudioFocusRoomId && state.lastAudioFocusRoomId !== roomId && now - state.lastAudioFocusAt < 4000));
+
+        if (isMultiAudioConflict) {
+          resolveSingleAudibleConflict(roomId);
+          v.muted = true;
+          // Delay resume slightly so Android AudioManager / MIUI MediaSession finishes releasing focus cleanly
+          ctrl.clearAutoResumeTimer();
+          ctrl.autoResumeTimer = setTimeout(() => {
+            ctrl.autoResumeTimer = null;
+            if (ctrl.destroyed || ctrl.video !== v || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
+              return;
+            }
+            v.muted = true;
+            safePlay(v).catch(() => {});
+          }, 220);
+          return;
+        }
+
+        // In single-audible browsers, Android AudioManager may deliver an async pause to either tile
+        // right after an intentional audio switch.
+        const isRecentAudioSwitch =
+          state.singleAudibleBrowser &&
+          now - state.lastAudioFocusAt < 2500;
+
+        if (isRecentAudioSwitch) {
+          state.recentSwitchPauseCount = (state.recentSwitchPauseCount || 0) + 1;
+          const isAudibleTile = state.audibleRoomIds.has(roomId);
+          // Tier 2: Chromium WasAlwaysMuted() keeps HasUnmutedAudio()=true on once-unmuted MSE videos even after muted=true.
+          // If the audible tile gets paused back (or muted tile pauses twice), strip audio track on muted MSE tiles via hot-swap.
+          if (
+            !state.videoOnlyMutedMse &&
+            hasAnyMutedMseWithAudioTrack() &&
+            (isAudibleTile || state.recentSwitchPauseCount >= 2)
+          ) {
+            enableVideoOnlyMutedMseMode();
+            if (isAudibleTile) {
+              ctrl.clearAutoResumeTimer();
+              ctrl.autoResumeTimer = setTimeout(() => {
+                ctrl.autoResumeTimer = null;
+                if (ctrl.destroyed || ctrl.video !== v || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
+                  return;
+                }
+                v.muted = false;
+                safePlay(v).catch(() => {});
+              }, 180);
+            }
+            return;
+          }
+          // Tier 3: if ping-pong persists >= 3 times during a single switch (non-MSE or hard single-video lock),
+          // escalate immediately to singleActiveVideoMode instead of stuttering for 2.5s.
+          if (state.recentSwitchPauseCount >= 3 && state.selectedIds.length > 1) {
+            const preferredId =
+              (state.lastAudioFocusRoomId && state.tiles.has(state.lastAudioFocusRoomId) && state.lastAudioFocusRoomId) ||
+              Array.from(state.audibleRoomIds).find((id) => state.tiles.has(id)) ||
+              state.selectedIds.find((id) => id !== roomId) ||
+              roomId;
+            setSingleActiveVideoMode(true, { preferredRoomId: preferredId, reason: 'browser-lock' });
+            return;
+          }
+          ctrl.clearAutoResumeTimer();
+          v.muted = !isAudibleTile;
+          ctrl.autoResumeTimer = setTimeout(() => {
+            ctrl.autoResumeTimer = null;
+            if (ctrl.destroyed || ctrl.video !== v || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
+              return;
+            }
+            v.muted = !state.audibleRoomIds.has(roomId);
+            safePlay(v).catch(() => {});
+          }, 220);
+          return;
+        }
+
+        // Handle browsers that pause even muted concurrent videos (e.g. Android Quark / MIUI single-player lock):
+        // after 1 failed clean resume within 25s (covering 5-7s HLS stall-reconnect cycles), switch cleanly to singleActiveVideoMode.
+        ctrl.clearAutoResumeTimer();
+        if (now - ctrl.autoResumeWindowAt > 25000) {
+          ctrl.autoResumeWindowAt = now;
+          ctrl.autoResumeCount = 0;
+        }
+        if (ctrl.autoResumeCount >= 1 && state.selectedIds.length > 1) {
+          const audiblePick = Array.from(state.audibleRoomIds).find((id) => state.tiles.has(id));
+          const otherPlayingId = state.selectedIds.find((id) => {
+            if (id === roomId) return false;
+            const t = state.tiles.get(id);
+            return t && t.status === 'playing' && t.video && !t.video.paused;
+          }) || state.selectedIds.find((id) => id !== roomId) || roomId;
+          setSingleActiveVideoMode(true, { preferredRoomId: audiblePick || otherPlayingId, reason: 'browser-lock' });
+          return;
+        }
+        ctrl.autoResumeCount++;
+        ctrl.autoResumeTimer = setTimeout(() => {
+          ctrl.autoResumeTimer = null;
+          if (ctrl.destroyed || ctrl.video !== v || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
+            return;
+          }
+          v.muted = !state.audibleRoomIds.has(roomId);
+          safePlay(v).catch(() => {});
+        }, 250);
+      });
     }
 
     reloadBtn.addEventListener('click', () => {
@@ -1754,12 +2456,32 @@
     head.addEventListener('pointerdown', keepHudAlive);
     foot.addEventListener('pointerdown', keepHudAlive);
 
-    const toggleTileFullscreen = () => {
-      if (document.fullscreenElement === article) {
-        document.exitFullscreen().catch(() => {});
-      } else if (article.requestFullscreen) {
-        article.requestFullscreen().catch(() => {});
+    const toggleTileFullscreen = async () => {
+      if (article.classList.contains('is-css-fullscreen')) {
+        setTileCssFullscreen(article, false);
+        return;
       }
+      const fsEl = getFullscreenElement();
+      if (fsEl === article || fsEl === ctrl.video) {
+        exitDocumentFullscreen();
+        return;
+      }
+      // Tier 1: Container fullscreen (keeps custom HUD + danmaku on desktop & Android Chrome/Xiaomi)
+      const containerOk = await requestElementFullscreen(article);
+      if (containerOk) return;
+      // Tier 2: Native video fullscreen (iPhone Safari / iPhone Edge / iOS WKWebView)
+      if (ctrl.video && typeof ctrl.video.webkitEnterFullscreen === 'function') {
+        try {
+          ctrl.video.webkitEnterFullscreen();
+          return;
+        } catch {}
+      }
+      const videoOk = await requestElementFullscreen(ctrl.video);
+      if (videoOk) return;
+      // Tier 3: Viewport CSS fullscreen (works in every embedded mobile browser like Quark)
+      setTileCssFullscreen(article, true);
+      ctrl.showControlsTemporarily(3500);
+      showToast('已进入铺满全屏（再次点击全屏按钮退出）', 2200);
     };
 
     tileFsBtn.addEventListener('click', toggleTileFullscreen);
@@ -1768,7 +2490,17 @@
       removeRoom(roomId);
     });
 
+    overlay.addEventListener('click', (e) => {
+      if (ctrl.status === 'standby' && !(e.target && e.target.closest('button, a'))) {
+        activateSingleStreamRoom(roomId);
+      }
+    });
+
     videoStage.addEventListener('click', () => {
+      if (ctrl.status === 'standby') {
+        activateSingleStreamRoom(roomId);
+        return;
+      }
       if (isTouchOrCompactViewport()) {
         if (article.classList.contains('is-controls-open')) ctrl.hideControls();
         else ctrl.showControlsTemporarily(3500);
@@ -1795,8 +2527,17 @@
   }
 
   function syncAllTileAudio() {
-    for (const tile of state.tiles.values()) {
-      tile.syncAudioUI();
+    // Two-pass sync: always mute outgoing tiles FIRST, then unmute incoming tiles SECOND,
+    // so single-AudioFocus mobile browsers never observe two unmuted <video> elements at once.
+    for (const [rid, tile] of state.tiles.entries()) {
+      if (!state.audibleRoomIds.has(rid)) {
+        tile.syncAudioUI();
+      }
+    }
+    for (const [rid, tile] of state.tiles.entries()) {
+      if (state.audibleRoomIds.has(rid)) {
+        tile.syncAudioUI();
+      }
     }
   }
 
@@ -2027,14 +2768,25 @@
     state.selectedIds.push(clean);
     if (userInitiated && state.audibleRoomIds.size === 0) {
       state.audibleRoomIds.add(clean);
+      state.lastAudioFocusRoomId = clean;
+      state.lastAudioFocusAt = Date.now();
     }
     const tile = createTileController(clean);
     state.tiles.set(clean, tile);
     els.grid.append(tile.el);
     applyLayoutToDom();
     renderRoomList();
+    syncSingleStreamUI();
     persistState();
-    tile.loadStream({ refresh: false });
+    if (state.singleActiveVideoMode) {
+      if (userInitiated || !state.activeSingleRoomId || !state.tiles.has(state.activeSingleRoomId)) {
+        activateSingleStreamRoom(clean, { keepToast: true });
+      } else {
+        tile.enterStandby();
+      }
+    } else {
+      tile.loadStream({ refresh: false });
+    }
   }
 
   function removeRoom(roomId) {
@@ -2047,8 +2799,15 @@
     state.selectedIds = state.selectedIds.filter((id) => id !== clean);
     state.audibleRoomIds.delete(clean);
     if (state.focusedRoomId === clean) state.focusedRoomId = state.selectedIds[0] || '';
+    if (state.activeSingleRoomId === clean) {
+      state.activeSingleRoomId = '';
+      if (state.singleActiveVideoMode && state.selectedIds.length) {
+        activateSingleStreamRoom(state.selectedIds[0], { keepToast: true });
+      }
+    }
     applyLayoutToDom();
     renderRoomList();
+    syncSingleStreamUI();
     updateCdnStatsBar();
     persistState();
   }
@@ -2280,7 +3039,11 @@
           if (room.live_status === 'ON' && room.policy !== 'disabled') {
             tile.offlinePollCount = 0;
             if (tile.status === 'offline') {
-              tile.loadStream({ refresh: true });
+              if (state.singleActiveVideoMode && state.activeSingleRoomId && state.activeSingleRoomId !== rid) {
+                tile.enterStandby();
+              } else {
+                tile.loadStream({ refresh: true });
+              }
             }
           } else if (room.live_status !== 'ON') {
             tile.offlinePollCount = (tile.offlinePollCount || 0) + 1;
@@ -2322,6 +3085,12 @@
     }
     if (els.shareBtn) {
       els.shareBtn.addEventListener('click', shareCurrentWall);
+    }
+    if (els.singleStreamBtn) {
+      els.singleStreamBtn.addEventListener('click', () => setSingleActiveVideoMode(!state.singleActiveVideoMode, { reason: 'manual' }));
+    }
+    if (els.exitStandbyBtn) {
+      els.exitStandbyBtn.addEventListener('click', () => setSingleActiveVideoMode(false, { reason: 'manual' }));
     }
     els.closeSidebarBtn.addEventListener('click', () => setMobileDrawer(false));
     els.backdrop.addEventListener('click', () => setMobileDrawer(false));
@@ -2370,11 +3139,17 @@
       syncAllTileAudio();
     });
 
-    const toggleWallFullscreen = () => {
-      if (document.fullscreenElement === els.wallWrap) {
-        document.exitFullscreen().catch(() => {});
-      } else if (els.wallWrap.requestFullscreen) {
-        els.wallWrap.requestFullscreen().catch(() => {});
+    const toggleWallFullscreen = async () => {
+      if (getFullscreenElement() === els.wallWrap) {
+        exitDocumentFullscreen();
+        return;
+      }
+      const ok = await requestElementFullscreen(els.wallWrap);
+      if (!ok) {
+        toggleCleanMode();
+        if (state.cleanMode) {
+          showToast('当前浏览器不支持系统整墙全屏，已切换为清屏铺满', 2600);
+        }
       }
     };
     els.fullscreenBtn.addEventListener('click', toggleWallFullscreen);
@@ -2406,6 +3181,11 @@
         return;
       }
       const k = String(e.key || '').toLowerCase();
+      if (k === 'escape') {
+        const cssFs = document.querySelector('.lw-tile.is-css-fullscreen');
+        if (cssFs) setTileCssFullscreen(cssFs, false);
+        return;
+      }
       if (k === '1' || k === '2' || k === '4' || k === '9') setLayout(k);
       else if (k === '0') setLayout('focus');
       else if (k === 's') toggleSidebar();
@@ -2430,6 +3210,8 @@
         const nowPerf = performance.now();
         for (const tile of state.tiles.values()) {
           if (tile.status !== 'playing' || !tile.video || tile.video.paused) continue;
+          const isMse = Boolean(tile.player);
+          if (!isMse) continue;
           let latency = 0;
           if (tile.video.buffered && tile.video.buffered.length) {
             latency = tile.video.buffered.end(tile.video.buffered.length - 1) - (Number(tile.video.currentTime) || 0);
@@ -2505,6 +3287,8 @@
       return {
         roomId: t.roomId,
         status: t.status,
+        mode: t.player ? 'mse' : 'hls',
+        playerHasAudio: Boolean(t.playerHasAudio),
         cdn: t.activeLine ? t.activeLine.cdn : '',
         bitrate: t.activeBitrate,
         resolution: v ? `${v.videoWidth}x${v.videoHeight}` : '',

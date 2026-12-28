@@ -170,6 +170,25 @@
       .join('')}</div>`;
   }
 
+  function renderCloudHint(ctx, kind) {
+    const logged = Boolean(ctx?.member?.logged_in && ctx?.member?.member?.id);
+    const esc = ctx?.esc || ((v) => String(v ?? ''));
+    const name = esc(ctx?.memberName || '水友');
+    if (kind === 'cards') {
+      return logged
+        ? `<div class="xwr-cloud-hint" data-cloud-room="cards" data-logged="1"><span>☁ 已登录（${name}），69 款小卡与签到已开启云端同步</span></div>`
+        : '<div class="xwr-cloud-hint" data-cloud-room="cards" data-logged="0"><span>未登录仅存本机，登录后可云端保存进度</span><button type="button" class="xwr-cloud-hint-btn" data-open-login>去登录 →</button></div>';
+    }
+    if (kind === 'club') {
+      return logged
+        ? '<div class="xwr-cloud-hint" data-cloud-room="club" data-logged="1"><span>☁ 护照、便利店与秘密册已开启云同步（小鱼干保存在本机）</span></div>'
+        : '<div class="xwr-cloud-hint" data-cloud-room="club" data-logged="0"><span>护照签到、便利店与秘密册登录后可云端保存</span><button type="button" class="xwr-cloud-hint-btn" data-open-login>去登录 →</button></div>';
+    }
+    return logged
+      ? `<div class="xwr-cloud-hint" data-cloud-room="wall" data-logged="1"><span>☁ 已登录：${name} · 留言自动同步认证徽章与装扮</span></div>`
+      : '<div class="xwr-cloud-hint" data-cloud-room="wall" data-logged="0"><span>游客可直接留言；登录并绑定虎牙可带认证徽章与装扮</span><button type="button" class="xwr-cloud-hint-btn" data-open-login>去登录 →</button></div>';
+  }
+
   function renderHome(ctx) {
     const mode = getMode();
     const cfg = SETS[mode];
@@ -361,7 +380,7 @@
                 </div>
                 <div>
                   <h3 class="xwr-room-title">0609 魔术抽卡屋</h3>
-                  <p class="xwr-room-desc">69 款双子限定小卡、重复卡合成与星图收藏，本机图鉴进度实时同步。</p>
+                  <p class="xwr-room-desc">69 款双子限定小卡、重复卡合成与星图收藏，支持本机游玩与登录后云端同步。</p>
                 </div>
                 <div class="xwr-card-preview">
                   <a class="xwr-card-foil" href="#/cards" aria-label="前往抽小卡">
@@ -375,6 +394,7 @@
                     </div>
                   </div>
                 </div>
+                <div id="xwrRoomCloudCards">${renderCloudHint(ctx, 'cards')}</div>
               </div>
 
               <div class="xwr-room xwr-span-7">
@@ -414,6 +434,7 @@
                     </div>
                   </div>
                 </div>
+                <div id="xwrRoomCloudClub">${renderCloudHint(ctx, 'club')}</div>
               </div>
 
               <div class="xwr-room xwr-span-5">
@@ -451,6 +472,7 @@
                   <a href="#/archive">小唯档案</a>
                   <a href="#/submit">水友投稿</a>
                 </div>
+                <div id="xwrRoomCloudWall">${renderCloudHint(ctx, 'wall')}</div>
               </div>
             </div>
           </div>
@@ -1366,6 +1388,17 @@
     scheduleAuto();
   }
 
+  function updateMember(appCtx) {
+    if (!mounted || !hostRoot) return;
+    context = appCtx;
+    const cardsSlot = hostRoot.querySelector('#xwrRoomCloudCards');
+    const clubSlot = hostRoot.querySelector('#xwrRoomCloudClub');
+    const wallSlot = hostRoot.querySelector('#xwrRoomCloudWall');
+    if (cardsSlot) cardsSlot.innerHTML = renderCloudHint(appCtx, 'cards');
+    if (clubSlot) clubSlot.innerHTML = renderCloudHint(appCtx, 'club');
+    if (wallSlot) wallSlot.innerHTML = renderCloudHint(appCtx, 'wall');
+  }
+
   function updateDynamic(appCtx) {
     if (!mounted || !hostRoot) return;
     context = appCtx;
@@ -1373,6 +1406,7 @@
     const notesEl = hostRoot.querySelector('#xwrBurrowNotes');
     if (clipsEl) clipsEl.innerHTML = renderClipsMarkup(appCtx);
     if (notesEl) notesEl.innerHTML = renderNotesMarkup(appCtx);
+    updateMember(appCtx);
   }
 
   function step(dir) {
@@ -1415,6 +1449,7 @@
     renderHome,
     mount,
     updateDynamic,
+    updateMember,
     step,
     togglePause,
     unmount,

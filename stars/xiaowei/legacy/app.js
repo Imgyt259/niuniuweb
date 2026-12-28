@@ -743,6 +743,7 @@
     const save = (key, value) => XW.set('gemini.' + key, value);
     const cloud = () => window.XiaoweiCloud;
     const cloudReady = () => Boolean(cloud()?.isActive());
+    const cloudTip = (scope) => (typeof cloud()?.renderInlineTip === 'function' ? cloud().renderInlineTip(scope) : '');
     const cloudGuard = () => {
       const c = cloud();
       if (!c) return false;
@@ -1583,9 +1584,11 @@
             .reverse()
             .map((d) => new Date(d * 86400000).toISOString().slice(5, 10) + ' ✓')
             .join('　') +
-          '</p><small>' +
-          (cs ? '已同步至云端账号（北京时间结算）' : '记录保存在本机浏览器') +
-          '</small>',
+          '</p>' +
+          (cloudTip('签到护照') ||
+            '<small>' +
+              (cs ? '已同步至云端账号（北京时间结算）' : '记录保存在本机浏览器') +
+              '</small>'),
       );
       if ($('#weekly')) $('#weekly').onclick = () => prize('Seven Days', 2);
       if (afterSign) document.dispatchEvent(new Event('xw:passport-signed'));
@@ -1761,7 +1764,7 @@
       'afterend',
       '<button id="petsOn">放出桌宠</button>',
     );
-    const embeddedPet = Boolean(document.documentElement.dataset.embed);
+    const embeddedPet = Boolean(embedMode || document.documentElement.dataset.embed);
     const compactPet = () => embeddedPet && innerWidth <= 800;
     const bottom = () => {
       const ph = pet.offsetHeight || (innerWidth <= 800 ? 84 : 115);
@@ -2111,7 +2114,7 @@
     let pendingPerch = 0,
       grace = 0;
     const interactive =
-      '#mast a,#mast button,main :is(input,textarea,select,button,a,summary),#foot :is(button,a),.cozy-intro h1,.cozy-legacy-title,#collector h2,#toast,#notice10';
+      '#mast a,#mast button,main :is(input,textarea,select,button,a,summary),#foot :is(button,a),.cozy-intro h1,.cozy-legacy-title,#collector h2,.form-panel :is(h3,p),.wall-member-tip,#toast,#notice10';
     function spots() {
       const height = innerHeight;
       const items = [];
@@ -2409,7 +2412,8 @@
                 '</button>',
             )
             .join('') +
-          '<input id="pin10" inputmode="numeric" maxlength="4" placeholder="四位秘密数字" aria-label="四位秘密数字">',
+          '<input id="pin10" inputmode="numeric" maxlength="4" placeholder="四位秘密数字" aria-label="四位秘密数字">' +
+          cloudTip('秘密发现册'),
       );
       $('#pin10').oninput = (e) => {
         if (e.target.value === '0609') hiddenPhoto();
@@ -2520,7 +2524,8 @@
             .join('') +
           '</div><p id="rule10">' +
           (used ? '今日已领取，点选包装查看收藏。' : '每天可选一盒，领取时自动签到。') +
-          '</p><button id="take10" hidden></button>',
+          '</p><button id="take10" hidden></button>' +
+          cloudTip('豆奶便利店'),
       );
       panel.querySelectorAll('#ice button').forEach(
         (b) =>
@@ -2853,6 +2858,12 @@
       const deck = $('#deck'),
         storeKey = 'secret13',
         groups = ['经典写真', ...stages.slice(0, 4), '软软珍藏'];
+      let deckCloudTip = $('#deckCloudTip');
+      if (!deckCloudTip && $('#balance69')) {
+        deckCloudTip = document.createElement('div');
+        deckCloudTip.id = 'deckCloudTip';
+        $('#balance69').after(deckCloudTip);
+      }
       const tiers = [
         ['SP', 1, [1, 30, 53, 12, 11, 60], '#962454'],
         ['UR', 4, [9, 8, 29, 27, 33, 45, 39, 50, 67], '#89500c'],
@@ -2975,10 +2986,24 @@
         const info = signed ? '今日剩余 ' + left + ' / ' + limit + ' 抽' : '今日尚未签到';
         $('#quota69').textContent = $('#balance69').textContent = info;
         if ($('#hint')) {
-          $('#hint').textContent = cloudReady()
-            ? '每日签到后可抽 7 × 累计签到天数次，当天有效（北京时间结算）。每次独立抽取，允许重复。同等级内等概率，收藏已同步至云端。'
-            : '每日签到后可抽 7 × 累计签到天数次，当天有效。每次独立抽取，允许重复。同等级内等概率，收藏保存在本机。';
+          const st = cloud()?.status?.() || 'guest';
+          const canLogin = parent !== window;
+          if (cloudReady()) {
+            $('#hint').textContent =
+              '每日签到后可抽 7 × 累计签到天数次，当天有效（北京时间结算）。每次独立抽取，允许重复。同等级内等概率，收藏已同步至云端。';
+          } else if (st === 'needs_choice') {
+            $('#hint').innerHTML =
+              '每日签到后可抽 7 × 累计签到天数次，当天有效。已登录账号，请先在顶部选择继承本机记录或全新开始。<button type="button" class="xw-cloud-link" data-cloud-act="choice">去选择 →</button>';
+          } else if (st === 'unavailable') {
+            $('#hint').textContent =
+              '每日签到后可抽 7 × 累计签到天数次，当天有效。每次独立抽取，允许重复。同等级内等概率，当前云存档暂未启用，收藏保存在本机。';
+          } else {
+            $('#hint').innerHTML =
+              '每日签到后可抽 7 × 累计签到天数次，当天有效。每次独立抽取，允许重复。同等级内等概率，当前仅保存在本机浏览器，登录后可云端同步。' +
+              (canLogin ? '<button type="button" class="xw-cloud-link" data-cloud-act="login">去登录 →</button>' : '');
+          }
         }
+        if (deckCloudTip) deckCloudTip.innerHTML = cloudTip('69 款小卡与卡册');
         document.querySelectorAll('.draw').forEach((b) => {
           b.disabled = signed && !left && !data.pending;
           b.textContent = data.pending
@@ -3925,6 +3950,7 @@
           album();
         if (W.open && $('#wTitle').textContent === 'Milk Shop') shop();
         else if (W.open && $('#wTitle').textContent === 'Secret Book') secrets();
+        if (box.open && $('#heading').textContent === 'My Passport') passport(false);
       });
       document.addEventListener('passport69', refresh);
       addEventListener('storage', (e) => {
