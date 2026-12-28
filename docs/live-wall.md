@@ -23,7 +23,10 @@
    - **影院交互与快捷键**：侧栏按「正在直播 / 暂未开播」分组，整卡点击即可加入或移出同屏；`2 屏` 铺满全宽双屏，`4 屏`（2×2）、`9 屏`（3×3）与 `聚焦` 均按视口高度自适应一屏装全、无需上下滚动；支持双击画面切聚焦或单格全屏，以及键盘快捷键（`1/2/4/9/0` 切布局、`S` 侧栏、`D` 弹幕、`M` 全静音、`L` 关灯/开灯、`C` 清屏、`F` 全屏）。
    - **跨线路分流**：虎牙 HTTP-FLV 节点实测为 HTTP/1.1，前端按各域名当前活跃连接数自动把多路画面分散到 `al.flv.huya.com`、`tx.flv.huya.com`、`hs.flv.huya.com`，绕开浏览器单域名 6 连接上限。
    - **双 `<video>` 无缝热切线与画面防卡死自愈**：每格内置主/备两个 `<video>`，切线路、切清晰度或刷新重连时先在备用标签拉流并等待首帧（`requestVideoFrameCallback` / `loadeddata`）再原子切换并销毁旧实例，避免黑屏闪烁；启用 `liveSync` 柔性追帧替代硬跳 seek、基于 `requestVideoFrameCallback` 真实已渲染帧数的看门狗、流内 `MEDIA_INFO` 分辨率切换主动重建 MSE 解码器、`visibilitychange` 回前台追帧，以及连续冻帧自动跨 CDN 轮换。
-   - Safari 等不支持 MSE 的环境自动降级为原生 HLS（`m3u8`）。
+   - **移动端跨浏览器兼容与自适应兜底**：
+     - **播放回退**：全 `<video>` 启用 `playsinline`、`webkit-playsinline`、`x5-playsinline` 与 `disableRemotePlayback`；FLV 能力检测同时校验 `mpegts.isSupported()` 与 `getFeatureList().mseLivePlayback`；当 iOS WKWebView / 国产定制浏览器在 MSE/FLV 初始化、起播报错或 7.5 秒首帧超时后自动降级为原生 HLS（`m3u8`）并支持跨 CDN 线路与超时回退，不再将播放器异常误报为网络请求失败。
+     - **运行时单音频焦点自检**：PC 端、iOS Safari/Edge 等支持多路混音的浏览器保持原生独立混音不变；音频切换采用「先全静音旧路、再开声新路」两阶段同步，避免移动端单音频焦点瞬时重叠。当小米浏览器等移动端内核在第二路开声时强行 `pause()` 第一路视频，前端实时捕获该非用户暂停事件，立刻将旧路切回静音并调用 `play()` 保活画面、将本会话切换为平滑单路切声并提示用户，且切声宽限窗口内不误判为单路视频限制，杜绝反复快速切声或刷新互卡；若浏览器限制连静音双播也只允许单路播放（如部分安卓夸克内核），则停止无效重连循环并给出恢复播放或切 1 屏引导。
+     - **三层全屏兜底**：单格全屏按「标准容器全屏（保留弹幕）→ 原生视频全屏（iPhone Safari / Edge `webkitEnterFullscreen`）→ CSS 视口铺满全屏（夸克等受限内核）」逐级降级；整墙全屏在不支持容器全屏的移动端浏览器自动降级为清屏铺满模式。
 3. **浏览器直连弹幕（[public/assets/huya-danmaku.js](../public/assets/huya-danmaku.js)）**
    - 复用站内 JCE/Tars 协议思路实现零依赖浏览器端编解码器，直接连接 `wss://cdnws.api.huya.com` 订阅 `live:<uid>` / `chat:<uid>` 并维持 25 秒应用层心跳。
    - 支持全局弹幕开关、单格弹幕开关与 `精简 / 适中 / 密集` 密度限流，所有弹幕文本使用 `textContent` 安全渲染；页面切后台（`document.hidden`）自动丢弃新弹幕与跳过轮询。

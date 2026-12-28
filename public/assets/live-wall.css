@@ -1041,6 +1041,23 @@ body.lw-body[data-lw-theme="dark"] .lw-tile {
   outline-offset: -2px;
 }
 
+body.lw-body.has-css-fullscreen {
+  overflow: hidden;
+}
+
+.lw-tile.is-css-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  inline-size: 100vw;
+  block-size: 100dvh;
+  max-inline-size: none;
+  max-block-size: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+  border: 0;
+}
+
 .lw-tile-head[draggable="true"] {
   cursor: grab;
 }

@@ -213,6 +213,16 @@ test('createLiveWallService enforces whitelist, policy, 30s cache, single-flight
   assert.match(clientJs, /shareCurrentWall/);
   assert.match(clientJs, /moveRoomToIndex/);
   assert.match(clientJs, /soloTileAudio/);
+  assert.match(clientJs, /resolveSingleAudibleConflict/);
+  assert.match(clientJs, /isRecentAudioSwitch/);
+  assert.match(clientJs, /mseLivePlayback/);
+  assert.match(clientJs, /STARTUP_FALLBACK_TIMEOUT_MS/);
+  assert.match(clientJs, /HLS_STARTUP_TIMEOUT_MS/);
+  assert.match(clientJs, /webkitEnterFullscreen/);
+  assert.match(clientJs, /setTileCssFullscreen/);
+  assert.match(clientJs, /startNativeHls/);
+  assert.match(clientJs, /disableRemotePlayback\s*=\s*true/);
+  assert.match(clientCss, /\.lw-tile\.is-css-fullscreen/);
   assert.match(clientHtml, /id="lwCleanBtn"/);
   assert.match(clientHtml, /id="lwMobileMoreBtn"/);
   assert.match(clientHtml, /id="lwShareBtn"/);
@@ -469,4 +479,444 @@ test('server.mjs + PostgreSQL 集成验证：/live-wall 页面、白名单与策
   assert.equal(meRes.status, 200);
   const meJson = await meRes.json();
   assert.equal(meJson.logged_in, false);
+});
+
+test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLivePlayback=false, and FLV startup timeout HLS fallback', async () => {
+  const clientSrc = fs.readFileSync('public/assets/live-wall.js', 'utf8');
+
+  function makeLiveWallHarness({
+    mseLivePlayback = true,
+    flvAutoPlay = true,
+    xiaomiSingleAudioFocus = false,
+    asyncAudioFocusPause = false,
+  } = {}) {
+    const videos = [];
+    const timers = new Map();
+    let nextTimerId = 1;
+    let fakeNow = 1770000000000;
+
+    function createClassList(el) {
+      const set = new Set();
+      return {
+        add(...cs) { for (const c of cs) if (c) set.add(c); el._className = [...set].join(' '); },
+        remove(...cs) { for (const c of cs) set.delete(c); el._className = [...set].join(' '); },
+        toggle(c, force) {
+          const on = typeof force === 'boolean' ? force : !set.has(c);
+          if (on) set.add(c); else set.delete(c);
+          el._className = [...set].join(' ');
+          return on;
+        },
+        contains(c) { return set.has(c); },
+      };
+    }
+
+    function createEl(tag, id = '') {
+      const listeners = new Map();
+      const children = [];
+      const attrs = new Map();
+      const el = {
+        tagName: String(tag).toUpperCase(),
+        id,
+        dataset: {},
+        style: { setProperty() {} },
+        hidden: false,
+        value: '',
+        checked: false,
+        textContent: '',
+        title: '',
+        href: '',
+        src: '',
+        children,
+        parentNode: null,
+        _className: '',
+        get className() { return el._className; },
+        set className(v) {
+          el._className = String(v || '');
+          el.classList = createClassList(el);
+          for (const c of el._className.split(/\s+/).filter(Boolean)) el.classList.add(c);
+        },
+        setAttribute(k, v) { attrs.set(k, String(v)); },
+        getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+        removeAttribute(k) {
+          attrs.delete(k);
+          if (k === 'src') el.src = '';
+        },
+        append(...nodes) {
+          for (const n of nodes) {
+            if (!n) continue;
+            if (typeof n === 'object' && n.tagName === 'FRAGMENT') {
+              const moved = [...n.children];
+              n.children.length = 0;
+              el.append(...moved);
+              continue;
+            }
+            if (typeof n === 'object') {
+              if (n.parentNode && Array.isArray(n.parentNode.children)) {
+                const idx = n.parentNode.children.indexOf(n);
+                if (idx >= 0) n.parentNode.children.splice(idx, 1);
+              }
+              n.parentNode = el;
+              children.push(n);
+            }
+          }
+        },
+        replaceChildren(...nodes) {
+          children.length = 0;
+          el.append(...nodes);
+        },
+        insertBefore(node, ref) {
+          if (node.parentNode && Array.isArray(node.parentNode.children)) {
+            const idx = node.parentNode.children.indexOf(node);
+            if (idx >= 0) node.parentNode.children.splice(idx, 1);
+          }
+          node.parentNode = el;
+          const refIdx = ref ? children.indexOf(ref) : -1;
+          if (refIdx >= 0) children.splice(refIdx, 0, node);
+          else children.push(node);
+        },
+        remove() {
+          if (el.parentNode && Array.isArray(el.parentNode.children)) {
+            const idx = el.parentNode.children.indexOf(el);
+            if (idx >= 0) el.parentNode.children.splice(idx, 1);
+          }
+          el.parentNode = null;
+        },
+        addEventListener(type, fn, opts) {
+          if (!listeners.has(type)) listeners.set(type, []);
+          listeners.get(type).push({ fn, once: Boolean(opts && opts.once) });
+        },
+        dispatchEvent(evt) {
+          const list = [...(listeners.get(evt.type) || [])];
+          for (const entry of list) {
+            if (entry.once) {
+              const arr = listeners.get(evt.type);
+              const idx = arr ? arr.indexOf(entry) : -1;
+              if (idx >= 0) arr.splice(idx, 1);
+            }
+            entry.fn.call(el, evt);
+          }
+        },
+        click() {
+          el.dispatchEvent({ type: 'click', target: el, preventDefault() {}, stopPropagation() {} });
+        },
+        querySelector(sel) {
+          const walk = (node) => {
+            for (const c of node.children || []) {
+              if (sel.startsWith('.') && c.classList && c.classList.contains(sel.slice(1))) return c;
+              if (sel.startsWith('#') && c.id === sel.slice(1)) return c;
+              const hit = walk(c);
+              if (hit) return hit;
+            }
+            return null;
+          };
+          return walk(el);
+        },
+        querySelectorAll(sel) {
+          const out = [];
+          const walk = (node) => {
+            for (const c of node.children || []) {
+              if (sel.startsWith('.') && c.classList && c.classList.contains(sel.slice(1))) out.push(c);
+              walk(c);
+            }
+          };
+          walk(el);
+          return out;
+        },
+        contains(other) {
+          if (other === el) return true;
+          for (const c of children) if (c.contains && c.contains(other)) return true;
+          return false;
+        },
+        getBoundingClientRect() { return { width: 640, height: 360 }; },
+        focus() {},
+      };
+      el.classList = createClassList(el);
+
+      if (el.tagName === 'VIDEO') {
+        let _muted = true;
+        el.paused = true;
+        el.ended = false;
+        el.volume = 0.8;
+        el.currentTime = 0;
+        el.videoWidth = 1280;
+        el.videoHeight = 720;
+        el.readyState = 4;
+        el.buffered = { length: 1, end: () => el.currentTime + 1.2 };
+        el.canPlayType = (mime) => (mime === 'application/vnd.apple.mpegurl' ? 'maybe' : '');
+        Object.defineProperty(el, 'muted', {
+          get() { return _muted; },
+          set(val) {
+            const next = Boolean(val);
+            const wasMuted = _muted;
+            _muted = next;
+            // Simulate Xiaomi Browser single-AudioFocus enforcement:
+            // unmuting a second playing video immediately pauses any other unmuted playing video.
+            if (xiaomiSingleAudioFocus && wasMuted && !next && !el.paused) {
+              for (const other of videos) {
+                if (other !== el && !other.paused && !other.muted) {
+                  other.paused = true;
+                  other.dispatchEvent({ type: 'pause' });
+                }
+              }
+            }
+          },
+        });
+        el.play = () => {
+          if (!flvAutoPlay && !el.src) {
+            return Promise.resolve();
+          }
+          el.paused = false;
+          if (xiaomiSingleAudioFocus && !el.muted) {
+            for (const other of videos) {
+              if (other !== el && !other.paused && !other.muted) {
+                other.paused = true;
+                other.dispatchEvent({ type: 'pause' });
+              }
+            }
+          }
+          el.dispatchEvent({ type: 'playing' });
+          return Promise.resolve();
+        };
+        el.pause = () => {
+          if (!el.paused) {
+            el.paused = true;
+            el.dispatchEvent({ type: 'pause' });
+          }
+        };
+        el.load = () => {};
+        videos.push(el);
+      }
+
+      return el;
+    }
+
+    const byId = new Map();
+    for (const id of [
+      'lwTopbar', 'lwShell', 'lwSidebar', 'lwBackdrop', 'lwTogglePickerBtn', 'lwMobilePickerBtn',
+      'lwMobileCleanBtn', 'lwMobileMoreBtn', 'lwCleanBtn', 'lwExitCleanPill', 'lwShareBtn', 'lwToast',
+      'lwCloseSidebarBtn', 'lwSelectedCount', 'lwSelectedCountMobile', 'lwLiveSummary', 'lwSearchInput',
+      'lwLiveOnlyCheck', 'lwLoadAllLiveBtn', 'lwEmptyLoadLiveBtn', 'lwEmptyOpenPickerBtn', 'lwClearWallBtn',
+      'lwRefreshRoomsBtn', 'lwRoomList', 'lwQualityMode', 'lwDanmakuToggleBtn', 'lwDanmakuDensity',
+      'lwMuteAllBtn', 'lwThemeBtn', 'lwFullscreenBtn', 'lwNoticeStrip', 'lwDismissNoticeBtn', 'lwWallWrap',
+      'lwEmptyState', 'lwGrid', 'lwCdnStats', 'lwStage',
+    ]) {
+      byId.set(id, createEl('div', id));
+    }
+
+    const docListeners = new Map();
+    const document = {
+      hidden: false,
+      body: createEl('body', 'body'),
+      documentElement: createEl('html', 'html'),
+      getElementById: (id) => byId.get(id) || null,
+      querySelector: (sel) => {
+        if (sel === '.lw-tile.is-css-fullscreen') {
+          return byId.get('lwGrid').children.find((t) => t.classList.contains('is-css-fullscreen')) || null;
+        }
+        return null;
+      },
+      querySelectorAll: () => [],
+      createElement: (tag) => createEl(tag),
+      createElementNS: (_ns, tag) => createEl(tag),
+      createDocumentFragment: () => createEl('fragment'),
+      createTextNode: (t) => ({ nodeType: 3, textContent: String(t) }),
+      addEventListener: (type, fn) => {
+        if (!docListeners.has(type)) docListeners.set(type, []);
+        docListeners.get(type).push(fn);
+      },
+    };
+
+    const mpegtsPlayers = [];
+    const setTimer = (fn, ms = 0) => {
+      const id = nextTimerId++;
+      timers.set(id, { fn, at: fakeNow + ms, interval: 0 });
+      return id;
+    };
+    const clearTimer = (id) => { timers.delete(id); };
+    const setInt = (fn, ms = 1000) => {
+      const id = nextTimerId++;
+      timers.set(id, { fn, at: fakeNow + ms, interval: ms });
+      return id;
+    };
+    const clearInt = (id) => { timers.delete(id); };
+
+    const windowObj = {
+      location: { origin: 'https://nncm.top', search: '?rooms=31460383,25299188&layout=2' },
+      matchMedia: () => ({ matches: false }),
+      addEventListener() {},
+      requestAnimationFrame: (fn) => fn(),
+      cancelAnimationFrame() {},
+      setTimeout: setTimer,
+      clearTimeout: clearTimer,
+      setInterval: setInt,
+      clearInterval: clearInt,
+      mpegts: {
+        Events: { ERROR: 'error', MEDIA_INFO: 'media_info', LOADING_COMPLETE: 'loading_complete', STATISTICS_INFO: 'statistics_info' },
+        ErrorTypes: { NETWORK_ERROR: 'NetworkError' },
+        isSupported: () => true,
+        getFeatureList: () => ({ msePlayback: true, mseLivePlayback }),
+        createPlayer: (cfg) => {
+          const evts = new Map();
+          const p = {
+            cfg,
+            video: null,
+            destroyed: false,
+            on(k, fn) { evts.set(k, fn); },
+            attachMediaElement(v) { p.video = v; },
+            load() {
+              if (flvAutoPlay && p.video) {
+                p.video.paused = false;
+                p.video.dispatchEvent({ type: 'playing' });
+              }
+            },
+            destroy() { p.destroyed = true; },
+          };
+          mpegtsPlayers.push(p);
+          return p;
+        },
+      },
+    };
+
+    const roomsPayload = {
+      rooms: [
+        { room_id: '31460383', name: '了了', live_status: 'ON', policy: 'allow', huya_url: 'https://www.huya.com/31460383' },
+        { room_id: '25299188', name: '鲤鱼炫', live_status: 'ON', policy: 'allow', huya_url: 'https://www.huya.com/25299188' },
+      ],
+    };
+    const streamPayload = (rid) => ({
+      room_id: rid,
+      nick: rid === '31460383' ? '了了' : '鲤鱼炫',
+      is_live: true,
+      policy: 'allow',
+      huya_url: `https://www.huya.com/${rid}`,
+      bitrates: [{ bitrate: 0, name: '蓝光' }],
+      lines: [
+        { cdn: 'AL', label: '阿里线', host: 'al.flv.huya.com', flv_url: `https://al.flv.huya.com/src/${rid}.flv`, hls_host: 'al.hls.huya.com', hls_url: `https://al.hls.huya.com/src/${rid}.m3u8` },
+      ],
+    });
+
+    const fakeDate = class extends Date {
+      constructor(...a) { super(a.length ? a[0] : fakeNow); }
+      static now() { return fakeNow; }
+    };
+
+    const sandbox = {
+      window: windowObj,
+      document,
+      Element: { prototype: {} },
+      localStorage: { getItem: () => null, setItem() {} },
+      navigator: { clipboard: null },
+      URL,
+      URLSearchParams,
+      Date: fakeDate,
+      performance: { now: () => fakeNow },
+      console,
+      setTimeout: setTimer,
+      clearTimeout: clearTimer,
+      setInterval: setInt,
+      clearInterval: clearInt,
+      fetch: async (url) => {
+        if (String(url).includes('/api/live-wall/rooms')) {
+          return { ok: true, status: 200, json: async () => roomsPayload };
+        }
+        const m = String(url).match(/\/api\/live-wall\/stream\/(\d+)/);
+        return { ok: true, status: 200, json: async () => streamPayload(m ? m[1] : '31460383') };
+      },
+    };
+
+    const flushTimers = (advanceMs) => {
+      const target = fakeNow + advanceMs;
+      for (let guard = 0; guard < 200; guard++) {
+        let earliestId = null;
+        let earliest = null;
+        for (const [id, t] of timers.entries()) {
+          if (t.at <= target && (!earliest || t.at < earliest.at)) {
+            earliestId = id;
+            earliest = t;
+          }
+        }
+        if (!earliest) break;
+        fakeNow = earliest.at;
+        if (earliest.interval > 0) earliest.at = fakeNow + earliest.interval;
+        else timers.delete(earliestId);
+        earliest.fn();
+      }
+      fakeNow = target;
+    };
+
+    vm.runInNewContext(clientSrc, sandbox, { filename: 'live-wall.js' });
+    return {
+      byId,
+      videos,
+      mpegtsPlayers,
+      flushTimers,
+      fireAsyncPauseOn(videoEl) {
+        if (asyncAudioFocusPause && videoEl && !videoEl.paused) {
+          videoEl.paused = true;
+          videoEl.dispatchEvent({ type: 'pause' });
+        }
+      },
+      async settleMicrotasks() {
+        for (let i = 0; i < 6; i++) {
+          await new Promise((r) => setImmediate(r));
+        }
+      },
+    };
+  }
+
+  // Scenario 1: Xiaomi Browser single-AudioFocus + async pause on 20 rapid back-and-forth switches
+  const h1 = makeLiveWallHarness({ xiaomiSingleAudioFocus: true, asyncAudioFocusPause: true });
+  await h1.settleMicrotasks();
+  const grid1 = h1.byId.get('lwGrid');
+  assert.equal(grid1.children.length, 2, 'two tiles mounted');
+  const [tile1, tile2] = grid1.children;
+  const v1 = tile1.querySelector('.is-active');
+  const v2 = tile2.querySelector('.is-active');
+  const audioBtn1 = tile1.querySelector('.lw-foot-left').children[0];
+  const audioBtn2 = tile2.querySelector('.lw-foot-left').children[0];
+  const overlay1 = tile1.querySelector('.lw-tile-overlay');
+  const overlay2 = tile2.querySelector('.lw-tile-overlay');
+
+  // Unmute tile1, then unmute tile2 (triggers single-AudioFocus auto-detection)
+  assert.equal(tile1.dataset.state, 'playing', 'tile1 should be playing before audio toggle');
+  assert.equal(tile2.dataset.state, 'playing', 'tile2 should be playing before audio toggle');
+  audioBtn1.click();
+  audioBtn2.click();
+  h1.flushTimers(200);
+  assert.equal(v1.paused, false, 'tile1 resumes immediately after single-AudioFocus conflict');
+  assert.equal(v2.paused, false, 'tile2 stays playing');
+  assert.equal(v1.muted, true, 'tile1 auto-muted');
+  assert.equal(v2.muted, false, 'tile2 audible');
+
+  // Rapidly alternate 20 switches back-and-forth (including simulated async Android AudioFocus pause)
+  for (let i = 0; i < 20; i++) {
+    const incomingBtn = i % 2 === 0 ? audioBtn1 : audioBtn2;
+    const outgoingVideo = i % 2 === 0 ? v2 : v1;
+    incomingBtn.click();
+    h1.fireAsyncPauseOn(outgoingVideo);
+    h1.flushTimers(120);
+    assert.equal(v1.paused, false, `switch #${i + 1}: tile1 must remain playing`);
+    assert.equal(v2.paused, false, `switch #${i + 1}: tile2 must remain playing`);
+    assert.equal(overlay1.hidden, true, `switch #${i + 1}: tile1 must not show false single-video pause overlay`);
+    assert.equal(overlay2.hidden, true, `switch #${i + 1}: tile2 must not show false single-video pause overlay`);
+  }
+  assert.equal(v1.muted, true, 'after 20 switches (last=tile2), tile1 is muted');
+  assert.equal(v2.muted, false, 'after 20 switches (last=tile2), tile2 is audible');
+
+  // Scenario 2: mseLivePlayback=false skips FLV and starts native HLS directly
+  const h2 = makeLiveWallHarness({ mseLivePlayback: false });
+  await h2.settleMicrotasks();
+  assert.equal(h2.mpegtsPlayers.length, 0, 'mpegts FLV must be skipped when mseLivePlayback is false');
+  const h2Videos = h2.byId.get('lwGrid').children.map((t) => t.querySelector('.is-active'));
+  assert.match(h2Videos[0].src, /\.m3u8/, 'tile1 falls back directly to native HLS');
+  assert.match(h2Videos[1].src, /\.m3u8/, 'tile2 falls back directly to native HLS');
+
+  // Scenario 3: FLV stuck in loading triggers startup timeout fallback to native HLS
+  const h3 = makeLiveWallHarness({ mseLivePlayback: true, flvAutoPlay: false });
+  await h3.settleMicrotasks();
+  assert.equal(h3.mpegtsPlayers.length, 2, 'FLV attempted initially when mseLivePlayback is true');
+  const h3Tile1Video = h3.byId.get('lwGrid').children[0].querySelector('.is-active');
+  assert.equal(h3Tile1Video.src, '', 'HLS not used before timeout');
+  h3.flushTimers(8000);
+  assert.match(h3Tile1Video.src, /\.m3u8/, 'FLV startup timeout falls back to native HLS automatically');
 });
