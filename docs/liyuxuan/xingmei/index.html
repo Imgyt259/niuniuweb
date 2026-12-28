@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>星梅互动馆 · 鲤鱼炫</title>
+<style>
+:root{color-scheme:dark;--ink:#061629;--ivory:#fff3d5;--gold:#f9d38e;--jade:#9ee1dc;--song:"STKaiti","KaiTi","FangSong","Songti SC","SimSun",serif;
+--room1:url("images/room1.webp");
+--room2:url("images/room2.webp");
+--room3:url("images/room3.webp");
+--room4:url("images/room4.webp");
+--room5:url("images/room5.webp");
+--portrait:url("images/portrait.webp");
+--mobile2:url("images/mobile2.webp");
+--mobile3:url("images/mobile3.webp");
+--mobile4:url("images/mobile4.webp");
+--mobile5:url("images/mobile5.webp");
+--cards:url("images/cards.webp");
+--props:url("images/props.webp");
+--paper:url("images/paper.webp");
+--doors:url("images/doors.webp");
+}
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at 50% 20%,#133956,#05101f 85%);margin:0;color:var(--ivory);font:16px/1.6 system-ui,"Microsoft Yahei",sans-serif}
+body{grid-template-columns:100%}body,main{min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center}main{width:min(100%,max(568px,calc((100svh - 142px)*1.777)),2000px);grid-template-rows:auto auto auto;align-content:center}
+button{appearance:none;cursor:pointer;background:none;border:none;color:inherit;font:inherit;padding:0;touch-action:manipulation}button:focus-visible{outline:3px solid var(--jade);outline-offset:3px}button:disabled{cursor:default}
+header,footer,.row{display:flex;align-items:center;gap:12px;width:100%}header,footer{min-height:66px;justify-content:space-between;padding:8px 18px}
+header button,footer button,.panel button{min-height:44px;padding:0 12px;white-space:nowrap;font-size:15px;color:#ffe8bc}
+header button:hover,footer button:hover,.panel button:hover{color:white;text-shadow:0 0 10px var(--gold)}
+header button[aria-pressed=true]{color:var(--jade)}.row{width:auto;gap:4px}#back{font:600 19px var(--song);letter-spacing:.08em}#back:disabled{color:var(--gold)}#name{outline:none;font:600 24px var(--song);letter-spacing:.18em;margin:0;white-space:nowrap}.mark{display:inline-block;color:#edb554;margin:0 12px 0 0}
+#stage{position:relative;width:100%;aspect-ratio:1672/941;background-color:#0a2239;background-size:100% 100%;isolation:isolate;overflow:hidden;box-shadow:0 0 40px #020910aa;container-type:inline-size;user-select:none;touch-action:manipulation}
+#stage:after{content:"";position:absolute;inset:0;pointer-events:none;border:1px solid #ebc58160;z-index:12}
+.s1{background-image:var(--room1)}.s2{background-image:var(--room2)}.s3{background-image:var(--room3)}.s4{background-image:var(--room4)}.s5{background-image:var(--room5)}
+footer{min-height:76px}#talk{flex:1;font-size:16px;color:#ebf2f4;margin:0;line-height:1.6}footer b{color:var(--gold);white-space:nowrap;font:600 19px var(--song)}#act{border:1px solid #eeca8c94;background:#ffdf9909;min-width:110px;border-radius:3px;color:var(--gold);font-weight:600}#act:hover{background:#ffdf9922}
+.panel{background:#071d30f7;border:1px solid #edc17f8f;border-radius:6px;position:absolute;right:1.2%;top:2%;width:min(280px,95%);padding:10px 18px;z-index:18;box-shadow:0 10px 24px #01101e99;max-height:95%;overflow:auto}.panel .row{justify-content:space-between;color:var(--gold)}.panel label{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid #cee5ff21;cursor:pointer}.panel input{accent-color:var(--gold);width:18px;height:18px}.panel small{display:block;color:#a3c1d2;margin:8px 0}
+[data-hide]{visibility:hidden!important;pointer-events:none!important}
+.layer,.p,.sprite,.label,.glow,.ripple{position:absolute;display:block}.p{filter:drop-shadow(0 .55cqw .4cqw #170805a0);transition:filter .2s}.p:not(:disabled):is(:hover,:focus-visible){filter:drop-shadow(0 0 .65cqw #ffcd69) brightness(1.1)}
+.slip[hidden],#fan[hidden]{display:none}.sprite{inset:0;pointer-events:none;background-repeat:no-repeat}.label{top:103%;left:50%;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#061424eb 15%,#061424eb 85%,transparent);font:600 clamp(14px,1.45cqw,25px) var(--song);color:#ffe6b2;padding:6px 23px;letter-spacing:.1em;white-space:nowrap;text-shadow:0 2px 3px black;pointer-events:auto}
+.label:before,.label:after{content:"✦";font-size:.64em;color:#f7c56e;margin:0 5px;vertical-align:middle}
+.quiet .label{display:none}
+.glow{pointer-events:none;background:radial-gradient(ellipse,#ffaf314d,transparent 67%);width:22%;height:38%;animation:light 4s infinite alternate ease-in-out;mix-blend-mode:screen}
+@keyframes light{from{opacity:.36}to{opacity:.98}}
+.door{position:absolute;top:20%;height:40%;width:32%}.left{left:11%}.right{left:66%}.door .label{top:98%;font-size:clamp(15px,1.7cqw,30px)}
+.door:hover,.door:focus-visible{background:radial-gradient(ellipse at 50% 70%,#ffd58863,transparent 57%)}.door:hover .label{color:white}
+.gates{inset:0;position:absolute;pointer-events:none;clip-path:polygon(18.7% 34%,34.9% 34%,35.3% 58.7%,18.9% 58.7%);background:var(--doors) center/100% 100%;transition:opacity .44s}.enter .gates{opacity:0}
+.fish{width:5.4%;left:58%;top:80%;aspect-ratio:.72;transform:rotate(-18deg);filter:drop-shadow(0 0 8px #ffbd57)}.fish:before{content:"";position:absolute;inset:-10px}.ripple{border:1px solid #fff6afaa;width:11%;height:4.5%;left:55.8%;top:80.5%;border-radius:50%;animation:wave 3.1s infinite linear;pointer-events:none}
+@keyframes wave{0%{scale:.25;opacity:0}32%{opacity:.8}100%{scale:1.45;opacity:0}}
+.tube{width:12%;aspect-ratio:268/534;left:16%;bottom:17%;transform-origin:50% 88%}.bundle{position:absolute;inset:-44% 0 85%;clip-path:polygon(-30% -20%,130% -20%,90% 85%,84% 94%,72% 97%,50% 99%,32% 98%,14% 94%,10% 85%)}.slip{position:absolute;width:16.5%;aspect-ratio:104/780;transform-origin:50% 85%;filter:drop-shadow(1px 1px 2px #462111)}
+.coins{left:35%;bottom:15%;width:30%;height:18%;background:repeating-linear-gradient(40deg,#193d33,#204638 3px,#244838 5px);border:3px double #ebbb66;border-radius:9%}
+.coin{width:27%;aspect-ratio:1;position:absolute;top:23%;filter:drop-shadow(1px 4px 0 #81460c) drop-shadow(0 6px 5px #1d0d03a6);transform:rotateX(38deg)}
+.coin:first-child{left:5%}.coin:nth-child(2){left:36%;top:-2%}.coin:nth-child(3){right:5%}
+.bowl{width:29%;left:68%;aspect-ratio:620/464;bottom:18%}.scope{width:27%;left:9%;aspect-ratio:460/694;bottom:17%}.wheel{width:26%;left:68%;aspect-ratio:452/700;bottom:17%}.deck{width:20%;left:40%;height:21%;bottom:10%}.deck .label{top:89%}
+.deck .card{position:absolute;width:42%;bottom:8%;transform-origin:bottom;filter:drop-shadow(1px 3px 1px #03070d)}
+.s4 .tube{width:14%;bottom:13%;left:42%;cursor:grab;touch-action:none}.s4 .tube:active{cursor:grabbing}.s4 .tube:before{content:"";position:absolute;inset:-39% -10% 0}.s4 .tube .label{top:102%}
+#fallen{width:4%;aspect-ratio:104/780;left:70%;top:37%;transform:rotate(48deg);filter:drop-shadow(.2cqw .45cqw .22cqw #220b06b0)}#fallen:before{content:'';position:absolute;inset:-6% -45%}
+.s4.done .tube{left:20%;width:10%;bottom:8%}.s4.done .tube .label{display:none}.parch{position:absolute;width:42%;right:6%;top:4%;aspect-ratio:786/941;filter:drop-shadow(0 1cqw .7cqw #120b0a90);color:#582910;text-align:center;animation:unroll .75s ease-in-out;container-type:inline-size}
+@keyframes unroll{from{clip-path:inset(0 0 92% 0)}to{clip-path:inset(0)}}
+.ink{position:absolute;inset:13% 12% 14%;display:flex;flex-direction:column;justify-content:space-evenly;font:500 4.6cqw/1.65 var(--song)}.ink strong{font-size:8cqw}.ink small{font:600 3.8cqw system-ui;letter-spacing:.11em;color:#9d3822}.ink i{font-style:normal;border:1px solid #be5b41;color:#a33724;align-self:center;padding:0 .6em}
+.card{aspect-ratio:408/604;display:block;border-radius:6.5%/4.4%;background-color:#061629;box-shadow:0 .4cqw .6cqw #010512b5;overflow:hidden}
+ #fan{--pitch:13%;position:absolute;inset:0;pointer-events:none}#fan button{pointer-events:auto;position:absolute;width:12.4%;top:57%;transform:translateX(-50%) rotate(var(--tilt));transition:translate .23s,filter .23s;transform-origin:50% 90%}#fan button:hover{translate:0 -8%;filter:brightness(1.2)}#fan button.chosen{opacity:.23}
+#slots{position:absolute;width:54%;left:23%;top:5%;display:flex;justify-content:space-around;perspective:1100px}
+.slot{position:relative;width:28%;aspect-ratio:408/604;border:1px dashed #f9d38e80;border-radius:6%;color:#f5d79d;font:600 clamp(14px,1.6cqw,28px) var(--song);background:#00192955}
+.slot .card{position:absolute;inset:0;transition:transform .5s;backface-visibility:hidden}.slot .front{transform:rotateY(180deg)}.slot.up .front{transform:rotateY(0)}.slot.up .back{transform:rotateY(-180deg)}.slot.active{box-shadow:0 0 13px #ffc569ab}.slot .label{top:101%}
+#story{position:absolute;top:66%;left:17%;width:66%;text-align:center;line-height:1.8;color:#fff4dc;font-size:clamp(15px,1.6cqw,27px)}#story b{font:600 1.4em var(--song);display:block;margin-bottom:.35em;color:#ffda91}
+@media(max-aspect-ratio:4/5){
+main{width:min(100%,max(320px,calc((100svh - 132px)*.563)),820px)}
+#stage{aspect-ratio:941/1672}.s1{background-image:var(--portrait)}.s2{background-image:var(--mobile2)}.s3{background-image:var(--mobile3)}.s4{background-image:var(--mobile4)}.s5{background-image:var(--mobile5)}
+.gates{display:none}.door{top:32%;width:44%;height:23%}.left{left:4%}.right{left:55%}.fish{width:13%;left:63%;top:71%}.ripple{left:58%;width:23%;top:70%;height:3%}.s1 .glow{top:42%!important}
+.tube{width:19%;left:12%;bottom:32%}.coins{width:42%;height:10%;left:29%;bottom:10%}.bowl{width:43%;left:52%;bottom:32%}.scope{width:33%;left:9%;bottom:32%}.wheel{width:31%;left:59%;bottom:32%}.deck{width:40%;left:30%;bottom:7%;height:16%}
+.s4 .tube{width:29%;left:22%;bottom:20%}.s4.done .tube{display:none}#fallen{width:7%;left:72%;top:45%;transform:rotate(29deg)}.parch{width:97%;right:1.5%;top:26%}
+#fan{--pitch:15.8%}#fan button{width:19%;top:64%}#slots{width:96%;left:2%;top:27%}.slot{width:30%}#story{width:88%;left:6%;top:64%;font-size:clamp(15px,4.4cqw,24px)}
+.label{font-size:clamp(14px,4cqw,22px)}.label:before,.label:after{margin:0 3px}.s2 .glow,.s3 .glow{top:18%!important}
+}
+@media(max-width:750px),(max-height:520px){
+header,footer{padding:6px 9px;gap:6px}header{min-height:54px}footer{min-height:78px}header button,footer button,#back{padding:0 6px;font-size:14px}#name{font-size:17px;letter-spacing:.04em}.mark{margin-right:4px}#act{min-width:76px}#talk{font-size:14px}footer b{display:none}.row{gap:0}.label{padding:4px 10px}.s5 .slot .label:before,.s5 .slot .label:after{display:none}
+}
+@media(max-height:520px) and (orientation:landscape){main{width:min(100%,max(480px,calc((100svh - 68px)*1.777)))}header,footer{min-height:48px;padding:2px 6px}.label{font-size:13px}.s4 .ink{font-size:5cqw}#story{top:67%;font-size:14px}}
+@media(prefers-reduced-motion:reduce){*,*:after,*:before{animation:none!important;transition:none!important}}
+</style>
+<main>
+<header><button id="back"></button><h1 id="name" tabindex="-1"></h1><div class="row"><button id="tips" aria-pressed="true">提示</button><button aria-expanded="false" id="inspect">分层</button></div></header>
+<section id="stage" aria-label="星梅互动馆"></section>
+<footer><b>小炫</b><p role="status" id="talk"></p><button id="act"></button></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s), stage=$('#stage'),act=$('#act'), back=$('#back'), mobile=matchMedia('(max-aspect-ratio:4/5)'), reduce=matchMedia('(prefers-reduced-motion:reduce)');
+const names=['','水上双阁','问梅阁','星谕室','每日梅签','三牌启示'],parents=[0,0,1,1,2,3];
+const atlas={tube:['props',173,9,268,534],bowl:['props',625,54,620,464],scope:['props',119,556,460,694],wheel:['props',700,545,452,700],paper:['paper',65,0,786,941],slip:['paper',969,70,104,780],coin:['paper',1203,87,292,298],fish:['paper',1180,427,336,477]};
+const faces=['跃鲤','梅月','朝阳','观星','灯影'];
+const story=[
+['金鲤跳出水面，给新来的电饭煲留个座吧。','把那句笑到一半的弹幕接下去，看看谁先接到梗。','记下最想回放的十秒，给它起个切片名。'],
+['月亮挂在梅枝上，今天从一句「晚上好」开始。','留心小炫突然压低声音的那一秒。','散场前，把今晚最温柔的一句话放进漂流瓶。'],
+['把昨天错过的那段回放，当作今天的片头。','谁第一个笑出声？把这一幕记作今晚的日出。','带着今晚的笑点去睡，剩下的明天再看。'],
+['镜筒对准池心，找找今晚第一个出现的老朋友。','数一数刚才那个梗拐了几次弯。','挑一条弹幕当星星，给今晚连一幅星图。'],
+['为晚到的朋友留一盏灯，告诉他刚才聊到哪儿。','看看哪一句话，让安静的池面突然亮了起来。','最后一盏灯留给剪片的人，去原片下说声谢谢。']
+];
+const verses=[
+['一池星，半枝梅','开场不必赶早，\n一句问候，刚好接住笑声。','给名场面取个名字','重复刷屏'],
+['灯火隔岸明','隔水也能看清，\n有人给你留了一个位置。','向新人打招呼','抢先剧透'],
+['金鳞破浪','金鲤跃出水面，\n笑声落在下一句。','接住一个老梗','让新人猜暗号'],
+['月落花影','安静看一会儿，\n也能记住很多小细节。','重看喜欢的片段','勉强自己熬夜'],
+['桥头听风','木桥轻响三声，\n有人在讲昨天的趣事。','分享一段回忆','提前揭晓包袱'],
+['星子入怀','弹幕里有颗星，\n刚好补全了故事的结尾。','给妙评点个赞','催人开播'],
+['半盏新茶','错过开头也无妨，\n茶还热，故事还长。','问问刚才聊到哪','反复追问'],
+['鲤过莲叶','池面只动了一下，\n小炫已经笑出了声。','收藏一张表情包','玩过头的梗'],
+['梅开一朵','花开时没出声，\n有人却为它留了影。','找一张新壁纸','忘记署名'],
+['长夜有光','一盏灯映在水里，\n照见两个笑弯的眼睛。','分享暖心片段','打扰他人休息'],
+['水纹成诗','半句落进水里，\n半句被朋友捞起。','试一次弹幕接龙','连发相同内容'],
+['风过星台','天秤座旁的星，\n今晚又亮了一颗。','谢谢切片作者','搬运未授权内容']
+];
+let scene=0,rev=0,labels=true,groups,played=0,phase='idle',memory={},timer=0,order=[],picks=[],opened=[],locked=false;
+const day=()=>new Date(Date.now()+28800000).toISOString().slice(0,10);
+function read(key){try{return JSON.parse(localStorage.getItem('xm-study-3-'+key))||memory[key]}catch{return memory[key]}}
+function save(key,value){memory[key]=value;try{localStorage.setItem('xm-study-3-'+key,JSON.stringify(value))}catch{}}
+function node(tag,cls,host,txt){let n=document.createElement(tag);n.className=cls;if(txt!=null)n.textContent=txt;host.append(n);return n}
+function group(el,title){(groups[title]??=[]).push(el);return el}
+function btn(cls,label,fn,host=stage){let b=node('button',cls,host);b.setAttribute('aria-label',label);b.onclick=fn;return b}
+function art(el,key){let [a,x,y,w,h]=atlas[key],W=a==='props'?1254:1672,H=a==='props'?1254:941;el.style.backgroundImage='var(--'+a+')';el.style.backgroundSize=(100*W/w)+'% '+(100*H/h)+'%';el.style.backgroundPosition=(100*x/(W-w))+'% '+(H===h?0:100*y/(H-h))+'%';return el}
+function sprite(host,key){return art(node('span','sprite',host),key)}
+function card(el,i){let x=[7,423,838][i%3],y=i<3?7:621;el.style.backgroundImage='var(--cards)';el.style.backgroundSize='307.35% 207.62%';el.style.backgroundPosition=x/846*100+'% '+y/650*100+'%';return el}
+function label(b,t){node('span','label',b,t)}
+function say(t){$('#talk').textContent=t}
+function action(t,fn){act.hidden=!t;act.textContent=t;act.onclick=fn}
+function move(el,k,d,extra={}){if(!reduce.matches)return el.animate(k,{duration:d,easing:'ease-in-out',...extra})}
+function later(fn,ms){let id=rev;return setTimeout(()=>{if(id===rev)fn()},reduce.matches?0:ms)}
+function go(n){if(n!==scene)location.hash='room-'+n;else render()}
+function lamp(x,y){let l=group(node('span','glow',stage),'灯光与水纹');l.style.left=x+'%';l.style.top=y+'%'}
+function home(){
+group(node('div','gates',stage),'问梅阁门扇 · 横版');lamp(6,18);lamp(25,19);lamp(71,24);
+let entering=false;
+for(let i of [2,3]){const b=btn('door '+(i===2?'left':'right'),names[i],()=>{if(entering)return;entering=true;if(i===2)stage.classList.add('enter');later(()=>go(i),i===2&&!mobile.matches?390:0)});label(b,i===2?'入阁摇签':'进屋观星')}
+for(let i=0;i<2;i++)group(node('span','ripple',stage),'灯光与水纹').style.animationDelay=i*-1.55+'s';
+let f=group(btn('fish p','逗金鲤',()=>{played++;say(['这条金鲤也藏在签筒上，进问梅阁找找看。','翻过星谕室的牌背，还能见到它。','嘘，它在听木桥上的脚步声。'][(played-1)%3]);move(f,[{translate:'0 0'},{translate:'40% -30%',rotate:'30deg'},{translate:'0 0'}],700)}),'池边锦鲤');sprite(f,'fish');
+say('左边问梅，右边观星。也可以先逗逗锦鲤。');action('逗逗锦鲤',()=>f.click())
+}
+function shaker(fn){
+let b=btn('tube p','每日梅签',fn);group(sprite(b,'tube'),'金鲤签筒');
+const bundle=group(node('span','bundle',b),'竹签束');
+for(let i=0;i<8;i++){let s=art(node('span','slip',bundle),'slip');s.style.left=(12+i*8.7)+'%';s.style.top=(8+[11,2,6,0,9,3,10,2][i])+'%';s.style.rotate=((i-3.5)*4)+'deg'}
+label(b,scene===2?'每日梅签':'摇一摇');return b
+}
+function plum(){
+lamp(1,-1);shaker(()=>go(4));
+let c=group(btn('coins p','梅花问卜',()=>{let n=Math.floor(Math.random()*3);[...c.querySelectorAll('.coin')].forEach((e,i)=>move(e,[{translate:'0 0',rotate:'x 0deg'},{translate:'0 -90%',rotate:'x 360deg'},{translate:'0 0',rotate:'x 720deg'}],620,{delay:i*90}));say('梅花问卜 · 试抛铜钱。'+['想聊开场，还是散场时的那句话？','听见了吗？有一枚铜钱比另外两枚慢半拍。','今天想给哪段回放起名字？'][n])}),'铜钱与青垫');for(let i=0;i<3;i++)art(node('span','coin',c),'coin');label(c,'梅花问卜');
+let bowl=group(btn('bowl p','五行合缘',()=>{let ripple=node('span','ripple',bowl);ripple.style.cssText='left:21%;top:21%;width:58%;height:21%;animation-duration:1.2s';later(()=>ripple.remove(),1200);say('五行合缘 · 试试点水。五尾鱼里，你第一眼看到了哪一尾？')}),'五鲤瓷盆');sprite(bowl,'bowl');label(bowl,'五行合缘');
+say('签筒里藏着今日梅签。也试试铜钱和鱼盆吧。');action('去摇签',()=>go(4))
+}
+function stars(){
+lamp(84,10);let s=group(btn('scope p','星座共鸣',()=>{say('星座共鸣 · 小炫是天秤座。看，穹顶上连起了一串星！');let l=group(node('span','glow',stage),'灯光与水纹');l.style.cssText='left:51%;top:0;background:radial-gradient(ellipse,#fff2a576,transparent 60%)';later(()=>l.remove(),1500)}),'黄铜望远镜');sprite(s,'scope');label(s,'星座共鸣');
+let d=group(btn('deck p','三牌启示',()=>go(5)),'牌堆');for(let i=0;i<3;i++){let e=card(node('span','card',d),5);e.style.left=(9+i*20)+'%';e.style.rotate=(i-1)*14+'deg'}label(d,'三牌启示');
+let w=group(btn('wheel p','月度星势',()=>{move(w,[{filter:'brightness(1)'},{filter:'brightness(1.65)'},{filter:'brightness(1)'}],800);say('月度星势 · 本月笺正在准备。先看看月轮上从弯到圆的月亮吧。')}),'黄铜月轮');sprite(w,'wheel');label(w,'月度星势');
+say('牌背朝上，金鲤衔月。点桌上的牌，给今晚挑三个片段。');action('去选牌',()=>go(5))
+}
+function daily(){
+lamp(-4,-9);phase='idle';
+let b=shaker(launch),drag=null,slips=[...b.querySelectorAll('.slip')],saved=read('sign');
+function launch(){
+if(phase!=='idle')return;phase='casting';drag=null;b.style.rotate='';b.disabled=true;
+say('听，竹签碰在一起了。');action('',null);
+move(b,[0,-13,14,-12,16,-9,12,0].map(a=>({rotate:a+'deg'})),860);
+slips.forEach((s,i)=>move(s,[0,-9,5,-13,3,-12,0].map(v=>({translate:'0 '+v*(.65+(i%3)*.25)+'%'})),800,{delay:i*9}));
+later(()=>{
+slips[5].hidden=true;
+let f=group(btn('p','拾起梅签',pick),'落签');f.id='fallen';sprite(f,'slip');
+let rect=f.getBoundingClientRect(),from=b.getBoundingClientRect(),dx=(from.left+from.width*.5)-(rect.left+rect.width*.5),dy=from.top-(rect.top+rect.height*.5);
+let track=[];for(let j=0;j<=36;j++){let u=j/36;track.push({translate:dx*(1-u)+'px '+(dy*(1-u)-from.height*1.06*u*(1-u))+'px',rotate:(-47*(1-u))+'deg',opacity:Math.min(1,u*8)})}
+move(f,track,625,{easing:'linear'});f.disabled=true;
+later(()=>{phase='landed';f.disabled=false;say('有朵梅花落在了签尾。拾起竹签，展开卷轴。');action('拾起梅签',pick)},630)
+},650)
+}
+function pick(){if(phase!=='landed')return;let old=read('sign');let index=old?.date===day()&&Number.isInteger(old.index)&&verses[old.index]?old.index:Math.floor(Math.random()*verses.length);save('sign',{index,date:day()});reveal(index)}
+function reveal(index){
+phase='open';stage.classList.add('done');$('#fallen')?.remove();b.disabled=true;let [title,body,yes,no]=verses[index];
+let paper=group(node('div','parch',stage),'梅签卷轴');sprite(paper,'paper');let ink=node('div','ink',paper);
+node('small','',ink,'问梅阁　·　今日梅签');node('strong','',ink,title);node('span','',ink,body).style.whiteSpace='pre-line';node('span','',ink,'宜　'+yes+'\n忌　'+no).style.whiteSpace='pre-line';node('i','',ink,'鲤鱼炫');
+say('今日梅签「'+title+'」。今天再来，仍是这一签。仅供娱乐。');action('再看摇签',()=>{dailyReplay=true;render()})
+}
+b.onpointerdown=e=>{if(phase!=='idle'||e.button!==0)return;drag=e.clientX;b.setPointerCapture(e.pointerId)};
+b.onpointermove=e=>{if(drag==null)return;let dx=e.clientX-drag;b.style.rotate=Math.max(-16,Math.min(16,dx*.4))+'deg';if(Math.abs(dx)>34)launch()};
+b.onpointerup=b.onpointercancel=()=>{drag=null;b.style.rotate=''};
+say('按住签筒左右摇一摇，或直接点一下。');action('摇一摇',launch);
+if(!dailyReplay&&saved?.date===day()&&Number.isInteger(saved.index)&&verses[saved.index])reveal(saved.index);
+dailyReplay=false
+}
+let dailyReplay=false;
+function cards(){
+lamp(85,32);let saved=read('cards'),valid=saved?.date===day()&&Array.isArray(saved.list)&&saved.list.length===3&&new Set(saved.list).size===3&&saved.list.every(i=>Number.isInteger(i)&&faces[i]);
+order=[0,1,2,3,4];for(let i=4;i>0;i--){let j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+picks=valid?saved.list.slice():[];opened=[];locked=!!valid;
+let slots=group(node('div','',stage),'三个牌位');slots.id='slots';let fan=group(node('div','',stage),'扇形牌堆');fan.id='fan';
+let buttons=[],places=[],title=['开场','亮点','收尾'];let note=group(node('div','',stage),'牌面解读');note.id='story';
+function hint(){
+if(!locked){say(picks.length===3?'确认前，点上方任意一张就能放回。':'从下方选三张牌，按顺序摆好。已选 '+picks.length+' / 3。');action(picks.length===3?'确认三牌':'重新洗牌',()=>{if(picks.length<3){render();return}locked=true;save('cards',{date:day(),list:picks.slice()});draw()})}
+else{say(opened.length<3?'点一张牌翻开，读读它的故事。':'三张牌已揭晓。再点牌面可以重读。仅供娱乐。');action(opened.length===3?'再读一遍':'翻下一张',()=>{if(opened.length===3)render();else flip([0,1,2].find(i=>!opened.includes(i)))})}
+}
+function flip(i){
+if(!locked){if(i<picks.length){picks.splice(i,1);draw()}return}
+let p=places[i],id=picks[i];if(!opened.includes(i))opened.push(i);
+places.forEach(b=>b.classList.remove('active'));p.classList.add('up','active');p.setAttribute('aria-label',title[i]+' · '+faces[id]);
+note.replaceChildren();node('b','',note,title[i]+'　·　'+faces[id]);node('span','',note,story[id][i]);hint()
+}
+function choose(id){if(locked)return;if(picks.includes(id))picks.splice(picks.indexOf(id),1);else if(picks.length<3)picks.push(id);else{say('三个位置已经放满，先点一张放回去吧。');return}draw()}
+function draw(){
+fan.hidden=locked;buttons.forEach((b,i)=>{let on=picks.includes(order[i]);b.classList.toggle('chosen',on);b.setAttribute('aria-pressed',on)});
+places.forEach((p,i)=>{p.replaceChildren();let id=picks[i];p.disabled=id==null;p.setAttribute('aria-label',title[i]+(p.disabled?'空位':locked?'翻牌':'放回'));if(p.disabled)p.textContent=title[i];else{card(node('span','card back',p),5);if(locked)card(node('span','card front',p),id);if(locked)label(p,title[i])}});hint()
+}
+for(let i=0;i<3;i++)places.push(btn('slot',title[i],()=>flip(i),slots));
+for(let i=0;i<5;i++){let b=btn('card','选择第'+(i+1)+'张',()=>choose(order[i]),fan);card(b,5);b.style.setProperty('--tilt',(i-2)*7+'deg');b.style.left='calc(50% + '+(i-2)+' * var(--pitch))';b.style.marginTop=(i-2)**2*.68+'%';buttons.push(b);if(!locked)move(b,[{translate:(2-i)*80+'% 0',opacity:0},{translate:'0 0',opacity:1}],350,{delay:i*40,fill:'backwards'})}
+draw()
+}
+function closePanel(){stage.querySelector('.panel')?.remove();$('#inspect').setAttribute('aria-expanded','false')}
+function inspect(){
+if($('.panel')){closePanel();return}
+let panel=node('div','panel',stage),r=node('div','row',panel);node('b','',r,'场景分层');let close=btn('','关闭',()=>{closePanel();$('#inspect').focus()},r);close.textContent='关闭 ×';
+node('small','',panel,'取消勾选可看底图，离开本景后复原。');
+for(let [title,els] of Object.entries(groups)){
+let l=node('label','',panel),c=node('input','',l);c.type='checkbox';c.checked=!els[0].hasAttribute('data-hide');l.append(title);c.onchange=()=>els.forEach(el=>el.toggleAttribute('data-hide',!c.checked))
+}
+$('#inspect').setAttribute('aria-expanded','true');close.focus()
+}
+function render(){
+rev++;let n=Number(location.hash.match(/^#room-([1-5])$/)?.[1]||1);scene=n;stage.replaceChildren();stage.className='s'+n+(labels?'':' quiet');groups={};closePanel();let p=parents[n];back.disabled=!p;back.textContent=p?'‹ '+names[p]:'鲤鱼炫';back.onclick=()=>p&&go(p);$('#name').textContent=n===1?'星梅互动馆':names[n];document.title=$('#name').textContent+' · 鲤鱼炫';
+[null,home,plum,stars,daily,cards][n]();if(rev>1)$('#name').focus({preventScroll:true})
+}
+$('#inspect').onclick=inspect;$('#tips').onclick=()=>{labels=!labels;stage.classList.toggle('quiet',!labels);$('#tips').setAttribute('aria-pressed',labels)};
+addEventListener('keydown',e=>{if(e.key==='Escape'){if($('.panel'))closePanel();else if(parents[scene])go(parents[scene])}});
+addEventListener('hashchange',render);render()
+</script></html>
