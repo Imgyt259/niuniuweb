@@ -1620,7 +1620,7 @@
 #dock [data-route=wall] {--pos:0 100%}
 #dock #lyMore {--pos:100% 100%}
 #dock [data-route=home] {--action:lyFloat}
-#dock [data-route=home] i::before {background:url(assets/liyuxuan-avatar.jpg) center/cover;border-radius:50%;border:2px solid #efd095;inset:3px}
+#dock [data-route=home] i::before {background:url(assets/pond-surface.svg) center/contain no-repeat}
 #dock [data-route=submit] {--action:lyPage}
 #dock [data-route=submit] i::before {background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cg transform='rotate(-9 24 24)' stroke='%23845539' stroke-width='1.5' stroke-linejoin='round'%3E%3Crect x='4' y='12' width='40' height='27' rx='4' fill='%23ffe7ae'/%3E%3Cpath d='M5 37L24 21L43 37' fill='%23edbd7c'/%3E%3Cpath d='M5 14L24 29L43 14' fill='%23fff1c3'/%3E%3Ccircle cx='24' cy='28' r='5' fill='%23cb5335'/%3E%3C/g%3E%3C/svg%3E")}
 #quickSlot button {display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#103848c7;color:#ffe2a3;cursor:pointer;border:1px solid #c1f9fd4a}
@@ -1924,4 +1924,22 @@ body:has(#lyMore[aria-expanded="true"]) #buddy { visibility: hidden; }
   #lake #pondBroadcast {width:100%;justify-content:space-evenly;border:0;border-bottom:1px solid #c9f5ff38}
   #lake #climate .sky-word {display:flex;gap:12px;align-items:center}
   #lake #climate b {margin:0}
+}
+
+#lyShell .ly-brand {gap:clamp(6px,.7vw,10px)}
+#lyShell .ly-brand-mark {width:clamp(40px,4.2vw,64px);height:auto;border:0;border-radius:0;box-shadow:none;background:none;filter:drop-shadow(0 2px 3px #041c2d66)}
+#lyShell .autograph {display:block;width:clamp(90px,9.6vw,150px);height:auto;overflow:visible;filter:drop-shadow(0 1px 3px #08293477)}
+@media(max-width:480px){
+  #lyShell .ly-brand-mark {width:34px}
+  #lyShell .autograph {width:74px}
+}
+@media(max-width:365px){
+  #lyShell .autograph {width:60px}
+  #lyShell .ly-brand-mark {width:30px}
+}
+.a-mast #lake {grid-area:photos;display:grid;min-width:0;width:100%;margin:0;padding:0;gap:0}
+.a-mast #lake > :is(.poem,.ly-photo-tools,.pond-summary) {display:none}
+.a-mast #lake .ly-photo-tow {grid-area:auto;--rim:2px;--school:clamp(22px,3.3vw,44px);margin-block:var(--school);height:clamp(125px,17vh,188px)}
+@media(max-width:700px){
+  .a-mast #lake .ly-photo-tow {--school:20px;margin-block:26px;height:clamp(94px,26vw,144px)}
 }

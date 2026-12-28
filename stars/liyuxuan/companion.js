@@ -159,7 +159,7 @@
     const ideal = base * (wheel === 'map' ? 1.11 : wheel === 'closet' ? 1.1 : 1);
     const side = cx > W * 0.5 ? -1 : 1;
     const prefer = Math.atan2((H * 0.47 - cy) * 0.76, side * Math.max(W * 0.32, Math.abs(W * 0.5 - cx)));
-    const blocked = ['#dock', '.ly-photo-tools', '#lyTopbar', '.ly-home-copy', '#lyGlobalPlayer']
+    const blocked = ['#dock', '.ly-photo-tools', '#lyTopbar', '.ly-home-copy']
       .map((sel) => q(sel)?.getBoundingClientRect())
       .filter((b) => b && b.width);
     const gap = (x, y, b) =>
@@ -415,7 +415,7 @@
     pet.style.width = Math.round(height * .8) + 'px';
     pet.classList.toggle('by-heading', small);
     const rect = area.getBoundingClientRect();
-    const x = Math.min(innerWidth - pet.offsetWidth - 12, rect.right + 12);
+    const x = Math.min(innerWidth - pet.offsetWidth - 12, Math.max(rect.right, tools.getBoundingClientRect().right) + 12);
     const y = small && !landscape ? tools.getBoundingClientRect().bottom + 14
       : Math.min(innerHeight - pet.offsetHeight - 18, rect.bottom - pet.offsetHeight / 2);
     position(x, Math.max(top, y + scrollY));
@@ -435,7 +435,7 @@
   // Keep the shoreline controls clear of the board, navigation and content cards.
   function openSpot(x, y, margin, avoid = []) {
     const rects = [...document.querySelectorAll(
-      '.ly-topbar,.ly-pool-card,.ly-home-copy,.ly-bottle-cta,.ly-photo-tools,#lyGlobalPlayer,#buddy'
+      '.ly-topbar,.ly-pool-card,.ly-home-copy,.ly-bottle-cta,.ly-photo-tools,#buddy'
     )].filter(el => el.checkVisibility?.() !== false).map(el => el.getBoundingClientRect()).filter(b => b.width);
     const north = q('#lyTopbar').getBoundingClientRect().bottom;
     let score = Infinity, best = [x, y];
