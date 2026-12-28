@@ -223,6 +223,10 @@ test('createLiveWallService enforces whitelist, policy, 30s cache, single-flight
   assert.match(clientJs, /startNativeHls/);
   assert.match(clientJs, /disableRemotePlayback\s*=\s*true/);
   assert.match(clientCss, /\.lw-tile\.is-css-fullscreen/);
+  assert.match(clientJs, /setSingleActiveVideoMode/);
+  assert.match(clientJs, /activateSingleStreamRoom/);
+  assert.match(clientHtml, /id="lwSingleStreamBtn"/);
+  assert.match(clientHtml, /id="lwStandbyBar"/);
   assert.match(clientHtml, /id="lwCleanBtn"/);
   assert.match(clientHtml, /id="lwMobileMoreBtn"/);
   assert.match(clientHtml, /id="lwShareBtn"/);
@@ -489,6 +493,8 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
     flvAutoPlay = true,
     xiaomiSingleAudioFocus = false,
     asyncAudioFocusPause = false,
+    strictSingleVideoPlayer = false,
+    compactMobile = false,
   } = {}) {
     const videos = [];
     const timers = new Map();
@@ -666,7 +672,14 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
             return Promise.resolve();
           }
           el.paused = false;
-          if (xiaomiSingleAudioFocus && !el.muted) {
+          if (strictSingleVideoPlayer) {
+            for (const other of videos) {
+              if (other !== el && !other.paused) {
+                other.paused = true;
+                other.dispatchEvent({ type: 'pause' });
+              }
+            }
+          } else if (xiaomiSingleAudioFocus && !el.muted) {
             for (const other of videos) {
               if (other !== el && !other.paused && !other.muted) {
                 other.paused = true;
@@ -693,7 +706,8 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
     const byId = new Map();
     for (const id of [
       'lwTopbar', 'lwShell', 'lwSidebar', 'lwBackdrop', 'lwTogglePickerBtn', 'lwMobilePickerBtn',
-      'lwMobileCleanBtn', 'lwMobileMoreBtn', 'lwCleanBtn', 'lwExitCleanPill', 'lwShareBtn', 'lwToast',
+      'lwMobileCleanBtn', 'lwMobileMoreBtn', 'lwCleanBtn', 'lwExitCleanPill', 'lwShareBtn', 'lwSingleStreamBtn',
+      'lwStandbyBar', 'lwExitStandbyBtn', 'lwToast',
       'lwCloseSidebarBtn', 'lwSelectedCount', 'lwSelectedCountMobile', 'lwLiveSummary', 'lwSearchInput',
       'lwLiveOnlyCheck', 'lwLoadAllLiveBtn', 'lwEmptyLoadLiveBtn', 'lwEmptyOpenPickerBtn', 'lwClearWallBtn',
       'lwRefreshRoomsBtn', 'lwRoomList', 'lwQualityMode', 'lwDanmakuToggleBtn', 'lwDanmakuDensity',
@@ -742,7 +756,7 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
 
     const windowObj = {
       location: { origin: 'https://nncm.top', search: '?rooms=31460383,25299188&layout=2' },
-      matchMedia: () => ({ matches: false }),
+      matchMedia: () => ({ matches: compactMobile }),
       addEventListener() {},
       requestAnimationFrame: (fn) => fn(),
       cancelAnimationFrame() {},
@@ -789,7 +803,7 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
       is_live: true,
       policy: 'allow',
       huya_url: `https://www.huya.com/${rid}`,
-      bitrates: [{ bitrate: 0, name: '蓝光' }],
+      bitrates: [{ bitrate: 0, name: '蓝光' }, { bitrate: 2000, name: '超清' }, { bitrate: 500, name: '流畅' }],
       lines: [
         { cdn: 'AL', label: '阿里线', host: 'al.flv.huya.com', flv_url: `https://al.flv.huya.com/src/${rid}.flv`, hls_host: 'al.hls.huya.com', hls_url: `https://al.hls.huya.com/src/${rid}.m3u8` },
       ],
@@ -882,8 +896,8 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
   assert.equal(tile2.dataset.state, 'playing', 'tile2 should be playing before audio toggle');
   audioBtn1.click();
   audioBtn2.click();
-  h1.flushTimers(200);
-  assert.equal(v1.paused, false, 'tile1 resumes immediately after single-AudioFocus conflict');
+  h1.flushTimers(300);
+  assert.equal(v1.paused, false, 'tile1 resumes cleanly after 220ms AudioFocus handoff');
   assert.equal(v2.paused, false, 'tile2 stays playing');
   assert.equal(v1.muted, true, 'tile1 auto-muted');
   assert.equal(v2.muted, false, 'tile2 audible');
@@ -894,11 +908,11 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
     const outgoingVideo = i % 2 === 0 ? v2 : v1;
     incomingBtn.click();
     h1.fireAsyncPauseOn(outgoingVideo);
-    h1.flushTimers(120);
+    h1.flushTimers(260);
     assert.equal(v1.paused, false, `switch #${i + 1}: tile1 must remain playing`);
     assert.equal(v2.paused, false, `switch #${i + 1}: tile2 must remain playing`);
-    assert.equal(overlay1.hidden, true, `switch #${i + 1}: tile1 must not show false single-video pause overlay`);
-    assert.equal(overlay2.hidden, true, `switch #${i + 1}: tile2 must not show false single-video pause overlay`);
+    assert.equal(overlay1.hidden, true, `switch #${i + 1}: tile1 must not show false standby/pause overlay`);
+    assert.equal(overlay2.hidden, true, `switch #${i + 1}: tile2 must not show false standby/pause overlay`);
   }
   assert.equal(v1.muted, true, 'after 20 switches (last=tile2), tile1 is muted');
   assert.equal(v2.muted, false, 'after 20 switches (last=tile2), tile2 is audible');
@@ -919,4 +933,29 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
   assert.equal(h3Tile1Video.src, '', 'HLS not used before timeout');
   h3.flushTimers(8000);
   assert.match(h3Tile1Video.src, /\.m3u8/, 'FLV startup timeout falls back to native HLS automatically');
+
+  // Scenario 4: Strict single-video-player browser (Quark / MIUI lock) auto-enters singleActiveVideoMode
+  // without ping-pong stutter, and 1-tap switching yields old decoder before starting new tile
+  const h4 = makeLiveWallHarness({ strictSingleVideoPlayer: true });
+  await h4.settleMicrotasks();
+  h4.flushTimers(800);
+  const [h4t1, h4t2] = h4.byId.get('lwGrid').children;
+  const standbyBar4 = h4.byId.get('lwStandbyBar');
+  assert.equal(standbyBar4.hidden, false, 'standby bar becomes visible in single-stream fallback mode');
+  const playingStates4 = [h4t1.dataset.state, h4t2.dataset.state].sort();
+  assert.deepEqual(playingStates4, ['playing', 'standby'], 'exactly 1 tile plays and 1 tile rests in clean standby');
+  const standbyTile4 = h4t1.dataset.state === 'standby' ? h4t1 : h4t2;
+  const activeTile4 = standbyTile4 === h4t1 ? h4t2 : h4t1;
+  standbyTile4.querySelector('.lw-video-stage').click();
+  await h4.settleMicrotasks();
+  h4.flushTimers(300);
+  assert.equal(activeTile4.dataset.state, 'standby', 'previous active tile cleanly yields to standby');
+  assert.equal(standbyTile4.dataset.state, 'playing', 'tapped standby tile switches smoothly to playing');
+
+  // Scenario 5: Mobile 2-screen auto quality caps to HD (ratio=2000) instead of dual 蓝光 (ratio=0)
+  const h5 = makeLiveWallHarness({ compactMobile: true });
+  await h5.settleMicrotasks();
+  assert.equal(h5.mpegtsPlayers.length, 2);
+  assert.match(h5.mpegtsPlayers[0].cfg.url, /ratio=2000/, 'mobile 2-screen auto caps tile1 to HD');
+  assert.match(h5.mpegtsPlayers[1].cfg.url, /ratio=2000/, 'mobile 2-screen auto caps tile2 to HD');
 });
