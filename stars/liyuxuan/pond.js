@@ -809,7 +809,7 @@
   // The free fish turn gently away from the bow, independent of the escort school.
   let bow = null;
   function senseBow() {
-    if (!tow || !tow.motion.moving || mode !== 'home' || Math.abs(tow.motion.velocity) < 24) {
+    if (!tow || !tow.motion.moving || Math.abs(tow.motion.velocity) < 24) {
       bow = null;
       return;
     }
@@ -911,111 +911,6 @@
     drawTow(0);
   }
 
-  // The Pages headers have a separate wooden board and escort path.
-  function boardOrbit(travel, radius) {
-    var a = tow.straightX, b = tow.straightY, arc = radius * Math.PI / 2;
-    var d = (travel - Math.floor(travel)) * (2 * (a + b) + 4 * arc);
-    var sign = 1;
-    var cx = tow.width / 2, cy = tow.height / 2;
-    if (d >= a + b + 2 * arc) {
-      d -= a + b + 2 * arc;
-      sign = -1;
-    }
-    var x, y, turn;
-    if (d < a) {
-      x = d - a / 2; y = -b / 2 - radius;
-    } else if (d < a + arc) {
-      turn = (d - a) / radius;
-      x = a / 2 + Math.sin(turn) * radius; y = -b / 2 - Math.cos(turn) * radius;
-    } else if (d < a + arc + b) {
-      x = a / 2 + radius; y = d - a - arc - b / 2;
-    } else {
-      turn = (d - a - arc - b) / radius;
-      x = a / 2 + Math.cos(turn) * radius; y = b / 2 + Math.sin(turn) * radius;
-    }
-    return { x: cx + x * sign, y: cy + y * sign };
-  }
-
-  function drawBoard(dt) {
-    var g = tow.context, pad = tow.pad;
-    var velocity = reduced ? 0 : tow.motion.velocity;
-    tow.speed = clamp(velocity / (pad * 3.2), 0, 1);
-    tow.time += dt;
-    var period = (2 * (tow.straightX + tow.straightY) + TAU * (tow.corner + pad * .5)) / pad;
-    g.clearRect(0, 0, tow.width, tow.height);
-    for (var i = 0; i < tow.count; i++) {
-      var koi = tow.school[i], outer = i >= tow.inner;
-      var count = outer ? tow.count - tow.inner : tow.inner;
-      var slot = outer ? i - tow.inner : i;
-      var sway = tow.time * koi.pace + koi.offset;
-      var radius = tow.corner + pad * ((outer ? .68 : .32) + .085 * Math.sin(sway));
-      // Two loose shoals pass one another. Individual surges never accumulate into a pile-up.
-      var rate = (outer ? -.63 : .53) / period;
-      var progress = (slot + .38 + .19 * Math.sin(sway * .58)) / count + tow.time * rate;
-      var p = boardOrbit(progress, radius);
-      var ahead = boardOrbit(progress + rate * .12, radius + pad * .01 * Math.cos(sway));
-      var desired = Math.atan2(ahead.y - p.y, ahead.x - p.x + velocity * .12);
-      koi.size = pad * koi.lengthFactor * (outer ? .17 : .21);
-      koi.x = p.x; koi.y = p.y;
-      koi.phase = (koi.phase + dt * koi.pace * (3.3 + tow.speed * 3.5)) % TAU;
-      desired += Math.sin(koi.phase) * .052;
-      if (!dt) {
-        koi.heading = desired;
-        koi.spineAngles.fill(desired);
-      } else {
-        koi.heading += clamp(angleDelta(desired, koi.heading), -dt * 4.8, dt * 4.8);
-        koi.spineAngles[0] = koi.heading;
-        // Follow the head with a delay proportional to the length of each segment.
-        for (var j = 1; j < KOI_SPINE_U.length; j++) {
-          var du = KOI_SPINE_U[j] - KOI_SPINE_U[j - 1];
-          var parent = koi.spineAngles[j - 1];
-          var lag = angleDelta(koi.spineAngles[j], parent) / (1 + dt * (2.6 + 3 * tow.speed) / du);
-          koi.spineAngles[j] = parent + clamp(lag, -1.65 * du, 1.65 * du);
-        }
-      }
-      koi.speed = tow.speed;
-      koi.draw(g, 0, true);
-    }
-  }
-
-  function setBoard(layer, motion) {
-    if (tow && tow.canvas !== layer) {
-      tow.context.clearRect(0, 0, tow.width, tow.height);
-      tow = null;
-    }
-    if (!layer) return;
-    if (!tow) {
-      var context = layer.getContext('2d');
-      if (!context) return;
-      tow = { canvas: layer, context: context, school: [], speed: 0, time: 0 };
-    }
-    var rect = layer.getBoundingClientRect();
-    var scale = Math.min(window.devicePixelRatio || 1, 2);
-    tow.motion = motion;
-    tow.width = Math.max(1, rect.width);
-    tow.height = Math.max(1, rect.height);
-    layer.width = Math.round(tow.width * scale);
-    layer.height = Math.round(tow.height * scale);
-    tow.context.setTransform(layer.width / tow.width, 0, 0, layer.height / tow.height, 0, 0);
-    tow.pad = Math.max(1, (tow.width - layer.parentElement.getBoundingClientRect().width) / 2);
-    tow.corner = Math.min(tow.pad * .36, (tow.height - 2 * tow.pad) / 3);
-    tow.straightX = Math.max(1, tow.width - 2 * (tow.pad + tow.corner));
-    tow.straightY = Math.max(1, tow.height - 2 * (tow.pad + tow.corner));
-    var perimeter = 2 * (tow.straightX + tow.straightY) + TAU * (tow.corner + tow.pad * .32);
-    tow.inner = clamp(Math.round(perimeter / (tow.pad * 1.8)), 6, 19);
-    tow.count = tow.inner + Math.ceil(tow.inner * .42);
-    // Keep the same markings, proportions and phases across resizes.
-    var patterns = [0, 3, 1, 5, 7, 4, 2, 6];
-    while (tow.school.length < tow.count) {
-      var koi = new Koi(patterns[tow.school.length % patterns.length]);
-      koi.depth = 1;
-      koi.lengthFactor = rand(.82, 1.1);
-      koi.pace = rand(.9, 1.1);
-      koi.offset = rand(0, TAU);
-      tow.school.push(koi);
-    }
-    drawBoard(0);
-  }
   function makeFish() {
     var count = clamp(Math.round(W * H / 42000), 24, 56);
     fish = [];
@@ -1782,8 +1677,7 @@
     drawWaves(ctx, dt);
     if (opening) drawDepthLight(now - opening.start);
     if (tow && !reduced && !tow.motion.paused && !tow.motion.moored) {
-      if (mode === 'home') drawTow(dt);
-      else drawBoard(dt);
+      drawTow(dt);
     }
     if (!reduced) raf = requestAnimationFrame(tick);
   }
@@ -1831,7 +1725,7 @@
   window.LyPondScene = {
     setMode: setMode,
     companion,
-    setTow: (layer, motion) => mode === 'home' ? setTow(layer, motion) : setBoard(layer, motion),
+    setTow,
     destroy: function () {
       finishOpening();
       document.removeEventListener('visibilitychange', syncVisibility);

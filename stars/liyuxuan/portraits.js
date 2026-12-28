@@ -284,7 +284,7 @@ window.LyHomeGallery = function ({state, photoTowDuration, openLightbox, reflect
   rail.addEventListener('pointerdown', wakeRail, { passive: true });
 
   function step(delta) {
-    if (!lake.dataset.waterScene && jump && state.route === 'home' && !document.querySelector('dialog[open]')) jump(delta);
+    if (!lake.dataset.waterScene && jump && !document.querySelector('dialog[open]')) jump(delta);
   }
   displaySwitch();
   switcher.onclick = () => {
@@ -296,7 +296,7 @@ window.LyHomeGallery = function ({state, photoTowDuration, openLightbox, reflect
   document.getElementById('next').onclick = () => step(1);
   window.addEventListener('keydown', e => {
     if (
-      state.route !== 'home' ||
+      (state.route !== 'home' && !lake.contains(e.target)) ||
       e.target.closest?.('input,textarea,select,[contenteditable],#friend,.lyx') ||
       e.altKey ||
       e.ctrlKey ||
@@ -716,7 +716,6 @@ window.LyHomeGallery = function ({state, photoTowDuration, openLightbox, reflect
 
   function startReflectionCarousel(d, firstGroup) {
     stopReflectionCarousel();
-    if (state.route !== 'home') return;
     const initial = reflectionScenes(d, 0);
     preparePhotoOrder(initial);
     if (document.body.classList.contains('ly-opening')) {
@@ -1096,7 +1095,7 @@ window.LyHomeGallery = function ({state, photoTowDuration, openLightbox, reflect
     });
   }
   function boxPause() {
-    setPhotoTowPause('box', state.route !== 'home' || !!document.querySelector('dialog[open]'));
+    setPhotoTowPause('box', !!document.querySelector('dialog[open]'));
   }
   new MutationObserver(boxPause).observe(document.body, { attributes: true, attributeFilter: ['open'], subtree: true });
   const sequence = byId('sequence');
@@ -1107,9 +1106,14 @@ window.LyHomeGallery = function ({state, photoTowDuration, openLightbox, reflect
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) sequence.close();
   });
   const visible = new IntersectionObserver(([entry]) => {
-    if (state.route === 'home') setPhotoTowPause('outside', !entry.isIntersecting);
+    setPhotoTowPause('outside', !entry.isIntersecting);
   });
   return {
+    reposition() {
+      setPhotoTowPause('hover', false);
+      setPhotoTowPause('focus', false);
+      boxPause();
+    },
     start(data) {
       startReflectionCarousel(data);
       visible.disconnect();
