@@ -909,7 +909,8 @@
       if (priority === 'high' && inflight.has(i)) inflight.get(i).fetchPriority = 'high';
       return bank.get(i);
     }
-    const img = imageAt('/stars/liyuxuan/assets/companion/m-step' + i + '.webp', priority);
+    const suffix = i === 1 || i === 3 ? '-v2' : '';
+    const img = imageAt('/stars/liyuxuan/assets/companion/m-step' + i + suffix + '.webp', priority);
     inflight.set(i, img);
     const task = img
       .decode()
@@ -3328,7 +3329,7 @@
       if (obj.early) obj.change(...obj.early);
       else if (obj.pending) start(obj.pending, true);
       draw(0, false, face);
-      obj.raf = requestAnimationFrame(tick);
+      if (!document.hidden) obj.raf = requestAnimationFrame(tick);
     });
   }
 

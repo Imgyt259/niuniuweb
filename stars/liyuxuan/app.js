@@ -157,7 +157,7 @@
     var status = on ? 'LIVE · ' + fmtDur(live.live_seconds) : 'OFF AIR · 今日弹幕 ' + fmtInt(live.chats);
     liveEl.innerHTML = '<i></i><span>' + (state.realLoaded && live.live_status ? status : connectionText()) + '</span>';
   }
-  function itemCount(d) { return (currentLibrary(d)?.length ?? d.clips.length) + (d.wallpapers || []).length + (d.fanart || []).length + (d.stickers || []).length + (d.memes || []).length; }
+  function itemCount(d) { return (currentLibrary(d)?.rows.length ?? d.clips.length) + (d.wallpapers || []).length + (d.fanart || []).length + (d.stickers || []).length + (d.memes || []).length; }
 
   function syncHomeLiveCard(d) {
     if (!d?.star) return;
@@ -751,7 +751,7 @@
   function aPage(d, M) {
     const defs = {
       archive: ['鱼塘档案', '01', 'PROFILE', '直播间梗百科', 'dict', '高光里程碑', 'milestones', aProfile],
-      clips: ['水下切片', '02', 'CLIPS', `全部 ${d.clips.length} 条`, 'library', '捞一段', 'lucky', aClips],
+      clips: ['水下切片', '02', 'CLIPS', '查看片单', 'library', '捞一段', 'lucky', aClips],
       gallery: ['倒影图库', '03', 'GALLERY', '浏览整组', 'photos', '投递作品', 'give', aGallery],
       wall: ['漂流瓶', '04', 'LETTERS', readOnly ? '读示例信件' : '读来信', 'letters', '写一封', 'writing', aWall],
       submit: ['投放投稿', '05', 'SUBMIT', '填写内容', 'details', '核对预览', 'review', aSubmit]
@@ -946,20 +946,23 @@
     if (location.hash.startsWith('#/memes') && !ui.memeQ) requestAnimationFrame(() => aGo('dict', true));
   }
 
+  const clipBatch = 20;
   let libraryCache = null;
+  const libraryKey = d => d.clips.map(c => c.id).join(',');
   function currentLibrary(d) {
     if (!libraryCache || performance.now() - libraryCache.at >= 60000) return null;
-    return libraryCache.key === d.clips.map((c) => c.id).join(',') ? libraryCache.rows : null;
+    return libraryCache.key === libraryKey(d) ? libraryCache : null;
   }
 
-  // Each visit owns its requests. Keep the last usable list until every page agrees.
+  const clipCover = c => c.cover_thumb_url || c.cover_preview_url || c.cover_url;
   const aPlatforms = { all: '全部', bilibili: 'B 站', douyin: '抖音', huya: '虎牙', local: '站内直放' };
   const directA = (c) => safeLink(c.url) !== '#' && /\.(mp4|webm)(?:\?|$)/i.test(c.url);
   const platformA = (c) => (directA(c) ? 'local' : c.platform);
   const sourceA = (c) => (Object.hasOwn(aPlatforms, platformA(c)) ? aPlatforms[platformA(c)] : '外部视频');
   const playsA = (c) => (c.play_count > 0 ? Number(c.play_count).toLocaleString('zh-CN') + ' 次播放' : '播放量暂缺');
   function aPicture(c, hero = false) {
-    return `<div class="a-cover${c.cover_url ? '' : ' a-missing'}">${c.cover_url ? `<img loading="${hero ? 'eager' : 'lazy'}" decoding="async" src="${aURL(c.cover_url)}" alt="${esc(c.title)}">` : '<span>鲤鱼炫<br><small>暂缺封面</small></span>'}
+    const cover = clipCover(c);
+    return `<div class="a-cover${cover ? '' : ' a-missing'}">${cover ? `<img loading="${hero ? 'eager' : 'lazy'}" decoding="async" src="${aURL(cover)}" alt="${esc(c.title)}">` : '<span>鲤鱼炫<br><small>暂缺封面</small></span>'}
       ${hero ? '<span class="a-play" aria-hidden="true"></span>' : `<span class="a-platform">${sourceA(c)}</span>`}
       ${c.duration ? `<span class="a-duration">${esc(c.duration)}</span>` : ''}</div>`;
   }
@@ -967,7 +970,7 @@
     const front = directA(c),
       tag = front ? 'article' : 'a';
     return `<${tag} class="a-clip" id="clip-${+c.id}" data-clip="${+c.id}" ${front ? '' : `href="${aURL(c.url)}" ${outside}`}>
-       ${front ? `<video controls playsinline preload="none" poster="${aURL(c.cover_url || '')}" src="${aURL(c.url)}"></video>` : aPicture(c)}
+       ${front ? `<video controls playsinline preload="none" poster="${aURL(clipCover(c) || '')}" src="${aURL(c.url)}"></video>` : aPicture(c)}
        <div class="a-clipText"><div class="a-info"><small>${String(i + 1).padStart(3, '0')}　${aDate(c.pub_ts || c.created_at)}</small><b>${playsA(c)}</b></div>
        <h3>${esc(c.title)}</h3><p>${esc(c.description?.trim() || '原片未提供简介')}</p>
        <div class="a-info"><span>${aAuthor(c.author_nick, c.member_verified)}</span>${front ? `<a href="${aURL(c.url)}" download>下载视频</a>` : `<span>看原片 ↗</span>`}</div></div></${tag}>`;
@@ -977,7 +980,7 @@
      <div id="feature" aria-live="off"></div>
      <div class="a-controls">${aBtn('‹', 'data-shift="-1" aria-label="上一条推荐"', 'a-round')}<span id="featureNo"></span>${aBtn('›', 'data-shift="1" aria-label="下一条推荐"', 'a-round')}${aBtn(a.paused ? '自动轮播' : '暂停轮播', 'id="pauseReel"', 'a-plain')}</div></section>
      <section class="a-section" id="library">
-      ${aHeading('全部切片', aLink('＋ 分享切片', '#/submit?kind=clip'), '<span id="result" role="status"></span>')}
+      ${aHeading('切片库', aLink('＋ 分享切片', '#/submit?kind=clip'), '<span id="result" role="status"></span>')}
       <div class="a-tools"><div id="platforms" class="a-row"></div>
       <div class="a-row"><select id="sortClips" aria-label="切片排序"><option value="default">默认顺序</option><option value="new">最近发布</option><option value="views">播放量从高到低</option><option value="old">最早发布</option></select>
       ${aBtn('清空筛选', 'data-reset', 'a-plain')}</div></div>
@@ -992,9 +995,25 @@
     let current = [],
       shown = [],
       hover = false,
-      visible = true,
-      complete = readOnly || !!currentLibrary(d);
-    let rows = currentLibrary(d) || d.clips;
+      visible = true;
+    const cache = currentLibrary(d);
+    // The detail endpoint returns the latest 200 at most. Continue at the page
+    // containing the first unseen offset, deduplicating overlap by clip ID.
+    const rows = cache?.rows.slice() || d.clips.slice();
+    let page = cache?.page ?? Math.floor(rows.length / clipBatch) + 1;
+    let complete = readOnly || !!cache?.complete;
+    let limit = cache?.limit || clipBatch;
+    let pending = null;
+    const status = qA('#clipStatus');
+    const end = qA('#clipEnd');
+    const remember = () => {
+      libraryCache = { key:libraryKey(d), rows, page, limit, complete, at:performance.now() };
+    };
+    a.timers.push(() => {
+      clearTimeout(pending?.timer);
+      pending?.controller.abort();
+      pending = null;
+    });
     const popularity = (x, y) => (y.play_count || 0) - (x.play_count || 0),
       age = (c) => c.pub_ts || c.created_at;
     function feature(delta = 0) {
@@ -1028,7 +1047,11 @@
               ? (x, y) => age(y) - age(x)
               : (x, y) => age(x) - age(y)
         );
-      if (reset) a.rank = 0;
+      if (reset) {
+        a.rank = 0;
+        limit = clipBatch;
+        remember();
+      }
       shown = current
         .filter((c) => !directA(c))
         .sort(popularity)
@@ -1043,79 +1066,109 @@
           )
         )
         .join('');
-      qA('#result').textContent =
-        `${a.query.trim() ? `「${a.query.trim()}」 · ` : ''}${current.length} / ${rows.length} 条`;
-      qA('[data-jump="library"]').textContent =
-        (a.platform === 'all' && !a.query ? (complete ? '全部' : '已载入') : '找到') + ` ${current.length} 条 ↓`;
-      qA('#skipList').innerHTML =
-        current.length > 40
-          ? '<span>快速定位</span>' +
-            current
-              .map((c, i) =>
-                i % 40 === 0
-                  ? aJump(`${i + 1} – ${Math.min(i + 40, current.length)}`, 'clip-' + c.id, 'a-plain')
-                  : ''
-              )
-              .join('') +
-            aJump(complete ? '最后一条 ↓' : '已载入末条 ↓', 'clip-' + current.at(-1).id, 'a-plain')
-          : '';
-      const existing = new Map(allA('video', list).map((node) => [node.parentElement.id, node.parentElement]));
+      const scope = complete ? '共' : '已载入';
+      qA('#result').textContent = scope + ' ' + rows.length + ' 条 · 匹配 ' + current.length + ' 条';
+      qA('[data-jump="library"]').textContent = '查看匹配的 ' + current.length + ' 条 ↓';
+      renderBatch();
+    }
+
+    function renderBatch() {
+      const batch = current.slice(0, limit);
+      const moreLocal = batch.length < current.length;
+      const lucky = qA('[data-lucky]');
+      lucky.disabled = !batch.length;
+      lucky.textContent = '从当前展示中捞一段';
+      qA('#skipList').innerHTML = batch.length > clipBatch
+        ? '<span>快速定位</span>' + batch.map((c, i) => i % clipBatch === 0
+            ? aJump(`${i + 1} – ${Math.min(i + clipBatch, batch.length)}`, 'clip-' + Number(c.id), 'a-plain')
+            : '').join('') + aJump('已展示末条 ↓', 'clip-' + Number(batch.at(-1).id), 'a-plain')
+        : '';
+      // Leave already displayed cards (including playing videos) in place when appending.
+      const existing = allA('.a-clip', list);
+      const append = existing.length <= batch.length &&
+        existing.every((el, i) => el.id === 'clip-' + Number(batch[i].id));
+      const start = append ? existing.length : 0;
       const template = document.createElement('template');
-      template.innerHTML = current
-        .map((c, i) => aBreak(i, current.length, 'library', '平台与排序') + aClipCard(c, i))
-        .join('');
-      for (const video of template.content.querySelectorAll('video')) {
-        const previous = existing.get(video.parentElement.id)?.querySelector('video');
-        if (previous && previous.src === video.src) video.replaceWith(previous);
+      template.innerHTML = batch.slice(start).map((c, i) =>
+        aBreak(start + i, batch.length, 'library', '平台与排序', clipBatch) + aClipCard(c, start + i)
+      ).join('');
+      if (append) list.append(template.content);
+      else {
+        const videos = new Map(allA('video', list).map(node => [node.parentElement.id, node]));
+        for (const video of template.content.querySelectorAll('video')) {
+          const previous = videos.get(video.parentElement.id);
+          if (previous?.src === video.src) video.replaceWith(previous);
+        }
+        list.replaceChildren(template.content);
       }
-      list.replaceChildren(template.content);
-      qA('#clipEnd').innerHTML = current.length
-        ? `已列出 ${current.length} 条${complete && current.length === rows.length ? ' · 已到片单末尾' : ''}　${aJump('回到片单 ↑', 'library')}`
-        : `没有找到匹配的切片。　${aBtn('查看全部', 'data-reset', 'a-gold')}`;
-      qA('[data-lucky]').disabled = !current.length;
+      allA('.a-break span', list).forEach((el, i) => {
+        el.textContent = (i + 1) * clipBatch + ' / ' + batch.length;
+      });
+      end.innerHTML = (batch.length
+        ? `已展示 ${batch.length} 条　${aJump('回到片单 ↑', 'library')}`
+        : '已载入的片段中没有匹配项。' + aBtn('清空筛选', 'data-reset'))
+        + (moreLocal || !complete ? aBtn(moreLocal ? '加载更多' : '加载下一页', 'data-more-clips', 'a-gold') : '　已到片单末尾');
+      const more = end.querySelector('[data-more-clips]');
+      if (more) more.disabled = !!pending;
+    }
+
+    async function loadMore(button) {
+      if (pending) return;
+      if (limit < current.length) {
+        limit += clipBatch;
+        remember();
+        renderBatch();
+        return;
+      }
+      if (complete) return;
+      button.disabled = true;
+      button.textContent = '正在加载…';
+      status.textContent = '正在加载下一页…';
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      pending = { controller, timer };
+      try {
+        const res = await fetch('/api/cosmos/clips?star=liyuxuan&sort=latest&limit=' + clipBatch + '&page=' + page,
+          { signal:controller.signal });
+        if (!res.ok) throw Error();
+        const data = await res.json();
+        if (!pending || controller.signal.aborted) throw Error();
+        const { items, total, has_more:hasMore } = data;
+        if (!Number.isSafeInteger(total) || total < 0 || data.page !== page ||
+            !Array.isArray(items) || typeof hasMore !== 'boolean' || (hasMore && page >= 200) ||
+            items.length !== Math.max(0, Math.min(clipBatch, total - (page - 1) * clipBatch)) ||
+            hasMore !== ((page - 1) * clipBatch + items.length < total)) throw Error();
+        const ids = new Set(rows.map(c => String(c.id)));
+        const incoming = new Set();
+        for (const item of items) {
+          if (item.star_slug !== SLUG || !/^[1-9]\d*$/.test(String(item.id)) || !Number.isSafeInteger(+item.id) ||
+              incoming.has(String(item.id))) throw Error();
+          incoming.add(String(item.id));
+        }
+        const added = items.filter(c => !ids.has(String(c.id)));
+        const displayed = Math.min(limit, current.length);
+        rows.push(...added);
+        page++;
+        complete = !hasMore;
+        limit = Math.max(clipBatch, displayed + clipBatch);
+        pending = null;
+        remember();
+        filter();
+        status.textContent = added.length ? '已载入 ' + added.length + ' 条新片段。' : '本页没有新片段。';
+      } catch {
+        if (!pending) return;
+        pending = null;
+        status.textContent = '加载失败，原有片段已保留。';
+        renderBatch();
+        const retry = end.querySelector('[data-more-clips]');
+        if (retry && current.length <= limit) retry.textContent = '加载失败，点击重试';
+      } finally {
+        clearTimeout(timer);
+      }
     }
     const pause = qA('#pauseReel');
     sort.value = a.order;
     filter();
-    if (!complete) {
-      const controller = new AbortController();
-      a.timers.push(() => controller.abort());
-      const status = qA('#clipStatus');
-      const retry = async () => {
-        status.textContent = '正在核对完整片单…';
-        try {
-          const unique = new Map();
-          let total;
-          for (let page = 1; page <= 200; page++) {
-            const res = await fetch('/api/cosmos/clips?star=liyuxuan&sort=latest&limit=48&page=' + page,
-              {signal:AbortSignal.any([controller.signal,AbortSignal.timeout(12000)])});
-            if (!res.ok) throw Error();
-            const data = await res.json();
-            total ??= data.total;
-            if (!Number.isSafeInteger(total) || data.total !== total || data.page !== page || !Array.isArray(data.items) || data.items.length > 48) throw Error();
-            for (const item of data.items) {
-              if (item.star_slug !== SLUG || !item.id || unique.has(String(item.id))) throw Error();
-              unique.set(String(item.id), item);
-            }
-            if (!data.has_more) break;
-            if (unique.size >= total || !data.items.length) throw Error();
-          }
-          if (unique.size !== total || controller.signal.aborted) throw Error();
-          const joined = new Map(d.clips.map(c => [String(c.id),c]));
-          for (const [id,c] of unique) if (!joined.has(id)) joined.set(id,c);
-          rows = [...joined.values()];
-          libraryCache = {rows, key:d.clips.map(c=>c.id).join(','), at:performance.now()};
-          complete = true;
-          status.textContent = '';
-          filter();
-        } catch {
-          if (controller.signal.aborted) return;
-          status.innerHTML = '片单未加载完整，已保留现有切片。' + aBtn('重试');
-          status.querySelector('button').onclick = retry;
-        }
-      };
-      retry();
-    }
     search.oninput = () => filter(true);
     search.onkeydown = (e) => {
       if (e.key === 'Enter') aGo('library');
@@ -1125,6 +1178,7 @@
       const t = e.target.closest('button');
       if (!t) return;
       const v = t.dataset;
+      if ('moreClips' in v) return loadMore(t);
       if (v.shift) feature(+v.shift);
       if (t === pause) {
         a.paused = !a.paused;
@@ -1144,7 +1198,7 @@
         aGo('library', true);
       }
       if ('lucky' in v && current.length) {
-        const id = 'clip-' + current[Math.floor(Math.random() * current.length)].id;
+        const id = 'clip-' + current[Math.floor(Math.random() * Math.min(current.length, limit))].id;
         aGo(id, true);
         qA('#' + id).classList.add('a-caught');
         setTimeout(() => document.getElementById(id)?.classList.remove('a-caught'), 2600);
@@ -1627,7 +1681,7 @@
     dest.remove();
     lake.hidden = false;
     previous.forEach(n => n.remove());
-    window.LyPondScene?.setMode(home ? 'home' : 'page');
+    window.LyPondScene?.setMode(home ? 'home' : 'ambient');
     window.LyCompanion?.render(state.route);
     if (firstMount) homeGallery.start(d);
     else homeGallery.reposition();
