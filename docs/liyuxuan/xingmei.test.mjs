@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
-// 只读取离线内容规则，不运行浏览器事件或访问网络。
+// 只读取本地内容规则，不运行浏览器事件或访问网络。
 const source = readFileSync(new URL('./xingmei/content.js', import.meta.url), 'utf8');
 const rules = runInNewContext(source + '\n({hostSign,signs,bondFor,questions,visibleChars,questionFor,splitQuestion,hexNames,linesFor,plumNotes,newCards,editions})');
 
@@ -59,5 +59,43 @@ test('星座、原创补充牌与月刊', () => {
     assert.match(month,/^\d{4}-(0[1-9]|1[0-2])$/);
     assert.equal(paragraphs.length,3);
     assert.equal(tips.length,3);
+  }
+});
+
+test('站点与独立 V3 使用相同的双阁内容和计算规则', () => {
+  const live = readFileSync(new URL('../../stars/liyuxuan/xingmei-content.js', import.meta.url), 'utf8');
+  const context = { window: {} };
+  runInNewContext(live, context);
+  const site = context.window.LyXingmeiContent;
+  for (const key of ['hostSign','signs','questions','hexNames','plumNotes','newCards','editions']) {
+    assert.equal(JSON.stringify(site[key]), JSON.stringify(rules[key]), key);
+  }
+  for (let year = 1939; year <= 2021; year++) {
+    assert.equal(JSON.stringify(site.bondFor(String(year))), JSON.stringify(rules.bondFor(String(year))));
+  }
+  for (let n = 1; n <= 20; n++) {
+    assert.deepEqual({...site.splitQuestion(n)}, {...rules.splitQuestion(n)});
+  }
+  for (let i = 0; i < 64; i++) {
+    assert.equal(site.linesFor(i >> 3, i % 8), rules.linesFor(i >> 3, i % 8));
+  }
+  assert.equal(new Set(site.faces).size, 22);
+  assert.equal(new Set(site.story.flat()).size, 66);
+  assert.equal(site.verses.length, 12);
+});
+
+test('站内双入口、九个深链和 V3 的同源场景图片完整', () => {
+  const root = new URL('../../stars/liyuxuan/', import.meta.url);
+  const read = name => readFileSync(new URL(name, root), 'utf8');
+  assert.match(read('index.html'), /href="#\/xingmei" data-route="xingmei"/);
+  assert.ok(read('companion.js').includes("['#/xingmei', '星梅互动'"));
+  const paths = [...read('xingmei.js').matchAll(/^\s*'(xingmei(?:\/[a-z-]+)*)',?$/gm)].map(m => m[1]);
+  assert.deepEqual(paths, ["xingmei","xingmei/wenmei","xingmei/xingyu","xingmei/wenmei/daily-sign","xingmei/xingyu/tarot","xingmei/wenmei/divination","xingmei/wenmei/wuxing","xingmei/xingyu/zodiac","xingmei/xingyu/monthly"]);
+  const images = [...read('xingmei.css').matchAll(/\/assets\/xingmei-v1\/([a-z0-9]+\.webp)/g)].map(m => m[1]);
+  assert.equal(new Set(images).size, 14);
+  for (const name of images) {
+    const online = readFileSync(new URL('assets/xingmei-v1/' + name, root));
+    assert.ok(online.length <= 500 * 1024);
+    assert.ok(online.equals(readFileSync(new URL('./xingmei/images/' + name, import.meta.url))), name);
   }
 });

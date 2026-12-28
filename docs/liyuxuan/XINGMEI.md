@@ -1,12 +1,36 @@
-# 星梅互动馆 · V3 续开发手册
+# 星梅互动馆开发手册
 
-[返回总交接](HANDOFF.md) · [离线源码](xingmei/index.html) · [分层素材](xingmei/images)
+[总交接](HANDOFF.md)　[换机手册](LIYUXUAN-MIGRATION.md)　[集成源码](https://github.com/Imgyt259/niuniuweb/tree/9733d17f820589a0045c850c52c64c26a5884f00/stars/liyuxuan)　[离线 V3](xingmei/index.html)
 
-## 2026-12-29 · 独立 V3 六玩法试用版
+## 2026 年 12 月 29 日站点接入
 
-从 [index.html](xingmei/index.html) 直接打开。请保留同目录的 [atelier.css](xingmei/atelier.css)、[atelier.js](xingmei/atelier.js)、[content.js](xingmei/content.js) 和 14 张 WebP。没有安装、站点登录或联网步骤。下方 12 月 28 日交接快照用来追溯原设计，进度以本节为准。
+个人 Fork 的 `codex/liyuxuan-xingmei-site` 已将六项玩法接入正式站点目录，提交 `9733d17`。当前交接分支也包含这版源码。原仓库 [#124](https://github.com/Soonkeira/niuniuweb/pull/124) 单独审查鱼塘修复。星梅尚未部署到生产。
 
-**范围**　本轮只改独立原型。正式站仍计划保留顶栏和小炫导航两个入口，主播固定为天秤座。站点 PR #124 的修复单独维护，勿将原型复制到公开树。没有新增站点路由、服务请求、权限、数据库、构建步骤或部署配置。
+[桌面端 1440 × 900](https://imgyt259.github.io/niuniuweb/desktop/?v=pond-9733d17#/xingmei)　[移动端 390 × 844](https://imgyt259.github.io/niuniuweb/mobile/?v=pond-9733d17#/xingmei)　[自适应前厅](https://imgyt259.github.io/niuniuweb/?v=pond-9733d17#/xingmei)
+
+| 场景或玩法 | 站内路径 | 离线锚点 |
+| --- | --- | --- |
+| 水上双阁 | [`#/xingmei`](https://imgyt259.github.io/niuniuweb/?v=pond-9733d17#/xingmei) | `#room-1` |
+| 问梅阁 | [`#/xingmei/wenmei`](https://imgyt259.github.io/niuniuweb/?v=pond-9733d17#/xingmei/wenmei) | `#room-2` |
+| 星谕室 | [`#/xingmei/xingyu`](https://imgyt259.github.io/niuniuweb/?v=pond-9733d17#/xingmei/xingyu) | `#room-3` |
+| 每日梅签 | [`#/xingmei/wenmei/daily-sign`](https://imgyt259.github.io/niuniuweb/?v=pond-9733d17#/xingmei/wenmei/daily-sign) | `#room-4` |
+| 三牌启示 | [`#/xingmei/xingyu/tarot`](https://imgyt259.github.io/niuniuweb/?v=pond-9733d17#/xingmei/xingyu/tarot) | `#room-5` |
+| 梅花问卜 | [`#/xingmei/wenmei/divination`](https://imgyt259.github.io/niuniuweb/?v=pond-9733d17#/xingmei/wenmei/divination) | `#room-6` |
+| 五行合缘 | [`#/xingmei/wenmei/wuxing`](https://imgyt259.github.io/niuniuweb/?v=pond-9733d17#/xingmei/wenmei/wuxing) | `#room-7` |
+| 星座共鸣 | [`#/xingmei/xingyu/zodiac`](https://imgyt259.github.io/niuniuweb/?v=pond-9733d17#/xingmei/xingyu/zodiac) | `#room-8` |
+| 月度星势 | [`#/xingmei/xingyu/monthly`](https://imgyt259.github.io/niuniuweb/?v=pond-9733d17#/xingmei/xingyu/monthly) | `#room-9` |
+
+### 维护入口与生命周期
+
+- **导航**　顶栏的月梅图标在漂流瓶与投稿之间。池面写真工具栏旁有小炫的「导航」，两处共用 `assets/xingmei-v1.svg`。馆内点标题左侧返回上层，前厅返回池面。Esc 先关闭弹窗。未知星梅子地址回前厅。
+- **入口**　`stars/liyuxuan/index.html` 中的模板只在入馆时挂载。站点的 `app.js` 在详情检查和相框分配前处理星梅。独立的 Shadow DOM 隔离样式，保留原顶栏。详情回包不会重置已填写的表单。金鲤开场仅从池面开始。
+- **交互**　`xingmei.js` 管理九个地址、动效、道具和输入。每次离景取消旧计时，退出时解绑监听、观察器和跨日定时。原鱼塘走低频内页模式，星梅区域不触发投食。站内小炫按普通内页策略离场，场景内小炫保留互动。退出后恢复写真和小炫偏好。
+- **数据与素材**　`xingmei-content.js` 管理内容、年份、卦表、星座及月刊。小炫始终是天秤座。站内本地键用 `liyuxuan:xm:v1:`，离线原型沿用原前缀，两者互不覆盖。站点的 `xingmei.css` 和两个根脚本走模板版本，14 张 WebP 位于 `assets/xingmei-v1/`。改图时更新路径和版本。勿在公开站点树加入离线 HTML 或分层检查面板。
+- **复测**　运行 `node --test docs/liyuxuan/xingmei.test.mjs`，覆盖独立规则和站点版一致性。构建产物用 Edge 测过九个馆内路径、原六页和旧歌曲路径，共 49 种视口。详情延迟、图标和快捷导航、六玩法、临时输入清除、草稿和相框恢复已在桌面与模拟手机复测。真实设备、生产发布、真实会员与投稿链路仍待验证。
+
+## 独立 V3 的使用说明
+
+打开 [index.html](xingmei/index.html)，保留同目录的 [atelier.css](xingmei/atelier.css)、[atelier.js](xingmei/atelier.js)、[content.js](xingmei/content.js) 和 14 张 WebP。此版保留分层检查，浏览器可以直接打开。站点和离线版的玩法见下表。
 
 ### 从双阁出发
 
@@ -33,7 +57,8 @@
 
 在工作树根目录运行 `node --test docs/liyuxuan/xingmei.test.mjs`。纯规则测试覆盖 64 卦、拆字、输入边界、五行、星座、补充牌和月刊。界面用独立浏览器配置，从左右入口分别走完六个玩法，复测刷新、错档、禁止存储、换日、换月、双标签、键盘、触摸、减少动效和小屏滚动。当前验证使用 Edge 模拟，未在实体手机、Safari 或生产环境验收。
 
----
+<details>
+<summary>2026 年 12 月 28 日设计档案，以下待办和差距均以当时为准</summary>
 
 ## 2026-12-28 · 交接快照（下列实现描述为当时版本）
 
@@ -92,3 +117,5 @@
 4. **动效与输入。** 使用修复后的统一内页背景模式，不沿用 `page` 与 `ambient` 混用。复用现有天气与鱼塘，不重复开场。控制前景交互和投食互斥，隐藏或离开场景时停止动画和定时任务。小炫按内页策略离场，返回时恢复用户偏好。正式版需为新场景增加挂载与释放流程，清理事件、计时、观察器和失效异步回调。
 5. **资源。** 正式脚本与内容配置分离，样式限定在模块内，复用 `__V_JS__`、`__V_CSS__`。同源可枚举图片按场景加载，失败提供重试与返回。原位替换静态图片需考虑文件名和缓存。样稿 CSS 覆盖整个 body，不能直接复用。无需新增账号、接口、数据库或外部服务。
 6. **验收。** 按站点 17 视口及断点前后 1 像素检查。V3 特别看宽 750、高 520、宽高比 4:5。手测横竖切换、触摸目标、Tab 和 Esc、减少动画、后台恢复、窄屏长文及软键盘。补自动化覆盖 64 卦映射、年份边界、十二星座、三牌无重复、同日刷新、跨月缺稿、快速返回和存储异常。站点接入后再测两入口、九路由、旧链接、慢数据、返回写真与投稿草稿、无额外业务请求和无后台空转。
+
+</details>

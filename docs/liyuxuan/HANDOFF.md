@@ -1,10 +1,30 @@
 # 鲤鱼炫个人站与星梅互动馆交接
 
-2026-12-28（北京时间） · [个人 Fork 交接分支](https://github.com/Imgyt259/niuniuweb/tree/codex/liyuxuan-xingmei-handoff) · [星梅分层源码](xingmei/index.html) · [六项玩法和接入清单](XINGMEI.md) · [站点使用说明](../../stars/liyuxuan/README.md) · [PR 最新评审原文](https://github.com/Soonkeira/niuniuweb/pull/124#pullrequestreview-6530443339)
+2026 年 12 月 29 日，北京时间。[换机步骤](LIYUXUAN-MIGRATION.md)和[星梅手册](XINGMEI.md)均已更新。
 
-> **2026-12-29 本地续作**　[独立 V3 六玩法与本机存档说明](XINGMEI.md)已更新，浏览器直接打开[星梅互动馆](xingmei/index.html)。站点 PR 修复另在独立工作树，未推送。下文保留 12 月 28 日历史交接记录。
+**继续开发请打开[个人 Fork 站点分支](https://github.com/Imgyt259/niuniuweb/tree/codex/liyuxuan-xingmei-site/stars/liyuxuan)。** 本交接分支也包含相同的站点源码，以及单独可运行的 [V3 原型](xingmei/index.html)和规则测试。默认分支未改。站点已接入星梅，生产环境未部署。
 
-## 先找准接续点
+| 版本 | 自适应入口 | 桌面端 1440 × 900 | 移动端 390 × 844 |
+| --- | --- | --- | --- |
+| 站点集成版 `9733d17` | [池面](https://imgyt259.github.io/niuniuweb/?v=pond-9733d17#/home)、[星梅前厅](https://imgyt259.github.io/niuniuweb/?v=pond-9733d17#/xingmei) | [桌面星梅](https://imgyt259.github.io/niuniuweb/desktop/?v=pond-9733d17#/xingmei) | [移动星梅](https://imgyt259.github.io/niuniuweb/mobile/?v=pond-9733d17#/xingmei) |
+| #124 修复版 `6ec7ab4` | [评审池面](https://imgyt259.github.io/niuniuweb/review-6ec7ab4/?v=pond-6ec7ab4#/home) | [桌面评审版](https://imgyt259.github.io/niuniuweb/review-6ec7ab4/desktop/?v=pond-6ec7ab4) | [移动评审版](https://imgyt259.github.io/niuniuweb/review-6ec7ab4/mobile/?v=pond-6ec7ab4) |
+
+### 版本和检查
+
+- [PR #124](https://github.com/Soonkeira/niuniuweb/pull/124) 的来源分支是 `codex/liyuxuan-pages-remix`。评审修复提交 `e7c4d99`，同步上游 `aff2b82` 后为 `6ec7ab4`。PR 正文含复测证据和独立预览，核对时仍开放。改动限定在鲤鱼炫站点的 36 个文件。星梅独立维护。
+- [集成提交 9733d17](https://github.com/Imgyt259/niuniuweb/tree/9733d17f820589a0045c850c52c64c26a5884f00/stars/liyuxuan) 在修复版基础上加入顶栏月梅图标、小炫导航、双阁九个地址和六项玩法。保留金鲤开场、跨页顶栏、同一写真相框、小炫、五个内页和旧深链。没有恢复旧木板或每日一曲。说明见[站点 README](../../stars/liyuxuan/README.md)。
+- [Pages e6a5a25](https://github.com/Imgyt259/niuniuweb/commit/e6a5a252ea0244f9a571cc7d5580af963ab22312) 更新预览。根目录为集成站，`review-6ec7ab4/` 为评审版，桌面和手机分别有对应入口。只读快照禁用写入。六个入口和九项资源已在线比对，均为 HTTP 200 且内容一致。
+- 独立 V3 的提交是 `047292d`。交接分支在 `2bcc079` 同步站点。换机后运行 `node --test docs/liyuxuan/xingmei.test.mjs`，并复核原仓库、工作树和实际 PR 状态。两个版本的数字和规则对照见[星梅手册](XINGMEI.md)。
+- 未新增登录、投稿、接口、数据库、运维或采集配置。原仓库合并、部署及贡献榜记录均需另行确认。旧工作树未提交内容留在原机，换机包不含凭据、私有配置或这些草稿。
+
+### 继续上次工作
+
+请先读根 AGENTS.md、docs/README.md、CONTRIBUTING.md、.github/PULL_REQUEST_TEMPLATE.md、stars/liyuxuan/AGENTS.md 和站点 README，再读 docs/liyuxuan 下的 HANDOFF.md、XINGMEI.md 与 LIYUXUAN-MIGRATION.md。核对工作树、原仓库 main、个人 Fork 四条分支及 PR #124 的最新评审。星梅已在 codex/liyuxuan-xingmei-site 的 stars/liyuxuan 中接入，独立 V3 在交接分支的 docs/liyuxuan/xingmei/index.html。保留双阁、天秤座、金鲤聚字、常驻顶栏、同一相框、小炫和五个内页，不恢复旧木板或每日一曲。保留未提交内容，按本次指定范围继续。未经另行授权不推送、评论、合并、部署或写贡献榜。
+
+<details>
+<summary>2026 年 12 月 28 日交接档案，分支状态、待办与链接仅记录当时情况</summary>
+
+## 当时的接续点
 
 上次对话在星梅 V3 离线复测和分层素材交付时中断。五景、两套构图、可操作的签筒和牌组已留下源码。本次已找回并核对分层文件，补测桌面、手机模拟和单文件离线版。**继续星梅请从本目录的 V3 开始**，下一步看道具与底图衔接、动效和小炫反馈。正式站还没有星梅入口。另有一件独立的事需要处理，PR #124 收到了两项阻断意见，详见第 3 节。
 
@@ -123,6 +143,4 @@ git worktree list
 
 本次交付只新增交接资料和独立样稿。站点入口与资源版本、`/api/cosmos/star/liyuxuan`、`/api/cosmos/clips`、`/api/member/me`、会员天气授权、投稿和管理员服务均沿用原实现。`cosmos.mjs` 的天气读写依赖 `db.mjs` 中的 `liyuxuan_weather_consents`。没有新增表、索引、迁移、运行依赖、共享权限、部署配置、采集负载或公开站点资源。[API](../API.md)、[数据库](../DATABASE.md)、[运维](../../deploy/ops-README.md)与站点 README 无契约或用法变化，无需应用部署。若要核对交接前现场，可在独立目录检出 `abbc4d5`，无需回退站点、数据库或 Pages。
 
-### 6. 可复制到新对话
-
-> 继续 Imgyt259/niuniuweb 的鲤鱼炫站。先读根 AGENTS.md、docs/README.md、CONTRIBUTING.md、.github/PULL_REQUEST_TEMPLATE.md、stars/liyuxuan/AGENTS.md、站点 README、docs/liyuxuan/HANDOFF.md 和 XINGMEI.md。核对 status、remotes、worktree、上游 main、PR #124 最新评审。交接分支是 codex/liyuxuan-xingmei-handoff，星梅最新是 docs/liyuxuan/xingmei/index.html，五景已有横竖分层，梅签和三牌可试玩，其余四项仅有道具反馈。先核实当前阶段，再继续我指定的任务。站点 PR 分支是 codex/liyuxuan-pages-remix，切片按需加载、鱼塘降频和防误触待复核。保留金鲤聚字、常驻顶栏、同一相框、放大的小炫和五个内页，不恢复四图、旧木板或每日一曲。保留原树未提交内容，分开处理星梅、站点 PR 和 Pages。未经本轮另行授权不要推送、评论、创建 PR、合并或部署。
+</details>
