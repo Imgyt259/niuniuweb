@@ -114,11 +114,12 @@
     mobileDrawerOpen: false,
     draggingRoomId: '',
     singleAudibleBrowser: false,
+    videoOnlyMutedMse: false,
     singleActiveVideoMode: false,
     activeSingleRoomId: '',
     lastAudioFocusRoomId: '',
     lastAudioFocusAt: 0,
-    singleVideoToastShown: false,
+    recentSwitchPauseCount: 0,
     toastTimer: null,
     tiles: new Map(),
     pollTimer: null,
@@ -187,12 +188,32 @@
     state.singleAudibleBrowser = true;
     state.lastAudioFocusRoomId = winnerId;
     state.lastAudioFocusAt = Date.now();
+    state.recentSwitchPauseCount = 0;
     state.audibleRoomIds.clear();
     if (winnerId) state.audibleRoomIds.add(winnerId);
     syncAllTileAudio();
     const winnerMeta = winnerId ? state.roomsById.get(winnerId) : null;
     const winnerLabel = winnerMeta ? winnerMeta.name : (winnerId ? `直播间 ${winnerId}` : '当前房间');
     showToast(`当前浏览器仅支持单路出声，已切换为听 ${winnerLabel}（多路画面保持播放）`, 3200);
+  }
+
+  function hasAnyMutedMseWithAudioTrack() {
+    for (const [rid, tile] of state.tiles.entries()) {
+      if (!state.audibleRoomIds.has(rid) && tile.status === 'playing' && tile.player && tile.playerHasAudio) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function enableVideoOnlyMutedMseMode() {
+    if (state.videoOnlyMutedMse) return;
+    state.videoOnlyMutedMse = true;
+    for (const [rid, tile] of state.tiles.entries()) {
+      if (!state.audibleRoomIds.has(rid) && tile.status === 'playing' && tile.player && tile.playerHasAudio) {
+        tile.ensureAudioTrackMode(false);
+      }
+    }
   }
 
   function syncSingleStreamUI() {
@@ -214,6 +235,7 @@
     state.activeSingleRoomId = targetRoomId;
     state.lastAudioFocusRoomId = targetRoomId;
     state.lastAudioFocusAt = Date.now();
+    state.recentSwitchPauseCount = 0;
 
     // First release all other decoders cleanly so single-MediaPlayer browsers never see 2 active videos
     for (const [rid, tile] of state.tiles.entries()) {
@@ -544,8 +566,9 @@
     if (player) {
       try { player.destroy(); } catch {}
     }
-    if (videoEl && !player) {
+    if (videoEl) {
       videoEl.removeAttribute('src');
+      videoEl.muted = true;
       try { videoEl.load(); } catch {}
     }
   }
@@ -921,6 +944,9 @@
       autoResumeCount: 0,
       browserSingleVideoPaused: false,
       inNativeFullscreen: false,
+      suppressPause: false,
+      playerHasAudio: true,
+      pendingAudioMode: null,
       offlinePollCount: 0,
 
       clearControlsTimer() {
@@ -1074,8 +1100,17 @@
         ctrl.video.muted = !isAudible;
         ctrl.video.volume = ctrl.volume;
         ctrl.standbyVideo.muted = true;
-        if (isAudible && ctrl.status === 'playing' && ctrl.video.paused) {
-          ctrl.video.play().catch(() => {});
+        if (state.videoOnlyMutedMse && ctrl.status === 'playing' && ctrl.player) {
+          if (!isAudible && ctrl.playerHasAudio) {
+            ctrl.ensureAudioTrackMode(false);
+          } else if (isAudible && !ctrl.playerHasAudio) {
+            ctrl.ensureAudioTrackMode(true);
+          } else if (ctrl.playerHasAudio === isAudible && ctrl.pendingAudioMode !== null) {
+            ctrl.abortStandby();
+          }
+        }
+        if (isAudible && ctrl.status === 'playing' && ctrl.video.paused && !ctrl.standbyPlayer && ctrl.pendingAudioMode !== true) {
+          safePlay(ctrl.video).catch(() => {});
         }
         article.classList.toggle('is-audible', isAudible);
         audioBtn.classList.toggle('is-on', isAudible);
@@ -1141,6 +1176,7 @@
 
       abortStandby() {
         ctrl.swapToken++;
+        ctrl.pendingAudioMode = null;
         if (ctrl.standbyTimer) {
           clearTimeout(ctrl.standbyTimer);
           ctrl.standbyTimer = null;
@@ -1153,6 +1189,57 @@
           ctrl.standbyVideo.removeAttribute('src');
         }
         swapPill.hidden = true;
+      },
+
+      async ensureAudioTrackMode(wantAudio) {
+        const targetAudio = Boolean(wantAudio);
+        if (ctrl.destroyed || ctrl.status !== 'playing' || !ctrl.player || !ctrl.activeLine) return;
+        if (ctrl.playerHasAudio === targetAudio) {
+          if (ctrl.pendingAudioMode !== null) ctrl.abortStandby();
+          return;
+        }
+        if (ctrl.pendingAudioMode === targetAudio) return;
+        if (!supportsMpegtsFlv()) return;
+        ctrl.abortStandby();
+        ctrl.pendingAudioMode = targetAudio;
+        const myReqSwap = ctrl.swapToken;
+
+        // Immediately mute & pause outgoing audible MSE video (keeping its last painted frame visible)
+        // so Android Chromium releases AudioFocus right away before incoming tile unmutes.
+        if (!targetAudio && ctrl.video) {
+          ctrl.clearAutoResumeTimer();
+          ctrl.video.muted = true;
+          try { ctrl.video.pause(); } catch {}
+        }
+
+        let targetLine = ctrl.activeLine;
+        try {
+          const res = await fetch(`/api/live-wall/stream/${encodeURIComponent(roomId)}`, {
+            headers: { Accept: 'application/json' },
+            cache: 'no-store',
+          });
+          if (res.ok) {
+            const payload = await res.json().catch(() => null);
+            if (payload && payload.is_live && Array.isArray(payload.lines) && payload.lines.length) {
+              ctrl.streamData = payload;
+              const matched = payload.lines.find((l) => l.cdn === ctrl.activeLine.cdn);
+              targetLine = matched || pickLeastLoadedLine(payload.lines, '', roomId, ctrl.failedCdns) || payload.lines[0];
+            }
+          }
+        } catch {}
+
+        if (ctrl.destroyed || ctrl.status !== 'playing' || ctrl.swapToken !== myReqSwap || ctrl.pendingAudioMode !== targetAudio) {
+          if (ctrl.swapToken === myReqSwap && ctrl.pendingAudioMode === targetAudio) {
+            ctrl.pendingAudioMode = null;
+          }
+          return;
+        }
+        ctrl.hotSwapPlayback(targetLine, ctrl.activeBitrate, {
+          isRecovery: false,
+          hasAudio: targetAudio,
+          immediateRetire: true,
+          silentPill: true,
+        });
       },
 
       stopFrameTracker() {
@@ -1248,10 +1335,11 @@
           const preferredCdn = (rotateCdn || rapidRepeat) ? '' : (ctrl.activeLine ? ctrl.activeLine.cdn : '');
           const nextLine = pickLeastLoadedLine(lines, preferredCdn, roomId, ctrl.failedCdns) || lines[0];
           const isDead = !ctrl.video || ctrl.video.ended || ctrl.video.readyState < 2;
+          const keepAudio = state.videoOnlyMutedMse ? state.audibleRoomIds.has(roomId) : true;
           if (isDead) {
-            ctrl.startPlayback(nextLine, ctrl.activeBitrate, { hotSwap: false });
+            ctrl.startPlayback(nextLine, ctrl.activeBitrate, { hotSwap: false, hasAudio: keepAudio });
           } else {
-            ctrl.hotSwapPlayback(nextLine, ctrl.activeBitrate, { isRecovery: true, reason });
+            ctrl.hotSwapPlayback(nextLine, ctrl.activeBitrate, { isRecovery: true, reason, hasAudio: keepAudio });
           }
         } finally {
           ctrl.healingInFlight = false;
@@ -1292,7 +1380,7 @@
             return;
           }
           if (ctrl.video.paused) {
-            if (ctrl.inNativeFullscreen || ctrl.browserSingleVideoPaused) {
+            if (ctrl.inNativeFullscreen || ctrl.browserSingleVideoPaused || ctrl.autoResumeTimer || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null) {
               return;
             }
             // If browser forcibly paused this tile due to multi-audio conflict, mute victim before resuming
@@ -1314,6 +1402,7 @@
           ctrl.pauseTicks = 0;
 
           const nowPerf = performance.now();
+          const isMse = Boolean(ctrl.player);
           const ct = Number(ctrl.video.currentTime) || 0;
           const painted = ctrl.paintedFrames;
           const rendered = ctrl.getRenderedFrames(ctrl.video);
@@ -1324,24 +1413,25 @@
             const dp = painted - ctrl.lastWatchPainted;
             const dr = rendered >= 0 && ctrl.lastWatchRendered >= 0 ? (rendered - ctrl.lastWatchRendered) : -1;
 
-            // Case 1: Audio/media clock advanced >= 1.6s while ZERO painted/rendered frames arrived (Chrome MSE video freeze with audio)
+            // Case 1: Audio/media clock advanced >= 1.6s while ZERO painted/rendered frames arrived (Chrome MSE only;
+            // native HLS MediaPlayerRenderer on Android/iOS does not reliably increment rvfc or totalVideoFrames)
             const hasRvfc = typeof ctrl.video.requestVideoFrameCallback === 'function';
-            const videoFrozenWithAudio = dt >= 1.6 && ((hasRvfc && dp === 0) || (!hasRvfc && dr === 0));
+            const videoFrozenWithAudio = isMse && dt >= 1.6 && ((hasRvfc && dp === 0) || (!hasRvfc && dr === 0));
 
-            // Case 2: Both audio & video stalled (currentTime not moving for 2 consecutive ticks ~= 4.5s)
+            // Case 2: Both audio & video stalled (currentTime not moving for 2 consecutive ticks ~= 5s)
             if (dt < 0.15) ctrl.stallTicks++;
             else ctrl.stallTicks = 0;
             const fullStall = ctrl.stallTicks >= 2;
 
-            // Case 3: HTTP stream delivered 0 bytes for >= 5.5s while playing (silent CDN stall / hung socket)
-            const streamDry = ctrl.lastStreamDataAt > 0 && (nowPerf - ctrl.lastStreamDataAt >= 5500);
+            // Case 3: HTTP stream delivered 0 bytes for >= 5.5s (STATISTICS_INFO only exists on mpegts.js MSE)
+            const streamDry = isMse && ctrl.lastStreamDataAt > 0 && (nowPerf - ctrl.lastStreamDataAt >= 5500);
 
-            // Case 4: Excessive live latency (> 9s behind buffer edge)
+            // Case 4: Excessive live latency (> 9s behind buffer edge, MSE only; native HLS sliding window is 12-30s)
             let latency = 0;
             if (ctrl.video.buffered && ctrl.video.buffered.length) {
               latency = ctrl.video.buffered.end(ctrl.video.buffered.length - 1) - ct;
             }
-            const extremeDrift = latency > 9.0;
+            const extremeDrift = isMse && latency > 9.0;
 
             // Keep badge tooltip updated with live latency and stream speed
             const resInfo = formatResolutionLabel(ctrl.video);
@@ -1375,8 +1465,14 @@
         ctrl.clearStartupTimer();
         ctrl.stopWatchdog();
         ctrl.abortStandby();
-        disposeMpegtsPlayer(ctrl.player, ctrl.video);
+        ctrl.suppressPause = true;
+        try {
+          disposeMpegtsPlayer(ctrl.player, ctrl.video);
+        } finally {
+          ctrl.suppressPause = false;
+        }
         ctrl.player = null;
+        ctrl.playerHasAudio = true;
         ctrl.activeHost = '';
         updateCdnStatsBar();
       },
@@ -1404,9 +1500,13 @@
         }
       },
 
-      buildMpegtsPlayer(url) {
+      buildMpegtsPlayer(url, { hasAudio = true } = {}) {
+        const mediaDataSource = { type: 'flv', isLive: true, url, cors: true };
+        if (hasAudio === false) {
+          mediaDataSource.hasAudio = false;
+        }
         return window.mpegts.createPlayer(
-          { type: 'flv', isLive: true, url, cors: true },
+          mediaDataSource,
           {
             enableWorker: false,
             enableStashBuffer: true,
@@ -1571,12 +1671,15 @@
           onError('HLS 起播超时，当前浏览器可能拦截或不支持该直播流，可重试或前往虎牙观看。');
         }, HLS_STARTUP_TIMEOUT_MS);
         ctrl.video.src = hlsUrl;
-        safePlay(ctrl.video).catch(() => {
-          if (ctrl.destroyed || token !== ctrl.retryToken) return;
+        safePlay(ctrl.video).catch((err) => {
+          if (ctrl.destroyed || token !== ctrl.retryToken || ctrl.status === 'error' || ctrl.status === 'offline' || ctrl.status === 'standby') return;
+          if ((err && err.name === 'NotSupportedError') || ctrl.video.error) return;
           ctrl.video.muted = true;
           state.audibleRoomIds.delete(roomId);
           syncAllTileAudio();
-          safePlay(ctrl.video).catch(() => {
+          safePlay(ctrl.video).catch((err2) => {
+            if (ctrl.destroyed || token !== ctrl.retryToken || ctrl.status === 'error' || ctrl.status === 'offline' || ctrl.status === 'standby') return;
+            if ((err2 && err2.name === 'NotSupportedError') || ctrl.video.error) return;
             ctrl.setOverlay('浏览器限制自动播放', '点击下方按钮开始播放该画面。', [
               {
                 label: '点击播放',
@@ -1587,6 +1690,7 @@
                   state.audibleRoomIds.add(roomId);
                   state.lastAudioFocusRoomId = roomId;
                   state.lastAudioFocusAt = Date.now();
+                  state.recentSwitchPauseCount = 0;
                   syncAllTileAudio();
                   safePlay(ctrl.video).catch(() => {});
                 },
@@ -1597,26 +1701,40 @@
         return true;
       },
 
-      hotSwapPlayback(line, bitrate, { isRecovery = false } = {}) {
+      hotSwapPlayback(line, bitrate, { isRecovery = false, hasAudio = undefined, immediateRetire = false, silentPill = false } = {}) {
         if (ctrl.destroyed) return;
         const nextBitrate = Number(bitrate) || 0;
+        const wantAudioTrack = typeof hasAudio === 'boolean'
+          ? hasAudio
+          : (state.videoOnlyMutedMse ? state.audibleRoomIds.has(roomId) : true);
         const flvUrl = appendRatioToUrl(line.flv_url, nextBitrate);
         if (!supportsMpegtsFlv() || !flvUrl) {
-          ctrl.startPlayback(line, nextBitrate, { hotSwap: false });
+          ctrl.startPlayback(line, nextBitrate, { hotSwap: false, hasAudio: wantAudioTrack });
           return;
         }
 
         ctrl.abortStandby();
+        if (wantAudioTrack !== ctrl.playerHasAudio && (typeof hasAudio === 'boolean' || state.videoOnlyMutedMse)) {
+          ctrl.pendingAudioMode = wantAudioTrack;
+        }
         const mySwap = ++ctrl.swapToken;
         const rateLabel = ((ctrl.streamData && ctrl.streamData.bitrates) || []).find((b) => b.bitrate === nextBitrate)?.name || '原画';
-        swapPill.textContent = isRecovery ? '自动恢复画面…' : `热切 ${line.label} · ${rateLabel}…`;
-        swapPill.hidden = false;
+        if (!silentPill) {
+          swapPill.textContent = isRecovery ? '自动恢复画面…' : `热切 ${line.label} · ${rateLabel}…`;
+          swapPill.hidden = false;
+        }
 
         const targetVideo = ctrl.standbyVideo;
         targetVideo.muted = true;
-        const standbyPlayer = ctrl.buildMpegtsPlayer(flvUrl);
-        ctrl.standbyPlayer = standbyPlayer;
-        standbyPlayer.attachMediaElement(targetVideo);
+        let standbyPlayer;
+        try {
+          standbyPlayer = ctrl.buildMpegtsPlayer(flvUrl, { hasAudio: wantAudioTrack });
+          ctrl.standbyPlayer = standbyPlayer;
+          standbyPlayer.attachMediaElement(targetVideo);
+        } catch (err) {
+          ctrl.abortStandby();
+          throw err;
+        }
 
         let committed = false;
         let fallbackCommitTimer = null;
@@ -1642,6 +1760,8 @@
           ctrl.video = targetVideo;
           ctrl.standbyVideo = oldVideo;
           ctrl.player = standbyPlayer;
+          ctrl.playerHasAudio = wantAudioTrack;
+          ctrl.pendingAudioMode = null;
           ctrl.standbyPlayer = null;
           ctrl.activeLine = line;
           ctrl.activeBitrate = nextBitrate;
@@ -1654,6 +1774,11 @@
           ctrl.standbyVideo.muted = true;
           ctrl.standbyVideo.onended = null;
 
+          if (immediateRetire) {
+            ctrl.flushRetiringPlayer();
+            disposeMpegtsPlayer(oldPlayer, oldVideo);
+          }
+
           const activeToken = ++ctrl.retryToken;
           ctrl.attachActiveEventHandlers(ctrl.player, line, nextBitrate, activeToken);
 
@@ -1663,18 +1788,20 @@
           ctrl.populateSelectors();
           ctrl.syncAudioUI();
           ctrl.startWatchdog();
-          if (isTouchOrCompactViewport()) {
+          if (isTouchOrCompactViewport() && !silentPill) {
             ctrl.showControlsTemporarily(2500);
           }
           swapPill.hidden = true;
           updateCdnStatsBar();
 
-          ctrl.flushRetiringPlayer();
-          ctrl.retiringPlayer = oldPlayer;
-          ctrl.retiringVideo = oldVideo;
-          ctrl.retiringTimer = setTimeout(() => {
+          if (!immediateRetire) {
             ctrl.flushRetiringPlayer();
-          }, 180);
+            ctrl.retiringPlayer = oldPlayer;
+            ctrl.retiringVideo = oldVideo;
+            ctrl.retiringTimer = setTimeout(() => {
+              ctrl.flushRetiringPlayer();
+            }, 180);
+          }
         };
 
         const waitForFirstFrame = () => {
@@ -1695,15 +1822,15 @@
           const code = info && info.code ? Number(info.code) : 0;
           ctrl.abortStandby();
           if (nextBitrate > 0 && (code === 403 || code === 404 || errType === window.mpegts.ErrorTypes.NETWORK_ERROR)) {
-            ctrl.hotSwapPlayback(line, 0, { isRecovery });
+            ctrl.hotSwapPlayback(line, 0, { isRecovery, hasAudio: wantAudioTrack, immediateRetire, silentPill });
             return;
           }
-          if (isRecovery) {
+          if (isRecovery || silentPill) {
             // Never silently leave a frozen video unhealed: rotate CDN or refresh fresh signed URL
             ctrl.failedCdns.add(line.cdn);
             const altLine = pickLeastLoadedLine(ctrl.streamData && ctrl.streamData.lines, '', roomId, ctrl.failedCdns);
             if (altLine && altLine.cdn !== line.cdn) {
-              ctrl.startPlayback(altLine, nextBitrate, { hotSwap: false });
+              ctrl.startPlayback(altLine, nextBitrate, { hotSwap: false, hasAudio: wantAudioTrack });
             } else {
               ctrl.loadStream({ refresh: true, forceDirect: true });
             }
@@ -1732,14 +1859,22 @@
           }
         }, HOT_SWAP_TIMEOUT_MS);
 
-        standbyPlayer.load();
+        try {
+          standbyPlayer.load();
+        } catch {
+          onStandbyFail('load-error', {});
+          return;
+        }
         safePlay(targetVideo).catch(() => {});
       },
 
-      startPlayback(line, bitrate, { hotSwap = false } = {}) {
+      startPlayback(line, bitrate, { hotSwap = false, hasAudio = undefined } = {}) {
         if (ctrl.destroyed) return;
+        const wantAudioTrack = typeof hasAudio === 'boolean'
+          ? hasAudio
+          : (state.videoOnlyMutedMse ? state.audibleRoomIds.has(roomId) : true);
         if (hotSwap && ctrl.status === 'playing' && ctrl.player && line) {
-          ctrl.hotSwapPlayback(line, bitrate);
+          ctrl.hotSwapPlayback(line, bitrate, { hasAudio: wantAudioTrack });
           return;
         }
 
@@ -1772,8 +1907,9 @@
             ctrl.activeHost = line.host || '';
             updateCdnStatsBar();
 
-            const player = ctrl.buildMpegtsPlayer(flvUrl);
+            const player = ctrl.buildMpegtsPlayer(flvUrl, { hasAudio: wantAudioTrack });
             ctrl.player = player;
+            ctrl.playerHasAudio = wantAudioTrack;
             player.attachMediaElement(ctrl.video);
 
             const onPlaying = () => {
@@ -1835,12 +1971,15 @@
             }
             ctrl.video.muted = !state.audibleRoomIds.has(roomId);
             ctrl.video.volume = ctrl.volume;
-            safePlay(ctrl.video).catch(() => {
-              if (ctrl.destroyed || currentToken !== ctrl.retryToken) return;
+            safePlay(ctrl.video).catch((err) => {
+              if (ctrl.destroyed || currentToken !== ctrl.retryToken || ctrl.status === 'error' || ctrl.status === 'offline' || ctrl.status === 'standby') return;
+              if ((err && err.name === 'NotSupportedError') || ctrl.video.error) return;
               ctrl.video.muted = true;
               state.audibleRoomIds.delete(roomId);
               syncAllTileAudio();
-              safePlay(ctrl.video).catch(() => {
+              safePlay(ctrl.video).catch((err2) => {
+                if (ctrl.destroyed || currentToken !== ctrl.retryToken || ctrl.status === 'error' || ctrl.status === 'offline' || ctrl.status === 'standby') return;
+                if ((err2 && err2.name === 'NotSupportedError') || ctrl.video.error) return;
                 ctrl.setOverlay('浏览器限制自动播放', '点击下方按钮开始播放该画面。', [
                   {
                     label: '点击播放',
@@ -1851,6 +1990,7 @@
                       state.audibleRoomIds.add(roomId);
                       state.lastAudioFocusRoomId = roomId;
                       state.lastAudioFocusAt = Date.now();
+                      state.recentSwitchPauseCount = 0;
                       syncAllTileAudio();
                       safePlay(ctrl.video).catch(() => {});
                     },
@@ -2021,6 +2161,7 @@
       state.audibleRoomIds.add(roomId);
       state.lastAudioFocusRoomId = roomId;
       state.lastAudioFocusAt = Date.now();
+      state.recentSwitchPauseCount = 0;
       syncAllTileAudio();
     };
 
@@ -2037,6 +2178,7 @@
       state.audibleRoomIds.add(roomId);
       state.lastAudioFocusRoomId = roomId;
       state.lastAudioFocusAt = Date.now();
+      state.recentSwitchPauseCount = 0;
       syncAllTileAudio();
       showToast(`已切换为仅听 ${roomMeta.name}`);
     };
@@ -2122,7 +2264,7 @@
         }
       });
 
-      // Reset consecutive pause counter once playback stays stable after resuming
+      // Reset consecutive pause counter once playback stays stable long enough (15s > HLS stall reconnect cycle)
       v.addEventListener('playing', () => {
         if (ctrl.destroyed || ctrl.video !== v) return;
         ctrl.browserSingleVideoPaused = false;
@@ -2132,14 +2274,16 @@
           if (!ctrl.destroyed && ctrl.video === v && ctrl.status === 'playing' && !v.paused) {
             ctrl.autoResumeCount = 0;
           }
-        }, 1500);
+        }, 15000);
       });
 
-      // Runtime single-AudioFocus detection: if the browser forcibly pauses this playing tile
-      // when another tile becomes audible (e.g. Xiaomi Browser / OEM Android WebView), mute this
-      // tile and immediately resume its video so both streams keep playing smoothly.
+      // Runtime single-AudioFocus detection with 3-tier recovery:
+      // Tier 1: mute victim & resume after 220ms handoff (WeChat XWeb / simple single-AudioFocus)
+      // Tier 2: if resuming muted MSE tile still pauses sibling (Chromium WasAlwaysMuted() trap),
+      //         hot-swap muted MSE tiles to video-only (hasAudio: false) so multi-stream keeps playing
+      // Tier 3: if browser enforces a hard single-video lock (e.g. Quark native player), enter singleActiveVideoMode
       v.addEventListener('pause', () => {
-        if (ctrl.destroyed || ctrl.video !== v || document.hidden || ctrl.status !== 'playing' || v.ended || ctrl.inNativeFullscreen) {
+        if (ctrl.destroyed || ctrl.suppressPause || ctrl.video !== v || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null || !v.paused || document.hidden || ctrl.status !== 'playing' || v.ended || ctrl.inNativeFullscreen) {
           return;
         }
         ctrl.clearStablePlayTimer();
@@ -2156,7 +2300,7 @@
           ctrl.clearAutoResumeTimer();
           ctrl.autoResumeTimer = setTimeout(() => {
             ctrl.autoResumeTimer = null;
-            if (ctrl.destroyed || ctrl.video !== v || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
+            if (ctrl.destroyed || ctrl.video !== v || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
               return;
             }
             v.muted = true;
@@ -2166,17 +2310,51 @@
         }
 
         // In single-audible browsers, Android AudioManager may deliver an async pause to either tile
-        // right after an intentional audio switch. Resume smoothly without counting it as a single-video lock.
+        // right after an intentional audio switch.
         const isRecentAudioSwitch =
           state.singleAudibleBrowser &&
           now - state.lastAudioFocusAt < 2500;
 
         if (isRecentAudioSwitch) {
+          state.recentSwitchPauseCount = (state.recentSwitchPauseCount || 0) + 1;
+          const isAudibleTile = state.audibleRoomIds.has(roomId);
+          // Tier 2: Chromium WasAlwaysMuted() keeps HasUnmutedAudio()=true on once-unmuted MSE videos even after muted=true.
+          // If the audible tile gets paused back (or muted tile pauses twice), strip audio track on muted MSE tiles via hot-swap.
+          if (
+            !state.videoOnlyMutedMse &&
+            hasAnyMutedMseWithAudioTrack() &&
+            (isAudibleTile || state.recentSwitchPauseCount >= 2)
+          ) {
+            enableVideoOnlyMutedMseMode();
+            if (isAudibleTile) {
+              ctrl.clearAutoResumeTimer();
+              ctrl.autoResumeTimer = setTimeout(() => {
+                ctrl.autoResumeTimer = null;
+                if (ctrl.destroyed || ctrl.video !== v || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
+                  return;
+                }
+                v.muted = false;
+                safePlay(v).catch(() => {});
+              }, 180);
+            }
+            return;
+          }
+          // Tier 3: if ping-pong persists >= 3 times during a single switch (non-MSE or hard single-video lock),
+          // escalate immediately to singleActiveVideoMode instead of stuttering for 2.5s.
+          if (state.recentSwitchPauseCount >= 3 && state.selectedIds.length > 1) {
+            const preferredId =
+              (state.lastAudioFocusRoomId && state.tiles.has(state.lastAudioFocusRoomId) && state.lastAudioFocusRoomId) ||
+              Array.from(state.audibleRoomIds).find((id) => state.tiles.has(id)) ||
+              state.selectedIds.find((id) => id !== roomId) ||
+              roomId;
+            setSingleActiveVideoMode(true, { preferredRoomId: preferredId, reason: 'browser-lock' });
+            return;
+          }
           ctrl.clearAutoResumeTimer();
-          v.muted = !state.audibleRoomIds.has(roomId);
+          v.muted = !isAudibleTile;
           ctrl.autoResumeTimer = setTimeout(() => {
             ctrl.autoResumeTimer = null;
-            if (ctrl.destroyed || ctrl.video !== v || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
+            if (ctrl.destroyed || ctrl.video !== v || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
               return;
             }
             v.muted = !state.audibleRoomIds.has(roomId);
@@ -2186,25 +2364,26 @@
         }
 
         // Handle browsers that pause even muted concurrent videos (e.g. Android Quark / MIUI single-player lock):
-        // after 1 failed clean resume, immediately switch to singleActiveVideoMode instead of ping-pong stuttering.
+        // after 1 failed clean resume within 25s (covering 5-7s HLS stall-reconnect cycles), switch cleanly to singleActiveVideoMode.
         ctrl.clearAutoResumeTimer();
-        if (now - ctrl.autoResumeWindowAt > 10000) {
+        if (now - ctrl.autoResumeWindowAt > 25000) {
           ctrl.autoResumeWindowAt = now;
           ctrl.autoResumeCount = 0;
         }
         if (ctrl.autoResumeCount >= 1 && state.selectedIds.length > 1) {
+          const audiblePick = Array.from(state.audibleRoomIds).find((id) => state.tiles.has(id));
           const otherPlayingId = state.selectedIds.find((id) => {
             if (id === roomId) return false;
             const t = state.tiles.get(id);
             return t && t.status === 'playing' && t.video && !t.video.paused;
           }) || state.selectedIds.find((id) => id !== roomId) || roomId;
-          setSingleActiveVideoMode(true, { preferredRoomId: otherPlayingId, reason: 'browser-lock' });
+          setSingleActiveVideoMode(true, { preferredRoomId: audiblePick || otherPlayingId, reason: 'browser-lock' });
           return;
         }
         ctrl.autoResumeCount++;
         ctrl.autoResumeTimer = setTimeout(() => {
           ctrl.autoResumeTimer = null;
-          if (ctrl.destroyed || ctrl.video !== v || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
+          if (ctrl.destroyed || ctrl.video !== v || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
             return;
           }
           v.muted = !state.audibleRoomIds.has(roomId);
@@ -3031,6 +3210,8 @@
         const nowPerf = performance.now();
         for (const tile of state.tiles.values()) {
           if (tile.status !== 'playing' || !tile.video || tile.video.paused) continue;
+          const isMse = Boolean(tile.player);
+          if (!isMse) continue;
           let latency = 0;
           if (tile.video.buffered && tile.video.buffered.length) {
             latency = tile.video.buffered.end(tile.video.buffered.length - 1) - (Number(tile.video.currentTime) || 0);
@@ -3106,6 +3287,8 @@
       return {
         roomId: t.roomId,
         status: t.status,
+        mode: t.player ? 'mse' : 'hls',
+        playerHasAudio: Boolean(t.playerHasAudio),
         cdn: t.activeLine ? t.activeLine.cdn : '',
         bitrate: t.activeBitrate,
         resolution: v ? `${v.videoWidth}x${v.videoHeight}` : '',
