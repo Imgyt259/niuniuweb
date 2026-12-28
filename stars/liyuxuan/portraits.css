@@ -985,7 +985,6 @@ html[data-captions='off'] #lake .ly-tow-board .imprint {
 #lake .folio button:hover,#sequence button:hover {color:var(--gold);background:#ffffff18}
 #dock button {display:flex; align-items:center; gap:4px; padding:5px 8px; font-size:13px; white-space:nowrap; border-radius:23px;}
 #lake #dock button {background:#103848c7;box-shadow:inset 0 0 0 1px #c1f9fd4a;}
-#dock .lyx-face i { display:block; position:relative; width:24px; height:24px; border-radius:50%; }
 #buddy .mini-model { background:none; border:none; padding:0; }
 #lake[data-water-scene] .ly-photo-tools {opacity:0;pointer-events:none}
 #lake .ly-photo-tools {transition:opacity .32s}

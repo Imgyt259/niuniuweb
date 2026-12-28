@@ -81,6 +81,90 @@
     }
     return ['home', 'archive', 'clips', 'wall', 'submit', 'song-admin'].includes(h) ? h : 'home';
   }
+  const more = document.getElementById('lyMore');
+  const panel = document.getElementById('lyMorePanel');
+  function closeMore() {
+    panel.hidden = true;
+    more.setAttribute('aria-expanded', 'false');
+  }
+  more.addEventListener('click', () => {
+    if (!panel.hidden) return closeMore();
+    panel.hidden = false;
+    more.setAttribute('aria-expanded', 'true');
+    positionMore();
+  });
+  function positionMore() {
+    if (panel.hidden) return;
+    const rect = more.getBoundingClientRect();
+    panel.style.top = rect.bottom + 6 + 'px';
+    panel.style.left = Math.max(8, Math.min(rect.right, innerWidth - 8) - panel.offsetWidth) + 'px';
+    panel.style.maxHeight = Math.max(0, innerHeight - rect.bottom - 14) + 'px';
+  }
+  panel.addEventListener('click', e => {
+    if (e.target.closest('a,button')) {
+      closeMore();
+      more.focus({ preventScroll: true });
+    }
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (!panel.hidden && e.key === 'Escape') {
+      closeMore();
+      more.focus();
+    }
+  });
+  function dismissMore(e) {
+    if (!panel.hidden && !more.contains(e.target) && !panel.contains(e.target)) closeMore();
+  }
+  document.addEventListener('pointerdown', dismissMore);
+  document.addEventListener('focusin', dismissMore);
+  window.addEventListener('resize', closeMore);
+  window.addEventListener('hashchange', closeMore);
+  more.parentElement.addEventListener('scroll', positionMore);
+
+  const dock = document.getElementById('dock');
+  const info = document.getElementById('pondInfo');
+  window.LyWeather?.bind(panel.querySelector('[data-info="weather"]'));
+  panel.addEventListener('click', e => {
+    const type = e.target.closest('[data-info]')?.dataset.info;
+    if (type === 'live' || type === 'notice') openInfo(type);
+  });
+  document.getElementById('pondBroadcast').addEventListener('click', () => openInfo('live'));
+  function openInfo(type) {
+    if (!state.data) return;
+    const live = type === 'live';
+    info.setAttribute('aria-label', live ? '直播现场' : '公告与请假记录');
+    document.getElementById('pondDetails').innerHTML = live
+      ? renderLiveCard()
+      : renderHomeNotices(state.data.star);
+    if (live) syncHomeLiveCard(state.data);
+    info.showModal();
+    info.scrollTop = 0;
+  }
+  info.addEventListener('click', e => { if (e.target.closest('a')) info.close(); });
+  info.addEventListener('close', () => document.getElementById('pondDetails').replaceChildren());
+
+  function glint(tab) {
+    if (!tab || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const icon = tab.querySelector('i');
+    if (!icon) return;
+    if (!icon.querySelector('.water-seat')) icon.insertAdjacentHTML('beforeend',
+      '<span class="water-seat"></span><span class="highlight"></span>');
+    tab.classList.remove('glint');
+    void icon.offsetWidth;
+    tab.classList.add('glint');
+  }
+  dock.addEventListener('click', e => glint(e.target.closest('#dock > a, #dock > button')));
+  dock.addEventListener('pointerover', e => {
+    const tab = e.target.closest('#dock > a, #dock > button');
+    if (tab && !tab.contains(e.relatedTarget)) glint(tab);
+  });
+  let nextGlint = 0;
+  setInterval(() => {
+    if (document.hidden || dock.matches(':hover,:focus-within') || document.querySelector('dialog[open]')) return;
+    const tabs = dock.querySelectorAll(':scope > a,:scope > button');
+    glint(tabs[nextGlint++ % tabs.length]);
+  }, 6200);
+
   function syncNav() { document.querySelectorAll('[data-route]').forEach(function (a) { a.classList.toggle('is-on', a.getAttribute('data-route') === state.route); }); }
   function syncTopbar() { var topbar = document.getElementById('lyTopbar'); if (topbar) topbar.classList.toggle('is-scrolled', window.scrollY > 22); }
   function connectionText() { return !state.realLoaded && (retryBox.hidden || refreshing) ? '连接中…' : '暂时无法获取'; }
@@ -135,32 +219,41 @@
   }
 
   function syncHomeLiveCard(d) {
-    var card = document.querySelector('.ly-live-card');
-    if (!card || !d || !d.star) return;
-    if (readOnly) {
-      card.querySelector('.ly-live-state').textContent = '只读预览';
-      var values = { duration: '—', chats: '—', items: itemCount(d) + ' 项', room: d.star.room_id, badge: d.star.badge_name };
-      card.querySelectorAll('[data-live-value]').forEach(function (el) { var key = el.getAttribute('data-live-value'); if (values[key] != null) el.textContent = values[key]; });
-      return;
+    if (!d?.star) return;
+    const room = d.star.live || {};
+    const on = room.live_status === 'ON';
+    const ready = state.realLoaded && !readOnly;
+    const status = readOnly ? '只读预览' : !ready || !room.live_status ? connectionText()
+      : on ? '直播中' : room.live_status === 'REPLAY' ? '回放中' : '休息中';
+    const metric = n => ready && Number.isFinite(n) ? n.toLocaleString('en-US') : '—';
+    const values = {
+      duration: !ready || !room.live_status ? '—' : on ? fmtDur(room.live_seconds) : '未开播',
+      chats: metric(room.chats), fans: metric(room.fans),
+      items: state.realLoaded ? itemCount(d) + ' 项' : '—',
+      room: d.star.room_id || '25294100', badge: d.star.badge_name || '电饭煲'
+    };
+    const statusLabel = view.querySelector('#pondStatus');
+    if (statusLabel) {
+      statusLabel.textContent = status;
+      statusLabel.classList.toggle('is-on', on && ready);
+      view.querySelector('#pondChats').textContent = values.chats;
+      view.querySelector('#pondFans').textContent = values.fans;
     }
-    var live = d.star.live || {}, on = live.live_status === 'ON';
-    var stateEl = card.querySelector('.ly-live-state');
-    if (stateEl) { stateEl.classList.toggle('is-on', on); stateEl.innerHTML = '<i></i>' + (on ? '开播中' : '休息中'); }
-    var values = { duration: on ? fmtDur(live.live_seconds) : '未开播', chats: fmtInt(live.chats), items: itemCount(d) + ' 项', room: d.star.room_id || '25294100', badge: d.star.badge_name || '电饭煲' };
-    if (!state.realLoaded || !live.live_status) {
-      stateEl.textContent = connectionText();
-      values.duration = values.chats = '—';
-      if (!state.realLoaded) values.items = '—';
-    }
-    card.querySelectorAll('[data-live-value]').forEach(function (el) { var key = el.getAttribute('data-live-value'); if (values[key] != null) el.textContent = values[key]; });
+    const card = info.querySelector('.ly-live-card');
+    if (!card) return;
+    const stateEl = card.querySelector('.ly-live-state');
+    stateEl.classList.toggle('is-on', on && ready);
+    stateEl.textContent = status;
+    card.querySelectorAll('[data-live-value]').forEach(el => { el.textContent = values[el.dataset.liveValue]; });
   }
 
-  // Only dock the player if the entire notice list fits above it.
+  // Keep the player clear of the photo controls.
   function syncHomePlayer() {
     if (playerSpaceObserver) playerSpaceObserver.disconnect();
     playerEl.classList.remove('ly-has-space');
     if (state.route !== 'home') return;
-    var bank = view.querySelector('.ly-home-right');
+    var bank = view.querySelector('.ly-photo-tools');
+    if (!bank) return;
     var header = document.getElementById('lyTopbar');
     playerSpaceObserver = new ResizeObserver(function () {
       if (!bank.isConnected) return;
@@ -628,41 +721,15 @@
       }).join('') || '<p>暂无最新公告，欢迎随时逛逛切片、画廊与留言墙。</p>') + '</div></section>';
   }
 
-  function renderHomePortals(d) {
-    var note = d.notes[0], photo = d.wallpapers[0] || d.fanart[0];
-    function portal(route, icon, label, count, text) {
-      return '<a class="sm-portal" href="#/' + route + '">' + homeIcon(icon) +
-        '<div><div class="sm-p-t">' + label + '<small>' + count + '</small></div><div class="sm-p-s">' + esc(text) + '</div></div>' +
-        homeIcon('arrow') + '</a>';
-    }
-    return '<section class="ly-pool-card sm-home-portal-wrap">' + homeHeading('waves', '快捷传送门', '<small>04 ROUTES</small>') +
-      portal('clips', 'clip', '热门切片', currentLibrary(d)?.length ?? d.clips.length, d.clips[0] ? d.clips[0].title : '等待水友投稿首条切片') +
-      portal('gallery', 'photo', '写真与二创', d.wallpapers.length + d.fanart.length, photo ? photo.title : '高清美图画廊') +
-      portal('gallery?tab=stickers', 'smile', '表情包仓库', d.stickers.length, d.stickers[0] ? d.stickers[0].title : '水友斗图表情包') +
-      portal('wall', 'letter', '应援留言墙', d.notes.length, note ? '@' + note.nick + '：' + note.content : '留下第一张便签') +
-      '</section>';
-  }
-
-  function renderHome(d) {
-    var s = d.star, name = String(s.name || '鲤鱼炫').replace(/【牛牛】/g, '');
+  function renderLiveCard() {
     function liveRow(label, key) {
       return '<div class="ly-live-row"><span>' + label + '</span><b data-live-value="' + key + '"></b></div>';
     }
-    return '<section class="ly-page ly-home-page" data-route-page="home">' +
-      '<div class="ly-home-copy ly-enter-card"><h1><span class="ly-title-line">烟火落进水面，</span><span class="ly-title-line is-accent"><span class="ly-title-name">鲤鱼炫</span>正在池心发光</span></h1></div>' +
-      '<div data-home-frame></div>' +
-      '<div class="ly-home-left">' +
-        '<a class="ly-bottle-cta" href="#/wall">' + homeIcon('bottle') + '<div><b>池心有漂流瓶</b><small>点击进入水友留言湾</small></div>' + homeIcon('arrow') + '</a>' +
-        '<section class="ly-pool-card sm-start-card">' + homeHeading('compass', '第一次来？', '<small>START HERE</small>') +
-          '<p>三分钟认识 ' + esc(name) + '：主播通行证、性格标签、直播间黑话梗百科与高光大事件都在这里。</p>' +
-          '<a class="ly-guide" href="#/archive">新人入坑指南' + homeIcon('arrow') + '</a></section>' +
-        renderHomePortals(d) +
-      '</div>' +
-      '<div class="ly-home-right"><aside class="ly-live-card ly-pool-card">' +
+    return (
+      '<aside class="ly-live-card ly-pool-card">' +
         homeHeading('live', '直播现场', '<span class="ly-live-state"></span>') +
-        liveRow('直播时长', 'duration') + liveRow('今日弹幕', 'chats') + liveRow('已收录内容', 'items') +
-        liveRow('房间号', 'room') + liveRow('粉丝牌', 'badge') + '<button type="button" class="ly-live-row ly-sky-trigger" aria-haspopup="dialog" aria-controls="lyWeather"><span>鱼塘天气</span><b></b>' + homeIcon('arrow') + '</button>' +
-      '</aside>' + renderHomeNotices(s) + '</div></section>';
+        liveRow('直播时长', 'duration') + liveRow('今日弹幕', 'chats') + liveRow('粉丝', 'fans') + liveRow('已收录内容', 'items') +
+        liveRow('房间号', 'room') + liveRow('粉丝牌', 'badge') + '</aside>');
   }
 
   var BOTTLES_PER_PAGE = 12;
@@ -1173,9 +1240,10 @@
       nav.addEventListener('click', topAgain);
       a.timers.push(() => nav.removeEventListener('click', topAgain));
     }
-    if (nav)
-      nav.parentElement.scrollLeft =
-        nav.offsetLeft - nav.parentElement.offsetLeft - nav.parentElement.clientWidth * 0.35;
+    const activeTab = panel.contains(nav) ? more : nav;
+    if (activeTab)
+      activeTab.parentElement.scrollLeft =
+        activeTab.offsetLeft - activeTab.parentElement.offsetLeft - activeTab.parentElement.clientWidth * 0.35;
     const act = {
       archive: aBindProfile,
       clips: aBindClips,
@@ -2086,7 +2154,7 @@
     }
     if (home && (photoTowHost || photoTowReadyHandler)) stopReflectionCarousel();
     const next = document.createElement('template');
-    next.innerHTML = home ? renderHome(d) : aPage(d, M);
+    next.innerHTML = home ? '<section class="ly-page ly-home-page" data-route-page="home"><div data-home-frame></div></section>' : aPage(d, M);
     if (home) {
       next.content.querySelector('[data-home-frame]').replaceWith(lake);
       lake.hidden = false;
@@ -2123,7 +2191,7 @@
     if (weatherButton && window.LyWeather) window.LyWeather.bind(weatherButton);
     if (home) document.title = '鲤鱼炫 · 蓝色鱼塘';
     syncPlayer(false);
-    if (playerEl) playerEl.classList.toggle('is-collapsed', state.route !== 'home');
+    if (playerEl) playerEl.classList.add('is-collapsed');
     syncPlayerCollapse();
     syncHomePlayer();
   }

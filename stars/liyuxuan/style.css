@@ -2956,3 +2956,20 @@ html:has(.ly-weather[open]) { overflow: hidden; }
 }
 
 .a-page form button:disabled{opacity:.7;cursor:not-allowed}
+
+.ly-more { border: 0; background: none; cursor: pointer; }
+.ly-more::before { content: ''; float: right; margin: .32em 2px 0 7px; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.ly-more[aria-expanded="true"]::before { transform: translateY(3px) rotate(225deg); }
+.ly-more[aria-expanded="true"], .ly-nav:has(#lyMorePanel .is-on) .ly-more { color: var(--pond-gold); background: #84e8ff18; border-radius: 99px; }
+#lyMorePanel {
+  position: fixed; z-index: 10; overflow-y: auto; width: 148px; padding: 6px;
+  border: 1px solid #a2e2f438; border-radius: 16px; background: #09263afa;
+  box-shadow: 0 12px 32px #00142366;
+}
+#lyMorePanel .ly-nav-link { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px; min-height: 44px; border-radius: 10px; font-size: 14px; }
+
+@media (max-width: 500px) {
+  .ly-nav { gap: 0; justify-content: safe space-between; }
+  .ly-nav > .ly-nav-link { padding-inline: 4px; min-height: 40px; display: inline-flex; align-items: center; }
+  .ly-more::before { order: 1; margin: -3px 2px 0 4px; }
+}

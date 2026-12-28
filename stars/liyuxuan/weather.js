@@ -33,7 +33,12 @@
     const name = seasons[sky.season] + (sky.period === 'day' ? '日' : '夜') + ' · ' + skies[sky.weather];
     const label = document.querySelector('.ly-sky-trigger b');
     const summary = (preview ? '预览 ' : '默认 ') + name;
-    if (label) label.textContent = summary;
+    const climate = label?.closest('#climate');
+    if (climate) {
+      climate.dataset.period = sky.period;
+      climate.dataset.weather = sky.weather;
+    }
+    if (label) label.textContent = climate ? name : summary;
     field('Now').textContent = summary;
     field('Time').textContent = preview ? '手动预览' : '设备时间 ' + clock.text;
     field('Status').textContent = preview ? '恢复自动后将跟随设备时间。' : '默认晴天，按设备时间切换昼夜与北半球季节。';
