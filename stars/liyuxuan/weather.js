@@ -178,7 +178,13 @@
     const name = seasons[sky.season] + (sky.period === 'day' ? '日' : '夜') + ' · ' + skies[sky.weather];
     const label = document.querySelector('.ly-sky-trigger b');
     const summary = (preview ? '预览 ' : report ? '' : '默认 ') + name;
-    if (label && label.textContent !== summary) label.textContent = summary;
+    const climate = label?.closest('#climate');
+    if (climate) {
+      climate.dataset.period = sky.period;
+      climate.dataset.weather = sky.weather;
+    }
+    const caption = climate ? name : summary;
+    if (label && label.textContent !== caption) label.textContent = caption;
     field('Now').textContent = summary + (report && !preview ? '  ' + report.temp + '°C' : '');
     field('Time').textContent = preview ? '手动预览' : (report ? report.city : '设备时间') + '  ' + clock.text;
     const fallback = '按设备时间和北半球季节显示晴天，06:00 至 18:00 为白天。';

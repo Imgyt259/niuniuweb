@@ -1,5 +1,7 @@
 # 鲤鱼炫 · 蓝色鱼塘
 
+顶部图标导航在首页与六个内页常驻。「更多」收纳每日一曲、特别鸣谢、轮换维护、直播数据、鱼塘公告与天气。首页写真下方可点击直播现场查看弹幕与粉丝数据，点击鱼塘天气打开天气设置。只读快照缺失的实时数值显示为「—」。首页保留居中题字、写真、快捷导航及小炫，播放器默认收起。菜单动效、题字装饰和 PondArt 字体子集来自 LiLiangF/niuniuweb 的 ee29952，菜单复用 assets/companion/pond-menu-v1.webp。点击外部或按 Esc 可关闭，原有深链和权限保持不变。
+
 入口为 [池面](/star/liyuxuan)。页面结构以 [Imgyt259 的六页预览](https://github.com/Imgyt259/niuniuweb/tree/d52b9ed) 对应的 `gh-pages` 版本 `d52b9ed` 为准。进站聚字、首页写真、小炫、名场面、时间轴动效与手绘瓶身来自 [LiLiangF 的 ee29952](https://github.com/LiLiangF/niuniuweb/tree/ee29952d69e32d4811b8394f9513b041565cc703/stars/liyuxuan)。站点从公开接口读取内容。静态预览的快照、示例信件与预览用的脚本不随站点发布。
 
 ## 进站动画

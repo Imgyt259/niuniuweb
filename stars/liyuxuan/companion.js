@@ -39,7 +39,7 @@
   launcher.type = 'button';
   launcher.dataset.panel = 'companion';
   launcher.setAttribute('aria-haspopup', 'dialog');
-  launcher.innerHTML = '<i aria-hidden="true"></i>小炫陪伴';
+  launcher.innerHTML = '<i aria-hidden="true"><span class="dock-face"></span></i>小炫陪伴';
   launcher.addEventListener('click', showHomeBuddy);
   // Keep the map with the other controls, outside the character's touch target.
   const shortcut = document.createElement('button');
@@ -78,7 +78,7 @@
     } catch {}
   }
   function refreshLook() {
-    launcher.querySelector('i').innerHTML = '<span class="model model-' + skin + '"></span>';
+    launcher.querySelector('.dock-face').innerHTML = '<span class="model model-' + skin + '"></span>';
     launcher.lastChild.textContent = active ? '小炫陪伴' : '显示小炫';
     launcher.classList.add('lyx-face');
     shortcut.hidden = !active;
@@ -384,7 +384,9 @@
     all[(n + d + all.length) % all.length].focus({ preventScroll: true });
   });
 
+  let openOnReturn = false;
   function showHomeBuddy() {
+    if (route !== 'home') { openOnReturn = true; location.hash = '#/home'; return; }
     launcher.classList.remove('bring-back');
     if (!active) {
       storeActive(true);
@@ -412,23 +414,12 @@
       : clip(innerHeight * .23, 140, 280);
     pet.style.width = Math.round(height * .8) + 'px';
     pet.classList.toggle('by-heading', small);
-    if (small) {
-      // The upper right corner is beside the two-line heading on narrow screens.
-      position(innerWidth - pet.offsetWidth - 12, top + 9);
-      clipAtHeader();
-      return;
-    }
-    const bank = q('.ly-home-right').getBoundingClientRect();
-    const slot = lake.getBoundingClientRect();
-    const width = Math.min(pet.offsetWidth, Math.max(100, slot.width - tools.offsetWidth - 10));
-    pet.style.width = width + 'px';
-    const space = innerHeight - pet.offsetHeight - 22;
-    const start = area.getBoundingClientRect().top + scrollY;
-    lake.style.setProperty('--portrait-limit', Math.max(130, Math.floor(space - start)) + 'px');
-    const x = Math.min(bank.left - width - 12, slot.right - width);
-    const center = slot.left + (slot.width + tools.offsetWidth) / 2;
-    lake.style.setProperty('--toolbar-shift', Math.min(0, Math.floor(x - center - 10)) + 'px');
-    position(x, start + area.offsetHeight + 7);
+    const rect = area.getBoundingClientRect();
+    const x = Math.min(innerWidth - pet.offsetWidth - 12, rect.right + 12);
+    const y = small && !landscape ? tools.getBoundingClientRect().bottom + 14
+      : Math.min(innerHeight - pet.offsetHeight - 18, rect.bottom - pet.offsetHeight / 2);
+    position(x, Math.max(top, y + scrollY));
+    clipAtHeader();
   }
   // On a stacked page the default spot scrolls away with the heading, behind the sticky header.
   function clipAtHeader() {
@@ -3443,13 +3434,15 @@
     if (a === 'closet' || a === 'map') showFly(a, null, b.matches(':focus-visible'));
   });
   function render(name) {
-    if (name === 'home') q('#dock')?.append(launcher, shortcut);
+    if (!launcher.isConnected) q('#lyMore').before(launcher);
+    if (name === 'home') q('#quickSlot').append(shortcut);
     if (route === name) { homeSpot(); return; }
     closeFly();
     still?.stop();
     if (book.open) exitBook();
     route = name;
     mini();
+    if (openOnReturn && name === 'home') { openOnReturn = false; requestAnimationFrame(showHomeBuddy); }
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
