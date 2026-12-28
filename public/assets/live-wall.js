@@ -1105,6 +1105,8 @@
             ctrl.ensureAudioTrackMode(false);
           } else if (isAudible && !ctrl.playerHasAudio) {
             ctrl.ensureAudioTrackMode(true);
+          } else if (ctrl.playerHasAudio === isAudible && ctrl.pendingAudioMode !== null) {
+            ctrl.abortStandby();
           }
         }
         if (isAudible && ctrl.status === 'playing' && ctrl.video.paused && !ctrl.standbyPlayer && ctrl.pendingAudioMode !== true) {
@@ -1192,19 +1194,22 @@
       async ensureAudioTrackMode(wantAudio) {
         const targetAudio = Boolean(wantAudio);
         if (ctrl.destroyed || ctrl.status !== 'playing' || !ctrl.player || !ctrl.activeLine) return;
-        if (ctrl.playerHasAudio === targetAudio && ctrl.pendingAudioMode === null) return;
+        if (ctrl.playerHasAudio === targetAudio) {
+          if (ctrl.pendingAudioMode !== null) ctrl.abortStandby();
+          return;
+        }
         if (ctrl.pendingAudioMode === targetAudio) return;
         if (!supportsMpegtsFlv()) return;
+        ctrl.abortStandby();
         ctrl.pendingAudioMode = targetAudio;
         const myReqSwap = ctrl.swapToken;
 
         // Immediately mute & pause outgoing audible MSE video (keeping its last painted frame visible)
         // so Android Chromium releases AudioFocus right away before incoming tile unmutes.
         if (!targetAudio && ctrl.video) {
+          ctrl.clearAutoResumeTimer();
           ctrl.video.muted = true;
-          ctrl.suppressPause = true;
           try { ctrl.video.pause(); } catch {}
-          ctrl.suppressPause = false;
         }
 
         let targetLine = ctrl.activeLine;
@@ -1224,6 +1229,9 @@
         } catch {}
 
         if (ctrl.destroyed || ctrl.status !== 'playing' || ctrl.swapToken !== myReqSwap || ctrl.pendingAudioMode !== targetAudio) {
+          if (ctrl.swapToken === myReqSwap && ctrl.pendingAudioMode === targetAudio) {
+            ctrl.pendingAudioMode = null;
+          }
           return;
         }
         ctrl.hotSwapPlayback(targetLine, ctrl.activeBitrate, {
@@ -1706,6 +1714,9 @@
         }
 
         ctrl.abortStandby();
+        if (wantAudioTrack !== ctrl.playerHasAudio && (typeof hasAudio === 'boolean' || state.videoOnlyMutedMse)) {
+          ctrl.pendingAudioMode = wantAudioTrack;
+        }
         const mySwap = ++ctrl.swapToken;
         const rateLabel = ((ctrl.streamData && ctrl.streamData.bitrates) || []).find((b) => b.bitrate === nextBitrate)?.name || '原画';
         if (!silentPill) {
@@ -1715,9 +1726,15 @@
 
         const targetVideo = ctrl.standbyVideo;
         targetVideo.muted = true;
-        const standbyPlayer = ctrl.buildMpegtsPlayer(flvUrl, { hasAudio: wantAudioTrack });
-        ctrl.standbyPlayer = standbyPlayer;
-        standbyPlayer.attachMediaElement(targetVideo);
+        let standbyPlayer;
+        try {
+          standbyPlayer = ctrl.buildMpegtsPlayer(flvUrl, { hasAudio: wantAudioTrack });
+          ctrl.standbyPlayer = standbyPlayer;
+          standbyPlayer.attachMediaElement(targetVideo);
+        } catch (err) {
+          ctrl.abortStandby();
+          throw err;
+        }
 
         let committed = false;
         let fallbackCommitTimer = null;
@@ -1842,7 +1859,12 @@
           }
         }, HOT_SWAP_TIMEOUT_MS);
 
-        standbyPlayer.load();
+        try {
+          standbyPlayer.load();
+        } catch {
+          onStandbyFail('load-error', {});
+          return;
+        }
         safePlay(targetVideo).catch(() => {});
       },
 
@@ -2261,7 +2283,7 @@
       //         hot-swap muted MSE tiles to video-only (hasAudio: false) so multi-stream keeps playing
       // Tier 3: if browser enforces a hard single-video lock (e.g. Quark native player), enter singleActiveVideoMode
       v.addEventListener('pause', () => {
-        if (ctrl.destroyed || ctrl.suppressPause || ctrl.video !== v || ctrl.standbyPlayer || document.hidden || ctrl.status !== 'playing' || v.ended || ctrl.inNativeFullscreen) {
+        if (ctrl.destroyed || ctrl.suppressPause || ctrl.video !== v || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null || !v.paused || document.hidden || ctrl.status !== 'playing' || v.ended || ctrl.inNativeFullscreen) {
           return;
         }
         ctrl.clearStablePlayTimer();
@@ -2278,7 +2300,7 @@
           ctrl.clearAutoResumeTimer();
           ctrl.autoResumeTimer = setTimeout(() => {
             ctrl.autoResumeTimer = null;
-            if (ctrl.destroyed || ctrl.video !== v || ctrl.standbyPlayer || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
+            if (ctrl.destroyed || ctrl.video !== v || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
               return;
             }
             v.muted = true;
@@ -2308,7 +2330,7 @@
               ctrl.clearAutoResumeTimer();
               ctrl.autoResumeTimer = setTimeout(() => {
                 ctrl.autoResumeTimer = null;
-                if (ctrl.destroyed || ctrl.video !== v || ctrl.standbyPlayer || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
+                if (ctrl.destroyed || ctrl.video !== v || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
                   return;
                 }
                 v.muted = false;
@@ -2332,7 +2354,7 @@
           v.muted = !isAudibleTile;
           ctrl.autoResumeTimer = setTimeout(() => {
             ctrl.autoResumeTimer = null;
-            if (ctrl.destroyed || ctrl.video !== v || ctrl.standbyPlayer || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
+            if (ctrl.destroyed || ctrl.video !== v || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
               return;
             }
             v.muted = !state.audibleRoomIds.has(roomId);
@@ -2361,7 +2383,7 @@
         ctrl.autoResumeCount++;
         ctrl.autoResumeTimer = setTimeout(() => {
           ctrl.autoResumeTimer = null;
-          if (ctrl.destroyed || ctrl.video !== v || ctrl.standbyPlayer || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
+          if (ctrl.destroyed || ctrl.video !== v || ctrl.standbyPlayer || ctrl.pendingAudioMode !== null || document.hidden || ctrl.status !== 'playing' || !v.paused || v.ended) {
             return;
           }
           v.muted = !state.audibleRoomIds.has(roomId);
