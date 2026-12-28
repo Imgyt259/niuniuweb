@@ -1172,6 +1172,49 @@ body.cheering #catProp {
   font: 400 25px/1.4 var(--round) !important;
   margin: 0 0 8px !important;
 }
+.wall-member-tip {
+  margin: 0 0 12px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: var(--xwt-surface-2, rgba(255, 240, 247, 0.9));
+  border: 1px dashed var(--xwt-border-strong, rgba(184, 74, 114, 0.32));
+  color: var(--xwt-text-2, #6b4b5c);
+  font-size: 12px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wall-member-tip[data-state='logged'] {
+  border-style: solid;
+  border-color: var(--xwt-border, rgba(184, 74, 114, 0.2));
+  color: var(--xwt-muted, #7d6070);
+}
+.wall-member-tip span {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.wall-member-tip strong {
+  color: var(--xwt-text, #3c1f2e);
+  font-weight: 600;
+}
+.wall-member-btn {
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--xwt-accent, #c83d75);
+  background: var(--xwt-accent, #c83d75);
+  color: var(--xwt-accent-ink, #fff);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 0.18s ease;
+}
+.wall-member-btn:hover {
+  opacity: 0.9;
+}
 .form-panel .button.primary {
   width: 100%;
   font-weight: 600;

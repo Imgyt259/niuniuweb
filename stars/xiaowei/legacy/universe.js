@@ -163,8 +163,46 @@
     inner = $('#inner');
   const compose = document.createElement('section');
   compose.className = 'compose';
-  compose.innerHTML = `<form id="wallForm" class="form-panel"><div class="mail-cat-photo"><img src="/stars/xiaowei/assets/ruanruan-hug.webp" alt="小唯抱着软软" loading="lazy" decoding="async"><span>猫咪邮局 · 营业中 ฅ</span></div><h3>寄一封喵喵来信</h3><p>填写展示 ID 就能留言，不需要注册。寄出的来信会展示给所有访客。</p><label class="field"><span>你的 ID / 昵称</span><input name="nick" maxlength="24" required autocomplete="nickname" placeholder="留下豆奶们熟悉的名字" value="${esc(readLocal('display-id', ''))}"></label><label class="field field-grow"><span>想对小唯说的话</span><textarea name="content" minlength="2" maxlength="240" required placeholder="今天也辛苦啦…"></textarea></label><div class="emoji-bar" role="group" aria-label="添加表情">${['♡', '加油！', '晚安 ☾', '软软 ฅ^•ﻌ•^ฅ', '豆奶集合！'].map((t) => `<button type="button" data-emoji="${esc(t)}">${esc(t)}</button>`).join('')}</div><div class="compose-meta"><span>草稿自动保存</span><output id="wallCount">0 / 240</output></div><button class="button primary" type="submit">寄出这封信</button><p class="form-feedback" role="status"></p></form>`;
+  compose.innerHTML = `<form id="wallForm" class="form-panel"><div class="mail-cat-photo"><img src="/stars/xiaowei/assets/ruanruan-hug.webp" alt="小唯抱着软软" loading="lazy" decoding="async"><span>猫咪邮局 · 营业中 ฅ</span></div><h3>寄一封喵喵来信</h3><p>填写展示 ID 就能留言，不需要注册。寄出的来信会展示给所有访客。</p><div id="wallMemberTip" class="wall-member-tip" data-state="guest"></div><label class="field"><span>你的 ID / 昵称</span><input name="nick" maxlength="24" required autocomplete="nickname" placeholder="留下豆奶们熟悉的名字" value="${esc(readLocal('display-id', ''))}"></label><label class="field field-grow"><span>想对小唯说的话</span><textarea name="content" minlength="2" maxlength="240" required placeholder="今天也辛苦啦…"></textarea></label><div class="emoji-bar" role="group" aria-label="添加表情">${['♡', '加油！', '晚安 ☾', '软软 ฅ^•ﻌ•^ฅ', '豆奶集合！'].map((t) => `<button type="button" data-emoji="${esc(t)}">${esc(t)}</button>`).join('')}</div><div class="compose-meta"><span>草稿自动保存</span><output id="wallCount">0 / 240</output></div><button class="button primary" type="submit">寄出这封信</button><p class="form-feedback" role="status"></p></form>`;
   const wallForm = $('#wallForm', compose);
+  const wallMemberTip = $('#wallMemberTip', compose);
+  let wallMember = { logged_in: false, member: null };
+  function renderWallMemberTip() {
+    if (!wallMemberTip) return;
+    if (nativeWall) {
+      wallMemberTip.hidden = true;
+      return;
+    }
+    wallMemberTip.hidden = false;
+    const logged = Boolean(wallMember.logged_in && wallMember.member?.id);
+    wallMemberTip.dataset.state = logged ? 'logged' : 'guest';
+    if (logged) {
+      const name = esc(String(wallMember.member.name || '水友').trim() || '水友');
+      wallMemberTip.innerHTML = `<span>☁ 已登录：<strong>${name}</strong>（绑定虎牙后留言自动展示认证徽章与装扮，点赞跨设备保留）</span>`;
+      return;
+    }
+    wallMemberTip.innerHTML =
+      '<span>登录并绑定虎牙可带认证徽章与装扮，且点赞跨设备保留</span>' +
+      (parent !== window ? '<button type="button" class="wall-member-btn" data-wall-login>去登录 →</button>' : '');
+  }
+  wallMemberTip?.addEventListener('click', (e) => {
+    if (!e.target?.closest?.('[data-wall-login]')) return;
+    if (parent !== window) {
+      try {
+        parent.postMessage({ type: 'xiaowei:open-login' }, location.origin);
+      } catch {}
+    }
+  });
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin) return;
+    if (e.data?.type !== 'xiaowei:member') return;
+    wallMember = {
+      logged_in: Boolean(e.data.logged_in && e.data.member?.id),
+      member: e.data.logged_in && e.data.member?.id ? { id: Number(e.data.member.id), name: String(e.data.member.name || '水友') } : null,
+    };
+    renderWallMemberTip();
+  });
+  renderWallMemberTip();
   if (nativeWall)
     wallForm.querySelector('p').textContent =
       '填好 ID 就能留言。来信会公开在这个预览站，暂不与牛牛宇宙同步。';
