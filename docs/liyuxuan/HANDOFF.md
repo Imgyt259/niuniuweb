@@ -2,6 +2,8 @@
 
 2026-12-28（北京时间） · [个人 Fork 交接分支](https://github.com/Imgyt259/niuniuweb/tree/codex/liyuxuan-xingmei-handoff) · [星梅分层源码](xingmei/index.html) · [六项玩法和接入清单](XINGMEI.md) · [站点使用说明](../../stars/liyuxuan/README.md) · [PR 最新评审原文](https://github.com/Soonkeira/niuniuweb/pull/124#pullrequestreview-6530443339)
 
+> **2026-12-29 本地续作**　[独立 V3 六玩法与本机存档说明](XINGMEI.md)已更新，浏览器直接打开[星梅互动馆](xingmei/index.html)。站点 PR 修复另在独立工作树，未推送。下文保留 12 月 28 日历史交接记录。
+
 ## 先找准接续点
 
 上次对话在星梅 V3 离线复测和分层素材交付时中断。五景、两套构图、可操作的签筒和牌组已留下源码。本次已找回并核对分层文件，补测桌面、手机模拟和单文件离线版。**继续星梅请从本目录的 V3 开始**，下一步看道具与底图衔接、动效和小炫反馈。正式站还没有星梅入口。另有一件独立的事需要处理，PR #124 收到了两项阻断意见，详见第 3 节。
