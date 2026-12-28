@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="moon" x2=".7" y2="1">
+      <stop stop-color="#fffbe0"/><stop offset=".47" stop-color="#ffdf89"/><stop offset="1" stop-color="#d28242"/>
+    </linearGradient>
+    <radialGradient id="bud" cx=".48" cy=".84" r=".87">
+      <stop stop-color="#af333c"/><stop offset=".6" stop-color="#f06c77"/><stop offset="1" stop-color="#ffd6ba"/>
+    </radialGradient>
+    <path id="petal" d="M0 0C-13-4-9-18 0-14C9-18 13-4 0 0Z" fill="url(#bud)" stroke="#9a383d" stroke-width=".9"/>
+  </defs>
+  <path d="M35 6A26 26 0 1 0 57 38Q39 48 26 33T35 6Z" fill="url(#moon)" stroke="#93572e" stroke-width="1.5"/>
+  <path d="M26 9Q5 18 12 38" fill="none" stroke="#fff8df" stroke-width="2" stroke-linecap="round"/>
+  <path d="M45 2Q46 12 55 14Q46 15 45 26Q43 16 34 14Q43 12 45 2ZM56 22l2 5 5 2-5 1-2 6-1-6-5-1 5-2Z" fill="#ffedae"/>
+  <g transform="translate(37 42) rotate(15)">
+    <use href="#petal"/><use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/>
+    <use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/>
+    <path d="M0-7V0l7-2M0 0l4 6M0 0l-4 6M0 0l-7-2" stroke="#ffdea2" stroke-width="1.8" stroke-linecap="round"/>
+    <circle r="3.4" fill="#ffed9e"/>
+  </g>
+</svg>

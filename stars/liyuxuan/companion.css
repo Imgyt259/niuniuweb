@@ -1846,7 +1846,7 @@
   transform: scaleX(-1);
 }
 
-@media(max-width:1100px){
+@media(max-width:1240px){
   .ly-topbar-inner {display:flex;flex-wrap:wrap;gap:4px 12px}
   .ly-actions {margin-left:auto}
   #dock {order:4;width:100%;justify-content:safe center}
@@ -1942,4 +1942,22 @@ body:has(#lyMore[aria-expanded="true"]) #buddy { visibility: hidden; }
 .a-mast #lake .ly-photo-tow {grid-area:auto;--rim:2px;--school:clamp(22px,3.3vw,44px);margin-block:var(--school);height:clamp(125px,17vh,188px)}
 @media(max-width:700px){
   .a-mast #lake .ly-photo-tow {--school:20px;margin-block:26px;height:clamp(94px,26vw,144px)}
+}
+
+@media(min-width:1241px) and (max-width:1439px) {
+  #dock {gap:clamp(3px,calc((100vw - 1200px) * .06),12px)}
+}
+#dock [data-route=xingmei] { --action:lyFloat }
+#dock [data-route=xingmei] i::before,
+#friend[data-ring=map] [href="#/xingmei"] .pearl-art {
+  background: url(assets/xingmei-v1.svg) center / contain no-repeat;
+}
+@media(max-width:510px){
+  #dock {gap:0}
+  #dock > :is(a,button) {flex:1 1 0;min-width:0;padding-inline:0;font-size:11px}
+  #dock > [data-panel=companion] {font-size:0}
+  #dock > [data-panel=companion]::after {content:'小炫';font-size:11px}
+  #dock > a [data-short] {font-size:0}
+  #dock > a [data-short]::before {content:attr(data-short);font-size:11px}
+  #dock > :is(a,button) i {width:min(9vw,34px);height:min(9vw,34px)}
 }

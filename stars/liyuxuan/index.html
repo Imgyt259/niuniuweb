@@ -6,15 +6,15 @@
 <meta name="theme-color" content="#071f35">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="preview-source" content="pond-f29cfbf">
+<meta name="preview-source" content="pond-9733d17">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://nncm.top/uploads/; connect-src 'none'; media-src blob:; form-action 'none'; object-src 'none'; base-uri 'none'">
-<title>鲤鱼炫 · 蓝色鱼塘｜池面与五个内页 · 只读预览</title>
-<meta name="description" content="鲤鱼炫的蓝色鱼塘主页，包含直播档案、切片、写真、漂流瓶留言与水友投稿。">
-<link rel="icon" type="image/webp" href="/niuniuweb/stars/liyuxuan/assets/liyuxuan-avatar-v2.webp?v=pond-f29cfbf">
-<link rel="stylesheet" href="/niuniuweb/assets/star-modules.css?v=pond-f29cfbf">
-<link rel="stylesheet" href="/niuniuweb/stars/liyuxuan/style.css?v=pond-f29cfbf">
-<link rel="stylesheet" href="/niuniuweb/stars/liyuxuan/portraits.css?v=pond-f29cfbf">
-<link rel="stylesheet" href="/niuniuweb/stars/liyuxuan/companion.css?v=pond-f29cfbf">
+<title>鲤鱼炫 · 蓝色鱼塘与星梅互动馆 · 只读预览</title>
+<meta name="description" content="鲤鱼炫的蓝色鱼塘主页，包含直播档案、切片、写真、漂流瓶留言、星梅互动与水友投稿。">
+<link rel="icon" type="image/webp" href="/niuniuweb/stars/liyuxuan/assets/liyuxuan-avatar-v2.webp?v=pond-9733d17">
+<link rel="stylesheet" href="/niuniuweb/assets/star-modules.css?v=pond-9733d17">
+<link rel="stylesheet" href="/niuniuweb/stars/liyuxuan/style.css?v=pond-9733d17">
+<link rel="stylesheet" href="/niuniuweb/stars/liyuxuan/portraits.css?v=pond-9733d17">
+<link rel="stylesheet" href="/niuniuweb/stars/liyuxuan/companion.css?v=pond-9733d17">
 </head>
 <body class="ly-font-pending ly-opening">
 <div class="ly-shell" id="lyShell">
@@ -34,11 +34,12 @@
 
       <nav class="ly-nav" id="dock" aria-label="鲤鱼炫站内导航">
         <a class="ly-nav-link is-on" href="#/home" data-route="home"><i aria-hidden="true"></i><span>池面</span></a>
-        <a class="ly-nav-link" href="#/archive" data-route="archive"><i aria-hidden="true"></i><span>鱼塘档案</span></a>
-        <a class="ly-nav-link" href="#/clips" data-route="clips"><i aria-hidden="true"></i><span>水下切片</span></a>
-        <a class="ly-nav-link" href="#/gallery" data-route="gallery"><i aria-hidden="true"></i><span>倒影图库</span></a>
-        <a class="ly-nav-link" href="#/wall" data-route="wall"><i aria-hidden="true"></i><span>漂流瓶</span></a>
-        <a class="ly-nav-link" href="#/submit" data-route="submit"><i aria-hidden="true"></i><span>投放投稿</span></a>
+        <a class="ly-nav-link" href="#/archive" data-route="archive" aria-label="鱼塘档案"><i aria-hidden="true"></i><span data-short="档案">鱼塘档案</span></a>
+        <a class="ly-nav-link" href="#/clips" data-route="clips" aria-label="水下切片"><i aria-hidden="true"></i><span data-short="切片">水下切片</span></a>
+        <a class="ly-nav-link" href="#/gallery" data-route="gallery" aria-label="倒影图库"><i aria-hidden="true"></i><span data-short="图库">倒影图库</span></a>
+        <a class="ly-nav-link" href="#/wall" data-route="wall" aria-label="漂流瓶"><i aria-hidden="true"></i><span data-short="漂流瓶">漂流瓶</span></a>
+        <a class="ly-nav-link" href="#/xingmei" data-route="xingmei" aria-label="星梅互动"><i aria-hidden="true"></i><span data-short="星梅">星梅互动</span></a>
+        <a class="ly-nav-link" href="#/submit" data-route="submit" aria-label="投放投稿"><i aria-hidden="true"></i><span data-short="投稿">投放投稿</span></a>
         <button type="button" data-panel="more" class="ly-nav-link ly-more" id="lyMore" aria-expanded="false" aria-controls="lyMorePanel"><i aria-hidden="true"></i>更多</button>
         <div id="lyMorePanel" hidden>
           <button class="ly-nav-link ly-thanks-trigger" id="lyThanksTrigger" type="button" aria-haspopup="dialog" aria-controls="lyThanks">
@@ -62,20 +63,31 @@
       </div>
     </div>
   </header>
-  <dialog id="pondInfo" aria-label="鱼塘资讯">
-    <form method="dialog"><button class="ly-mini-btn" autofocus>关闭</button></form>
-    <div id="pondDetails"></div>
-  </dialog>
 
   <div class="ly-retry" id="lyRetry" hidden>
     <span role="status" id="lyRetryText"></span><button type="button" class="ly-mini-btn">重新加载</button>
   </div>
+  <dialog id="pondInfo" aria-label="鱼塘资讯">
+    <form method="dialog"><button class="ly-mini-btn" autofocus>关闭</button></form>
+    <div id="pondDetails"></div>
+  </dialog>
   <main class="ly-main" id="kzView" aria-live="polite">
-    <div class="ly-loading" role="status"><span class="ly-loading-mark"><img src="/niuniuweb/stars/liyuxuan/assets/liyuxuan-avatar-v2.webp?v=pond-f29cfbf" alt=""></span><span>正在把鱼塘里的信捞上来…</span></div>
+    <div class="ly-loading" role="status"><span class="ly-loading-mark"><img src="/niuniuweb/stars/liyuxuan/assets/liyuxuan-avatar-v2.webp?v=pond-9733d17" alt=""></span><span>正在把鱼塘里的信捞上来…</span></div>
   </main>
 
 
-
+  <main id="xingmei" aria-label="星梅互动馆" hidden></main>
+  <template id="xingmeiTemplate">
+    <link rel="stylesheet" id="xingmeiStyle" href="/niuniuweb/stars/liyuxuan/xingmei.css?v=pond-9733d17">
+    <div class="hall">
+    <header><button id="back"></button><h1 id="name" tabindex="-1"></h1><div class="row"><button id="tips" aria-pressed="true">提示</button></div></header>
+    <section id="stage" aria-label="星梅互动馆"></section>
+    <div class="art-error" role="status" hidden>场景暂未加载成功 <button id="retry">重新加载</button></div>
+    <footer><b>小炫</b><p role="status" id="talk"></p><button id="act"></button></footer>
+    <div class="fine"><small id="notice"></small><small id="storage" role="status"></small></div>
+    </div>
+    <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+  </template>
   <footer class="ly-footer">
     <span>只读预览 · 2026.12.26 · 公开数据快照</span>
   </footer>
@@ -257,12 +269,15 @@
 </dialog>
 <aside id="buddy" class="lyx" aria-label="小炫陪伴" hidden></aside>
 
-<script defer src="/niuniuweb/assets/star-modules.js?v=pond-f29cfbf"></script>
-<script defer src="/niuniuweb/stars/liyuxuan/weather.js?v=pond-f29cfbf"></script>
-<script defer src="/niuniuweb/stars/liyuxuan/habitat.js?v=pond-f29cfbf"></script>
-<script defer src="/niuniuweb/stars/liyuxuan/pond.js?v=pond-f29cfbf"></script>
-<script defer src="/niuniuweb/stars/liyuxuan/portraits.js?v=pond-f29cfbf"></script>
-<script defer src="/niuniuweb/stars/liyuxuan/companion.js?v=pond-f29cfbf"></script>
-<script defer src="/niuniuweb/stars/liyuxuan/app.js?v=pond-f29cfbf"></script>
+<script defer src="/niuniuweb/assets/star-modules.js?v=pond-9733d17"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/weather.js?v=pond-9733d17"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/habitat.js?v=pond-9733d17"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/pond.js?v=pond-9733d17"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/portraits.js?v=pond-9733d17"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/companion.js?v=pond-9733d17"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/xingmei-content.js?v=pond-9733d17"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/xingmei.js?v=pond-9733d17"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/preview-data.js?v=pond-9733d17"></script>
+<script defer src="/niuniuweb/stars/liyuxuan/app.js?v=pond-9733d17"></script>
 </body>
 </html>
