@@ -39,7 +39,7 @@ import {
   aggregateConsumers,
   aggregateConsumerDetail,
   attributeGifts,
-  buildConsumersBase,
+  buildConsumersFromBatches,
   computeRoomOutputMap,
   discoverUncatalogedPairs,
   loadLotteryCatalog,
@@ -1528,8 +1528,7 @@ async function getUserProfileMap(uids) {
   const map = new Map();
   const clean = [...new Set(uids.filter((u) => u && String(u).trim() !== '').map(String))];
   if (!clean.length) return map;
-  const placeholders = clean.map(() => '?').join(',');
-  for (const r of await qAll(`SELECT uid, nick, avatar FROM users WHERE uid IN (${placeholders})`, ...clean)) {
+  for (const r of await qAll('SELECT uid, nick, avatar FROM users WHERE uid = ANY(?::text[])', clean)) {
     map.set(String(r.uid), {
       nick: String(r.nick ?? ''),
       avatar: normalizeAvatar(r.avatar),
@@ -3436,7 +3435,7 @@ async function buildDigest(rawDate) {
 }
 
 // ---------- 大哥消费总榜、个人消费档案与新活动嗅探 ----------
-async function queryPaidGiftsForSpending({ from, to, roomIds = null, uid = null }) {
+function spendingQuery({ from, to, roomIds = null, uid = null }, leaderboard = false) {
   const where = ['g.ts >= ?', 'g.ts < ?', 'g.amount_fen > 0'];
   const params = [from, to];
   if (uid) {
@@ -3450,28 +3449,34 @@ async function queryPaidGiftsForSpending({ from, to, roomIds = null, uid = null 
     where.push(`g.room_id IN (${ph})`);
     params.push(...roomIds);
   }
-  const sql = `SELECT g.id, g.ts, g.room_id, g.uid,
-              COALESCE(NULLIF(u.nick, ''), NULLIF(g.nick, ''), '匿名') AS nick,
-              COALESCE(NULLIF(u.avatar, ''), g.avatar, '') AS avatar,
-              g.item_id, g.item_name, g.count, g.amount_fen, g.pay_id
+  // Profiles are fetched once per spender after attribution. Only repeated
+  // payment IDs can link two rows across different cursor batches.
+  const fields = leaderboard
+    ? `g.nick, g.avatar, COUNT(*) OVER (PARTITION BY btrim(g.pay_id) COLLATE "C") > 1 AS shared_pay`
+    : 'g.count';
+  const sql = `SELECT g.id, g.ts, g.room_id, g.uid, g.item_id, g.item_name, g.amount_fen, g.pay_id, ${fields}
        FROM gifts g
-       LEFT JOIN users u ON u.uid = g.uid
        WHERE ${where.join(' AND ')}
        ORDER BY g.ts ASC, g.id ASC`;
-  const rows = await qAll(sql, ...params);
-  return rows.map((r) => ({
-    ...r,
-    avatar: normalizeAvatar(r.avatar),
-  }));
+  return { sql, params };
 }
 
-const consumersBaseCache = new SnapshotCache('consumers',32);
+async function queryPaidGiftsForSpending(filters) {
+  const { sql, params } = spendingQuery(filters);
+  return qAll(sql, ...params);
+}
+
+const consumersBaseCache = new SnapshotCache('consumers', 3);
 async function getConsumersBaseCached(range, group, roomIds, nickMap, optional = false) {
   const key = group + ':' + rangeKey(range);
   return consumersBaseCache.get(key, range.closed ? 600000 : 60000, () => runAnalysis(async () => {
-    const rows = await queryPaidGiftsForSpending({ from: attrLookbackFrom(range.from), to: range.to, roomIds });
+    const { sql, params } = spendingQuery({ from: attrLookbackFrom(range.from), to: range.to, roomIds }, true);
+    const totals = await db.scanAnalysis(sql, params, batches => buildConsumersFromBatches(batches, {
+      roomNickMap: nickMap, windowFrom: range.from, windowTo: range.to, normalizeAvatar,
+      onLimit() { throw new AnalysisBusy('consumerLimit'); },
+    }));
     return {
-      data: buildConsumersBase(rows, { roomNickMap: nickMap, windowFrom: range.from, windowTo: range.to }),
+      data: totals.finish(await getUserProfileMap(totals.uids())),
       range,
       generatedAt: Date.now(),
     };
@@ -5776,16 +5781,11 @@ async function ensureYesterdayDigestSnapshot() {
 async function warmHotCaches() {
   try {
     const today = getRange('today', null, null, false);
-    const r7d = getRange('7d', null, null, false);
-    const allRooms = (await getRooms()).map(roomBase);
-    const nickMap = new Map(allRooms.map((r) => [String(r.room_id), String(r.nick || r.room_id)]));
     await loadOverview(today,true,true);
-    await getConsumersBaseCached(today, 'all', null, nickMap,true);
-    await getConsumersBaseCached(r7d, 'all', null, nickMap,true);
     const todayStr = shYmd(Date.now());
     await cachedRaw(`digest:${todayStr}:${todayStr}`, 30000, () => buildDigest(todayStr), {optional:true});
     await ensureYesterdayDigestSnapshot();
-    log('[cache] warmed raw hot caches (overview, consumersBase today/7d, digest)');
+    log('[cache] warmed raw hot caches (overview, digest)');
   } catch (e) {
     log(e instanceof AnalysisBusy ? '[cache] warm skipped: busy' : '[cache] warm failed code='+errorCode(e));
   }

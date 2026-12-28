@@ -58,6 +58,51 @@ html[data-embed] .storageHint{
 @media(max-width:800px){
   .xw-cloud-bar{width:calc(100% - 28px);margin:12px auto 10px;padding:12px 14px}
 }
+/* In-activity & dialog cloud sync reminder strip */
+.xw-inline-cloud{
+  margin:12px 0 2px;padding:8px 12px;border-radius:var(--xwt-r-sm,12px);
+  background:var(--xwt-surface-2,rgba(255,244,249,.85));color:var(--xwt-text-2,#6b5260);
+  border:1px dashed var(--xwt-border-strong,rgba(184,74,114,.32));
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  font-size:12px;line-height:1.5;text-align:left;box-sizing:border-box;
+}
+.xw-inline-cloud[data-state="ready"]{
+  border-style:solid;border-color:color-mix(in srgb,var(--xwt-accent,#c83d75) 26%,var(--xwt-border,rgba(184,74,114,.18)));
+  color:var(--xwt-muted,#7c6170);
+}
+.xw-inline-cloud[data-state="choice"]{
+  border-style:solid;border-color:var(--xwt-accent,#c83d75);background:var(--xwt-accent-soft,rgba(200,61,117,.08));
+}
+.xw-inline-cloud span{flex:1 1 180px;min-width:0}
+html[data-embed] .xw-inline-cloud-btn,
+html[data-embed] #inside .xw-inline-cloud-btn,
+html[data-embed] #content10 .xw-inline-cloud-btn{
+  margin:0!important;padding:4px 12px!important;min-height:28px;
+  border-radius:var(--xwt-r-pill,999px)!important;
+  border:1px solid var(--xwt-accent,#c83d75)!important;
+  background:var(--xwt-accent,#c83d75)!important;color:var(--xwt-accent-ink,#fff)!important;
+  font-size:11.5px!important;font-weight:600!important;white-space:nowrap;cursor:pointer;
+  transition:opacity .18s ease;
+}
+html[data-embed] .xw-inline-cloud-btn:hover,
+html[data-embed] #inside .xw-inline-cloud-btn:hover,
+html[data-embed] #content10 .xw-inline-cloud-btn:hover{opacity:.9}
+.xw-club-inline-tip{margin-top:10px}
+.xw-club-inline-tip .xw-inline-cloud{margin:0}
+.xw-cloud-link{
+  display:inline;margin-left:6px;padding:0;border:0;background:transparent;
+  color:var(--xwt-accent,#c83d75);font:inherit;font-weight:600;cursor:pointer;
+  text-decoration:underline;text-underline-offset:3px;
+}
+.xw-cloud-link:hover{opacity:.82}
+#deckCloudTip{margin:6px auto 10px}
+#deckCloudTip .xw-inline-cloud{margin:0}
+html[data-embed] #deck:is([data-rank="SP"],[data-rank="SECRET"],[data-mode="map"]) #deckCloudTip .xw-inline-cloud{
+  background:rgba(255,255,255,.1);border-color:rgba(255,226,161,.36);color:rgba(255,244,230,.92);
+}
+html[data-embed] #deck:is([data-rank="SP"],[data-rank="SECRET"],[data-mode="map"]) #deckCloudTip .xw-inline-cloud-btn{
+  background:rgba(255,226,161,.2)!important;border-color:rgba(255,226,161,.52)!important;color:#fff3d2!important;
+}
 @media(max-width:800px){html[data-embed="cards"] #collector{min-height:auto}}
 
 /* Semantic variable bridge into legacy styles */

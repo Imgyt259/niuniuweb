@@ -80,6 +80,12 @@ window.addEventListener('nn-member-change', event => {
 | 内部运维指标 | `GET /api/internal/metrics`：仅允许宿主机本机环回（`127.0.0.1` / `::1` 且无 `x-forwarded-for`）读取，外部与 Caddy 反代一律返回 `404`/`403`；返回事件循环延迟、边缘缓存统计、会话缓存规模、PG 连接池与进程内存快照，不含任何用户敏感信息 |
 | 全站顶部公告（管理） | `GET/POST /api/admin/site-notice`（仅 `super_admin` 总站长，同源校验 + `private, no-store` + 写 `audit_logs`），存储复用 `meta` 表 `site_notice` 键，保存后立即清理首页与公告缓存；链接经 `sanitizeNoticeLink` 白名单校验，样式枚举 `info`/`warn`/`alert` |
 
+### 消费榜的查询范围和过载处理
+
+`GET /api/consumers` 供数据中心消费榜使用。服务端按查询区间识别活动门票和奖品，计数只含区间内付费事件。跨日查询可能识别到单日内未出现过的活动，因此不能将多份单日结果直接相加。分页、搜索和排序共用按区间与分组构建的底表，屏蔽、金额与本人信息逐请求投影。
+
+超出[重建预算](../deploy/ops-README.md#页面刷新与回退)时可复用仍在允许期限内的快照。没有可用快照时返回 HTTP 503 和 `Retry-After: 3`，不会返回截断的排名。连续遇到 503 时可缩短时间范围。
+
 ### 凯文站水友贡献与留言去重
 
 供 `/star/kevin` 的「我的扎啤档案」「扎啤帮风云榜」与普通留言跨设备去重使用。领域与缓存逻辑在 [kevin-contributors.mjs](../kevin-contributors.mjs)，路由在 [cosmos.mjs](../cosmos.mjs)，契约细则见 [stars/kevin/INTERACTIONS.md](../stars/kevin/INTERACTIONS.md)。零新增表或 DDL，复用现有投稿表、`star_checkins`、`star_votes`、`member_users` 与 `hidden_uids`。

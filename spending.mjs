@@ -143,8 +143,12 @@ export function attributeGifts(rows, catalogPath = DEFAULT_CATALOG_PATH) {
   const cat = loadLotteryCatalog(catalogPath);
   if (!Array.isArray(rows) || !rows.length) return [];
 
+  const autoTickets = discoverTickets(rows, cat);
+  return classifyGifts(rows, cat, autoTickets);
+}
+
+function discoverTickets(rows, cat, autoTickets = new Map(), from = -Infinity, to = Infinity) {
   // 预扫描：基于虎牙系统派奖 pay_id 渠道码 "00" 动态识别未收录的新活动盲盒门票
-  const autoTickets = new Map(); // itemId -> activityName
   const byRoomUser = new Map(); // rid -> Map<uid, Row[]>
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
@@ -169,6 +173,7 @@ export function attributeGifts(rows, catalogPath = DEFAULT_CATALOG_PATH) {
       arr.sort((a, b) => (num(a.ts) - num(b.ts)) || (num(a.id) - num(b.id)));
       for (let i = 0; i < arr.length; i++) {
         const a = arr[i];
+        if (a.ts < from || a.ts >= to) continue;
         const aId = num(a.item_id);
         const aName = String(a.item_name || '').trim();
         if (isAlwaysDirect(cat, aId)) continue;
@@ -201,19 +206,25 @@ export function attributeGifts(rows, catalogPath = DEFAULT_CATALOG_PATH) {
     }
   }
 
+  return autoTickets;
+}
+
+function ticketActivity(cat, itemId, name, autoTickets) {
+  return cat.ticketById.get(itemId) || cat.ticketByName.get(name)
+    || (autoTickets.has(itemId) ? 'auto:' + itemId : null);
+}
+
+function classifyGifts(rows, cat, autoTickets, globalPayments) {
   // 第一遍：找出全部门票事件（配置表 + 动态识别），按 room_id -> uid 建时间索引，并建 pay_id -> activityId 映射
   const ticketsByRoomUser = new Map(); // rid -> Map<uid, Ticket[]>
-  const ticketByPayId = new Map();
+  const ticketByPayId = globalPayments || new Map();
   const initialKind = new Array(rows.length);
 
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
     const itemId = num(r.item_id);
     const name = String(r.item_name || '').trim();
-    let tAct = cat.ticketById.get(itemId) || cat.ticketByName.get(name) || null;
-    if (!tAct && autoTickets.has(itemId)) {
-      tAct = `auto:${itemId}`;
-    }
+    const tAct = ticketActivity(cat, itemId, name, autoTickets);
     if (tAct) {
       initialKind[i] = { role: 'ticket', actId: tAct, actName: autoTickets.get(itemId) || '' };
       const uid = String(r.uid || '');
@@ -232,7 +243,7 @@ export function attributeGifts(rows, catalogPath = DEFAULT_CATALOG_PATH) {
         arr.push({ ts: num(r.ts), actId: tAct, actName: autoTickets.get(itemId) || '' });
       }
       const pid = String(r.pay_id || '').trim();
-      if (pid) ticketByPayId.set(pid, tAct);
+      if (pid && !globalPayments) ticketByPayId.set(pid, tAct);
     } else {
       const eAct = cat.exclById.get(itemId) || cat.exclByName.get(name) || null;
       if (eAct) {
@@ -425,6 +436,66 @@ export function buildConsumersBase(giftRows, opts = {}) {
     opts.windowFrom,
     opts.windowTo
   );
+  const accumulator = consumerTotals(cat, opts);
+  for (const a of attributed) accumulator.add(a);
+  return accumulator.finish();
+}
+
+// The cursor is sorted by (ts, id). Keep both sides of a batch boundary for
+// attribution, but emit each timestamp exactly once, even for equal timestamps.
+async function scanGiftWindows(batches, halo, visit, onLimit) {
+  let rows = [];
+  let from = -Infinity;
+  for await (const batch of batches()) {
+    rows = rows.concat(batch);
+    if (rows.length > 16384) onLimit();
+    const to = rows.at(-1).ts - halo;
+    if (to <= from || to <= rows[0].ts) continue;
+    visit(rows, from, to);
+    from = to;
+    rows = rows.filter(r => r.ts >= from - halo);
+  }
+  if (rows.length) visit(rows, from, Infinity);
+}
+
+// Auto-learned tickets and same-payment matching are global to the requested
+// range. Rewind the same PG snapshot so later events can affect earlier ones.
+export async function buildConsumersFromBatches(batches, opts) {
+  const cat = loadLotteryCatalog(opts.catalogPath);
+  const halo = Math.max(3500, cat.windowMs, cat.autoPairWindowMs);
+  const autoTickets = new Map();
+  const shared = [];
+  await scanGiftWindows(batches, halo, (rows, from, to) => {
+    discoverTickets(rows, cat, autoTickets, from, to);
+    if (autoTickets.size > 4096) opts.onLimit();
+    for (const r of rows) {
+      if (r.ts < from || r.ts >= to || !r.shared_pay) continue;
+      const pid = String(r.pay_id || '').trim();
+      if (!pid) continue;
+      if (shared.length >= 65536) opts.onLimit();
+      shared.push({ pid, id: num(r.item_id), name: String(r.item_name || '').trim() });
+    }
+  }, opts.onLimit);
+  const payments = new Map();
+  for (const { pid, id, name } of shared) {
+    const activity = ticketActivity(cat, id, name, autoTickets);
+    if (activity) payments.set(pid, activity);
+  }
+  shared.length = 0;
+
+  const totals = consumerTotals(cat, opts);
+  await scanGiftWindows(batches, halo, (rows, from, to) => {
+    for (const a of classifyGifts(rows, cat, autoTickets, payments)) {
+      const r = a.row;
+      if (r.ts < from || r.ts >= to || r.ts < opts.windowFrom || r.ts >= opts.windowTo) continue;
+      r.avatar = opts.normalizeAvatar(r.avatar);
+      totals.add(a);
+    }
+  }, opts.onLimit);
+  return totals;
+}
+
+function consumerTotals(cat, opts) {
   const nickMap = opts.roomNickMap || new Map();
 
   const byUser = new Map();
@@ -433,10 +504,11 @@ export function buildConsumersBase(giftRows, opts = {}) {
   let totalTicketFen = 0;
   let totalPrizeFen = 0;
 
-  for (const a of attributed) {
+  let roomCount = 0;
+  function add(a) {
     const r = a.row;
     const uid = String(r.uid || '').trim();
-    if (!uid) continue;
+    if (!uid) return;
     totalSpendFen += a.spendFen;
     totalOutputFen += a.outputFen;
     if (a.kind === 'ticket') totalTicketFen += a.spendFen;
@@ -444,6 +516,7 @@ export function buildConsumersBase(giftRows, opts = {}) {
 
     let u = byUser.get(uid);
     if (!u) {
+      if (byUser.size >= 40000 && opts.onLimit) opts.onLimit();
       u = {
         uid,
         nick: String(r.nick || '匿名'),
@@ -469,6 +542,7 @@ export function buildConsumersBase(giftRows, opts = {}) {
     const rid = String(r.room_id || '');
     let rm = u.rooms.get(rid);
     if (!rm) {
+      if (++roomCount > 100000 && opts.onLimit) opts.onLimit();
       rm = { room_id: rid, nick: nickMap.get(rid) || rid, spendFen: 0, outputFen: 0 };
       u.rooms.set(rid, rm);
     }
@@ -476,6 +550,20 @@ export function buildConsumersBase(giftRows, opts = {}) {
     rm.outputFen += a.outputFen;
   }
 
+  function finish(profiles) {
+    if (profiles) {
+      for (const [uid, profile] of profiles) {
+        const u = byUser.get(uid);
+        if (profile.nick) u.nick = profile.nick;
+        if (profile.avatar) u.avatar = profile.avatar;
+      }
+    }
+    return finishConsumers(cat, byUser, totalSpendFen, totalOutputFen, totalTicketFen, totalPrizeFen);
+  }
+  return { add, uids: () => [...byUser.keys()], finish };
+}
+
+function finishConsumers(cat, byUser, totalSpendFen, totalOutputFen, totalTicketFen, totalPrizeFen) {
   const list = [...byUser.values()]
     .filter((u) => u.spendFen > 0 || u.outputFen > 0)
     .map((u) => {
