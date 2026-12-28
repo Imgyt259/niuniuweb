@@ -492,12 +492,21 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
     mseLivePlayback = true,
     flvAutoPlay = true,
     xiaomiSingleAudioFocus = false,
+    chromiumWasAlwaysMutedLock = false,
     asyncAudioFocusPause = false,
+    asyncPauseEvent = false,
+    streamFetchDelayMs = 0,
+    standbyFrameDelayMs = 0,
     strictSingleVideoPlayer = false,
     compactMobile = false,
+    nativeHlsNotSupported = false,
+    nativeHlsNotAllowed = false,
+    nativeHlsAdvanceTime = false,
+    nativeHlsSingleRvfcOnly = false,
   } = {}) {
     const videos = [];
     const timers = new Map();
+    const streamFetches = [];
     let nextTimerId = 1;
     let fakeNow = 1770000000000;
 
@@ -640,26 +649,46 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
 
       if (el.tagName === 'VIDEO') {
         let _muted = true;
+        let _wasAlwaysMuted = true;
+        let _rvfcFired = 0;
         el.paused = true;
         el.ended = false;
+        el.error = null;
         el.volume = 0.8;
         el.currentTime = 0;
         el.videoWidth = 1280;
         el.videoHeight = 720;
         el.readyState = 4;
-        el.buffered = { length: 1, end: () => el.currentTime + 1.2 };
+        el._playerHasAudio = true;
+        el.buffered = { length: 1, end: () => el.currentTime + (el.src ? 14.0 : 1.2) };
         el.canPlayType = (mime) => (mime === 'application/vnd.apple.mpegurl' ? 'maybe' : '');
+        el.getVideoPlaybackQuality = () => ({ totalVideoFrames: 0, droppedVideoFrames: 0 });
+        el.requestVideoFrameCallback = (cb) => {
+          if (nativeHlsSingleRvfcOnly && el.src && _rvfcFired >= 1) return 0;
+          _rvfcFired++;
+          return setTimer(() => cb(fakeNow, { mediaTime: el.currentTime }), 16);
+        };
+        el.cancelVideoFrameCallback = (id) => { if (id) clearTimer(id); };
+        const hasChromiumUnmutedAudio = (vid) => vid._playerHasAudio && !vid._wasAlwaysMuted;
+        Object.defineProperty(el, '_wasAlwaysMuted', {
+          get() { return _wasAlwaysMuted; },
+        });
         Object.defineProperty(el, 'muted', {
           get() { return _muted; },
           set(val) {
             const next = Boolean(val);
             const wasMuted = _muted;
             _muted = next;
-            // Simulate Xiaomi Browser single-AudioFocus enforcement:
-            // unmuting a second playing video immediately pauses any other unmuted playing video.
-            if (xiaomiSingleAudioFocus && wasMuted && !next && !el.paused) {
+            if (!next && !el.paused) _wasAlwaysMuted = false;
+            // Simulate Chromium Android single-AudioFocus enforcement:
+            // unmuting a second playing video immediately pauses any other audible/tainted playing video.
+            if ((xiaomiSingleAudioFocus || chromiumWasAlwaysMutedLock) && wasMuted && !next && !el.paused) {
               for (const other of videos) {
-                if (other !== el && !other.paused && !other.muted) {
+                if (other === el || other.paused) continue;
+                const conflict = chromiumWasAlwaysMutedLock
+                  ? hasChromiumUnmutedAudio(other)
+                  : !other.muted;
+                if (conflict) {
                   other.paused = true;
                   other.dispatchEvent({ type: 'pause' });
                 }
@@ -668,13 +697,39 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
           },
         });
         el.play = () => {
+          if (nativeHlsNotSupported && el.src) {
+            el.error = { code: 4, message: 'PipelineStatus::PIPELINE_ERROR_INITIALIZATION_FAILED' };
+            el.paused = true;
+            el.dispatchEvent({ type: 'error' });
+            const err = new Error('Failed to load because no supported source was found.');
+            err.name = 'NotSupportedError';
+            return Promise.reject(err);
+          }
+          if (nativeHlsNotAllowed && el.src) {
+            el.paused = true;
+            const err = new Error('play() failed because the user didn\'t interact with the document first.');
+            err.name = 'NotAllowedError';
+            return Promise.reject(err);
+          }
           if (!flvAutoPlay && !el.src) {
             return Promise.resolve();
           }
+          if (standbyFrameDelayMs > 0 && el.classList.contains('is-standby')) {
+            el.paused = false;
+            return Promise.resolve();
+          }
           el.paused = false;
+          if (!el.muted) _wasAlwaysMuted = false;
           if (strictSingleVideoPlayer) {
             for (const other of videos) {
               if (other !== el && !other.paused) {
+                other.paused = true;
+                other.dispatchEvent({ type: 'pause' });
+              }
+            }
+          } else if (chromiumWasAlwaysMutedLock && hasChromiumUnmutedAudio(el)) {
+            for (const other of videos) {
+              if (other !== el && !other.paused && hasChromiumUnmutedAudio(other)) {
                 other.paused = true;
                 other.dispatchEvent({ type: 'pause' });
               }
@@ -693,10 +748,18 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
         el.pause = () => {
           if (!el.paused) {
             el.paused = true;
-            el.dispatchEvent({ type: 'pause' });
+            if (asyncPauseEvent) {
+              setTimer(() => el.dispatchEvent({ type: 'pause' }), 0);
+            } else {
+              el.dispatchEvent({ type: 'pause' });
+            }
           }
         };
-        el.load = () => {};
+        el.load = () => {
+          _wasAlwaysMuted = true;
+          _rvfcFired = 0;
+          el.error = null;
+        };
         videos.push(el);
       }
 
@@ -776,11 +839,23 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
             video: null,
             destroyed: false,
             on(k, fn) { evts.set(k, fn); },
-            attachMediaElement(v) { p.video = v; },
+            attachMediaElement(v) {
+              p.video = v;
+              if (v) v._playerHasAudio = cfg.hasAudio !== false;
+            },
             load() {
               if (flvAutoPlay && p.video) {
-                p.video.paused = false;
-                p.video.dispatchEvent({ type: 'playing' });
+                if (standbyFrameDelayMs > 0 && p.video.classList.contains('is-standby')) {
+                  setTimer(() => {
+                    if (!p.destroyed && p.video) {
+                      p.video.paused = false;
+                      p.video.dispatchEvent({ type: 'playing' });
+                    }
+                  }, standbyFrameDelayMs);
+                } else {
+                  p.video.paused = false;
+                  p.video.dispatchEvent({ type: 'playing' });
+                }
               }
             },
             destroy() { p.destroyed = true; },
@@ -834,13 +909,19 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
           return { ok: true, status: 200, json: async () => roomsPayload };
         }
         const m = String(url).match(/\/api\/live-wall\/stream\/(\d+)/);
-        return { ok: true, status: 200, json: async () => streamPayload(m ? m[1] : '31460383') };
+        const rid = m ? m[1] : '31460383';
+        streamFetches.push(rid);
+        if (streamFetchDelayMs > 0) {
+          await new Promise((resolve) => setTimer(resolve, streamFetchDelayMs));
+        }
+        return { ok: true, status: 200, json: async () => streamPayload(rid) };
       },
     };
 
     const flushTimers = (advanceMs) => {
       const target = fakeNow + advanceMs;
-      for (let guard = 0; guard < 200; guard++) {
+      const maxSteps = Math.max(400, Math.ceil(advanceMs) + 400);
+      for (let guard = 0; guard < maxSteps; guard++) {
         let earliestId = null;
         let earliest = null;
         for (const [id, t] of timers.entries()) {
@@ -850,10 +931,22 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
           }
         }
         if (!earliest) break;
+        const deltaSec = Math.max(0, (earliest.at - fakeNow) / 1000);
+        if (nativeHlsAdvanceTime && deltaSec > 0) {
+          for (const v of videos) {
+            if (!v.paused && v.src) v.currentTime += deltaSec;
+          }
+        }
         fakeNow = earliest.at;
         if (earliest.interval > 0) earliest.at = fakeNow + earliest.interval;
         else timers.delete(earliestId);
         earliest.fn();
+      }
+      const remSec = Math.max(0, (target - fakeNow) / 1000);
+      if (nativeHlsAdvanceTime && remSec > 0) {
+        for (const v of videos) {
+          if (!v.paused && v.src) v.currentTime += remSec;
+        }
       }
       fakeNow = target;
     };
@@ -863,6 +956,8 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
       byId,
       videos,
       mpegtsPlayers,
+      streamFetches,
+      windowObj,
       flushTimers,
       fireAsyncPauseOn(videoEl) {
         if (asyncAudioFocusPause && videoEl && !videoEl.paused) {
@@ -958,4 +1053,235 @@ test('live-wall.js behavioral: rapid single-AudioFocus switching (20x), mseLiveP
   assert.equal(h5.mpegtsPlayers.length, 2);
   assert.match(h5.mpegtsPlayers[0].cfg.url, /ratio=2000/, 'mobile 2-screen auto caps tile1 to HD');
   assert.match(h5.mpegtsPlayers[1].cfg.url, /ratio=2000/, 'mobile 2-screen auto caps tile2 to HD');
+
+  // Scenario 6: Chromium WasAlwaysMuted() MSE lock — muting A keeps HasUnmutedAudio()=true until hot-swapped
+  // to video-only MSE (hasAudio: false) on clean standby video; BOTH tiles must stay playing without standby fallback
+  const h6 = makeLiveWallHarness({ chromiumWasAlwaysMutedLock: true });
+  await h6.settleMicrotasks();
+  const [h6t1, h6t2] = h6.byId.get('lwGrid').children;
+  const h6Audio1 = h6t1.querySelector('.lw-foot-left').children[0];
+  const h6Audio2 = h6t2.querySelector('.lw-foot-left').children[0];
+  h6Audio1.click();
+  h6Audio2.click();
+  h6.flushTimers(500);
+  await h6.settleMicrotasks();
+  h6.flushTimers(500);
+  await h6.settleMicrotasks();
+  assert.equal(h6.byId.get('lwStandbyBar').hidden, true, 'WasAlwaysMuted MSE browser must NOT fall back to single-screen standby');
+  assert.equal(h6t1.dataset.state, 'playing', 'tile1 stays playing via video-only MSE');
+  assert.equal(h6t2.dataset.state, 'playing', 'tile2 stays playing with audio');
+  const h6v1After = h6t1.querySelector('.is-active');
+  const h6v2After = h6t2.querySelector('.is-active');
+  assert.equal(h6v1After.paused, false, 'tile1 active video is playing');
+  assert.equal(h6v1After._playerHasAudio, false, 'tile1 muted stream switched to hasAudio:false video-only MSE');
+  assert.equal(h6v2After.paused, false, 'tile2 active video is playing');
+  assert.equal(h6v2After.muted, false, 'tile2 remains audible');
+  // Switching audio back to tile1 cleanly swaps hasAudio roles while both keep playing
+  h6Audio1.click();
+  await h6.settleMicrotasks();
+  h6.flushTimers(500);
+  await h6.settleMicrotasks();
+  assert.equal(h6.byId.get('lwStandbyBar').hidden, true, 'switching audio back keeps dual-stream mode active');
+  assert.equal(h6t1.querySelector('.is-active').paused, false, 'tile1 playing after swap back');
+  assert.equal(h6t1.querySelector('.is-active').muted, false, 'tile1 audible after swap back');
+  assert.equal(h6t1.querySelector('.is-active')._playerHasAudio, true, 'tile1 restored hasAudio:true');
+  assert.equal(h6t2.querySelector('.is-active').paused, false, 'tile2 playing after swap back');
+  assert.equal(h6t2.querySelector('.is-active')._playerHasAudio, false, 'tile2 switched to hasAudio:false');
+
+  // Scenario 7: Native HLS (iOS Safari / VivoBrowser / Quark) must NOT trigger MSE-only video-frozen or stream-dry false heals
+  const h7 = makeLiveWallHarness({ mseLivePlayback: false, nativeHlsAdvanceTime: true, nativeHlsSingleRvfcOnly: true });
+  await h7.settleMicrotasks();
+  h7.flushTimers(16000);
+  await h7.settleMicrotasks();
+  const h7Dbg = h7.windowObj.__NNLiveWallDebug();
+  assert.equal(h7Dbg.length, 2);
+  assert.equal(h7Dbg[0].autoHealCount, 0, 'native HLS tile1 must have 0 false auto-heals over 16s');
+  assert.equal(h7Dbg[1].autoHealCount, 0, 'native HLS tile2 must have 0 false auto-heals over 16s');
+
+  // Scenario 8: Delayed 2nd pause (6s apart, simulating Quark silent freeze -> stall reconnect -> 2nd pause)
+  // must converge cleanly to singleActiveVideoMode without looping forever, preferring the audible room
+  const h8 = makeLiveWallHarness({ mseLivePlayback: false, nativeHlsAdvanceTime: true, nativeHlsSingleRvfcOnly: true });
+  await h8.settleMicrotasks();
+  const [h8t1, h8t2] = h8.byId.get('lwGrid').children;
+  const h8Audio1 = h8t1.querySelector('.lw-foot-left').children[0];
+  h8Audio1.click();
+  const h8v1 = h8t1.querySelector('.is-active');
+  // 1st forced pause on audible tile1
+  h8v1.paused = true;
+  h8v1.dispatchEvent({ type: 'pause' });
+  h8.flushTimers(6000);
+  // 2nd forced pause 6s later (exceeds old 1.5s stablePlayTimer)
+  h8v1.paused = true;
+  h8v1.dispatchEvent({ type: 'pause' });
+  h8.flushTimers(400);
+  assert.equal(h8.byId.get('lwStandbyBar').hidden, false, 'delayed 2nd forced pause converges to single-stream standby');
+  assert.equal(h8t1.dataset.state, 'playing', 'audible tile1 is preserved as active stream');
+  assert.equal(h8t2.dataset.state, 'standby', 'muted tile2 yields to standby');
+
+  // Scenario 9: Native HLS NotSupportedError vs NotAllowedError overlay distinction
+  const h9 = makeLiveWallHarness({ mseLivePlayback: false, nativeHlsNotSupported: true });
+  await h9.settleMicrotasks();
+  const h9t1 = h9.byId.get('lwGrid').children[0];
+  assert.equal(h9t1.dataset.state, 'error', 'NotSupportedError tile stays in error state');
+  assert.equal(h9t1.querySelector('.lw-overlay-title').textContent, '直播流播放失败', 'error overlay not overwritten by autoplay prompt');
+
+  const h9Allowed = makeLiveWallHarness({ mseLivePlayback: false, nativeHlsNotAllowed: true });
+  await h9Allowed.settleMicrotasks();
+  const h9AllowedT1 = h9Allowed.byId.get('lwGrid').children[0];
+  const h9AllowedOverlay = h9AllowedT1.querySelector('.lw-tile-overlay');
+  assert.equal(h9AllowedOverlay.hidden, false, 'NotAllowedError shows tap-to-play overlay');
+  assert.equal(h9AllowedT1.querySelector('.lw-overlay-title').textContent, '浏览器限制自动播放', 'NotAllowedError prompts user to tap to play');
+
+  // Scenario 10: iOS Safari / iPadOS / multi-audio browsers (Native HLS & MSE) remain 100% untouched:
+  // both tiles can be unmuted simultaneously, zero false heals, zero standby fallback, zero hasAudio stripping
+  const h10 = makeLiveWallHarness({ mseLivePlayback: false, nativeHlsAdvanceTime: true, nativeHlsSingleRvfcOnly: true });
+  await h10.settleMicrotasks();
+  const [h10t1, h10t2] = h10.byId.get('lwGrid').children;
+  h10t1.querySelector('.lw-foot-left').children[0].click();
+  h10t2.querySelector('.lw-foot-left').children[0].click();
+  h10.flushTimers(16000);
+  await h10.settleMicrotasks();
+  assert.equal(h10.byId.get('lwStandbyBar').hidden, true, 'iOS/multi-audio Native HLS never triggers standby');
+  assert.equal(h10t1.querySelector('.is-active').muted, false, 'iOS tile1 stays unmuted');
+  assert.equal(h10t2.querySelector('.is-active').muted, false, 'iOS tile2 stays unmuted simultaneously');
+  assert.equal(h10.windowObj.__NNLiveWallDebug()[0].autoHealCount, 0, 'iOS tile1 zero false heals');
+  assert.equal(h10.windowObj.__NNLiveWallDebug()[1].autoHealCount, 0, 'iOS tile2 zero false heals');
+
+  // Scenario 11: Native HLS genuine currentTime stall STILL triggers playback-stalled self-heal
+  const h11 = makeLiveWallHarness({ mseLivePlayback: false, nativeHlsAdvanceTime: false, nativeHlsSingleRvfcOnly: true });
+  await h11.settleMicrotasks();
+  h11.flushTimers(8000);
+  await h11.settleMicrotasks();
+  const h11Dbg = h11.windowObj.__NNLiveWallDebug();
+  assert.ok(h11Dbg[0].autoHealCount >= 1, 'genuinely stalled native HLS still auto-heals');
+  assert.equal(h11Dbg[0].lastHealReason, 'playback-stalled', 'native HLS stall reason is playback-stalled, not MSE-only');
+
+  const h12 = makeLiveWallHarness({
+    chromiumWasAlwaysMutedLock: true,
+    asyncPauseEvent: true,
+    streamFetchDelayMs: 300,
+  });
+  await h12.settleMicrotasks();
+  h12.flushTimers(350);
+  await h12.settleMicrotasks();
+  const [h12t1, h12t2] = h12.byId.get('lwGrid').children;
+  const h12Audio1 = h12t1.querySelector('.lw-foot-left').children[0];
+  const h12Audio2 = h12t2.querySelector('.lw-foot-left').children[0];
+  h12Audio1.click();
+  h12Audio2.click();
+  h12.flushTimers(240);
+  await h12.settleMicrotasks();
+  h12.flushTimers(320);
+  await h12.settleMicrotasks();
+  h12.flushTimers(50);
+  await h12.settleMicrotasks();
+  assert.equal(h12.byId.get('lwStandbyBar').hidden, true, 'async pause + 300ms fetch must not escalate Tier 2 to singleActiveVideoMode');
+  assert.equal(h12t1.dataset.state, 'playing', 'tile1 remains playing after async Tier 2 activation');
+  assert.equal(h12t2.dataset.state, 'playing', 'tile2 remains playing after async Tier 2 activation');
+  assert.equal(h12t1.querySelector('.is-active')._playerHasAudio, false, 'tile1 swapped to hasAudio:false');
+  assert.equal(h12t1.querySelector('.is-active').paused, false, 'tile1 active video playing');
+  assert.equal(h12t2.querySelector('.is-active')._playerHasAudio, true, 'tile2 kept hasAudio:true');
+  assert.equal(h12t2.querySelector('.is-active').muted, false, 'tile2 stays audible');
+  assert.equal(h12t2.querySelector('.is-active').paused, false, 'tile2 active video playing');
+
+  h12.flushTimers(4000);
+  h12Audio2.click();
+  h12.flushTimers(400);
+  await h12.settleMicrotasks();
+  h12.flushTimers(100);
+  await h12.settleMicrotasks();
+  assert.equal(h12.byId.get('lwStandbyBar').hidden, true, 'first delayed mute in Tier 2 stays dual-stream');
+  assert.equal(h12t2.querySelector('.is-active')._playerHasAudio, false, 'tile2 muted to video-only MSE');
+  h12.flushTimers(4000);
+  h12Audio2.click();
+  h12.flushTimers(400);
+  await h12.settleMicrotasks();
+  h12.flushTimers(100);
+  await h12.settleMicrotasks();
+  assert.equal(h12t2.querySelector('.is-active')._playerHasAudio, true, 'tile2 restored audio track');
+  assert.equal(h12t2.querySelector('.is-active').muted, false, 'tile2 audible after unmute');
+  h12.flushTimers(4000);
+  h12Audio2.click();
+  h12.flushTimers(400);
+  await h12.settleMicrotasks();
+  h12.flushTimers(100);
+  await h12.settleMicrotasks();
+  assert.equal(h12.byId.get('lwStandbyBar').hidden, true, 'second delayed mute in Tier 2 must not trigger false Tier 3 standby');
+  assert.equal(h12t1.dataset.state, 'playing', 'tile1 stays playing');
+  assert.equal(h12t2.dataset.state, 'playing', 'tile2 stays playing');
+  assert.equal(h12t2.querySelector('.is-active')._playerHasAudio, false, 'tile2 cleanly returns to video-only MSE');
+  assert.equal(h12t2.querySelector('.is-active').paused, false, 'tile2 video playing');
+
+  const h14 = makeLiveWallHarness({
+    chromiumWasAlwaysMutedLock: true,
+    asyncPauseEvent: true,
+    streamFetchDelayMs: 300,
+    standbyFrameDelayMs: 200,
+  });
+  await h14.settleMicrotasks();
+  h14.flushTimers(350);
+  await h14.settleMicrotasks();
+  const [h14t1, h14t2] = h14.byId.get('lwGrid').children;
+  const h14Audio1 = h14t1.querySelector('.lw-foot-left').children[0];
+  const h14Audio2 = h14t2.querySelector('.lw-foot-left').children[0];
+  h14Audio1.click();
+  h14Audio2.click();
+  h14.flushTimers(240);
+  await h14.settleMicrotasks();
+  h14.flushTimers(350);
+  await h14.settleMicrotasks();
+  h14.flushTimers(300);
+  await h14.settleMicrotasks();
+  assert.equal(h14t1.querySelector('.is-active')._playerHasAudio, false, 'Tier 2 ready: tile1 video-only');
+  assert.equal(h14t2.querySelector('.is-active')._playerHasAudio, true, 'Tier 2 ready: tile2 audible');
+
+  const playersBeforeFetchCancel = h14.mpegtsPlayers.length;
+  h14Audio1.click();
+  h14.flushTimers(100);
+  await h14.settleMicrotasks();
+  h14Audio2.click();
+  h14.flushTimers(600);
+  await h14.settleMicrotasks();
+  assert.equal(h14.byId.get('lwStandbyBar').hidden, true, 'switch-back mid-fetch keeps dual-stream mode');
+  assert.equal(h14t2.querySelector('.is-active').muted, false, 'tile2 remains audible after mid-fetch switch-back');
+  assert.equal(h14t2.querySelector('.is-active').paused, false, 'tile2 resumes cleanly after mid-fetch switch-back');
+  assert.equal(h14t2.querySelector('.is-active')._playerHasAudio, true, 'tile2 keeps hasAudio:true');
+  assert.equal(h14t1.querySelector('.is-active')._playerHasAudio, false, 'tile1 keeps hasAudio:false');
+  assert.equal(h14.mpegtsPlayers.length, playersBeforeFetchCancel, 'canceled mid-fetch transition spawns zero standby players');
+
+  h14Audio1.click();
+  h14.flushTimers(310);
+  await h14.settleMicrotasks();
+  h14.flushTimers(50);
+  const playersAtMidStandby = h14.mpegtsPlayers.length;
+  h14Audio2.click();
+  h14.flushTimers(400);
+  await h14.settleMicrotasks();
+  assert.equal(h14.byId.get('lwStandbyBar').hidden, true, 'switch-back mid-standby keeps dual-stream mode');
+  assert.equal(h14t2.querySelector('.is-active').muted, false, 'tile2 remains audible after mid-standby switch-back');
+  assert.equal(h14t2.querySelector('.is-active').paused, false, 'tile2 plays after mid-standby switch-back');
+  assert.equal(h14t2.querySelector('.is-active')._playerHasAudio, true, 'tile2 aborted obsolete hasAudio:false standby');
+  assert.equal(h14t1.querySelector('.is-active')._playerHasAudio, false, 'tile1 aborted obsolete hasAudio:true standby');
+  assert.equal(h14.mpegtsPlayers.length, playersAtMidStandby, 'switch-back mid-standby does not spawn extra players');
+
+  h14Audio1.click();
+  h14.flushTimers(310);
+  await h14.settleMicrotasks();
+  const fetchesMidSwap = h14.streamFetches.length;
+  const playersMidSwap = h14.mpegtsPlayers.length;
+  h14Audio1.dispatchEvent({ type: 'dblclick', target: h14Audio1, preventDefault() {}, stopPropagation() {} });
+  h14.flushTimers(50);
+  await h14.settleMicrotasks();
+  assert.equal(h14.streamFetches.length, fetchesMidSwap, 'mid-swap solo/syncAllTileAudio must trigger zero duplicate stream fetches');
+  assert.equal(h14.mpegtsPlayers.length, playersMidSwap, 'mid-swap solo/syncAllTileAudio must not abort/rebuild standbyPlayer');
+  h14.flushTimers(300);
+  await h14.settleMicrotasks();
+  assert.equal(h14.streamFetches.length, fetchesMidSwap, 'no extra fetches after swap commits');
+  assert.equal(h14.mpegtsPlayers.length, playersMidSwap, 'no extra players after swap commits');
+  assert.equal(h14.byId.get('lwStandbyBar').hidden, true, 'dual-stream preserved after mid-swap sync');
+  assert.equal(h14t1.querySelector('.is-active')._playerHasAudio, true, 'tile1 committed hasAudio:true');
+  assert.equal(h14t1.querySelector('.is-active').muted, false, 'tile1 audible');
+  assert.equal(h14t1.querySelector('.is-active').paused, false, 'tile1 playing');
+  assert.equal(h14t2.querySelector('.is-active')._playerHasAudio, false, 'tile2 committed hasAudio:false');
+  assert.equal(h14t2.querySelector('.is-active').paused, false, 'tile2 playing');
 });

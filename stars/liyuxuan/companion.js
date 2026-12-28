@@ -80,6 +80,7 @@
   function refreshLook() {
     launcher.querySelector('.dock-face').innerHTML = '<span class="model model-' + skin + '"></span>';
     launcher.lastChild.textContent = active ? '小炫陪伴' : '显示小炫';
+    launcher.setAttribute('aria-label', launcher.lastChild.textContent);
     launcher.classList.add('lyx-face');
     shortcut.hidden = !active;
     if (!active) {
@@ -105,6 +106,7 @@
       ['#/clips', '水下切片', 1],
       ['#/gallery', '倒影图库', 2],
       ['#/wall', '漂流瓶', 3],
+      ['#/xingmei', '星梅互动', 4],
     ],
     closet: skins.map((s, i) => ['look-' + i, s, i]),
   };
@@ -909,7 +911,8 @@
       if (priority === 'high' && inflight.has(i)) inflight.get(i).fetchPriority = 'high';
       return bank.get(i);
     }
-    const img = imageAt('/stars/liyuxuan/assets/companion/m-step' + i + '.webp', priority);
+    const suffix = i === 1 || i === 3 ? '-v2' : '';
+    const img = imageAt('/stars/liyuxuan/assets/companion/m-step' + i + suffix + '.webp', priority);
     inflight.set(i, img);
     const task = img
       .decode()
@@ -3328,7 +3331,7 @@
       if (obj.early) obj.change(...obj.early);
       else if (obj.pending) start(obj.pending, true);
       draw(0, false, face);
-      obj.raf = requestAnimationFrame(tick);
+      if (!document.hidden) obj.raf = requestAnimationFrame(tick);
     });
   }
 

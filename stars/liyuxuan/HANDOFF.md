@@ -1,5 +1,15 @@
 # 鲤鱼炫个人站｜换机与新对话交接
 
+更新于 2026 年 12 月 29 日，北京时间。
+
+- [个人 Fork 站点集成分支](https://github.com/Imgyt259/niuniuweb/tree/codex/liyuxuan-xingmei-site/stars/liyuxuan)基于 [#124 修复版](https://github.com/Imgyt259/niuniuweb/commit/6ec7ab4d6ad9da138d417a3131b2c952e55cebe6)。星梅已接入本站源码，原仓库 PR 单独送审鱼塘修复。此记录不代表生产发布。
+- [站点说明](README.md)列出两处入口、九个地址和存储规则。保留金鲤开场、跨页顶栏、同一写真相框、小炫及五个内页。离开星梅时恢复写真。未恢复旧木板或每日一曲。
+- [星梅前厅](https://imgyt259.github.io/niuniuweb/#/xingmei) · [池面](https://imgyt259.github.io/niuniuweb/#/home) · [桌面端 1440 × 900](https://imgyt259.github.io/niuniuweb/desktop/#/xingmei) · [移动端 390 × 844](https://imgyt259.github.io/niuniuweb/mobile/#/xingmei) · [PR 修复预览](https://imgyt259.github.io/niuniuweb/review-6ec7ab4/#/home)。预览为公开快照，投稿、天气授权等写入已禁用。
+- 换机或继续开发请看[换机步骤和验收版本](https://github.com/Imgyt259/niuniuweb/blob/codex/liyuxuan-xingmei-handoff/docs/liyuxuan/LIYUXUAN-MIGRATION.md)和[星梅手册](https://github.com/Imgyt259/niuniuweb/blob/codex/liyuxuan-xingmei-handoff/docs/liyuxuan/XINGMEI.md)。独立 V3 仅在交接分支维护。上游合并、部署、贡献榜状态以维护者实际记录为准。
+
+<details>
+<summary>2026 年 12 月 28 日历史版本，旧分支和旧验收只作追溯</summary>
+
 更新于 2026 年 12 月 28 日。继续开发请使用 [Imgyt259/niuniuweb 的 codex/liyuxuan-pages-remix](https://github.com/Imgyt259/niuniuweb/tree/codex/liyuxuan-pages-remix/stars/liyuxuan)。默认分支和早期原型分支都缺少这次改动。
 
 [自适应首页](https://imgyt259.github.io/niuniuweb/?v=pond-f29cfbf#/home) · [电脑 1440 × 900](https://imgyt259.github.io/niuniuweb/desktop/?v=pond-f29cfbf) · [手机 390 × 844](https://imgyt259.github.io/niuniuweb/mobile/?v=pond-f29cfbf) · [使用说明](https://github.com/Imgyt259/niuniuweb/blob/codex/liyuxuan-pages-remix/stars/liyuxuan/README.md)
@@ -81,3 +91,5 @@ git diff --stat upstream/main...HEAD
 ## 6. 可复制到新对话
 
 > 我继续开发鲤鱼炫个人站。请先阅读仓库规则和 stars/liyuxuan/HANDOFF.md，核对工作树、远程和个人 Fork 的 codex/liyuxuan-pages-remix。以当前分支和新版预览为准，五个内页正文以 d52b9ed 为参照，所有页面共用新版写真，不恢复每日一曲，保留 ee29952 的金鲤领游聚字开场、首页相框、放大后的小炫、独立导航按钮、档案名场面和时间轴、漂流瓶图案。只处理 stars/liyuxuan。先说明当前版本、差异和未验证项，等我指定下一步。未经另行授权不要推送、评论、建 PR、合并或部署。
+
+</details>

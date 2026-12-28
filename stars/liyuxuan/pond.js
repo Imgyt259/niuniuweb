@@ -6,7 +6,7 @@
   if (!ctx) return;
   var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var W = 0, H = 0, dpr = 1, raf = null, mode = 'home', last = 0;
-  var orderedFish = [], waterGradient = null, activeUntil = 0;
+  var orderedFish = [], waterGradient = null, activeUntil = 0, nextDraw = 0, pendingTap = null;
   var hiddenAt = null, pausedTime = 0;
   var pointer = { x: -9999, y: -9999, active: false };
   var fish = [], food = [], waves = [], ducks = [], dragonflies = [];
@@ -107,7 +107,7 @@
   }
   function waveAt(x, y, size = 0.7) {
     const pt = shore(x, y);
-    activeUntil = performance.now() + 1500;
+    activeUntil = Math.max(activeUntil, performance.now() + 1500);
     const ring = addWave(pt.x, pt.y, size);
     if (reduced) {
       ring.age = 190;
@@ -1622,6 +1622,7 @@
   function syncVisibility() {
     var time = performance.now();
     if (document.hidden) {
+      onLeave();
       if (hiddenAt === null) hiddenAt = time;
       if (raf !== null) cancelAnimationFrame(raf);
       raf = null;
@@ -1646,12 +1647,21 @@
     if (opening) drawOpening(now);
     var submerged = opening && now - opening.start < gatherTime + holdTime;
     var elapsed = now - last;
-    // The shoal runs independently. Only slow the underlying pond during the opening.
+    // While the shoal is visible, throttle only the underlying pond.
     if (opening && last && elapsed < 1000 / (submerged ? 10 : 30) - 1) {
       raf = requestAnimationFrame(tick);
       return;
     }
-    var dt = last && elapsed > 0 ? Math.min(opening ? .1 : .035, elapsed / 1000) : .016;
+    if (!opening && !reduced) {
+      const interval = 1000 / (time < activeUntil ? 60 : mode === 'ambient' ? 20 : 30);
+      if (last && now + 1 < nextDraw && nextDraw - now <= interval) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      nextDraw = (last && Math.abs(nextDraw - now) < interval ? nextDraw : now) + interval;
+      if (time >= pointer.until) pointer.active = false;
+    }
+    var dt = last && elapsed > 0 ? Math.min(opening ? .1 : .06, elapsed / 1000) : .016;
     last = now;
     drawWater(ctx, now);
     habitat.underwater(ctx, reduced ? 0 : dt, pointer);
@@ -1682,18 +1692,50 @@
     if (!reduced) raf = requestAnimationFrame(tick);
   }
   function pointFromEvent(e) { var rect = canvas.getBoundingClientRect(); return { x: e.clientX - rect.left, y: e.clientY - rect.top }; }
-  function isInteractiveTarget(target) { return !!(target && target.closest && target.closest('a,button,input,textarea,select,option,audio,dialog,[role="button"],[contenteditable="true"],label')); }
-  function onMove(e) { var p = pointFromEvent(e); pointer.x = p.x; pointer.y = p.y; pointer.active = true; }
-  function onLeave() { pointer.active = false; pointer.x = -9999; pointer.y = -9999; }
+  function isInteractiveTarget(target) {
+    return !!target?.closest?.(
+      'a,button,input,textarea,select,option,label,audio,video,dialog,header,[role="button"],[contenteditable="true"],' +
+      '.ly-pool-card,.ly-home-copy,.ly-tow-board,.ly-photo-tools,.poem,#xingmei,#buddy,#friend,.lyx,.a-page,.ly-live-card'
+    );
+  }
+  function moved(e) {
+    return Math.hypot(e.clientX - pendingTap.x, e.clientY - pendingTap.y) > 10;
+  }
+  function onMove(e) {
+    if (pendingTap && (pendingTap.id !== e.pointerId || moved(e))) pendingTap = null;
+    if (e.pointerType === 'touch' || !e.isPrimary || isInteractiveTarget(e.target)) return;
+    const p = pointFromEvent(e);
+    pointer.x = p.x;
+    pointer.y = p.y;
+    pointer.active = true;
+    pointer.until = performance.now() + 420;
+    activeUntil = Math.max(activeUntil, pointer.until);
+  }
+  function onLeave() {
+    pendingTap = null;
+    pointer.active = false;
+    pointer.x = pointer.y = -9999;
+  }
   function clearStillFeedback() {
     clearTimeout(stillFeedbackTimer);
     food.length = waves.length = 0;
     tick(performance.now());
   }
   function onDown(e) {
+    const multiple = !!pendingTap;
+    pendingTap = null;
+    if (multiple || e.button !== 0 || !e.isPrimary || isInteractiveTarget(e.target)) return;
     if (opening) return finishOpening();
-    if (isInteractiveTarget(e.target)) return;
+    pendingTap = { id:e.pointerId, x:e.clientX, y:e.clientY };
+  }
+  function onUp(e) {
+    if (!pendingTap || pendingTap.id !== e.pointerId) return;
+    const dragged = moved(e);
+    pendingTap = null;
+    if (dragged || !e.isPrimary || e.button !== 0 || isInteractiveTarget(e.target)) return;
     if (!reduced && mode === 'home' && window.LyCompanion?.shoreTap(e)) return;
+    pointer.active = false;
+    activeUntil = Math.max(activeUntil, performance.now() + 3000);
     var p = pointFromEvent(e);
     food.push({ x: p.x, y: p.y, life: 110 });
     if (food.length > 12) food.shift();
@@ -1710,7 +1752,11 @@
     if (opening) { last = 0; sizeOpening(); }
     if (reduced) clearStillFeedback();
   }
-  function setMode(next) { mode = next || 'home'; }
+  function setMode(next) {
+    onLeave();
+    mode = next || 'home';
+    nextDraw = activeUntil = 0;
+  }
   function updateSky() {
     updateFrameLight();
     habitat.resize(W, H);
@@ -1719,6 +1765,9 @@
   scene.addEventListener('ly-sky-change', updateSky);
   document.addEventListener('visibilitychange', syncVisibility);
   window.addEventListener('resize', onResize); document.addEventListener('pointermove', onMove, { passive: true }); document.addEventListener('pointerleave', onLeave, { passive: true }); document.addEventListener('pointerdown', onDown, { passive: true });
+  document.addEventListener('pointerup', onUp, { passive:true });
+  document.addEventListener('pointercancel', onLeave, { passive:true });
+  window.addEventListener('blur', onLeave);
   resize();
   startOpening();
   syncVisibility();
@@ -1737,6 +1786,9 @@
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerleave', onLeave);
       document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onLeave);
+      window.removeEventListener('blur', onLeave);
     }
   };
 })();

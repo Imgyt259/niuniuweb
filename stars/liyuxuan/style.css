@@ -111,7 +111,6 @@ a { color: inherit; }
 .ly-bottle-cta b { color: #fff8dd; font-size: 13px; }
 .ly-bottle-cta small { margin-top: 3px; color: #d9cfa6; font-size: 11px; }
 .ly-card-link { color: var(--pond-gold); font-size: 12px; text-decoration: none; white-space: nowrap; }
-.ly-audio { width: 100%; margin: 18px 0 11px; filter: sepia(.2) saturate(.7) hue-rotate(155deg); }
 .ly-inner-content .sm-sec, .ly-inner-content .sm-card { border: 1px solid var(--pond-line) !important; border-radius: 18px !important; background: rgba(7, 31, 53, .68) !important; box-shadow: none !important; }
 
 /* 子页说明会覆盖池面最亮的区域，遮色层放在游鱼上方、文字下方。 */
@@ -1547,6 +1546,13 @@ html:has(.ly-weather[open]) { overflow: hidden; }
     transform: scale(1.8);
   }
 }
+#clipEnd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
 .a-end {
   text-align: center;
   margin: 32px 0;
@@ -2673,10 +2679,6 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   }
 }
 
-#sampleAudio {
-  width: 100%;
-  margin-top: 16px;
-}
 .a-page .a-catalog video {
   width: 100%;
   aspect-ratio: 16/9;
@@ -2756,3 +2758,9 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   .ly-nav > .ly-nav-link { padding-inline: 4px; min-height: 40px; display: inline-flex; align-items: center; }
   .ly-more::before { order: 1; margin: -3px 2px 0 4px; }
 }
+
+#xingmei { position: relative; z-index: 1; }
+#xingmei[hidden], #kzView[hidden], #xingmei:not([hidden]) ~ .ly-footer,
+.ly-shell:has(#xingmei:not([hidden])) .ly-retry { display: none; }
+.ly-shell:has(#xingmei:not([hidden])) .ly-pond-scene { opacity: .46; }
+html:has(#xingmei.reading) { overflow: hidden; }

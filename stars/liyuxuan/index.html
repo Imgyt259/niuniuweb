@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#071f35">
 <title>鲤鱼炫 · 蓝色鱼塘</title>
-<meta name="description" content="鲤鱼炫的蓝色鱼塘主页，包含直播档案、切片、写真、漂流瓶留言与水友投稿。">
+<meta name="description" content="鲤鱼炫的蓝色鱼塘主页，包含直播档案、切片、写真、漂流瓶留言、星梅互动与水友投稿。">
 <link rel="icon" type="image/webp" href="/stars/liyuxuan/assets/liyuxuan-avatar-v2.webp?v=__V_CSS__">
 <link rel="stylesheet" href="/assets/star-modules.css?v=__V_STAR_MOD_CSS__">
 <link rel="stylesheet" href="/stars/liyuxuan/style.css?v=__V_CSS__">
@@ -30,11 +30,12 @@
 
       <nav class="ly-nav" id="dock" aria-label="鲤鱼炫站内导航">
         <a class="ly-nav-link is-on" href="#/home" data-route="home"><i aria-hidden="true"></i><span>池面</span></a>
-        <a class="ly-nav-link" href="#/archive" data-route="archive"><i aria-hidden="true"></i><span>鱼塘档案</span></a>
-        <a class="ly-nav-link" href="#/clips" data-route="clips"><i aria-hidden="true"></i><span>水下切片</span></a>
-        <a class="ly-nav-link" href="#/gallery" data-route="gallery"><i aria-hidden="true"></i><span>倒影图库</span></a>
-        <a class="ly-nav-link" href="#/wall" data-route="wall"><i aria-hidden="true"></i><span>漂流瓶</span></a>
-        <a class="ly-nav-link" href="#/submit" data-route="submit"><i aria-hidden="true"></i><span>投放投稿</span></a>
+        <a class="ly-nav-link" href="#/archive" data-route="archive" aria-label="鱼塘档案"><i aria-hidden="true"></i><span data-short="档案">鱼塘档案</span></a>
+        <a class="ly-nav-link" href="#/clips" data-route="clips" aria-label="水下切片"><i aria-hidden="true"></i><span data-short="切片">水下切片</span></a>
+        <a class="ly-nav-link" href="#/gallery" data-route="gallery" aria-label="倒影图库"><i aria-hidden="true"></i><span data-short="图库">倒影图库</span></a>
+        <a class="ly-nav-link" href="#/wall" data-route="wall" aria-label="漂流瓶"><i aria-hidden="true"></i><span data-short="漂流瓶">漂流瓶</span></a>
+        <a class="ly-nav-link" href="#/xingmei" data-route="xingmei" aria-label="星梅互动"><i aria-hidden="true"></i><span data-short="星梅">星梅互动</span></a>
+        <a class="ly-nav-link" href="#/submit" data-route="submit" aria-label="投放投稿"><i aria-hidden="true"></i><span data-short="投稿">投放投稿</span></a>
         <button type="button" data-panel="more" class="ly-nav-link ly-more" id="lyMore" aria-expanded="false" aria-controls="lyMorePanel"><i aria-hidden="true"></i>更多</button>
         <div id="lyMorePanel" hidden>
           <button class="ly-nav-link ly-thanks-trigger" id="lyThanksTrigger" type="button" aria-haspopup="dialog" aria-controls="lyThanks">
@@ -71,6 +72,18 @@
   </main>
 
 
+  <main id="xingmei" aria-label="星梅互动馆" hidden></main>
+  <template id="xingmeiTemplate">
+    <link rel="stylesheet" id="xingmeiStyle" href="/stars/liyuxuan/xingmei.css?v=__V_CSS__">
+    <div class="hall">
+    <header><button id="back"></button><h1 id="name" tabindex="-1"></h1><div class="row"><button id="tips" aria-pressed="true">提示</button></div></header>
+    <section id="stage" aria-label="星梅互动馆"></section>
+    <div class="art-error" role="status" hidden>场景暂未加载成功 <button id="retry">重新加载</button></div>
+    <footer><b>小炫</b><p role="status" id="talk"></p><button id="act"></button></footer>
+    <div class="fine"><small id="notice"></small><small id="storage" role="status"></small></div>
+    </div>
+    <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+  </template>
   <footer class="ly-footer">
     <span>LIYUXUAN / POND LETTERS</span>
   </footer>
@@ -259,6 +272,8 @@
 <script defer src="/stars/liyuxuan/pond.js?v=__V_JS__"></script>
 <script defer src="/stars/liyuxuan/portraits.js?v=__V_JS__"></script>
 <script defer src="/stars/liyuxuan/companion.js?v=__V_JS__"></script>
+<script defer src="/stars/liyuxuan/xingmei-content.js?v=__V_JS__"></script>
+<script defer src="/stars/liyuxuan/xingmei.js?v=__V_JS__"></script>
 <script defer src="/stars/liyuxuan/app.js?v=__V_JS__"></script>
 </body>
 </html>
