@@ -1695,7 +1695,7 @@
   function isInteractiveTarget(target) {
     return !!target?.closest?.(
       'a,button,input,textarea,select,option,label,audio,video,dialog,header,[role="button"],[contenteditable="true"],' +
-      '.ly-pool-card,.ly-home-copy,.ly-tow-board,.ly-photo-tools,.poem,#buddy,#friend,.lyx,.a-page,.ly-live-card'
+      '.ly-pool-card,.ly-home-copy,.ly-tow-board,.ly-photo-tools,.poem,#xingmei,#buddy,#friend,.lyx,.a-page,.ly-live-card'
     );
   }
   function moved(e) {

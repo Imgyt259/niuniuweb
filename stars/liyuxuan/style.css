@@ -2758,3 +2758,9 @@ html:has(.ly-weather[open]) { overflow: hidden; }
   .ly-nav > .ly-nav-link { padding-inline: 4px; min-height: 40px; display: inline-flex; align-items: center; }
   .ly-more::before { order: 1; margin: -3px 2px 0 4px; }
 }
+
+#xingmei { position: relative; z-index: 1; }
+#xingmei[hidden], #kzView[hidden], #xingmei:not([hidden]) ~ .ly-footer,
+.ly-shell:has(#xingmei:not([hidden])) .ly-retry { display: none; }
+.ly-shell:has(#xingmei:not([hidden])) .ly-pond-scene { opacity: .46; }
+html:has(#xingmei.reading) { overflow: hidden; }

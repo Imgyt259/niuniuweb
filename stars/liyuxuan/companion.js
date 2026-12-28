@@ -80,6 +80,7 @@
   function refreshLook() {
     launcher.querySelector('.dock-face').innerHTML = '<span class="model model-' + skin + '"></span>';
     launcher.lastChild.textContent = active ? '小炫陪伴' : '显示小炫';
+    launcher.setAttribute('aria-label', launcher.lastChild.textContent);
     launcher.classList.add('lyx-face');
     shortcut.hidden = !active;
     if (!active) {
@@ -105,6 +106,7 @@
       ['#/clips', '水下切片', 1],
       ['#/gallery', '倒影图库', 2],
       ['#/wall', '漂流瓶', 3],
+      ['#/xingmei', '星梅互动', 4],
     ],
     closet: skins.map((s, i) => ['look-' + i, s, i]),
   };

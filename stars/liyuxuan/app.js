@@ -47,6 +47,7 @@
     var parts = location.hash.replace(/^#\/?/, '').split('?');
     var h = parts[0].toLowerCase();
     var params = new URLSearchParams(parts[1]);
+    if (h === 'xingmei' || h.startsWith('xingmei/')) return 'xingmei';
     if (h === 'memes') return 'archive';
     if (h === 'gallery' || h === 'stickers') {
       var tab = h === 'stickers' ? 'stickers' : params.get('tab');
@@ -246,7 +247,8 @@
     syncRotationControls(photoTowConfig);
     if (controls.dialog && controls.dialog.open) controls.dialog.close();
     if (state.data) {
-      homeGallery.start(state.data);
+      if (xingmei) galleryDirty = true;
+      else homeGallery.start(state.data);
       toast('照片轮换已更新');
     }
   }
@@ -1661,7 +1663,31 @@
   const homeGallery = window.LyHomeGallery({
     state, photoTowDuration, openLightbox, reflectionPhotos, galleryLabels, lightboxDialog
   });
+  const hall = document.getElementById('xingmei');
+  let xingmei = null;
+  let galleryDirty = false;
   function render() {
+    // The hall needs neither the star payload nor a portrait placeholder.
+    if (state.route === 'xingmei') {
+      if (xingmei) return xingmei.render();
+      aCleanup();
+      homeGallery.suspend();
+      view.hidden = true;
+      hall.hidden = false;
+      syncNav();
+      window.LyPondScene?.setMode('ambient');
+      window.LyCompanion?.render(state.route);
+      xingmei = window.LyXingmei(hall);
+      return;
+    }
+    if (xingmei) {
+      xingmei.destroy();
+      xingmei = null;
+      hall.hidden = true;
+      view.hidden = false;
+      document.title = '鲤鱼炫 · 蓝色鱼塘';
+      syncNav();
+    }
     if (!state.data || !window.NiuniuStarModules || !view) return;
     const d = state.data, M = window.NiuniuStarModules;
     const home = state.route === 'home';
@@ -1683,8 +1709,10 @@
     previous.forEach(n => n.remove());
     window.LyPondScene?.setMode(home ? 'home' : 'ambient');
     window.LyCompanion?.render(state.route);
-    if (firstMount) homeGallery.start(d);
-    else homeGallery.reposition();
+    if (firstMount || galleryDirty) {
+      homeGallery.start(d);
+      galleryDirty = false;
+    } else homeGallery.reposition();
     if (home) {
       syncHomeLiveCard(d);
     } else {
@@ -1763,6 +1791,7 @@
   bindRotationControls();
   window.addEventListener('hashchange', function () { if (thanksDialog.open) thanksDialog.close(); });
   function refreshCurrentRoute() {
+    if (xingmei) return;
     if (state.route === 'submit' && qA('#smSubmitForm')) {
       const section = qA('#examples');
       if (section) section.outerHTML = aExamples(ui.submitKind, state.data);
@@ -1787,6 +1816,11 @@
       state.data = normalizeData(fresh);
       state.realLoaded = true;
       retryBox.hidden = true;
+      if (xingmei) {
+        updateLive(state.data);
+        galleryDirty ||= changed;
+        return;
+      }
       if (first) render();
       else {
         updateLive(state.data);
@@ -1800,7 +1834,7 @@
   }
   retryBox.querySelector('button').onclick = refreshStarData;
   window.addEventListener('hashchange', () => {
-    if (state.data) aRemember();
+    if (state.data && !xingmei) aRemember();
     if (lightboxDialog.open) lightboxDialog.close();
     state.route = parseRoute();
     render();
@@ -1809,6 +1843,7 @@
   });
   window.addEventListener('scroll', syncTopbar, {passive:true});
   state.route = parseRoute();
+  if (state.route === 'xingmei') render();
   if (readOnly) {
     view.addEventListener('submit', e => {e.preventDefault();e.stopImmediatePropagation()}, true);
   } else {

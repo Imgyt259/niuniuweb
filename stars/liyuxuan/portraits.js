@@ -18,7 +18,7 @@ window.LyHomeGallery = function ({state, photoTowDuration, openLightbox, reflect
     if (e.detail) pondController?.clearWater();
     else pondController?.releaseWater();
   });
-  var photoTowPauseReasons = { hover: false, focus: false, dialog: false, hidden: false, box: false, outside: false };
+  var photoTowPauseReasons = { hover: false, focus: false, dialog: false, hidden: false, box: false, outside: false, route: false };
   function allowedUrl(value) {
     return typeof value === 'string' && /^(?:https?:\/\/|\/(?![\/\\]))/i.test(value) && !/[\s\\]/.test(value);
   }
@@ -373,7 +373,7 @@ window.LyHomeGallery = function ({state, photoTowDuration, openLightbox, reflect
     if (photoTowHost) photoTowHost.replaceChildren();
     photoTowHost = null;
     photoTowPaused = false;
-    photoTowPauseReasons = { hover: false, focus: false, dialog: false, hidden: !!document.hidden, box: false, outside: false };
+    photoTowPauseReasons = { hover: false, focus: false, dialog: false, hidden: !!document.hidden, box: false, outside: false, route: false };
   }
 
   function schedulePhotoTow(callback, delay, generation) {
@@ -619,7 +619,7 @@ window.LyHomeGallery = function ({state, photoTowDuration, openLightbox, reflect
     }
     layout();
     photoTowObserver = new ResizeObserver(layout);
-    photoTowObserver.observe(host);
+    if (!photoTowPauseReasons.route) photoTowObserver.observe(host);
     return track;
   }
 
@@ -1109,7 +1109,18 @@ window.LyHomeGallery = function ({state, photoTowDuration, openLightbox, reflect
     setPhotoTowPause('outside', !entry.isIntersecting);
   });
   return {
+    suspend() {
+      if (sequence.open) sequence.close();
+      setPhotoTowPause('route', true);
+      visible.disconnect();
+      photoTowObserver?.disconnect();
+    },
     reposition() {
+      if (photoTowPauseReasons.route) {
+        if (photoTowHost) photoTowObserver?.observe(photoTowHost);
+        visible.observe(lake);
+        setPhotoTowPause('route', false);
+      }
       setPhotoTowPause('hover', false);
       setPhotoTowPause('focus', false);
       boxPause();
