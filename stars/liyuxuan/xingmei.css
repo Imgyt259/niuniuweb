@@ -68,7 +68,7 @@ header,footer{padding:6px 9px;gap:6px}header{min-height:54px}footer{min-height:7
 @media(prefers-reduced-motion:reduce){*,*:after,*:before{animation:none!important;transition:none!important}}
 /* 双阁沿用原画坐标。纸面与星幕各用一种墨色。 */
 :host{--vermillion:#91382a;--paper-ink:#49250f;--starlight:#ffdf9b}
-.hall{width:min(100%,max(568px,calc((var(--space) - 176px)*1.777)),2000px);grid-template-rows:auto auto auto auto}
+.hall{width:min(100%,max(568px,calc((var(--space) - 74px)*1.777)),3000px);grid-template-rows:auto auto auto auto}
 [hidden]{display:none!important}
 .fine{padding:0 12px 8px;text-align:center;font-size:15px;color:#b1c2d2;line-height:1.45}
 #storage{display:block;color:#ffdc91}
@@ -112,7 +112,7 @@ header,footer{padding:6px 9px;gap:6px}header{min-height:54px}footer{min-height:7
 .s3 .guide{left:44%;top:26%;width:12%;height:27%}
 .s4 .guide{left:18%;top:1%;width:18%;height:32%}
 .s5 .guide{left:0;top:0;width:14%;height:23%}
-.guide:is(:focus-visible,:hover){box-shadow:0 0 20px #f5d49277}
+.guide:hover .cue{color:white;text-shadow:0 0 12px #ffb456}
 .cue{position:absolute;right:0;top:0;font-size:clamp(12px,1.55cqw,23px);font-style:normal;text-shadow:0 0 7px #ffcf5a;color:#fff3b8}
 .quiet .cue{display:none}
 .bubble{position:absolute;bottom:100%;left:50%;translate:-50% 0;color:#fff2d5;line-height:1.55;width:max-content;max-width:min(245px,47cqw);padding:7px 13px;font-size:clamp(13px,1.3cqw,17px);background:#071b30f2;border:1px solid #e9c27e9c;border-radius:14px 14px 14px 2px;pointer-events:none;animation:reply .22s ease-out}
@@ -210,7 +210,7 @@ header,footer{padding:6px 9px;gap:6px}header{min-height:54px}footer{min-height:7
 .triptych .face-title{font-size:14px}
 .triptych .engraved::before{font-size:10px}
 @media(max-aspect-ratio:4/5){
-  .hall{width:min(100%,max(320px,calc((var(--space) - 154px)*.563)),820px)}
+  .hall{width:min(100%,max(320px,calc((var(--space) - 66px)*.563)),1080px)}
   .left .gates,.left .threshold{inset:62% 34% 1% 34%}
   .left .gates{--gate-image:var(--portrait);--size:710.23% 1175.1%;--pos:22.07% 50.56%}
   .right .gates,.right .threshold{inset:65% 33% 1% 33%}
@@ -242,7 +242,7 @@ header,footer{padding:6px 9px;gap:6px}header{min-height:54px}footer{min-height:7
   .result .mast{letter-spacing:.03em}
 }
 @media(max-height:520px) and (orientation:landscape){
-  .hall{width:min(100%,max(480px,calc((var(--space) - 96px)*1.777)))}
+  .hall{width:min(100%,max(520px,calc((var(--space) - 64px)*1.777)))}
   .fan-tools{top:51%;gap:2px;font-size:12px}
   .s5 .slot .label{top:96%}
   .fan-tools button{min-height:29px;font-size:24px}
@@ -309,4 +309,23 @@ header{display:grid;grid-template-columns:1fr auto 1fr}
   header:has(#shelf){grid-template-columns:auto 1fr auto;gap:3px}
   header:has(#shelf) .row{gap:2px}
   header:has(#shelf) button{font-size:13px;padding-inline:4px}
+}
+
+.cast{position:absolute;pointer-events:none;z-index:1;display:block}
+#stage .p,#stage .door,#fallen,.parch,#slots,#fan{z-index:2}
+.hall{position:relative}
+header,footer{min-height:48px;padding:2px 10px}
+.fine{padding-bottom:2px;font-size:13px}
+#stage:is(.s1,.s2,.s3){grid-area:1/1}
+.hall:has(.s1,.s2,.s3) header{
+  position:relative;grid-area:1/1;align-self:start;z-index:6;
+  background:linear-gradient(#001020d9,#00102066,transparent);padding-bottom:13px;
+}
+.hall:has(.s4,.s5){width:min(100%,max(568px,calc((var(--space) - 118px)*1.777)),3000px)}
+.s1 .guide{left:48.5%;top:56%;height:25%}
+.s1 .bubble{bottom:106%}
+.s5 .bubble{left:95%;top:18%;bottom:auto;translate:0}
+@media(max-aspect-ratio:4/5){
+  .hall:has(.s4,.s5){width:min(100%,max(320px,calc((var(--space) - 106px)*.563)),1080px)}
+  .s1 .guide{left:43%;top:56%;height:15%}
 }

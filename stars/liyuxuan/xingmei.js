@@ -109,7 +109,7 @@ function label(b,t){node('span','label',b,t)}
 function say(t){$('#talk').textContent=t}
 function action(t,fn){act.hidden=!t;act.textContent=t;act.onclick=fn}
 function move(el,k,d,extra={}){if(!reduce.matches)return el.animate(k,{duration:d,easing:'ease-in-out',...extra})}
-function later(fn,ms){
+function later(fn,ms,animated=true){
   const id=rev;
   const from=location.hash;
   const run=()=>{if(id===rev && location.hash===from)fn()};
@@ -118,7 +118,7 @@ function later(fn,ms){
     if(id!==rev)return;
     if(document.hidden)document.addEventListener('visibilitychange',run,{once:true,signal:sceneLife.signal});
     else run();
-  },reduce.matches?0:ms);
+  },reduce.matches&&animated?0:ms);
   pending.add(task);
 }
 function go(n){if(n!==scene)location.hash='/'+routes[n];else render()}
@@ -137,12 +137,13 @@ function home(){
     for(const side of ['west','east'])node('i',side,doors);
   }
 for(let i=0;i<2;i++)node('span','ripple',stage).style.animationDelay=i*-1.55+'s';
-let f=btn('fish p','逗金鲤',()=>{played++;respond(['它认得你啦！','看它的尾巴。','再靠近一点。'][(played-1)%3]);say(['这条金鲤也藏在签筒上，进问梅阁找找看。','翻过星谕室的牌背，还能见到它。','嘘，它在听木桥上的脚步声。'][(played-1)%3]);move(f,[{translate:'0 0'},{translate:'40% -30%',rotate:'30deg'},{translate:'0 0'}],700)});sprite(f,'fish');
+let f=btn('fish p','逗金鲤',()=>{played++;respond(['它认得你啦！','看它的尾巴。','再靠近一点。'][(played-1)%3],'fish');say(['这条金鲤也藏在签筒上，进问梅阁找找看。','翻过星谕室的牌背，还能见到它。','嘘，它在听木桥上的脚步声。'][(played-1)%3]);move(f,[{translate:'0 0'},{translate:'40% -30%',rotate:'30deg'},{translate:'0 0'}],700)});sprite(f,'fish');
 say('左边问梅，右边观星。也可以先逗逗锦鲤。');action('逗逗锦鲤',()=>f.click())
 }
 function visitProp(id,delay){
   if(stage.dataset.leaving)return;
   stage.dataset.leaving=String(id);
+  actor?.play(({6:'bow',7:'love',8:'left',9:'right'})[id]);
   for(const b of stage.querySelectorAll('button.p'))b.disabled=true;
   later(()=>go(id),delay);
 }
@@ -169,7 +170,7 @@ lamp(-4,-9);phase='idle';
 let b=shaker(launch),drag=null,slips=[...b.querySelectorAll('.slip')],saved=read('sign');
 function launch(){
 if(phase!=='idle')return;phase='casting';drag=null;b.style.rotate='';b.disabled=true;
-respond('接住这一签！');say('听，竹签碰在一起了。');action('',null);
+respond('接住这一签！','wish');say('听，竹签碰在一起了。');action('',null);
 move(b,[0,-13,14,-12,16,-9,12,0].map(a=>({rotate:a+'deg'})),860);
 slips.forEach((s,i)=>move(s,[0,-9,5,-13,3,-12,0].map(v=>({translate:'0 '+v*(.65+(i%3)*.25)+'%'})),800,{delay:i*9}));
 later(()=>{
@@ -187,6 +188,7 @@ function pick(){
   const index=validSign(old)?old.index:dailyNumber('verse',verses.length);
   save('sign',{index,date:today,version:1});
   reveal(index);
+  actor?.play('cheer');
 }
 function reveal(index){
 phase='open';stage.classList.add('done');$('#fallen')?.remove();b.disabled=true;let [title,body,yes,no]=verses[index];
@@ -301,6 +303,7 @@ function cards(){
     if(validCards(other))picks=other.list.slice();
     else save('cards',{version:1,date:today,list:picks.slice()});
     locked=true;
+    actor?.play('bow');
     $('.bubble')?.remove();
     draw();
     places[0].focus({preventScroll:true});
@@ -327,6 +330,7 @@ function cards(){
     if(!opened.includes(i))opened.push(i);
     places.forEach(b=>b.classList.remove('active'));
     p.classList.add('up','active');
+    actor?.play(opened.length===3?'cheer':'right');
     p.setAttribute('aria-label',title[i]+' · '+faces[id]);
     note.replaceChildren();
     node('b','',note,title[i]+'　·　'+faces[id]);
@@ -339,7 +343,7 @@ function cards(){
     else if(picks.length<3)picks.push(id);
     else {say('三个位置已经放满，先点一张放回去吧。');return}
     draw();
-    respond(['从头挑也可以。','第一幕，开场。','这张放在中间。','三张齐了！'][picks.length]);
+    respond(['从头挑也可以。','第一幕，开场。','这张放在中间。','三张齐了！'][picks.length],picks.length===3?'love':'deal');
   }
   function draw(){
     fan.hidden=controls.hidden=locked;
@@ -407,10 +411,10 @@ function decorate(n){
   let taps=0;
   const guide=btn('guide','和小炫说话',()=>{
     taps++;
-    if(taps===1&&event){say(event[1]);respond(event[0]+'快乐！');return}
+    if(taps===1&&event){say(event[1]);respond(event[0]+'快乐！','love');return}
     if(taps===4){
       say('嘘，金鲤把电饭煲的保温键当成了小月亮。');
-      respond('找到我啦！');
+      respond('找到我啦！','cheer');
       const fish=node('span','secret',layer);
       art(fish,'fish');
       move(fish,[{translate:'-50% 30%',opacity:0},{translate:'0 -30%',opacity:1},{translate:'70% 25%',opacity:0}],1700);
@@ -431,24 +435,296 @@ const prompts=[
 function guideTalk(n){
   const help=prompts[n]||[];
   const [target,line]=help.length ? help[played++%help.length] :
-    n===4 ? [phase==='landed'?'#fallen':'.tube',phase==='open'?'点「签文细读」，看看藏在签里的小彩蛋。':'轻轻左右摇，签落稳了再拾起来。'] :
+    n===4 ? [phase==='landed'?'#fallen':phase==='open'?'.detail':'.tube',phase==='open'?'点「签文细读」，看看藏在签里的小彩蛋。':'轻轻左右摇，签落稳了再拾起来。'] :
     ['#slots',locked?'翻哪张，由你决定。':'有二十二张牌。左右滑动牌扇，挑好再确认。'];
   say(line);
-  respond(['','跟我过桥。','梅花落在这儿！','天秤座在这！','接住啦。','我陪你翻。'][n]);
+  const [reply,gesture]={
+    '.left':['跟我过桥。','left'], '.right':['去看星星！','right'],
+    '.tube':['和我一起许愿。','wish'], '.coins':['听，叮当响！','bow'],
+    '.bowl':['鱼尾露出来啦！','love'], '.scope':['天秤座在这！','left'],
+    '.deck':['挑三张吧。','deal'], '.wheel':['月笺到了。','right'],
+    '#fallen':['接住啦。','cheer'], '.detail':['一起读签吧。','love'],
+    '#slots':['我陪你翻。','deal']
+  }[target];
+  respond(reply,gesture);
   const obj=$(target);
   if(obj)move(obj,[{filter:'brightness(1)'},{filter:'brightness(1.6) drop-shadow(0 0 9px #ffd174)'},{filter:'brightness(1)'}],950);
 }
-function respond(text){
+// 小炫与背景分层绘制。每景只合成一次局部布景，动作只重绘人物小画布。
+// 坐标使用横竖原画等比缩至 75% 后，以人物为中心的 350 × 300 局部舞台。
+const anchors=[
+  [[856,664],[800,360],[840,412],[460,177],[115,170]],
+  [[500,1080],[450,580],[472,572],[474,192],[115,176]]
+];
+const poses={
+  stand:[130,9,162,335],smile:[471,9,163,335],wave:[807,8,169,336],
+  greet:[1129,9,199,335],skirt:[103,370,205,335],bow:[466,375,162,330],
+  heart:[808,371,164,334],jump:[1118,364,226,310]
+};
+const gestures={
+  wave:['smile','wave','greet','wave','greet','wave','smile'],
+  left:['wave','greet','greet','wave'],right:['wave','greet','greet','wave'],
+  fish:['sit','reach','reach','sit','reach','reach','sit'],
+  wish:['smile','bow','bow','bow','heart','heart','smile'],
+  cheer:['skirt','jump','jump','skirt','heart','smile'],
+  love:['smile','heart','heart','heart','smile'],
+  bow:['smile','bow','bow','smile'],
+  deal:['wave','greet','wave']
+};
+let actor,actorLoad;
+function deskEdge(n,portrait){
+  if(n===2)return portrait?'M43 255H316':'M43 266H316';
+  if(n===4)return portrait?'M25 281L324 269':'M25 245L324 183';
+  if(n===5)return portrait?'M92 300Q159 152 350 64':'M102 300Q175 158 350 33';
+}
+function scenicLayer(ctx,room,n,portrait,ox,oy){
+  // 从同一场景取相邻的水、桌面和窗景纹理，接到人物背后。
+  function tile(x,y,w,h,left,top,width,height){
+    ctx.drawImage(room,(ox+x)/.75,(oy+y)/.75,w/.75,h/.75,left,top,width,height);
+  }
+  function inside(path,paint){
+    ctx.save();
+    ctx.clip(new Path2D(path));
+    paint();
+    ctx.restore();
+  }
+  function line(path,color,width=1){
+    ctx.lineWidth=width;
+    ctx.strokeStyle=color;
+    ctx.stroke(new Path2D(path));
+  }
+  function shading(x,y,w,h,colors){
+    const fill=ctx.createLinearGradient(x,y,x+w,y+h);
+    colors.forEach((color,i)=>fill.addColorStop(i/(colors.length-1),color));
+    return fill;
+  }
+  function border(path){
+    line(path,'#281511',10);
+    line(path,'#794523',7);
+    line(path,'#d59a50',4);
+    line(path,'#5c311e',2);
+    line(path,'#ffe2a0',.7);
+  }
+  function fade(x,y,w,h,side,depth){
+    ctx.save();
+    ctx.globalCompositeOperation='destination-out';
+    const colors=['black','transparent'];
+    if(side==='sides'){
+      ctx.fillStyle=shading(x,0,depth,0,colors);
+      ctx.fillRect(x,y,depth,h);
+      ctx.fillStyle=shading(x+w,0,-depth,0,colors);
+      ctx.fillRect(x+w-depth,y,depth,h);
+    }else{
+      const top=side==='top';
+      ctx.fillStyle=shading(0,top?y:y+h,0,top?depth:-depth,colors);
+      ctx.fillRect(x,top?y:y+h-depth,w,depth);
+    }
+    ctx.restore();
+  }
+  function medallion(x,y,r,night){
+    ctx.save();
+    ctx.translate(x,y);
+    const light=ctx.createRadialGradient(0,0,0,0,0,r);
+    light.addColorStop(0,night?'#296692':'#b3602d');
+    light.addColorStop(1,night?'#071c36':'#421c15');
+    ctx.fillStyle=light;
+    ctx.beginPath();ctx.arc(0,0,r,0,2*Math.PI);ctx.fill();
+    for(const radius of [r,r-6,r-24,r*.68]){
+      ctx.strokeStyle=radius===r?'#e5b067':'#d99c567a';
+      ctx.lineWidth=radius===r?3:1;
+      ctx.beginPath();ctx.arc(0,0,radius,0,2*Math.PI);ctx.stroke();
+    }
+    for(let i=0;i<48;i++){
+      ctx.rotate(Math.PI/24);
+      const diamond='M0 '+(8-r)+' l6 7 -6 7 -6 -7Z';
+      line(diamond,'#ebb768a1',1);
+      ctx.fillStyle='#ffdc8c';
+      ctx.fillRect(-1,14-r,2,2);
+      if(i%4===0)line('M0 '+(24-r)+' v23','#fcc3777a');
+    }
+    ctx.restore();
+  }
+  if(n===1){
+    // 水面取桥边的涟漪，桥头用同一木纹铺设，保留两侧栏杆。
+    const left=portrait?102:132,right=portrait?240:260;
+    const water=portrait?45:103;
+    tile(water,66,42,64,left,58,right-left,101);
+    // 渐隐外沿，避免水纹与岸边出现硬边。
+    fade(left,58,right-left,101,'top',14);
+    fade(left,58,right-left,101,'sides',7);
+    const rim=portrait?'M101 147Q165 168 242 147':'M131 155Q193 165 261 146';
+    inside(rim+'V195L'+(portrait?179:204)+' 226H'+left+'Z',()=>{
+      for(let y=146;y<231;y+=13){
+        tile(99,231+(y%3)*14,67,12,left,y,right-left,13);
+        ctx.fillStyle='#532718';ctx.fillRect(left,y,right-left,1);
+        ctx.fillStyle='#c59175';ctx.fillRect(left,y+1,right-left,.8);
+      }
+    });
+    line(rim,'#5c382b',4);
+    line(rim,'#ebbb87',1.5);
+    const side=portrait?'M176 226L241 192':'M202 225L261 193';
+    inside(side+'V231H'+(portrait?176:202)+'Z',()=>{
+      tile(273,213,48,42,172,188,95,46);
+    });
+    line(side,'#45241e',9);
+    line(side,'#936249',4);
+    fade(left,149,right-left,81,'sides',6);
+    ctx.fillStyle='#2e181c80';
+    ctx.beginPath();ctx.ellipse(portrait?165:190,218,43,7,0,0,7);ctx.fill();
+  }else if(n===2||n===4){
+    // 金边木屏接在窗台和桌案之间，桌案挡住人物下半身。
+    const edge=n===2?(portrait?255:266):(portrait?280:241);
+    const panel=n===2?'M48 275V115Q48 6 177 6Q310 6 310 115V275':'M31 286V-6H317V286';
+    inside(panel,()=>{
+      ctx.fillStyle=shading(30,0,285,0,['#281311','#5d2619','#33130f','#63291b','#1e100f']);
+      ctx.fillRect(30,0,290,290);
+      for(let x=30;x<320;x+=9){
+        ctx.fillStyle='#0c0a0955';ctx.fillRect(x,0,2,290);
+        ctx.fillStyle='#ec935d29';ctx.fillRect(x+2,0,1,290);
+      }
+      medallion(176,n===2?134:131,n===2?121:132,false);
+    });
+    border(panel);
+    const desk=deskEdge(n,portrait);
+    inside(desk+'V301H25Z',()=>{
+      ctx.clearRect(24,175,302,125);
+      if(n===2)tile(315,edge,46,37,46,edge,268,37);
+      else if(portrait)tile(77,304,291,36,29,269,291,36);
+      else tile(51,297,284,118,29,182,292,121);
+    });
+    fade(28,180,294,120,'bottom',n===4&&!portrait?28:8);
+    if(n===4)fade(28,248,295,52,'sides',21);
+    if(n===4)line(desk,'#532719',3);
+    else line(desk,'#bc8054',2);
+  }else if(n===3){
+    const seat=portrait?196:221;
+    const panel='M74 '+seat+'V114A100 100 0 0 1 274 114V'+seat+'Z';
+    inside(panel,()=>{ctx.fillStyle='#091b31';ctx.fillRect(73,10,205,221);medallion(174,115,113,true)});
+    border(panel);
+
+    const step='M74 '+seat+' h200 v65 h-200Z';
+    inside(step,()=>{
+      ctx.fillStyle=shading(0,seat,0,65,['#29556c','#14202c','#56291a','#30170e']);
+      ctx.fillRect(72,seat,206,65);
+      line('M74 '+(seat+24)+' h200','#dc984f',2);
+      for(const x of [90,146,202])line('M'+x+' '+(seat+33)+' h44 v22 h-44Z','#ad693b');
+    });
+    border(step);
+    ctx.fillStyle='#100f1eaa';
+    ctx.beginPath();ctx.ellipse(174,seat+13,46,9,0,0,7);ctx.fill();
+  }else{
+    const edge=deskEdge(n,portrait);
+    // 桌沿前方仍是蓝绒桌面，保留牌面和桌边交叠关系。
+    tile(310,162,196,227,88,0,260,300);
+    fade(88,0,260,300,'sides',22);
+    fade(88,0,260,300,'bottom',12);
+    inside(edge+'V0H0V300Z',()=>{
+      ctx.fillStyle='#10182d';ctx.fillRect(0,0,350,300);
+      medallion(140,87,149,true);
+    });
+    border(edge);
+    fade(0,0,350,300,'bottom',14);
+  }
+}
+function mountActor(){
+  const n=scene>5?parents[scene]:scene;
+  const portrait=vertical.matches;
+  const src=getComputedStyle(stage).backgroundImage;
+  if(!src.startsWith('url(')||actorLoad?.src===src)return;
+  const load={src};
+  actorLoad=load;
+  actor?.stop();
+  actor=null;
+  stage.querySelectorAll('.cast').forEach(el=>el.remove());
+  const signal=sceneLife.signal;
+  const room=new Image(),body=new Image(),bend=new Image();
+  room.src=src.slice(5,-2);
+  const base=new URL('../companion/',room.src);
+  body.src=new URL('m-step2.webp',base);
+  if(n===1)bend.src=new URL('m-bend.webp',base);
+  Promise.all([room.decode(),body.decode(),n===1&&bend.decode()]).then(()=>{
+    if(signal.aborted||actorLoad!==load)return;
+    const [x,y]=anchors[+portrait][n-1];
+    const ox=x*.75-175,oy=y*.75-150;
+    function layer(){
+      const el=node('canvas','cast',stage);
+      el.setAttribute('aria-hidden','true');
+      el.width=700;el.height=600;
+      el.style.cssText='left:'+ox/.75/room.naturalWidth*100+'%;top:'+oy/.75/room.naturalHeight*100+'%;width:'+350/.75/room.naturalWidth*100+'%';
+      const ctx=el.getContext('2d');
+      ctx.scale(2,2);
+      return ctx;
+    }
+    const set=layer();
+    scenicLayer(set,room,n,portrait,ox,oy);
+    const ctx=layer();
+    const [cx,top,height]=[null,[portrait?165:190,43,176],[177,19,342],[174,25,portrait?185:209],
+      [173,portrait?19:25,portrait?360:296],[174,26,216]][n];
+    const outline=deskEdge(n,portrait);
+    if(outline)ctx.clip(new Path2D(outline+'V0H0Z'));
+    function paint(pose,mirror=false){
+      ctx.clearRect(0,0,350,300);
+      ctx.save();
+      ctx.translate(cx,top);
+      if(mirror)ctx.scale(-1,1);
+      if(pose==='sit'||pose==='reach'){
+        const k=bend.naturalWidth/4;
+        ctx.drawImage(bend,(pose==='sit'?2:3)*k,k*2,k,k,-94,height-184,184,184);
+      }else{
+        const [sx,sy,w,h]=poses[pose],k=height/335;
+        const sw=body.naturalWidth/1448,sh=body.naturalHeight/1086;
+        const lift=pose==='jump' ? -Math.min(height*.055,top-4) : pose==='bow' ? .025*height : 0;
+        ctx.drawImage(body,(sx-3)*sw,(sy-3)*sh,(w+6)*sw,(h+6)*sh,
+          -(w/2+3+(pose==='greet'?10:0))*k,lift-3*k,(w+6)*k,(h+6)*k);
+      }
+      ctx.restore();
+    }
+    let beat,motion;
+    function stop(){clearTimeout(beat);motion?.cancel()}
+    function play(kind){
+      stop();
+      const sequence=gestures[kind];
+      const mirror=kind==='right'||n===5;
+      let i=0;
+      function frame(){
+        if(signal.aborted)return;
+        if(document.hidden||sheet.open||i===sequence.length){paint('stand');return}
+        paint(sequence[i++],mirror);
+        beat=setTimeout(frame,135);
+      }
+      if(reduce.matches){
+        paint(sequence[1],mirror);
+        beat=setTimeout(()=>paint('stand'),900);
+      }else{
+        if(n===1||n===3){
+          const dip=kind==='fish'?'5% 1%':kind==='cheer'?'0 -5%':kind==='left'?'-2% 0':'2% 0';
+          motion=move(ctx.canvas,[{translate:'0 0'},{translate:dip},{translate:'0 0'}],sequence.length*135);
+        }
+        frame();
+      }
+    }
+    actor={play,stop};
+    paint('stand');
+    if(!sheet.open&&!document.hidden&&!reduce.matches)play(n===4?'wish':n===5?'deal':'wave');
+  }).catch(()=>{
+    if(!signal.aborted&&actorLoad===load){
+      stage.querySelectorAll('.cast').forEach(el=>el.remove());
+      $('.art-error').hidden=false;
+    }
+  });
+}
+function respond(text,gesture='wave'){
   const guide=$('.guide');
   if(!guide)return;
   guide.querySelector('.bubble')?.remove();
-  move(guide,[{translate:'0 0'},{translate:'0 -6px'},{translate:'0 0'}],410);
+  actor?.play(gesture);
   const reply=node('span','bubble',guide,text);
   const shine=node('i','flourish',guide,'✧');
   later(()=>shine.remove(),740);
-  later(()=>reply.remove(),2600);
+  later(()=>reply.remove(),2600,false);
 }
 function enterGate(i,b){
+  actor?.play(i===2?'left':'right');
   stage.classList.add(i===2?'enter-plum':'enter-star');
   const zoom=node('span','threshold',b);
   zoom.setAttribute('aria-hidden','true');
@@ -728,6 +1004,7 @@ function monthly(month=today.slice(0,7)){
 }
 
 function clearScene(){
+  actor?.stop();actor=null;actorLoad=null;
   rev++;
   sceneLife.abort();
   pending.forEach(clearTimeout);
@@ -775,6 +1052,7 @@ sheet.addEventListener('click',e=>{
 function checkArt(){
   const warning=$('.art-error');
   warning.hidden=true;
+  mountActor();
   const artwork=new Set();
   for(const layer of [stage,...stage.querySelectorAll('.sprite,.coin,.gates i,.card')]){
     const image=getComputedStyle(layer).backgroundImage;
