@@ -272,3 +272,41 @@ header{display:grid;grid-template-columns:1fr auto 1fr}
 
   #back{letter-spacing:0}
 }
+
+.door:is(:hover,:focus-visible)::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 76%,var(--halo,#ffc47760),transparent 68%)}
+.door.right{--halo:#a8edff69}
+.s2 .p .sprite,.s4 .tube .sprite{filter:drop-shadow(0 5px 4px #30100663)}
+.s3 .atmos::after{content:"";position:absolute;width:48%;height:26%;left:29%;top:4%;border-top:1px solid #ffe6af66;border-radius:50%;rotate:-13deg;background:radial-gradient(circle at 50% 0,#fffad8,transparent 2%)}
+.slot:focus-visible{outline:2px solid #ffeab6;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+  .s3 .atmos::after{animation:orbit 12s ease-in-out infinite alternate}
+  .p:is(:focus-visible,:hover) .sprite{filter:drop-shadow(0 0 7px #ffdb9499)}
+  .ink>*{animation:brush .45s .25s both}
+  .ink span{animation-delay:.45s}
+  .ink i{animation-delay:.65s}
+  .result .entry{animation:brush .32s both}
+  .result .entry:nth-of-type(even){animation-delay:.1s}
+}
+@keyframes orbit{to{rotate:6deg;opacity:.45}}
+@keyframes brush{from{opacity:0;translate:0 4px}}
+:host(.rest) .atmos::after,:host(.reading) .atmos::after{animation-play-state:paused}
+@media(max-width:430px),(max-height:420px){
+  .tools button,.detail,.guide{min-height:44px}
+  .tools{gap:6px}
+  .entry{gap:8px;flex-wrap:wrap}
+  .entry span{min-width:min(10em,100%);overflow-wrap:anywhere}
+}
+
+#stage[data-period=night] .atmos{background:linear-gradient(#14245230,transparent 40%,#111b3b1c)}
+#stage[data-period=day] .atmos{background:radial-gradient(ellipse at top left,#ffdf9021,transparent 55%)}
+.secret{position:absolute;left:45%;top:36%;width:9%;aspect-ratio:118/167}
+.season-mark{position:absolute;top:8%;right:6%;writing-mode:vertical-rl;border:1px solid #ffe0ac;color:#fff1d7;background:#943526dd;letter-spacing:.2em;padding:6px 3px;border-radius:4px}
+[data-theme="夏至"] .season-mark{background:#236b65}
+[data-theme="秋分"] .season-mark{background:#995817}
+[data-theme="冬至"] .season-mark{background:#294e74}
+#sheet .leaf>.ink-btn{margin:4px}
+@media(max-width:430px){
+  header:has(#shelf){grid-template-columns:auto 1fr auto;gap:3px}
+  header:has(#shelf) .row{gap:2px}
+  header:has(#shelf) button{font-size:13px;padding-inline:4px}
+}

@@ -77,9 +77,9 @@ function checkDate(){
   if(today===day())return false;
   today=day();
   dailyReplay=false;
-  if([4,5,9].includes(scene)) {
+  if(scene) {
     render();
-    if(scene!==9)say('北京时间已换日，可以重新'+(scene===4?'摇签。':'选牌。'));
+    if(scene===4||scene===5)say('北京时间已换日，可以重新'+(scene===4?'摇签。':'选牌。'));
     return true;
   }
   return false;
@@ -271,7 +271,7 @@ function cards(){
       b.style.setProperty('--tilt',(i-2)*7+'deg');
       b.style.left='calc(50% + '+(i-2)+' * var(--pitch))';
       b.style.marginTop=(i-2)**2*.68+'%';
-      move(b,[{translate:(2-i)*65+'% 0',opacity:0},{translate:'0 0',opacity:1}],290,{delay:i*35,fill:'backwards'});
+      move(b,[{translate:(2-i)*65+'% 14%',rotate:(2-i)*7+'deg',opacity:0},{translate:'0 0',rotate:'0deg',opacity:1}],360,{delay:i*35,fill:'backwards'});
     }
     mark();
   }
@@ -363,7 +363,26 @@ function cards(){
 }
 
 // 底图只承担静态构图。门、光、水、花瓣、引导和小炫回应各有独立的图层。
+// 采用主题周，不据此推算节气的具体交节时刻。
+const pond=document.getElementById('lyPondScene');
+function light(){
+  stage.dataset.period=pond?.dataset.period==='night'?'night':'day';
+}
+pond?.addEventListener('ly-sky-change',light,options);
+function occasion(){
+  const md=Number(today.slice(5).replace('-',''));
+  if(md===101)return ['元旦','新年第一尾金鲤，送给电饭煲！'];
+  if(md===1001)return ['国庆','今天给池塘挂一盏红灯笼。'];
+  if(md>=202&&md<=208)return ['立春','看，枝头第一朵梅开了。'];
+  if(md>=618&&md<=624)return ['夏至','白昼好长，陪我多看一会儿水光吧。'];
+  if(md>=920&&md<=926)return ['秋分','白天和黑夜，也坐上天秤啦。'];
+  if(md>=1219&&md<=1225)return ['冬至','夜长，给池边的朋友留一盏暖灯。'];
+  return null;
+}
 function decorate(n){
+  light();
+  const event=occasion();
+  stage.dataset.theme=event?.[0]||'';
   const layer=node('div','atmos',stage);
   layer.setAttribute('aria-hidden','true');
   const points=n===1?[[4,12],[12,6],[25,1],[16,9],[28,3],[9,7]]:
@@ -385,7 +404,22 @@ function decorate(n){
       line.style.animationDelay=(-x*.17)+'s';
     }
   }
-  const guide=btn('guide','和小炫说话',()=>guideTalk(n));
+  let taps=0;
+  const guide=btn('guide','和小炫说话',()=>{
+    taps++;
+    if(taps===1&&event){say(event[1]);respond(event[0]+'快乐！');return}
+    if(taps===4){
+      say('嘘，金鲤把电饭煲的保温键当成了小月亮。');
+      respond('找到我啦！');
+      const fish=node('span','secret',layer);
+      art(fish,'fish');
+      move(fish,[{translate:'-50% 30%',opacity:0},{translate:'0 -30%',opacity:1},{translate:'70% 25%',opacity:0}],1700);
+      later(()=>fish.remove(),1750);
+      return;
+    }
+    guideTalk(n);
+  });
+  if(event)node('span','season-mark',layer,event[0]);
   node('i','cue',guide,'✦');
 }
 const prompts=[
@@ -400,7 +434,7 @@ function guideTalk(n){
     n===4 ? [phase==='landed'?'#fallen':'.tube',phase==='open'?'点「签文细读」，看看藏在签里的小彩蛋。':'轻轻左右摇，签落稳了再拾起来。'] :
     ['#slots',locked?'翻哪张，由你决定。':'有二十二张牌。左右滑动牌扇，挑好再确认。'];
   say(line);
-  respond(['这边！','跟我来。','看这里。'][n%3]);
+  respond(['','跟我过桥。','梅花落在这儿！','天秤座在这！','接住啦。','我陪你翻。'][n]);
   const obj=$(target);
   if(obj)move(obj,[{filter:'brightness(1)'},{filter:'brightness(1.6) drop-shadow(0 0 9px #ffd174)'},{filter:'brightness(1)'}],950);
 }
@@ -408,6 +442,7 @@ function respond(text){
   const guide=$('.guide');
   if(!guide)return;
   guide.querySelector('.bubble')?.remove();
+  move(guide,[{translate:'0 0'},{translate:'0 -6px'},{translate:'0 0'}],410);
   const reply=node('span','bubble',guide,text);
   const shine=node('i','flourish',guide,'✧');
   later(()=>shine.remove(),740);
@@ -427,6 +462,46 @@ function closeSheet(){
   if(sheet.open) sheet.close();
   sheet.replaceChildren();
 }
+// 从结果正文生成本机图片，不读取表单、账号或远程图片。
+function exportCard(book){
+  const canvas=document.createElement('canvas');
+  canvas.width=900;
+  const ctx=canvas.getContext('2d');
+  const font='32px "Microsoft YaHei",sans-serif';
+  ctx.font=font;
+  const rows=[];
+  for(const item of book.querySelectorAll('h2,.verse,.entry,.reading,.trait,.cap,.element')){
+    let row='';
+    for(const ch of item.innerText.trim().replace(/\s+/g,' ')){
+      if(ctx.measureText(row+ch).width>740){rows.push(row);row=''}
+      row+=ch;
+    }
+    rows.push(row);
+  }
+  canvas.height=Math.max(700,330+rows.length*56);
+  const sky=sheet.classList.contains('sky');
+  const wash=ctx.createLinearGradient(0,0,900,canvas.height);
+  wash.addColorStop(0,sky?'#132441':'#411e32');
+  wash.addColorStop(1,sky?'#146071':'#864348');
+  ctx.fillStyle=wash;
+  ctx.fillRect(0,0,900,canvas.height);
+  ctx.strokeStyle=ctx.fillStyle='#ffdfac';
+  ctx.strokeRect(34,34,832,canvas.height-68);
+  ctx.font=font;
+  ctx.fillText('鲤鱼炫  ·  '+names[scene],80,116);
+  ctx.fillText('星梅互动馆   ✦   仅供娱乐',80,canvas.height-80);
+  ctx.fillStyle='#fff9ea';
+  rows.forEach((line,i)=>ctx.fillText(line,80,216+i*56));
+  canvas.toBlob(blob=>{
+    if(!blob){node('p','notice',book,'保存失败，请截屏留存。');return}
+    const a=document.createElement('a');
+    a.download='星梅互动馆.png';
+    a.href=URL.createObjectURL(blob);
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  });
+}
+
 function makeSheet(title,result=false){
   sheet.replaceChildren();
   sheet.className=([3,5,8,9].includes(scene)?'sky':'plum')+(result?' result':'');
@@ -438,9 +513,10 @@ function makeSheet(title,result=false){
   heading.id='sheetTitle';
   heading.tabIndex=-1;
   const tools=node('div','tools',sheet);
+  if(result)tool(tools,'保存图片',()=>exportCard(book));
   const close=btn('close','关闭',leaveSheet,tools);
   close.textContent='返回'+(scene===4?'梅签':scene===5?'牌桌':names[parents[scene]]);
-  node('small','notice',sheet,'本内容纯属粉丝娱乐，不构成任何确定性预判。');
+  node('small','notice',sheet,'仅供娱乐 · 问题、年份和星座选择不写入本地存档。');
   host.classList.add('reading');
   if(!sheet.open)sheet.showModal();
   sheet.scrollTop=0;
@@ -472,11 +548,41 @@ function hexagram(host,{upper,lower,moving}){
   node('strong','',cap,hexNames[upper][lower]+'卦');
   node('small','',cap,'上'+trigrams[upper]+' · 下'+trigrams[lower]+' · 第'+moving+'爻动');
 }
-function expandedSign(index){
+function shelfKey(){
+  const state=window.NNMemberUI?.getState?.();
+  if(!state?.loaded||!state.ok)return null;
+  if(state.logged_in===false)return 'shelf:guest';
+  return state.logged_in && state.member?.id ? 'shelf:'+state.member.id : null;
+}
+let temporaryShelf=[];
+function favorites(){
+  const key=shelfKey();
+  const saved=key?read(key):temporaryShelf;
+  return Array.isArray(saved)?verses.map((_,i)=>i).filter(i=>saved.includes(i)):[];
+}
+function shelf(){
+  const {book}=makeSheet('签文收藏册');
+  const ids=favorites();
+  node('p','verse',book,ids.length?'点签名重读，或在细读页取消收藏。':'在「签文细读」里点收藏，喜欢的签就会留在这里。');
+  if(!shelfKey()||volatile)node('p','notice',book,'当前收藏仅在本次进馆期间有效。');
+  for(const id of ids)tool(book,verses[id][0],()=>expandedSign(id,true));
+}
+function expandedSign(index,fromShelf=false){
   const [title,body,yes,no]=verses[index],more=plumNotes[index];
-  const {book}=makeSheet(title,true);
+  const {book,tools}=makeSheet(title,true);
+  const saved=favorites().includes(index);
+  const key=shelfKey();
+  tool(tools,saved?'取消收藏':'收藏签文',()=>{
+    if(key!==shelfKey())return shelf();
+    const ids=favorites().filter(id=>id!==index);
+    if(!saved)ids.push(index);
+    if(key)save(key,ids);else temporaryShelf=ids;
+    expandedSign(index,fromShelf);
+  });
+  tool(tools,'收藏册',shelf);
+  if(fromShelf)node('p','verse',book,'馆藏签文 · 仅重读原文');
   node('p','verse',book,body);
-  hexagram(book,{upper:dailyNumber('upper',8),lower:dailyNumber('lower',8),moving:dailyNumber('line',6)+1});
+  if(!fromShelf)hexagram(book,{upper:dailyNumber('upper',8),lower:dailyNumber('lower',8),moving:dailyNumber('line',6)+1});
   ['开场','弹幕','氛围','片段','彩蛋'].forEach((key,i)=>entry(book,key,more[i]));
   entry(book,'宜',yes);
   entry(book,'忌',no);
@@ -635,6 +741,7 @@ function render(){
   const page=location.hash.replace(/^#\/?/,'').split('?')[0].replace(/\/+$/,'').toLowerCase();
   scene=Math.max(1,routes.indexOf(page));
   const n=scene>5?parents[scene]:scene;
+  $('#shelf')?.remove();
   stage.replaceChildren();
   delete stage.dataset.leaving;
   stage.className='s'+n+(labels?'':' quiet');
@@ -647,6 +754,7 @@ function render(){
   [null,home,plum,stars,daily,cards][n]();
   decorate(n);
   checkArt();
+  if(scene===4)tool($('#tips').parentElement,'收藏册',shelf).id='shelf';
   if(scene===6||scene===7)promptForm(scene);
   else if(scene===8)zodiac();
   else if(scene===9)monthly();
@@ -704,7 +812,7 @@ window.addEventListener('storage',e=>{
 document.addEventListener('visibilitychange',wake,options);
 window.addEventListener('pagehide',()=>clearTimeout(timer),options);
 window.addEventListener('pageshow',wake,options);
-window.addEventListener('nn-member-change',()=>{ memory={};render() },options);
+window.addEventListener('nn-member-change',()=>{ memory={};temporaryShelf=[];render() },options);
 root.addEventListener('click',e=>{
   if(checkDate()){e.preventDefault();e.stopImmediatePropagation()}
 },{...options,capture:true});
