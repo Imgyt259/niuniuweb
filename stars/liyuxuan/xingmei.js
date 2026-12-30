@@ -473,157 +473,38 @@ const gestures={
 };
 let actor,actorLoad;
 function deskEdge(n,portrait){
-  if(n===2)return portrait?'M43 255H316':'M43 266H316';
-  if(n===4)return portrait?'M25 281L324 269':'M25 245L324 183';
-  if(n===5)return portrait?'M92 300Q159 152 350 64':'M102 300Q175 158 350 33';
+  if(n===2)return portrait?'M0 254H350':'M0 266H350';
+  if(n===4)return portrait?'M0 281Q150 280 350 266':'M0 249L350 181';
+  // 牌桌内圈横竖构图不同，沿金边上缘遮住下半身。
+  if(n===5)return portrait?'M100 258Q210 108 320 73L350 62':'M100 294Q210 102 320 42L350 25';
 }
-function scenicLayer(ctx,room,n,portrait,ox,oy){
-  // 从同一场景取相邻的水、桌面和窗景纹理，接到人物背后。
-  function tile(x,y,w,h,left,top,width,height){
-    ctx.drawImage(room,(ox+x)/.75,(oy+y)/.75,w/.75,h/.75,left,top,width,height);
+// 图集每行一景，左横屏、右竖屏。对应原图上 512 × 400 的局部区域。
+// 向原画内部淡出边缘，画面边界则铺到尽头，避免露出静态人物。
+function scenicLayer(ctx,atlas,n,portrait,cx,feet){
+  const x=portrait?449:0, y=(n-1)*350;
+  const inset=n===5?0:2,top=n>=4?0:2;
+  ctx.drawImage(atlas,x+2,y+2,444,346,inset,top,510-inset,398-top);
+  function feather(x1,y1,x2,y2){
+    const g=ctx.createLinearGradient(x1,y1,x2,y2);
+    g.addColorStop(0,'transparent');
+    g.addColorStop(1,'black');
+    ctx.fillStyle=g;
+    ctx.fillRect(0,0,512,400);
   }
-  function inside(path,paint){
+  ctx.save();
+  ctx.globalCompositeOperation='destination-in';
+  if(n!==5)feather(2,0,n===1?130:54,0);
+  feather(510,0,n===5?288:n===1?393:480,0);
+  if(n<4)feather(0,2,0,n===1?75:22);
+  feather(0,398,0,[0,324,391,385,392,369][n]);
+  ctx.restore();
+  if(n===1||n===3){
+    const shadow=ctx.createRadialGradient(0,0,0,0,0,1);
+    shadow.addColorStop(0,'#170a13ae');shadow.addColorStop(1,'transparent');
     ctx.save();
-    ctx.clip(new Path2D(path));
-    paint();
+    ctx.translate(cx,feet);ctx.scale(68,13);
+    ctx.fillStyle=shadow;ctx.fillRect(-1,-1,2,2);
     ctx.restore();
-  }
-  function line(path,color,width=1){
-    ctx.lineWidth=width;
-    ctx.strokeStyle=color;
-    ctx.stroke(new Path2D(path));
-  }
-  function shading(x,y,w,h,colors){
-    const fill=ctx.createLinearGradient(x,y,x+w,y+h);
-    colors.forEach((color,i)=>fill.addColorStop(i/(colors.length-1),color));
-    return fill;
-  }
-  function border(path){
-    line(path,'#281511',10);
-    line(path,'#794523',7);
-    line(path,'#d59a50',4);
-    line(path,'#5c311e',2);
-    line(path,'#ffe2a0',.7);
-  }
-  function fade(x,y,w,h,side,depth){
-    ctx.save();
-    ctx.globalCompositeOperation='destination-out';
-    const colors=['black','transparent'];
-    if(side==='sides'){
-      ctx.fillStyle=shading(x,0,depth,0,colors);
-      ctx.fillRect(x,y,depth,h);
-      ctx.fillStyle=shading(x+w,0,-depth,0,colors);
-      ctx.fillRect(x+w-depth,y,depth,h);
-    }else{
-      const top=side==='top';
-      ctx.fillStyle=shading(0,top?y:y+h,0,top?depth:-depth,colors);
-      ctx.fillRect(x,top?y:y+h-depth,w,depth);
-    }
-    ctx.restore();
-  }
-  function medallion(x,y,r,night){
-    ctx.save();
-    ctx.translate(x,y);
-    const light=ctx.createRadialGradient(0,0,0,0,0,r);
-    light.addColorStop(0,night?'#296692':'#b3602d');
-    light.addColorStop(1,night?'#071c36':'#421c15');
-    ctx.fillStyle=light;
-    ctx.beginPath();ctx.arc(0,0,r,0,2*Math.PI);ctx.fill();
-    for(const radius of [r,r-6,r-24,r*.68]){
-      ctx.strokeStyle=radius===r?'#e5b067':'#d99c567a';
-      ctx.lineWidth=radius===r?3:1;
-      ctx.beginPath();ctx.arc(0,0,radius,0,2*Math.PI);ctx.stroke();
-    }
-    for(let i=0;i<48;i++){
-      ctx.rotate(Math.PI/24);
-      const diamond='M0 '+(8-r)+' l6 7 -6 7 -6 -7Z';
-      line(diamond,'#ebb768a1',1);
-      ctx.fillStyle='#ffdc8c';
-      ctx.fillRect(-1,14-r,2,2);
-      if(i%4===0)line('M0 '+(24-r)+' v23','#fcc3777a');
-    }
-    ctx.restore();
-  }
-  if(n===1){
-    // 水面取桥边的涟漪，桥头用同一木纹铺设，保留两侧栏杆。
-    const left=portrait?102:132,right=portrait?240:260;
-    const water=portrait?45:103;
-    tile(water,66,42,64,left,58,right-left,101);
-    // 渐隐外沿，避免水纹与岸边出现硬边。
-    fade(left,58,right-left,101,'top',14);
-    fade(left,58,right-left,101,'sides',7);
-    const rim=portrait?'M101 147Q165 168 242 147':'M131 155Q193 165 261 146';
-    inside(rim+'V195L'+(portrait?179:204)+' 226H'+left+'Z',()=>{
-      for(let y=146;y<231;y+=13){
-        tile(99,231+(y%3)*14,67,12,left,y,right-left,13);
-        ctx.fillStyle='#532718';ctx.fillRect(left,y,right-left,1);
-        ctx.fillStyle='#c59175';ctx.fillRect(left,y+1,right-left,.8);
-      }
-    });
-    line(rim,'#5c382b',4);
-    line(rim,'#ebbb87',1.5);
-    const side=portrait?'M176 226L241 192':'M202 225L261 193';
-    inside(side+'V231H'+(portrait?176:202)+'Z',()=>{
-      tile(273,213,48,42,172,188,95,46);
-    });
-    line(side,'#45241e',9);
-    line(side,'#936249',4);
-    fade(left,149,right-left,81,'sides',6);
-    ctx.fillStyle='#2e181c80';
-    ctx.beginPath();ctx.ellipse(portrait?165:190,218,43,7,0,0,7);ctx.fill();
-  }else if(n===2||n===4){
-    // 金边木屏接在窗台和桌案之间，桌案挡住人物下半身。
-    const edge=n===2?(portrait?255:266):(portrait?280:241);
-    const panel=n===2?'M48 275V115Q48 6 177 6Q310 6 310 115V275':'M31 286V-6H317V286';
-    inside(panel,()=>{
-      ctx.fillStyle=shading(30,0,285,0,['#281311','#5d2619','#33130f','#63291b','#1e100f']);
-      ctx.fillRect(30,0,290,290);
-      for(let x=30;x<320;x+=9){
-        ctx.fillStyle='#0c0a0955';ctx.fillRect(x,0,2,290);
-        ctx.fillStyle='#ec935d29';ctx.fillRect(x+2,0,1,290);
-      }
-      medallion(176,n===2?134:131,n===2?121:132,false);
-    });
-    border(panel);
-    const desk=deskEdge(n,portrait);
-    inside(desk+'V301H25Z',()=>{
-      ctx.clearRect(24,175,302,125);
-      if(n===2)tile(315,edge,46,37,46,edge,268,37);
-      else if(portrait)tile(77,304,291,36,29,269,291,36);
-      else tile(51,297,284,118,29,182,292,121);
-    });
-    fade(28,180,294,120,'bottom',n===4&&!portrait?28:8);
-    if(n===4)fade(28,248,295,52,'sides',21);
-    if(n===4)line(desk,'#532719',3);
-    else line(desk,'#bc8054',2);
-  }else if(n===3){
-    const seat=portrait?196:221;
-    const panel='M74 '+seat+'V114A100 100 0 0 1 274 114V'+seat+'Z';
-    inside(panel,()=>{ctx.fillStyle='#091b31';ctx.fillRect(73,10,205,221);medallion(174,115,113,true)});
-    border(panel);
-
-    const step='M74 '+seat+' h200 v65 h-200Z';
-    inside(step,()=>{
-      ctx.fillStyle=shading(0,seat,0,65,['#29556c','#14202c','#56291a','#30170e']);
-      ctx.fillRect(72,seat,206,65);
-      line('M74 '+(seat+24)+' h200','#dc984f',2);
-      for(const x of [90,146,202])line('M'+x+' '+(seat+33)+' h44 v22 h-44Z','#ad693b');
-    });
-    border(step);
-    ctx.fillStyle='#100f1eaa';
-    ctx.beginPath();ctx.ellipse(174,seat+13,46,9,0,0,7);ctx.fill();
-  }else{
-    const edge=deskEdge(n,portrait);
-    // 桌沿前方仍是蓝绒桌面，保留牌面和桌边交叠关系。
-    tile(310,162,196,227,88,0,260,300);
-    fade(88,0,260,300,'sides',22);
-    fade(88,0,260,300,'bottom',12);
-    inside(edge+'V0H0V300Z',()=>{
-      ctx.fillStyle='#10182d';ctx.fillRect(0,0,350,300);
-      medallion(140,87,149,true);
-    });
-    border(edge);
-    fade(0,0,350,300,'bottom',14);
   }
 }
 function mountActor(){
@@ -637,29 +518,33 @@ function mountActor(){
   actor=null;
   stage.querySelectorAll('.cast').forEach(el=>el.remove());
   const signal=sceneLife.signal;
-  const room=new Image(),body=new Image(),bend=new Image();
+  const room=new Image(),body=new Image(),bend=new Image(),scenery=new Image();
   room.src=src.slice(5,-2);
+  scenery.src=new URL('scenery-v2.webp',room.src);
   const base=new URL('../companion/',room.src);
   body.src=new URL('m-step2.webp',base);
   if(n===1)bend.src=new URL('m-bend.webp',base);
-  Promise.all([room.decode(),body.decode(),n===1&&bend.decode()]).then(()=>{
+  Promise.all([room.decode(),scenery.decode(),body.decode(),n===1&&bend.decode()]).then(()=>{
     if(signal.aborted||actorLoad!==load)return;
     const [x,y]=anchors[+portrait][n-1];
-    const ox=x*.75-175,oy=y*.75-150;
-    function layer(){
+    // 布景以原画像素定位，人物和裁切线共用 75% 坐标系。
+    const scale=.75;
+    const ox=x-175/scale,oy=y-150/scale;
+    function layer(left,top,width,height,resolution,unit){
       const el=node('canvas','cast',stage);
       el.setAttribute('aria-hidden','true');
-      el.width=700;el.height=600;
-      el.style.cssText='left:'+ox/.75/room.naturalWidth*100+'%;top:'+oy/.75/room.naturalHeight*100+'%;width:'+350/.75/room.naturalWidth*100+'%';
+      el.width=Math.round(width*resolution);el.height=Math.round(height*resolution);
+      el.style.cssText='left:'+left/room.naturalWidth*100+'%;top:'+top/room.naturalHeight*100+'%;width:'+width/unit/room.naturalWidth*100+'%';
       const ctx=el.getContext('2d');
-      ctx.scale(2,2);
+      ctx.scale(resolution,resolution);
       return ctx;
     }
-    const set=layer();
-    scenicLayer(set,room,n,portrait,ox,oy);
-    const ctx=layer();
-    const [cx,top,height]=[null,[portrait?165:190,43,176],[177,19,342],[174,25,portrait?185:209],
+    const [cx,top,height]=[null,[portrait?159:169,37,175],[177,19,342],[174,18,portrait?178:193],
       [173,portrait?19:25,portrait?360:296],[174,26,216]][n];
+    const left=Math.max(0,x-256),upper=Math.max(0,y-200);
+    const set=layer(left,upper,512,400,1,1);
+    scenicLayer(set,scenery,n,portrait,ox+cx/scale-left,oy+(top+height)/scale-upper);
+    const ctx=layer(ox,oy,350,300,2,scale);
     const outline=deskEdge(n,portrait);
     if(outline)ctx.clip(new Path2D(outline+'V0H0Z'));
     function paint(pose,mirror=false){
