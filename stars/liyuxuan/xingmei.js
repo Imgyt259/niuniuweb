@@ -1,8 +1,8 @@
 // 每次进入创建一个会话。场景切换由站点的 hashchange 统一分派。
 window.LyXingmei = function mountXingmei(host) {
 'use strict';
-const {hostSign,plumNotes,questions,visibleChars,questionFor,bonds,bondFor,signs,editions,
-  hexNames,trigrams,trigramText,linesFor,splitQuestion,newCards,endings,faces,story,verses}=window.LyXingmeiContent;
+const {hostSign,plumNotes,questions,visibleChars,questionFor,bondFor,signs,editions,
+  hexNames,trigrams,trigramText,linesFor,splitQuestion,newCards,cardParts,letterReplies,faces,story,verses}=window.LyXingmeiContent;
 const routes=['',
   'xingmei',
   'xingmei/wenmei',
@@ -61,7 +61,7 @@ function validCards(value){
   return dated(value) && Array.isArray(ids) && ids.length===3 && new Set(ids).size===3 &&
     ids.every(i=>Number.isInteger(i)&&i>=0&&i<faces.length);
 }
-// 每日首摇生成本机种子。牌序、签文与每个卦位分别取数。
+// 每日首摇或选牌时生成本机种子，牌序和签文分别取数。
 function dailyNumber(label,range){
   let salt=read('seed');
   if(!Number.isInteger(salt) || salt<0 || salt>4294967295){
@@ -155,15 +155,15 @@ label(b,(scene===2||scene===6||scene===7)?'每日梅签':'摇一摇');return b
 }
 function plum(){
 lamp(1,-1);shaker(()=>go(4));
-let c=btn('coins p','梅花问卜',()=>{visitProp(6,720);let n=Math.floor(Math.random()*3);[...c.querySelectorAll('.coin')].forEach((e,i)=>move(e,[{translate:'0 0',rotate:'x 0deg'},{translate:'0 -90%',rotate:'x 360deg'},{translate:'0 0',rotate:'x 720deg'}],620,{delay:i*90}));say('梅花问卜 · 试抛铜钱。'+['想聊开场，还是散场时的那句话？','听见了吗？有一枚铜钱比另外两枚慢半拍。','今天想给哪段回放起名字？'][n])});for(let i=0;i<3;i++)art(node('span','coin',c),'coin');label(c,'梅花问卜');
-let bowl=btn('bowl p','五行合缘',()=>{visitProp(7,630);let ripple=node('span','ripple',bowl);ripple.style.cssText='left:21%;top:21%;width:58%;height:21%;animation-duration:1.2s';later(()=>ripple.remove(),1200);say('五行合缘 · 试试点水。五尾鱼里，你第一眼看到了哪一尾？')});sprite(bowl,'bowl');label(bowl,'五行合缘');
-say('签筒里藏着今日梅签。也试试铜钱和鱼盆吧。');action('去摇签',()=>go(4))
+let c=btn('coins p','梅花问卜',()=>{visitProp(6,720);let n=Math.floor(Math.random()*3);[...c.querySelectorAll('.coin')].forEach((e,i)=>move(e,[{translate:'0 0',rotate:'x 0deg'},{translate:'0 -90%',rotate:'x 360deg'},{translate:'0 0',rotate:'x 720deg'}],620,{delay:i*90}));say('梅花问卜 · 试抛铜钱。'+['想聊开场，还是想接一句弹幕？','听见了吗？有一枚铜钱比另外两枚慢半拍。','今天想给哪张歌单起名字？'][n])});for(let i=0;i<3;i++)art(node('span','coin',c),'coin');label(c,'梅花问卜');
+let bowl=btn('bowl p','五行合缘',()=>{visitProp(7,630);let ripple=node('span','ripple',bowl);ripple.style.cssText='left:21%;top:21%;width:58%;height:21%;animation-duration:1.2s';later(()=>ripple.remove(),1200);say('水动了！选个年份，看看哪尾锦鲤先游过来。')});sprite(bowl,'bowl');label(bowl,'五行合缘');
+say('摇签读悄悄话，抛钱问件小事，轻点鱼盆认领你的锦鲤。');action('去摇签',()=>go(4))
 }
 function stars(){
-lamp(84,10);let s=btn('scope p','星座共鸣',()=>{visitProp(8,650);say('星座共鸣 · 小炫是'+hostSign+'。看，穹顶上连起了一串星！');let l=node('span','glow',stage);l.style.cssText='left:51%;top:0;background:radial-gradient(ellipse,#fff2a576,transparent 60%)';later(()=>l.remove(),1500)});sprite(s,'scope');label(s,'星座共鸣');
+lamp(84,10);let s=btn('scope p','星座共鸣',()=>{visitProp(8,650);say('我是'+hostSign+'。点亮你的那颗星，咱们对一句暗号。');let l=node('span','glow',stage);l.style.cssText='left:51%;top:0;background:radial-gradient(ellipse,#fff2a576,transparent 60%)';later(()=>l.remove(),1500)});sprite(s,'scope');label(s,'星座共鸣');
 let d=btn('deck p','三牌启示',()=>go(5));for(let i=0;i<3;i++){let e=card(node('span','card',d),5);e.style.left=(9+i*20)+'%';e.style.rotate=(i-1)*14+'deg'}label(d,'三牌启示');
-let w=btn('wheel p','月度星势',()=>{move(w,[{filter:'brightness(1)'},{filter:'brightness(1.65)'},{filter:'brightness(1)'}],800);visitProp(9,680);say('月轮转过一圈，来读读这个月的小笺。')});sprite(w,'wheel');label(w,'月度星势');
-say('牌背朝上，金鲤衔月。点桌上的牌，给今晚挑三个片段。');action('去选牌',()=>go(5))
+let w=btn('wheel p','月度星势',()=>{move(w,[{filter:'brightness(1)'},{filter:'brightness(1.65)'},{filter:'brightness(1)'}],800);visitProp(9,680);say('每月三页。翻到今天这页，看看故事讲到哪儿了。')});sprite(w,'wheel');label(w,'月度星势');
+say('望远镜里对暗号，三张牌拼一封信，月轮里读我的连载。');action('去选牌',()=>go(5))
 }
 function daily(){
 lamp(-4,-9);phase='idle';
@@ -194,13 +194,13 @@ function reveal(index){
 phase='open';stage.classList.add('done');$('#fallen')?.remove();b.disabled=true;let [title,body,yes,no]=verses[index];
 let paper=node('div','parch',stage);sprite(paper,'paper');let ink=node('div','ink',paper);
 node('small','',ink,'问梅阁　·　今日梅签');node('strong','',ink,title);node('span','',ink,body).style.whiteSpace='pre-line';node('span','',ink,'宜　'+yes+'\n忌　'+no).style.whiteSpace='pre-line';node('i','',ink,'仅供娱乐');
-const detail=btn('detail','签文细读',()=>expandedSign(index),paper);detail.textContent='签文细读 ›';
-say('今日梅签「'+title+'」。今天再来，仍是这一签。仅供娱乐。');action('再看摇签',()=>{dailyReplay=true;render()})
+const detail=btn('detail','翻到签背',()=>expandedSign(index),paper);detail.textContent='翻到签背 ›';
+say('「'+title+'」是你今天的签。翻过来，我在背面写了两行字。');action('再看摇签',()=>{dailyReplay=true;render()})
 }
 b.onpointerdown=e=>{if(phase!=='idle'||e.button!==0||!e.isPrimary)return;drag=e.clientX;b.setPointerCapture(e.pointerId)};
 b.onpointermove=e=>{if(drag==null)return;let dx=e.clientX-drag;b.style.rotate=Math.max(-16,Math.min(16,dx*.4))+'deg';if(Math.abs(dx)>34)launch()};
 b.onpointerup=b.onpointercancel=()=>{drag=null;b.style.rotate=''};
-say('按住签筒左右摇一摇，或直接点一下。');action('摇一摇',launch);
+say('摇一摇或点一下签筒。一天一签，签背另藏一句话。');action('摇一摇',launch);
 if(!dailyReplay&&validSign(saved))reveal(saved.index);
 dailyReplay=false
 }
@@ -220,13 +220,14 @@ function addFace(host,id){
   node('span','face-title',host,faces[id]);
 }
 function cardReading(){
-  const {book}=makeSheet('三牌启示',true);
+  const {book}=makeSheet('《'+faces[picks[0]]+'与'+faces[picks[2]]+'》',true);
   const row=node('div','triptych',book);
   picks.forEach((id,i)=>{
     addFace(node('div','card',row),id);
-    entry(book,['开场','亮点','收尾'][i]+' · '+faces[id],story[id][i]);
+    entry(book,faces[id],story[id][i]);
+    if(i===1)node('p','reading letter',book,'小炫回信「'+letterReplies[faces[id]]+'」');
   });
-  node('p','verse',book,endings[dailyNumber('ending',endings.length)]);
+  node('p','verse',book,'小炫和你合写于 '+today.slice(5).replace('-',' 月 ')+' 日');
 }
 function cards(){
   lamp(85,32);
@@ -245,7 +246,7 @@ function cards(){
   const fan=node('div','',stage);
   fan.id='fan';
   const controls=node('div','fan-tools',stage);
-  const places=[],title=['开场','亮点','收尾'];
+  const places=[],title=cardParts;
   const note=node('div','',stage);
   note.id='story';
   const prev=btn('','上一扇',()=>turn(-1),controls);
@@ -253,8 +254,8 @@ function cards(){
   const position=node('span','',controls);
   const next=btn('','下一扇',()=>turn(1),controls);
   next.textContent='›';
-  const readAll=btn('read-all','读整组牌',cardReading);
-  readAll.textContent='读整组牌';
+  const readAll=btn('read-all','读小炫回信',cardReading);
+  readAll.textContent='读小炫回信';
   readAll.hidden=true;
   function turn(delta){
     offset=(offset+delta*5+order.length)%order.length;
@@ -310,13 +311,14 @@ function cards(){
   }
   function hint(){
     if(!locked){
-      say(picks.length===3?'确认前，点上方任意一张就能放回。':'左右翻牌，选三张。已选 '+picks.length+' / 3。');
+      say(picks.length===3?'牌序决定故事。点上面的牌可放回，确认后今天就定稿啦。':[
+        '第一张，信从哪里来？左右滑动挑一张。','第二张，揭开信里那句话。','最后一张，故事怎么收尾？'][picks.length]);
       if(picks.length===3)action('确认三牌',confirm);
       else action('切牌',()=>{offset=(offset+7)%order.length;deal();respond('换个起点看看？')});
     }else{
       const done=opened.length===3;
       readAll.hidden=!done;
-      say(done?endings[dailyNumber('ending',endings.length)]+' 仅供娱乐。':'点一张牌翻开，读读它的故事。');
+      say(done?'三张都翻开了。点「读小炫回信」，看看我在信上添了哪句话。':'先翻哪张都行，故事按牌位来读。');
       action(done?'再读一遍':'翻下一张',()=>done?render():flip([0,1,2].find(i=>!opened.includes(i))));
     }
   }
@@ -343,7 +345,7 @@ function cards(){
     else if(picks.length<3)picks.push(id);
     else {say('三个位置已经放满，先点一张放回去吧。');return}
     draw();
-    respond(['从头挑也可以。','第一幕，开场。','这张放在中间。','三张齐了！'][picks.length],picks.length===3?'love':'deal');
+    respond(['从头挑也可以。','信到了。','信里有字！','等你定稿。'][picks.length],picks.length===3?'love':'deal');
   }
   function draw(){
     fan.hidden=controls.hidden=locked;
@@ -429,13 +431,13 @@ function decorate(n){
 const prompts=[
   [],
   [['.left','木阁里的签筒上，有条和我身边一模一样的金鲤。'],['.right','想看星星？跟着右边那道月光走。']],
-  [['.tube','摇签后记得拾起那根竹签。'],['.coins','选一个观播问题，听听三枚铜钱的声音。'],['.bowl','哪尾鱼和你合拍？在鱼盆里找找。']],
-  [['.scope','我是'+hostSign+'，你呢？去望远镜旁点亮一颗星。'],['.deck','换一扇牌看看，确认前都可以放回。'],['.wheel','转动月轮，就能展开当月的小笺。']]
+  [['.tube','摇签后记得拾起那根竹签。'],['.coins','选一个观播问题，听听三枚铜钱的声音。'],['.bowl','鱼盆里有个小家伙，点水和喂米时的反应可不一样。']],
+  [['.scope','我是'+hostSign+'，你呢？去望远镜旁点亮一颗星。'],['.deck','第一张是来信，第二张是信里的话，最后一张定结局。'],['.wheel','月初、月中、月末各一页，点月轮就能翻我的手记。']]
 ];
 function guideTalk(n){
   const help=prompts[n]||[];
   const [target,line]=help.length ? help[played++%help.length] :
-    n===4 ? [phase==='landed'?'#fallen':phase==='open'?'.detail':'.tube',phase==='open'?'点「签文细读」，看看藏在签里的小彩蛋。':'轻轻左右摇，签落稳了再拾起来。'] :
+    n===4 ? [phase==='landed'?'#fallen':phase==='open'?'.detail':'.tube',phase==='open'?'翻到签背，点开那朵梅花。我还有一句没说完。':'轻轻左右摇，签落稳了再拾起来。'] :
     ['#slots',locked?'翻哪张，由你决定。':'有二十二张牌。左右滑动牌扇，挑好再确认。'];
   say(line);
   const [reply,gesture]={
@@ -631,13 +633,18 @@ function exportCard(book){
   const font='32px "Microsoft YaHei",sans-serif';
   ctx.font=font;
   const rows=[];
-  for(const item of book.querySelectorAll('h2,.verse,.entry,.reading,.trait,.cap,.element')){
-    let row='';
-    for(const ch of item.innerText.trim().replace(/\s+/g,' ')){
-      if(ctx.measureText(row+ch).width>740){rows.push(row);row=''}
-      row+=ch;
+  for(const item of book.querySelectorAll('h2,h3,.verse,.entry,.reading,.cap')){
+    const content=item.matches('.entry,.cap')
+      ?Array.from(item.children,part=>part.textContent).join('　'):item.textContent;
+    // 保留签诗和对话分行。把引号和句末标点跟相邻的字一起排。
+    for(const line of content.trim().split(/\n+/)){
+      let row='';
+      for(const word of line.match(/[「《（]*[^「《（][，。？！、：；」》）…]*/gu)||[]){
+        if(row&&ctx.measureText(row+word).width>740){rows.push(row);row=''}
+        row+=word;
+      }
+      if(row)rows.push(row);
     }
-    rows.push(row);
   }
   canvas.height=Math.max(700,330+rows.length*56);
   const sky=sheet.classList.contains('sky');
@@ -668,7 +675,7 @@ function makeSheet(title,result=false){
   sheet.className=([3,5,8,9].includes(scene)?'sky':'plum')+(result?' result':'');
   const book=node('article','leaf',sheet);
   const top=node('div','mast',book);
-  node('small','',top,'鲤鱼炫 · 星梅互动馆');
+  node('small','',top,result?'鲤鱼炫 · '+names[scene]:'鲤鱼炫 · 星梅互动馆');
   if(result)node('span','seal',top,'仅供娱乐');
   const heading=node('h2','',book,title);
   heading.id='sheetTitle';
@@ -677,7 +684,15 @@ function makeSheet(title,result=false){
   if(result)tool(tools,'保存图片',()=>exportCard(book));
   const close=btn('close','关闭',leaveSheet,tools);
   close.textContent='返回'+(scene===4?'梅签':scene===5?'牌桌':names[parents[scene]]);
-  node('small','notice',sheet,'仅供娱乐 · 问题、年份和星座选择不写入本地存档。');
+  const notices={
+    4:'北京时间零点换签。重摇仍是同一签。',
+    5:'今天的三张牌已定稿，明天可以另写一封。',
+    6:'只聊直播间的小事。问题不会保存。',
+    7:'鱼塘自定的五行玩法。年份不会保存。',
+    8:'对话只在这里发生，不会发送或保存。',
+    9:'小炫的月笺是虚构故事，与实际直播安排无关。'
+  };
+  node('small','notice',sheet,notices[scene]);
   host.classList.add('reading');
   if(!sheet.open)sheet.showModal();
   sheet.scrollTop=0;
@@ -692,6 +707,39 @@ function tool(host,label,fn){
   b.textContent=label;
   host.prepend(b);
   return b;
+}
+// 选择和回话跟随弹窗销毁，不进入会员存档、URL 或分享请求。
+function exchange(book,prompt,choices,initial=-1,onSelect){
+  const reveal=choices.length===1;
+  const state=reveal?'aria-expanded':'aria-pressed';
+  const group=node('div','answers',book);
+  group.setAttribute('role','group');
+  group.setAttribute('aria-label',prompt);
+  const response=node('p','reading answer',book);
+  response.id='reply';
+  response.setAttribute('role','status');
+  response.setAttribute('aria-live','polite');
+  response.setAttribute('aria-atomic','true');
+  const buttons=choices.map(([label],i)=>{
+    const b=btn('',label,()=>select(i),group);
+    b.textContent=label;
+    b.type='button';
+    b.setAttribute(state,'false');
+    b.setAttribute('aria-controls',response.id);
+    return b;
+  });
+  function select(i){
+    if(reveal){
+      if(response.textContent)i=-1;
+      const label=i<0?choices[0][0]:choices[0][2];
+      buttons[0].textContent=label;
+      buttons[0].setAttribute('aria-label',label);
+    }
+    buttons.forEach((b,j)=>b.setAttribute(state,String(i===j)));
+    response.textContent=i<0?'':choices[i][1];
+    onSelect?.(i);
+  }
+  if(initial>=0)select(initial);
 }
 function entry(host,label,text){
   const p=node('p','entry',host);
@@ -724,12 +772,12 @@ function favorites(){
 function shelf(){
   const {book}=makeSheet('签文收藏册');
   const ids=favorites();
-  node('p','verse',book,ids.length?'点签名重读，或在细读页取消收藏。':'在「签文细读」里点收藏，喜欢的签就会留在这里。');
+  node('p','verse',book,ids.length?'点签名重读，在签背也可以取消收藏。':'翻到签背，点「收藏签文」，下次来还能重读。');
   if(!shelfKey()||volatile)node('p','notice',book,'当前收藏仅在本次进馆期间有效。');
   for(const id of ids)tool(book,verses[id][0],()=>expandedSign(id,true));
 }
-function expandedSign(index,fromShelf=false){
-  const [title,body,yes,no]=verses[index],more=plumNotes[index];
+function expandedSign(index,fromShelf=false,unsealed=false){
+  const [title,body,yes,no]=verses[index],[note,whisper]=plumNotes[index];
   const {book,tools}=makeSheet(title,true);
   const saved=favorites().includes(index);
   const key=shelfKey();
@@ -738,13 +786,14 @@ function expandedSign(index,fromShelf=false){
     const ids=favorites().filter(id=>id!==index);
     if(!saved)ids.push(index);
     if(key)save(key,ids);else temporaryShelf=ids;
-    expandedSign(index,fromShelf);
+    expandedSign(index,fromShelf,unsealed);
   });
   tool(tools,'收藏册',shelf);
-  if(fromShelf)node('p','verse',book,'馆藏签文 · 仅重读原文');
+  if(fromShelf)node('p','verse',book,'从收藏册里翻出的那一签');
   node('p','verse',book,body);
-  if(!fromShelf)hexagram(book,{upper:dailyNumber('upper',8),lower:dailyNumber('lower',8),moving:dailyNumber('line',6)+1});
-  ['开场','弹幕','氛围','片段','彩蛋'].forEach((key,i)=>entry(book,key,more[i]));
+  node('h3','',book,'小炫的签背手记');
+  node('p','reading',book,note);
+  exchange(book,'梅花印',[['✿ 揭开梅花印',whisper,'✿ 合上梅花印']],unsealed?0:-1,i=>{unsealed=i===0});
   entry(book,'宜',yes);
   entry(book,'忌',no);
 }
@@ -757,7 +806,7 @@ function promptForm(kind){
   } else sprite(emblem,'bowl');
   const form=node('form','',book);
   form.autocomplete='off';
-  const title=isAsk?'想问哪件观播小事？':'哪尾锦鲤和你合拍？';
+  const title=isAsk?'问一件直播间里的小事':'挑个年份，唤一尾锦鲤';
   const label=node('label','ask',form,title);
   const input=node('input','',label);
   input.autocomplete='off';
@@ -765,7 +814,7 @@ function promptForm(kind){
   input.maxLength=isAsk?512:16;
   input.placeholder=isAsk?'写下 1 至 20 个可见字符':'请输入 1940 至 2020 的四位年份';
   if(!isAsk)input.inputMode='numeric';
-  const hint=node('p','helper',form,isAsk?'只聊直播。问题仅在这里使用，不会保存。':'按年份尾数匹配鱼塘里的五行设定。年份不会保存。');
+  const hint=node('p','helper',form,isAsk?'可以点下面的例句。一次只问一件，问题不保存。':'任选一年就好，按尾数配对。年份不会保存。');
   const error=node('p','error',form);
   error.setAttribute('role','alert');
   let composing=false;
@@ -787,7 +836,7 @@ function promptForm(kind){
       option.textContent=tag;
     }
   }
-  const submit=node('button','ink-btn',form,isAsk?'抛铜钱':'点亮鱼盆');
+  const submit=node('button','ink-btn',form,isAsk?'抛三枚铜钱':'唤它出来');
   submit.type='submit';
   form.onsubmit=e=>{
     e.preventDefault();
@@ -799,47 +848,58 @@ function promptForm(kind){
         error.textContent='请写 1 至 20 个可见字符，空白不计。';return;
       }
       const topic=questionFor(chars);
-      if(!topic){error.textContent='只答一件观播小事。试试下方的话题吧。';return}
+      if(!topic){error.textContent='铜钱只答观播小事。点下面一个话题，试试它的例句吧。';return}
+      if(topic[0]==='开播'&&/几点|多久|时间|什么时候/.test(chars.join(''))){
+        error.textContent='开播时间要看当日公告。想问进场怎么打招呼？点「开播」试试。';return;
+      }
       const hex=splitQuestion(chars.length);
       const variant=chars.reduce((n,c)=>n+c.codePointAt(0),0)%2;
       show=()=>{
-        const {book,tools}=makeSheet(topic[0]+' · 梅花问卜',true);
+        const {book,tools}=makeSheet(topic[0]+'一问',true);
         hexagram(book,hex);
-        node('p','verse',book,trigramText[hex.upper]);
-        const [a,b,c]=topic[3][variant];
-        node('p','reading',book,a+b);
-        entry(book,'小炫说',c);
+        const [answer,example,tip]=topic[3][variant];
+        node('p','verse',book,answer);
+        entry(book,({时长:'看片法',歌单:'歌单名'})[topic[0]]||'试试这句',example);
+        exchange(book,'动爻锦囊',[[`看第${hex.moving}爻的提示`,trigramText[hex.upper]+' '+tip,'收起动爻提示']]);
+        node('small','helper',book,'按问题字数起卦，红线标出动爻。');
         tool(tools,'再问一件',()=>promptForm(6));
       };
     }else{
       const bond=bondFor(input.value);
       if(!bond){error.textContent='请填 1940 至 2020 的四位数字。';return}
       show=()=>{
-        const [element,title,a,b,c,where,tip]=bond;
-        const {book,tools}=makeSheet(title,true);
-        node('div','element',book,element);
-        node('p','verse',book,'五行合缘 · 鱼塘自定义玩法');
-        [a,b,c].forEach(t=>node('p','trait',book,t));
-        entry(book,'场次',where);
-        entry(book,'小炫说',tip);
+        const [element,affinity,fish,habit,tap,feed]=bond;
+        const {book,tools}=makeSheet('「'+fish+'」游来了',true);
+        const pool=node('div','element koi',book);
+        pool.dataset.element=element;
+        pool.setAttribute('aria-hidden','true');
+        const koi=sprite(pool,'fish');
+        node('p','verse',book,'五行属'+element+' · '+affinity);
+        node('p','reading',book,habit);
+        exchange(book,'逗逗'+fish,[['轻点水面',tap],['撒一粒米',feed]],-1,i=>{
+          koi.getAnimations().forEach(a=>a.cancel());
+          move(koi,i?[{translate:'0 0'},{translate:'16% -21%',rotate:'25deg'},{translate:'0 0'}]
+            :[{rotate:'0deg'},{rotate:'-26deg'},{rotate:'18deg'},{rotate:'0deg'}],560);
+        });
         tool(tools,'重新匹配',()=>promptForm(7));
       };
     }
     input.value='';
     form.inert=true;
     submit.disabled=true;
+    submit.textContent=isAsk?'听，铜钱落定了…':'水下有动静了…';
     emblem.classList.add('cast');
     later(()=>{if(sheet.contains(form))show()},760);
   };
 }
 function zodiac(){
   const {book}=makeSheet('星座共鸣');
-  node('p','verse',book,'小炫是'+hostSign+'。点亮你的星座，连起两颗星。');
+  node('p','verse',book,'我是'+hostSign+'。选你的星座，我先说上半句。');
   const ring=node('div','ring',book);
   node('span','center-star',ring,'♎︎');
   const line=node('i','starlight',ring);
   let busy=false;
-  signs.forEach(([name,style,song,when,together,tip,tags],i)=>{
+  signs.forEach(([name,opening,a,replyA,b,replyB,tags],i)=>{
     const angle=i*Math.PI/6;
     const choice=btn('zodiac',name+'座',()=>{
       if(busy)return;
@@ -849,14 +909,11 @@ function zodiac(){
       line.classList.add('lit');
       later(()=>{
         if(!sheet.contains(ring))return;
-        const {book,tools}=makeSheet(name+'座 × 鲤鱼炫·'+hostSign,true);
+        const {book,tools}=makeSheet(name+'座 × '+hostSign,true);
         node('div','pair',book,String.fromCodePoint(9800+i)+'  ✧  ♎');
         node('p','verse',book,tags);
-        node('p','reading',book,style);
-        entry(book,'点歌话题',song);
-        entry(book,'观播时段',when);
-        entry(book,'共鸣',together);
-        entry(book,'小炫说',tip);
+        entry(book,'小炫',opening);
+        exchange(book,'选一句接话',[[a,'你说「'+a+'」\n小炫：'+replyA],[b,'你说「'+b+'」\n小炫：'+replyB]]);
         tool(tools,'重新选星',zodiac);
       },520);
     },ring);
@@ -877,13 +934,17 @@ function monthly(month=today.slice(0,7)){
   const current=month===today.slice(0,7);
   const {book,tools}=makeSheet(issue?issue[0]:'本月笺正在准备',!!issue);
   node('p','verse',book,month.replace('-',' 年 ')+' 月 · '+(current?'月度星势':'往期月笺'));
-  node('div','moon-disc',book);
+  const moon=node('div','moon-disc',book);
+  moon.setAttribute('aria-hidden','true');
   if(issue){
-    ['月初','月中','月末'].forEach((k,i)=>entry(book,k,issue[1][i]));
-    node('h3','',book,'观播小记');
-    issue[2].forEach(t=>node('p','trait',book,t));
-    node('p','reading',book,issue[3]);
-  }else node('p','reading',book,'小炫还在整理这个月的观播片段。先去星盘边坐坐吧。');
+    const dayOfMonth=Number(today.slice(-2));
+    const page=current?(dayOfMonth<=10?0:dayOfMonth<=20?1:2):0;
+    const chapters=['月初','月中','月末'].map((label,i)=>[
+      label,label+' · 第'+(i+1)+'页\n'+issue[1][i]+'\n\n页边小字　'+issue[2][i]
+    ]);
+    exchange(book,'翻阅月笺',chapters,page,i=>{moon.dataset.page=String(i)});
+    node('p','verse',book,issue[3]);
+  }else node('p','reading',book,'这一页还没写完。'+(previous?'往前翻翻，上一封信还在。':'等墨干了，我再把它放上来。'));
   if(previous)tool(tools,'读 '+previous+' 月笺',()=>monthly(previous));
   if(!current)tool(tools,'回到本月',()=>monthly());
 }
